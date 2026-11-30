@@ -1,3 +1,16 @@
+# CHECKPOINT 30-nov-2026 — WATER ESCAPE GOAL LIFECYCLE FIX
+
+- **HEAD de implementación:** `00450e3a42bf3d017260486673f3fe1c3f101ba0` (sobre base `4ab2d43b44de41b7a5eaf6d6b6a4cf2e4d17fe4e`).
+- **Informe:** `docs/autonomous-village/2026-11-30-WATER-ESCAPE-GOAL-LIFECYCLE-FIX.md`.
+- **Defecto demostrado:** `VillagerGuardGoal.stuckTicks >= 200` terminaba el Goal mientras el episodio de agua seguía pendiente; `start/stop` reiniciaban el controlador y concedían presupuesto nuevo.
+- **Corrección:** pausa de episodio que conserva presupuesto/cooldown/orillas intentadas; prioridades suspenden sin navegar; el Goal permanece activo mientras el guardia siga en agua y el episodio no esté agotado. Salir del agua reinicia naturalmente el episodio. Autoridad Brain/WALK_TARGET sin cambios.
+- **Validación:** PENDIENTE. ChatGPT no ejecutó Gradle, tests, lint ni runtime. No declarar PASS.
+- **Siguiente acción única:** Harness sincroniza de forma segura y valida exactamente `00450e3a42bf3d017260486673f3fe1c3f101ba0`: compileJava, compileTestJava, test, policyTest, lint estricto y diff-check. Si el gate pasa, runtime focalizado en mundo nuevo y desechable con piscina somera físicamente sostenible, verificando cuatro intentos, persistencia del episodio ante interrupción, no competencia de navegación, agotamiento sin quinto intento y reinicio al salir del agua. Detalles y restricciones en el informe.
+- No tocar mundos originales ni RUN 5. No manipular posición, salud, Brain, WALK_TARGET, contadores ni presupuesto. No cambiar A2/C4 ni reglas físicas. Harness no modifica producción/tests versionados ni publica commits.
+- El ahogamiento del RUN 5 no se considera resuelto por inferencia; medirlo separadamente.
+
+---
+
 # CHECKPOINT 27-nov-2026 — RESCATE DE GUARDIAS CON RECUPERACIÓN COMPARTIDA DE AGUA
 
 > Este checkpoint sustituye RUN 013 de diagnóstico de colocación: RUN 013 NO se ejecutó. El nuevo enfoque está implementado y pendiente de Harness.
