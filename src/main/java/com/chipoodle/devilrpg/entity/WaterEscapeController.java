@@ -135,6 +135,10 @@ public final class WaterEscapeController {
 
     /** El Goal debe permanecer activo mientras el episodio siga vigente y el propietario continúe en agua. */
     public boolean shouldKeepOwnerActive(boolean inWater) {
+        return shouldKeepOwnerActive(inWater, tracking, exhausted);
+    }
+
+    static boolean shouldKeepOwnerActive(boolean inWater, boolean tracking, boolean exhausted) {
         return inWater && tracking && !exhausted;
     }
 
