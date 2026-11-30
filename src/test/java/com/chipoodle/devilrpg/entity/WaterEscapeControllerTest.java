@@ -55,8 +55,10 @@ public final class WaterEscapeControllerTest {
                 WaterEscapeController.elapsedTicks(101L, 100L) == 0L);
 
         WaterEscapeController lifecycle = new WaterEscapeController(WaterEscapeController.MAX_ATTEMPTS);
-        check("sin episodio no retiene al Goal", !lifecycle.shouldKeepOwnerActive(true));
-        check("sin agua no retiene al Goal", !lifecycle.shouldKeepOwnerActive(false));
+        check("sin episodio no retiene al Goal", !WaterEscapeController.shouldKeepOwnerActive(true, false, false));
+        check("sin agua no retiene al Goal", !WaterEscapeController.shouldKeepOwnerActive(false, true, false));
+        check("episodio vigente en agua protege al Goal", WaterEscapeController.shouldKeepOwnerActive(true, true, false));
+        check("presupuesto agotado libera el Goal", !WaterEscapeController.shouldKeepOwnerActive(true, true, true));
 
         System.out.println("WATER_ESCAPE_CONTROLLER_TEST: OK (" + assertions + " assertions)");
     }
