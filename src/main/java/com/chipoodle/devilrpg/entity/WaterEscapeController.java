@@ -111,9 +111,31 @@ public final class WaterEscapeController {
         return false;
     }
 
-    /** Pausa/cancela el episodio cuando una prioridad superior (combate/equipo/marcha) toma el control. */
+    /**
+     * Suspende temporalmente la navegación de escape sin cerrar el episodio.
+     * Conserva presupuesto, cooldown y orillas intentadas para que un reinicio del Goal o una prioridad superior
+     * no concedan intentos nuevos. El destino activo se descarta porque el propietario pudo cambiar de tarea.
+     */
+    public void pause() {
+        if (!tracking) {
+            return;
+        }
+        active = false;
+        shore = null;
+        stuckTicks = 0;
+        escapeTicks = 0;
+        jumpCooldown = 0;
+        lastX = Double.NaN;
+    }
+
+    /** Reinicio terminal; el episodio normal también se reinicia al detectar que la entidad salió del agua. */
     public void cancel() {
         resetEpisode();
+    }
+
+    /** El Goal debe permanecer activo mientras el episodio siga vigente y el propietario continúe en agua. */
+    public boolean shouldKeepOwnerActive(boolean inWater) {
+        return inWater && tracking && !exhausted;
     }
 
     public boolean isActive() {
