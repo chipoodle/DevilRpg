@@ -343,7 +343,7 @@ public class VillagerGuardGoal extends Goal {
 
     @Override
     public void start() {
-        recuperacionAgua.cancel();
+        recuperacionAgua.pause();
         stuckTicks = 0;
         espera = 0;
         cadencia = 0;
@@ -366,6 +366,12 @@ public class VillagerGuardGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        // Una recuperación de agua vigente tiene prioridad sobre la rendición del puesto y el descanso.
+        // Se mantiene acotada: termina al salir del agua, al agotarse el presupuesto o al perder la condición de guardia.
+        if (recuperacionAgua.shouldKeepOwnerActive(villager.isInWater())
+                && esGuardia(villager) && !villager.isBaby() && !villager.isSleeping()) {
+            return true;
+        }
         // EL TURNO DE DESCANSO (lo pidió el jugador): cada guardia tiene su turno para comer, descansar o entrenar en
         // la barraca, y se van turnando para no dejar la aldea sola. Cuando le toca, el goal se corta y mandan los
         // demás (el de la taberna, el de la cama): el guardia vuelve solo cuando le toca el servicio otra vez. Con un
@@ -437,7 +443,7 @@ public class VillagerGuardGoal extends Goal {
         }
         if (enemigo != null) {
             if (enemigo.isAlive() && !enemigo.isRemoved()) {
-                recuperacionAgua.cancel();
+                recuperacionAgua.pause();
                 calmar();
                 pelear(level);
                 return;
@@ -517,13 +523,13 @@ public class VillagerGuardGoal extends Goal {
         // El rescate de agua comparte detección/orillas/impulso con EscapeWaterGoal, pero NO su
         // autoridad de movimiento: el callback conserva Brain/WALK_TARGET vía VillageManager.
         if (equipando || marchando) {
-            recuperacionAgua.cancel();
+            recuperacionAgua.pause();
             if (recuperacionTerreno.isActive()) {
                 recuperacionTerreno.cancel(level.getGameTime() + 100L);
             }
         } else if (recuperacionTerreno.isActive()) {
             // Una vez iniciada la construcción de respaldo, no se intercala otra recuperación de agua.
-            recuperacionAgua.cancel();
+            recuperacionAgua.pause();
             if (recuperacionTerreno.tick(level, villager, destino, false)) {
                 stuckTicks = 0;
                 mejorDistancia = Double.MAX_VALUE;
@@ -702,7 +708,7 @@ public class VillagerGuardGoal extends Goal {
                             + " ticks, aldea {})", villager.getUUID(), destino, paso, stuckTicks, espera,
                     objectiveIndex);
         }
-        recuperacionAgua.cancel();
+        recuperacionAgua.pause();
         destino = null;
         enemigo = null;
         // OJO: **NO** se pone `espera` (el rato plantado en el puesto) a cero. Se ponía, y con el servicio cortándose
