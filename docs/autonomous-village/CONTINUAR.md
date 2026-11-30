@@ -1,3 +1,14 @@
+# CONTINUIDAD — WATER ESCAPE GOAL LIFECYCLE (30-nov-2026)
+
+**Implementación:** `00450e3a42bf3d017260486673f3fe1c3f101ba0` en `feature/autonomous-village`.
+**Informe:** `docs/autonomous-village/2026-11-30-WATER-ESCAPE-GOAL-LIFECYCLE-FIX.md`.
+
+Se corrigió el ciclo de vida del escape de agua del guardia. El episodio ya no se reinicia al parar/reiniciar temporalmente `VillagerGuardGoal` ni al ceder a combate/equipamiento/marcha/recuperación de terreno. `WaterEscapeController.pause()` descarta el destino activo pero conserva el presupuesto, cooldown, orillas intentadas y estado terminal. `canContinueToUse()` protege un episodio pendiente en agua frente al límite general de 200 ticks de atasco. La protección termina al salir del agua, agotarse el presupuesto o dejar de ser guardia adulto activo. La navegación sigue siendo exclusivamente Brain/WALK_TARGET vía `VillageManager.caminarHacia`.
+
+**Estado:** implementación publicada; Gradle/tests/lint/runtime NO ejecutados por ChatGPT. Harness debe validar exactamente el SHA indicado y ejecutar el escenario focalizado descrito en el informe. El ahogamiento observado en RUN 5 no queda resuelto ni explicado por esta corrección; medirlo separadamente. Preservar RUN 5 y todos los mundos originales.
+
+---
+
 # CONTINUIDAD — RESCATE DE AGUA COMPARTIDO (27-nov-2026)
 
 **Implementación:** `965e60712b177ddccc01d1ad6e15efc4e556b251` en `feature/autonomous-village`.
