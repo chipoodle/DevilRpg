@@ -54,7 +54,6 @@ public final class WaterEscapeControllerTest {
         check("contador nunca informa tiempo negativo",
                 WaterEscapeController.elapsedTicks(101L, 100L) == 0L);
 
-        WaterEscapeController lifecycle = new WaterEscapeController(WaterEscapeController.MAX_ATTEMPTS);
         check("sin episodio no retiene al Goal", !WaterEscapeController.shouldKeepOwnerActive(true, false, false));
         check("sin agua no retiene al Goal", !WaterEscapeController.shouldKeepOwnerActive(false, true, false));
         check("episodio vigente en agua protege al Goal", WaterEscapeController.shouldKeepOwnerActive(true, true, false));
