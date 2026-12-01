@@ -1,3 +1,16 @@
+# PENDIENTE — VILLAGE CORE CERRADO (01-dic-2026)
+
+- **VILLAGE CORE COMPLETE** (núcleo de amatista con integridad persistente; la primera aldea sobrevive al asedio real). Informe: `docs/autonomous-village/2026-12-01-VILLAGE-DEFENSE-CAMPAIGN.md` §10. Evidencia: `build/water-escape-lab/village-core-20261201-core7a/evidence/`.
+- **Pendiente vivo (no bloquea el cierre de VILLAGE CORE):**
+  1. **Caída por combate en vivo**: replicar un asedio con oleada que sí derribe el núcleo (hoy la aldea de 4 guardias resiste a 8; el sistema de daño y la derrota a 0 ya están probados).
+  2. **Cliente real**: modelos de las 3 etapas, partículas del sello y animación de brazo/escudo del guardia.
+  3. **Balance**: daño del guardia por arma/atributo (`ATTACK_DAMAGE`), kit de hierro del asaltante por índice de aldea, y si hace falta subir la oleada.
+  4. **Retrofit en una aldea real activa**: la aldea 0 del guardado del jugador ya estaba caída; probarlo en una aldea viva cuando exista.
+- **Publicado:** commits `9fe3e7b` (implementación), `781f885` (pruebas), `b418716` (corrección I1) en `origin/feature/autonomous-village`; esta documentación va en el commit de cierre.
+- **No reimplementar:** `VillageCorePolicy`, `VillageCoreRuntime`, `VillageObeliskLayout`, `VillageCoreBlock`/BE, `VillageSavedData.Cores`, `VillageSiegeCorePolicy`, `asegurarElObelisco`, la sonda `VillageCoreProbe` ni sus pruebas.
+
+---
+
 # PENDIENTE ACTUAL — VALIDAR RESCATE DE AGUA COMPARTIDO (27-nov-2026)
 
 - **Implementación publicada:** `965e60712b177ddccc01d1ad6e15efc4e556b251`.

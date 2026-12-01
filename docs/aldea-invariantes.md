@@ -11992,3 +11992,58 @@ guardadas con `Occupied && !Fallen` a caída (con log).
 
 **Límites:** la reparación arrasa las aldeas `Occupied` de la partida actual (`Occupied [0,1]`);
 runtime pendiente de reinicio.
+
+### I423 · PAUSAR EL RESCATE DE AGUA CONSERVA EL EPISODIO Y CEDE WALK_TARGET (30-nov-2026)
+
+**Regla:** `WaterEscapeController.pause()` suspende el estado táctico sin reiniciar `tracking`,
+presupuesto, `nextAttemptAt`, orillas intentadas, permanencia en agua ni `exhausted`. Al reanudar,
+`tickEpisode` no repite una orilla ya intentada ni solicita navegación antes del cooldown. Solo
+`cancel()` o la salida natural del agua reinician el episodio. `VillagerGuardGoal` mantiene la
+protección del Goal únicamente con episodio pendiente, agua, guardia, edad adulta y vigilia, mediante
+la misma política pura que prueba. Como el controlador no posee navegación, cada dueño que llama a
+`pause()` reemplaza o elimina WALK_TARGET durante esa misma transición.
+
+**Evidencia:** `WaterEscapeControllerTest` PASS, 103 aserciones sobre el ciclo productivo `tickEpisode`
+con reloj y terreno simulados; `GuardWaterEscapePolicyTest` PASS, 7; `compileJava`,
+`compileTestJava`, suite `test`/`policyTest` y `python tools\lint_aldea.py --strict` PASS. Fuente:
+`WaterEscapeController.java` (delegación de `tick`, pausa, selección y reinicio),
+`VillagerGuardGoal.java` (retención y prioridad) y `GuardWaterEscapePolicy.java`.
+
+**Hipótesis descartadas por estas pruebas:** pausa que devuelve intentos, omite cooldown, olvida
+orillas intentadas, permite un quinto intento tras agotamiento o arrastra el reloj de una orilla
+anterior al nuevo escape. La inspección de `VillagerGuardGoal` confirma que combate pausa antes de
+pelear, equipamiento/marcha pausan antes de navegar al destino estratégico, y `stop()` borra el
+destino con `VillageManager.parar`. Esto es inspección de call sites, no una prueba runtime de esas
+prioridades.
+
+**Límites y estado (actualizado 01-dic-2026):** las pruebas de política/headless cubren el controlador y la política de continuidad. La campaña runtime posterior (RUN `waterescape-n5-priority-20261201-7f3a1c9e`) demostró las interrupciones activas por combate, equipamiento y marcha, y un plan de `GuardTerrainRecovery` aceptado, construido, navegado y finalizado (`kind=PARALLEL`, 6 bloques, `recovered at 2,-58,10 after 106 ticks`; repetición post-auditoría `terrain-v6` PASS). La auditoría de cierre corrigió además `landingValid` para exigir también ausencia de fluido en pies/cabeza. **N5 Lifecycle global: COMPLETE**; ver el informe N5 («CIERRE AUDITADO N5»). No se modificaron criterios A2/C4.
+
+## VILLAGE CORE — invariantes del núcleo de la aldea (01-dic-2026)
+
+Estas reglas son de obligado cumplimiento en cualquier cambio de `world/Village*`, `block/VillageCore*` o del
+asedio. Están medidas en la campaña VILLAGE CORE (informe `autonomous-village/2026-12-01-VILLAGE-DEFENSE-CAMPAIGN.md` §10).
+
+1. **Una sola autoridad de derrota: el núcleo.** Ningún otro código puede marcar la aldea como conquistada. El
+   único escritor de integridad es `VillageSavedData.damageCore(index, amount)`, que además marca `occupied` de
+   forma atómica cuando llega a 0. `VillageCoreRuntime.damage` es el único camino de combate (valida posición
+   persistida, estado no terminal, chunk cargado y que la celda sigue siendo el bloque del mod).
+2. **La campana no es autoridad.** Sigue siendo el POI de reunión, reubicada junto al monumento, y no se destruye
+   nunca; no existe ninguna ruta de derrota por campana (`destroyBlock` de campana eliminado).
+3. **`occupied` ≠ `fallen`.** `occupied` = conquista por núcleo; `fallen` = caída por horda/ruina. Ambos son
+   terminales para el núcleo y para el asedio, se persisten por separado y **ninguno se revierte**.
+4. **El núcleo es datos, no bloque.** La integridad y la posición viven en `VillageSavedData.Cores`
+   (`Index/Pos/Integrity/Max/Ver`). El `VillageCoreBlockEntity` es una referencia no autoritativa. El bloque es
+   irrompible, sin loot y no aparece en creativo.
+5. **Integridad y etapa no se contradicen.** `STAGE` se deriva siempre con `VillageCorePolicy.stageFor(integridad, max)`
+   (0: >66 %, 1: >33 %, 2: resto y 0). Solo se reescribe cuando cambia la etapa, y en **las 24 celdas** a la vez
+   (`VillageCoreRuntime.syncStage`, conservando `PART`). `reconcile` corrige desajustes sin cargar chunks.
+6. **Retrofit atómico e idempotente.** `VillageGenerator.asegurarElObelisco` valida las 24 celdas y los destinos de
+   campana/farol antes de la primera escritura; solo acepta aire, sus propias celdas y los accesorios exactos del
+   kiosco viejo. Con un bloque ajeno cancela todo. Una segunda llamada no cambia bloques ni reinicia integridad, y
+   una aldea `FALLEN` no se reconstruye.
+7. **El monumento no es del obrero.** La huella canónica (`VillageObeliskLayout.isCoreCell` / `esCeldaDelObelisco`)
+   queda fuera del plano capturado, de la reparación de huecos y de la ruina.
+8. **El núcleo existe antes del asedio.** `VillageManager.asegurarNucleoParaElAsedio` se llama al iniciar un asedio
+   clásico o una horda, para que una aldea vieja sin obelisco no sea inatacable por el núcleo.
+9. **Cooldown por asaltante, solo en memoria.** 20 ticks entre golpes válidos por entidad, sin persistir; un golpe
+   válido resta exactamente `DAMAGE_PER_HIT` (2).

@@ -1,3 +1,20 @@
+# VILLAGE CORE — COMPLETE (01-dic-2026)
+
+- **Estado:** **VILLAGE CORE COMPLETE**. El núcleo de la aldea es un **obelisco de amatista de 24 celdas** con integridad persistente (240), etapas visibles 0/1/2 y daño de asedio por golpes; **la primera aldea (objetivo 0) sobrevivió a un asedio real de 8 asaltantes durante 3.680 ticks (≈3 min) con sus 4 guardias reales**. Publicado en `origin/feature/autonomous-village` (ver commit y push abajo).
+- **Rama / HEAD base:** `feature/autonomous-village` / `da6d91f3ba90b2e864e927a6a23df6f296c48862` (antes de esta campaña); árbol de trabajo con N5 + Vex + Village Core.
+- **Publicado (push normal, sin force):** `9fe3e7b` *feat(village): implement persistent amethyst core and siege defense* · `781f885` *test(village): cover core integrity, layout, navigation and persistence* · `b418716` *fix(village): measure obelisk exclusion at the plaza level*. Esta documentación va en el commit de cierre de la campaña.
+- **Informe canónico:** [2026-12-01-VILLAGE-DEFENSE-CAMPAIGN.md](2026-12-01-VILLAGE-DEFENSE-CAMPAIGN.md) — §10 tiene implementación, evidencia con SHA-256 y límites. Contrato de diseño/auditoría: [2026-12-01-VILLAGE-CORE-PHASE1-AUDIT.md](2026-12-01-VILLAGE-CORE-PHASE1-AUDIT.md).
+- **Autoridad única de derrota:** solo `VillageSavedData.damageCore` resta integridad y solo él marca `occupied` al llegar a 0; `VillageSiegeCorePolicy.laAldeaCaePorNucleo` es la regla que consumen el asedio clásico, la horda y la reconciliación. La campana **ya no se destruye** (queda de POI, reubicada a `x+2`). `occupied` (conquista por núcleo) y `fallen` (caída por horda) siguen separados y ninguno revive una aldea.
+- **Combate:** `AggressiveZombieEntity` navega al núcleo persistido y golpea a ≤5 bloques del centro de la base, con cooldown **por asaltante** de 20 ticks (solo en memoria), sonido de amatista, log `[Siege] asaltante #N GOLPEA nucleo … integridad A->B etapa S` y evento `CORE_HIT`. `VillageCoreRuntime` sincroniza `STAGE` en las 24 celdas solo cuando cambia la etapa.
+- **Retrofit:** `VillageGenerator.asegurarElObelisco` pre-valida las 24 celdas y los destinos de campana/farol **antes** de escribir; es idempotente, no reinicia integridad, no revive `FALLEN` y cancela todo si hay un bloque ajeno. Se llama en generación nueva, rama «ya construida», `asegurarKiosco` (latido de paz), `preGenerate` y `prepareRepairs`; `VillageManager.asegurarNucleoParaElAsedio` lo asegura antes de una oleada en aldeas viejas.
+- **Protecciones:** el obelisco no entra en el plano del obrero (captura y reparación), no se ruina y no se ofrece en creativo. NBT `Cores` valida tipos de campo y normaliza `Integrity=0 → occupied`.
+- **Evidencia runtime** (mundos desechables, `build/water-escape-lab/village-core-20261201-core7a/evidence/`): **RETROFIT PASS 13/13**, **RELOAD PASS 11/11**, **SIEGE SURVIVED 2/2** (240→114, 63 golpes reales, etapa 1 en 24/24 celdas, 8/8 asaltantes muertos, 4 guardias vivas), **REAL_TERMINAL PASS 7/7** (la aldea 0 real ya estaba caída: el retrofit se rechaza y no revive). El guardado original no se tocó: `devilrpg_villages.dat` SHA-256 `8A8EA7C5B68F594239C66A29E32F543F1DA53C7CEA25A7D27BFB7F22E4443895`.
+- **Pruebas:** `policyTest` + `villagePersistenceTest` **BUILD SUCCESSFUL**: core policy **40**, obelisco **119**, nav núcleo **6**, persistencia **648**, terreno **31**.
+- **NOT_RUN (no confundir con hecho):** caída de una aldea **por combate en vivo** (la aldea resistió; la transición 0 → `occupied` → `FALLEN` sí está probada con la misma llamada de producción), verificación visual con cliente real (modelos/etapas/partículas, brazo/escudo) y aldea real *activa* con obelisco (la del jugador ya estaba caída).
+- Siguiente si se retoma: tunear el daño del guardia por arma/atributo y el kit enemigo por índice si se quiere una derrota posible, prueba de caída en vivo con oleada mayor, y cliente real para la capa visual.
+
+---
+
 # CONTINUIDAD — WATER ESCAPE GOAL LIFECYCLE (30-nov-2026)
 
 **Implementación:** `00450e3a42bf3d017260486673f3fe1c3f101ba0` en `feature/autonomous-village`.
