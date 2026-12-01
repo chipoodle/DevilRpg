@@ -9053,10 +9053,11 @@ public final class VillageManager {
         return villager.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.REST);
     }
 
+    /** Huella canónica del obelisco, medida a la COTA DE LA PLAZA (I1), nunca a la Y del centro guardado. */
     private static boolean esCeldaDelNucleo(ServerLevel level, int objectiveIndex, BlockPos pos) {
         BlockPos center = centroDe(level, objectiveIndex);
         if (center == null) return false;
-        return VillageGenerator.esCeldaDelObelisco(center, center.getY(), pos);
+        return VillageGenerator.esCeldaDelObelisco(center, VillageGenerator.cotaDeLaPlaza(level, center), pos);
     }
 
     /**
