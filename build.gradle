@@ -460,6 +460,7 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.goal.TerrainRampGeometryTest',
                 'com.chipoodle.devilrpg.spawnprofile.SpawnProtectionPolicyTest',
                 'com.chipoodle.devilrpg.world.MineDepthPolicyTest',
+                'com.chipoodle.devilrpg.entity.GuardSwingAnimPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.MissionDestinationTest',
                 'com.chipoodle.devilrpg.entity.nav.AdvanceUnderFirePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavRecoveryPolicyTest',

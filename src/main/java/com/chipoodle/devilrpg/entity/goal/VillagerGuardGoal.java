@@ -683,12 +683,12 @@ public class VillagerGuardGoal extends Goal {
         }
         if (marchando) {
             // En el núcleo: se planta y pelea (el combate de arriba va primero en cada tick) y NO rota la ronda.
-            villager.swing(InteractionHand.MAIN_HAND);
             VillageManager.ponerActividad(villager, "Asaltando la guarida");
             return;
         }
         // En el punto: un plantón mirando al campo (y el guardia gira la cabeza solo, con el look control).
-        villager.swing(InteractionHand.MAIN_HAND);
+        // OJO: aquí NO se llama a `swing()` en cada tick. Antes se hacía y, con la animación de golpe ya funcionando
+        // (VillagerSwingAnimSubscriber), habría sido un braceo permanente y un paquete de animación por tick.
         VillageManager.ponerActividad(villager, actividadDeGuardia(level));
         if (++espera >= ESPERA_TICKS) {
             espera = 0;
@@ -858,7 +858,12 @@ public class VillagerGuardGoal extends Goal {
         DamageSource fuente = level.damageSources().mobAttack(villager);
         // El filo (y demás encantamientos del arma) se aplican con la API del juego, que es la que usa `doHurtTarget`.
         float dano = EnchantmentHelper.modifyDamage(level, arma, objetivo, fuente, DANO_BASE_ESPADA);
-        objetivo.hurt(fuente, dano);
+        boolean acerto = objetivo.hurt(fuente, dano);
+        // Antes solo sonaba un `PLAYER_ATTACK_SWEEP` flojo y sin distinguir si el golpe entró. Vanilla usa
+        // STRONG/WEAK según el resultado (`Player.attack`), así que el jugador puede oír si conectó.
+        level.playSound(null, villager.blockPosition(),
+                acerto ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_WEAK,
+                SoundSource.HOSTILE, acerto ? 0.9F : 0.6F, acerto ? 1.0F : 1.2F);
         EnchantmentHelper.doPostAttackEffectsWithItemSource(level, objetivo, fuente, arma);
         // El empujón del espadazo (el de vanilla lo da `Mob.doHurtTarget`): knockback hacia donde mira el guardia.
         double dx = Math.sin(Math.toRadians(villager.getYRot()));
