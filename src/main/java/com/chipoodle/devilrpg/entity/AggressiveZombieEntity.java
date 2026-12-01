@@ -2,7 +2,7 @@ package com.chipoodle.devilrpg.entity;
 
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.entity.nav.AdvanceUnderFirePolicy;
-import com.chipoodle.devilrpg.entity.nav.NavBellObjectivePolicy;
+import com.chipoodle.devilrpg.entity.nav.NavCoreObjectivePolicy;
 import com.chipoodle.devilrpg.entity.nav.NavStairAnchorPolicy;
 import com.chipoodle.devilrpg.entity.nav.NavStairTrace;
 import com.chipoodle.devilrpg.entity.nav.NavTrace;
@@ -13,10 +13,14 @@ import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInter
 import com.chipoodle.devilrpg.config.DevilRpgConfig;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveZombieSpawnProfile;
 import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
+import com.chipoodle.devilrpg.init.ModBlocks;
 import com.chipoodle.devilrpg.survival.ThreatLevel;
 import com.chipoodle.devilrpg.world.LairGenerator;
+import com.chipoodle.devilrpg.world.VillageCorePolicy;
+import com.chipoodle.devilrpg.world.VillageCoreRuntime;
 import com.chipoodle.devilrpg.world.VillageGenerator;
 import com.chipoodle.devilrpg.world.VillageManager;
+import com.chipoodle.devilrpg.world.VillageSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.core.particles.ParticleTypes;
@@ -53,6 +57,7 @@ import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.Blocks;
@@ -289,7 +294,7 @@ public class AggressiveZombieEntity extends Zombie {
             return etapas;
         }
         // A2 FASE 1 · EL DESTINO FINAL ES EL INTERIOR REAL, no el anillo exterior.
-        BlockPos destinoInterior = destinoAproximacionCampana(centro);
+        BlockPos destinoInterior = destinoAproximacionNucleo(centro);
         if (destinoInterior == null) {
             destinoInterior = destinoInteriorDeLaAldea(centro);
         }
@@ -2848,7 +2853,7 @@ public class AggressiveZombieEntity extends Zombie {
         if (!level().isClientSide && worldSiegeIndex >= 0) {
             tickOccupationState();
             if (!ocupacion) {
-                tickObjetivoCampana();
+                tickObjetivoNucleo();
             }
             retiradaActiva = tickRetiradaTactica();
         }
@@ -2911,123 +2916,173 @@ public class AggressiveZombieEntity extends Zombie {
     private boolean retiradaFalloRegistrado;
     private double retiradaDistanciaInicial;
     private BlockPos retiradaPosicionInicial;
-    private BlockPos campanaObjetivo;
-    private boolean campanaDestruida;
-    private long ultimoAvisoCampana;
+    // --- OBJETIVO DE ASEDIO: EL NÚCLEO PERSISTIDO DE LA ALDEA (autoridad de derrota, solo servidor) -----------
+    /** Posición del núcleo según {@link VillageSavedData#getCorePos(int)}; nunca se escanea el mundo para hallarlo. */
+    private BlockPos nucleoObjetivo;
+    /** Objetivo terminado (núcleo caído): no se vuelve a golpear y el asaltante pasa a la ocupación existente. */
+    private boolean objetivoNucleoTerminado;
+    /** Aviso "núcleo no registrado / perdido" limitado, para no llenar el registro cada tick. */
+    private long ultimoAvisoNucleo;
     private boolean ocupacion;
+    /**
+     * ENFRIAMIENTO POR ASALTANTE, SOLO EN MEMORIA: tick de juego a partir del cual ESTE asaltante puede volver a
+     * golpear el núcleo. No se guarda en NBT ni en {@link VillageSavedData}: cada asaltante lleva el suyo y un
+     * reinicio del servidor no puede retrasar ni acelerar la derrota persistida (la integridad sí sobrevive).
+     */
+    private long siguienteGolpeAlNucleo = Long.MIN_VALUE;
 
     private void tickOccupationState() {
         if (ocupacion || worldSiegeIndex < 0 || !(level() instanceof ServerLevel serverLevel)) {
             return;
         }
-        if (com.chipoodle.devilrpg.world.VillageSavedData.get(serverLevel).isOccupied(worldSiegeIndex)) {
-            ocupacion = true;
-            campanaDestruida = true;
-            BlockPos ocupacionDestino = destinoInteriorDeLaAldea(villageCenter);
-            if (ocupacionDestino != null) {
-                // The assault center goal would otherwise keep resending the old chain; occupation
-                // owns the single NavExecutor objective once the village is conquered.
-                goToCenterActive = false;
-                navExecutor.enterOccupationObjective(ocupacionDestino);
-            }
-            DevilRpg.LOGGER.info("[Siege] asaltante #{} entra en OCUPACION de la aldea {}",
-                    getId(), worldSiegeIndex);
-            if (NavTrace.on()) {
-                NavTrace.ev("OCCUPATION_STARTED", "uuid=" + getUUID() + " tick="
-                        + level().getGameTime() + " villageIndex=" + worldSiegeIndex
-                        + " inside=" + dentroDeLaAldea(blockPosition(), cotaParaElRecinto()));
-            }
+        // LA AUTORIDAD DE DERROTA ES EL NÚCLEO: solo el estado persistido FALLEN (integridad 0 u ocupación)
+        // dispara la ocupación. La campana ya no decide nada.
+        VillageSavedData saved = VillageSavedData.get(serverLevel);
+        if (saved.coreState(worldSiegeIndex) == VillageSavedData.CoreState.FALLEN) {
+            entrarEnOcupacion(serverLevel);
         }
     }
 
-    private boolean objetivoCampanaActivo() {
-        return !ocupacion && !campanaDestruida && campanaObjetivo != null;
-    }
-
-    /** Persistent siege objective: the actual generated bell, not the geometric centre. */
-    private void tickObjetivoCampana() {
-        if (campanaDestruida || villageCenter == null) {
+    /** Flujo de ocupación existente, idempotente: solo la primera llamada por asaltante mueve el NavExecutor. */
+    private void entrarEnOcupacion(ServerLevel serverLevel) {
+        if (ocupacion) {
             return;
         }
-        int cota = cotaParaElRecinto();
-        if (campanaObjetivo == null) {
-            campanaObjetivo = localizarCampana(cota);
-            if (campanaObjetivo == null) {
-                long now = level().getGameTime();
-                if (now - ultimoAvisoCampana > 200L) {
-                    ultimoAvisoCampana = now;
-                    DevilRpg.LOGGER.warn("[Siege] asaltante #{}: campana no encontrada en la aldea {}",
-                            getId(), villageCenter.toShortString());
-                }
-                return;
+        ocupacion = true;
+        objetivoNucleoTerminado = true;
+        BlockPos ocupacionDestino = destinoInteriorDeLaAldea(villageCenter);
+        if (ocupacionDestino != null) {
+            // The assault center goal would otherwise keep resending the old chain; occupation
+            // owns the single NavExecutor objective once the village is conquered.
+            goToCenterActive = false;
+            navExecutor.enterOccupationObjective(ocupacionDestino);
+        }
+        DevilRpg.LOGGER.info("[Siege] asaltante #{} entra en OCUPACION de la aldea {}",
+                getId(), worldSiegeIndex);
+        if (NavTrace.on()) {
+            NavTrace.ev("OCCUPATION_STARTED", "uuid=" + getUUID() + " tick="
+                    + level().getGameTime() + " villageIndex=" + worldSiegeIndex
+                    + " inside=" + dentroDeLaAldea(blockPosition(), cotaParaElRecinto()));
+        }
+    }
+
+    private boolean objetivoNucleoActivo() {
+        return !ocupacion && !objetivoNucleoTerminado && nucleoObjetivo != null;
+    }
+
+    /**
+     * OBJETIVO DE ASEDIO SERVIDOR: el núcleo persistido de la aldea. No hay escaneo del mundo: la posición sale de
+     * {@link VillageSavedData#getCorePos(int)} y solo se comprueba que el chunk esté cargado y que la celda siga
+     * siendo el bloque del mod. La autoridad de derrota es {@link VillageCoreRuntime#damage}.
+     * <p>
+     * El núcleo es una columna sólida de {@code nivel+1} a {@code nivel+8}: el asaltante no puede meterse dentro,
+     * así que golpea desde una celda pisable adyacente y el alcance se mide al centro de la base
+     * ({@code center.x, nivel+1, center.z}), no a la celda donde está de pie.
+     */
+    private void tickObjetivoNucleo() {
+        if (objetivoNucleoTerminado || worldSiegeIndex < 0 || villageCenter == null
+                || !(level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        VillageSavedData saved = VillageSavedData.get(serverLevel);
+        BlockPos corePos = saved.getCorePos(worldSiegeIndex);
+        if (corePos == null) {
+            long now = level().getGameTime();
+            if (now - ultimoAvisoNucleo > 200L) {
+                ultimoAvisoNucleo = now;
+                DevilRpg.LOGGER.warn("[Siege] asaltante #{}: la aldea {} no tiene nucleo registrado",
+                        getId(), villageCenter.toShortString());
             }
+            return;
+        }
+        if (!corePos.equals(nucleoObjetivo)) {
+            nucleoObjetivo = corePos;
             if (NavTrace.on()) {
-                NavTrace.ev("BELL_OBJECTIVE_FOUND", "uuid=" + getUUID() + " tick="
-                        + level().getGameTime() + " bell=" + campanaObjetivo.toShortString()
+                NavTrace.ev("CORE_OBJECTIVE_FOUND", "uuid=" + getUUID() + " tick="
+                        + level().getGameTime() + " core=" + nucleoObjetivo.toShortString()
                         + " center=" + villageCenter.toShortString());
             }
         }
-        if (!NavBellObjectivePolicy.objectiveValid(
-                level().getBlockState(campanaObjetivo).is(Blocks.BELL), campanaDestruida)) {
-            campanaDestruida = true;
-            if (NavTrace.on()) {
-                NavTrace.ev("BELL_OBJECTIVE_LOST", "uuid=" + getUUID() + " tick="
-                        + level().getGameTime() + " bell=" + campanaObjetivo.toShortString());
+        boolean terminal = saved.coreState(worldSiegeIndex) == VillageSavedData.CoreState.FALLEN;
+        if (terminal) {
+            // El núcleo ya cayó (otro atacante llegó a 0, o la aldea estaba ocupada): objetivo terminado y
+            // directamente al flujo de ocupación existente.
+            entrarEnOcupacion(serverLevel);
+            return;
+        }
+        if (!level().hasChunkAt(nucleoObjetivo)) {
+            return; // chunk descargado: no se puede validar ni golpear
+        }
+        boolean corePresent = level().getBlockState(nucleoObjetivo).is(ModBlocks.VILLAGE_CORE_BLOCK.get());
+        if (!NavCoreObjectivePolicy.objectiveValid(corePresent, terminal)) {
+            long now = level().getGameTime();
+            if (now - ultimoAvisoNucleo > 200L) {
+                ultimoAvisoNucleo = now;
+                DevilRpg.LOGGER.warn("[Siege] asaltante #{}: objetivo nucleo perdido en la aldea {} (bloque en {})",
+                        getId(), worldSiegeIndex, nucleoObjetivo.toShortString());
+                if (NavTrace.on()) {
+                    NavTrace.ev("CORE_OBJECTIVE_LOST", "uuid=" + getUUID() + " tick=" + now
+                            + " core=" + nucleoObjetivo.toShortString() + " present=false");
+                }
             }
             return;
         }
-        double distSqr = distanceToSqr(campanaObjetivo.getX() + 0.5D,
-                campanaObjetivo.getY() + 0.5D, campanaObjetivo.getZ() + 0.5D);
-        if (NavBellObjectivePolicy.canDestroy(isAlive(), dentroDeLaAldea(blockPosition(), cota),
-                distSqr, 25.0D)) {
-            boolean removed = level().destroyBlock(campanaObjetivo, false);
-            if (removed && level().getBlockState(campanaObjetivo).isAir()) {
-                campanaDestruida = true;
-                ocupacion = true;
-                if (level() instanceof ServerLevel serverLevel) {
-                    com.chipoodle.devilrpg.world.VillageSavedData.get(serverLevel)
-                            .markOccupied(worldSiegeIndex);
-                }
-                DevilRpg.LOGGER.info("[Siege] asaltante #{} DESTRUYO la campana en {} (verificado)",
-                        getId(), campanaObjetivo.toShortString());
-                if (NavTrace.on()) {
-                    NavTrace.ev("BELL_DESTROYED", "uuid=" + getUUID() + " tick="
-                            + level().getGameTime() + " bell=" + campanaObjetivo.toShortString()
-                            + " verified=true");
-                    NavTrace.ev("SIEGE_COMPLETED", "uuid=" + getUUID() + " tick="
-                            + level().getGameTime() + " bell=" + campanaObjetivo.toShortString()
-                            + " village=" + villageCenter.toShortString() + " verified=true");
-                }
-            }
+        int cota = cotaParaElRecinto();
+        double distSqr = distanceToSqr(villageCenter.getX(), cota + 1.0D, villageCenter.getZ());
+        long now = level().getGameTime();
+        if (!NavCoreObjectivePolicy.canAttack(isAlive(), dentroDeLaAldea(blockPosition(), cota), distSqr, 25.0D)
+                || !VillageCorePolicy.cooldownReady(now, siguienteGolpeAlNucleo)) {
+            return;
+        }
+        int integridadAntes = saved.getCoreIntegrity(worldSiegeIndex);
+        VillageCoreRuntime.DamageResult golpe = VillageCoreRuntime.damage(
+                serverLevel, worldSiegeIndex, nucleoObjetivo, VillageCorePolicy.DAMAGE_PER_HIT);
+        if (!golpe.applied()) {
+            return;
+        }
+        // Enfriamiento POR ASALTANTE (in-memory): el estado visual/la integridad se sincronizan dentro del runtime.
+        siguienteGolpeAlNucleo = VillageCorePolicy.nextReadyAt(now);
+        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        level().playSound(null, nucleoObjetivo, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 1.0F, 0.8F);
+        DevilRpg.LOGGER.info("[Siege] asaltante #{} GOLPEA nucleo aldea {} integridad {}->{} etapa {}",
+                getId(), worldSiegeIndex, integridadAntes, golpe.integrity(), golpe.stage());
+        if (NavTrace.on()) {
+            NavTrace.ev("CORE_HIT", "uuid=" + getUUID() + " tick=" + now + " index=" + worldSiegeIndex
+                    + " integrity=" + golpe.integrity() + " stage=" + golpe.stage());
+        }
+        if (golpe.integrity() <= 0 || saved.coreState(worldSiegeIndex) == VillageSavedData.CoreState.FALLEN) {
+            entrarEnOcupacion(serverLevel);
         }
     }
 
     /**
-     * Standable cell adjacent to the actual bell, using the same interior/reach predicate as the
-     * mission. The bell block itself is never used as an entity destination.
+     * Celda PISABLE adyacente al núcleo, con la MISMA estructura que usaba la campana: se prueban las celdas
+     * alrededor ({@code dx/dz != 0}, porque la columna del núcleo no es pisable) y se acepta la primera que pase
+     * {@link #esCeldaDeMisionInteriorValida} (aire, sin fluidos, con suelo sólido y dentro del recinto real).
+     * El bloque del núcleo nunca es destino de entidad; el alcance del golpe se mide al centro de la base.
      */
-    private BlockPos destinoAproximacionCampana(final BlockPos centro) {
-        if (!(level() instanceof ServerLevel serverLevel)) {
+    private BlockPos destinoAproximacionNucleo(final BlockPos centro) {
+        if (!(level() instanceof ServerLevel serverLevel) || worldSiegeIndex < 0) {
+            return null;
+        }
+        BlockPos nucleo = VillageSavedData.get(serverLevel).getCorePos(worldSiegeIndex);
+        if (nucleo == null) {
             return null;
         }
         int cota = VillageGenerator.cotaDeLaPlaza(serverLevel, centro);
-        BlockPos bell = localizarCampana(cota);
-        if (bell == null) {
-            return null;
-        }
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 for (int dy = -1; dy <= 1; dy++) {
                     if (dx == 0 && dz == 0) {
-                        continue;
+                        continue; // dentro de la columna del núcleo: no se puede estar de pie
                     }
-                    BlockPos p = bell.offset(dx, dy, dz);
+                    BlockPos p = nucleo.offset(dx, dy, dz);
                     if (!esCeldaDeMisionInteriorValida(p, centro, cota)) {
                         continue;
                     }
-                    double d = p.distSqr(bell);
+                    double d = p.distSqr(nucleo);
                     if (d < bestD) {
                         bestD = d;
                         best = p.immutable();
@@ -3036,26 +3091,11 @@ public class AggressiveZombieEntity extends Zombie {
             }
         }
         if (best != null && NavTrace.on()) {
-            NavTrace.ev("BELL_APPROACH_SELECTED", "uuid=" + getUUID() + " tick="
-                    + level().getGameTime() + " bell=" + bell.toShortString()
+            NavTrace.ev("CORE_APPROACH_SELECTED", "uuid=" + getUUID() + " tick="
+                    + level().getGameTime() + " core=" + nucleo.toShortString()
                     + " approach=" + best.toShortString());
         }
         return best;
-    }
-
-    /** Bounded 9x9x5 scan around the kiosk; returns the actual bell block if present. */
-    private BlockPos localizarCampana(final int cota) {        for (int dy = 0; dy <= 4; dy++) {
-            for (int dx = -4; dx <= 4; dx++) {
-                for (int dz = -4; dz <= 4; dz++) {
-                    BlockPos p = new BlockPos(villageCenter.getX() + dx, cota + dy,
-                            villageCenter.getZ() + dz);
-                    if (level().getBlockState(p).is(Blocks.BELL)) {
-                        return p.immutable();
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     private boolean tickRetiradaTactica() {
@@ -4398,10 +4438,10 @@ public class AggressiveZombieEntity extends Zombie {
             if (target == null || !target.isAlive()) {
                 return false;
             }
-            // The bell is the strategic objective: do not chase guards far away from it.
+            // The village CORE is the strategic objective: do not chase guards far away from it.
             // After conquest, only nearby threats take tactical ownership; distant threats leave
             // the strategic mission with NavExecutor.
-            return AdvanceUnderFirePolicy.shouldChase(zombie.objetivoCampanaActivo(),
+            return AdvanceUnderFirePolicy.shouldChase(zombie.objetivoNucleoActivo(),
                     zombie.distanceToSqr(target))
                     && com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.withinTacticalLeash(
                             zombie.distanceToSqr(target));

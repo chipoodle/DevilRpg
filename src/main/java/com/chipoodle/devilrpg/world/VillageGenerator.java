@@ -2,6 +2,8 @@ package com.chipoodle.devilrpg.world;
 
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.block.DoubleGateBlock;
+import com.chipoodle.devilrpg.block.VillageCoreBlock;
+import com.chipoodle.devilrpg.blockentity.VillageCoreBlockEntity;
 import com.chipoodle.devilrpg.entity.goal.VillagerGuardGoal;
 import com.chipoodle.devilrpg.init.ModBlocks;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -268,7 +270,7 @@ public final class VillageGenerator {
      * lo que quedó. El terreno (limpieza, nivelado, isla) se hace ANTES de encender la grabadora, porque eso no
      * forma parte del diseño que el obrero debe reponer.
      */
-    public static VillageSavedData.Blueprint generate(ServerLevel level, BlockPos center) {
+    public static VillageSavedData.Blueprint generate(ServerLevel level, BlockPos center, int objectiveIndex) {
         // IDEMPOTENCIA (lo pidió el jugador: "haz algo para que no se vuelvan a repetir"): si la aldea YA está
         // construida, generar se sale SIN TOCAR NADA. Sin este guardia, una segunda pasada de generación (dos
         // caminos que llamen a generate, una aldea que se dio por no generada...) despeja el volumen y vuelve a
@@ -282,6 +284,7 @@ public final class VillageGenerator {
             // Completar aquí las parcelas ausentes evita reconstruir casas/caminos y también reponer las celdas
             // vacías de una huerta parcialmente sembrada. plot() conserva los cultivos vivos y solo rellena huecos.
             farm(level, center, cotaDeLaPlaza(level, center));
+            asegurarElObelisco(level, center, objectiveIndex);
             DevilRpg.LOGGER.info("[Village] Aldea en {}: ya estaba construida; parcelas verificadas sin reconstruir la aldea",
                     center);
             return captureBlueprint(level, center);
@@ -365,8 +368,9 @@ public final class VillageGenerator {
         // Caminos DESPUÉS, del centro a la puerta de cada construcción (ya se sabe dónde está).
         paths(level, center, puertas);
 
-        // Kiosco de la plaza: plataforma con 4 salidas, la campana EN EL CENTRO y el farol colgado del tejado.
+        // Kiosco de la plaza: plataforma con 4 salidas; el obelisco reemplaza el bell/beacon como autoridad de derrota.
         kiosco(level, center, nivelVilla);
+        asegurarElObelisco(level, new BlockPos(center.getX(), nivelVilla, center.getZ()), objectiveIndex);
 
         // LA TABERNA (etapa F): el comedor del pueblo, con la cocina del cocinero abajo y la posada (camas) arriba.
         asegurarTaberna(level, center);
@@ -883,12 +887,89 @@ public final class VillageGenerator {
         // El testigo es la PLATAFORMA (su poste), no la despensa: el cofre de la comida vive desde la migración 46
         // en la cocina de la taberna (lo pidió el jugador). Con el testigo viejo —que exigía el cofre— el kiosco se
         // reconstruía en cada latido buscando un cofre que ya no está en él (y reconstruirlo tira lo de dentro).
-        if (level.getBlockState(new BlockPos(center.getX() + KIOSCO_RADIO, nivel, center.getZ()))
-                .is(Blocks.STONE_BRICKS)) {
-            return; // el kiosco ya está y con el tamaño actual
+        boolean kioscoExistente = level.getBlockState(new BlockPos(center.getX() + KIOSCO_RADIO, nivel, center.getZ()))
+                .is(Blocks.STONE_BRICKS);
+        if (!kioscoExistente) {
+            kiosco(level, center, nivel);
+            DevilRpg.LOGGER.info("[Village] Aldea en {}: kiosco de la plaza colocado al nivel del pueblo {}", center, nivel);
         }
-        kiosco(level, center, nivel);
-        DevilRpg.LOGGER.info("[Village] Aldea en {}: kiosco de la plaza colocado al nivel del pueblo {}", center, nivel);
+        VillageSavedData saved = VillageSavedData.get(level);
+        int objective = saved.objectiveAt(center);
+        BlockPos registeredCenter = saved.getCentre(objective);
+        if (registeredCenter != null && registeredCenter.getX() == center.getX()
+                && registeredCenter.getZ() == center.getZ()) {
+            asegurarElObelisco(level, center, objective);
+        }
+    }
+
+    /**
+     * Build or retrofit the registered, persistent-integrity obelisk. Validation is deliberately complete before the
+     * first write: a foreign block at any monument/destination cell leaves the entire construction untouched.
+     */
+    public static boolean asegurarElObelisco(ServerLevel level, BlockPos center, int objectiveIndex) {
+        int nivel = cotaDeLaPlaza(level, center);
+        BlockPos base = new BlockPos(center.getX(), nivel, center.getZ());
+        VillageSavedData saved = VillageSavedData.get(level);
+        VillageSavedData.CoreState coreState = saved.coreState(objectiveIndex);
+        if (coreState == VillageSavedData.CoreState.FALLEN) return false;
+
+        List<VillageObeliskLayout.Cell> cells = VillageObeliskLayout.cells(base, nivel);
+        BlockPos bellPos = VillageObeliskLayout.bellPos(base, nivel);
+        BlockPos lanternPos = VillageObeliskLayout.lanternPos(base, nivel);
+        if (cells.stream().anyMatch(cell -> !level.hasChunkAt(cell.pos()))
+                || !level.hasChunkAt(bellPos) || !level.hasChunkAt(lanternPos)) return false;
+
+        BlockPos oldBellPos = new BlockPos(center.getX(), nivel + 1, center.getZ());
+        BlockPos legacyBellPos = new BlockPos(center.getX() - 1, nivel + 1, center.getZ() + 1);
+        BlockPos oldLanternPos = new BlockPos(center.getX(), nivel + 4, center.getZ());
+        BlockState bell = Blocks.BELL.defaultBlockState().setValue(BellBlock.FACING, Direction.SOUTH)
+                .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR);
+        BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+        BlockPos roofPos = new BlockPos(center.getX(), nivel + 5, center.getZ());
+        // Preflight all writes; accept only the exact kiosk fixtures being replaced, never arbitrary player blocks.
+        for (VillageObeliskLayout.Cell cell : cells) {
+            BlockState state = level.getBlockState(cell.pos());
+            boolean ownedBell = cell.pos().equals(oldBellPos) && state.equals(bell)
+                    || cell.pos().equals(legacyBellPos) && state.is(Blocks.BELL);
+            boolean ownedLantern = cell.pos().equals(oldLanternPos) && state.equals(lantern);
+            boolean ownedRoof = cell.pos().equals(roofPos)
+                    && (state.is(Blocks.STONE_BRICKS) || state.is(Blocks.BEACON));
+            if (!state.isAir() && !state.is(ModBlocks.VILLAGE_CORE_BLOCK.get())
+                    && !ownedBell && !ownedLantern && !ownedRoof) {
+                DevilRpg.LOGGER.warn("[Village] Obelisco de aldea {} cancelado: bloque ajeno en {} ({})",
+                        objectiveIndex, cell.pos(), state);
+                return false;
+            }
+        }
+        BlockState bellCurrent = level.getBlockState(bellPos);
+        BlockState lanternCurrent = level.getBlockState(lanternPos);
+        if (!(bellCurrent.isAir() || bellCurrent.equals(bell))
+                || !(lanternCurrent.isAir() || lanternCurrent.equals(lantern))) {
+            DevilRpg.LOGGER.warn("[Village] Obelisco de aldea {} cancelado: destino de campana/farol ocupado", objectiveIndex);
+            return false;
+        }
+
+        BlockPos corePos = new BlockPos(center.getX(), nivel + 1, center.getZ());
+        int max = saved.getCoreMax(objectiveIndex);
+        int integrity = saved.getCoreIntegrity(objectiveIndex);
+        if (saved.getCorePos(objectiveIndex) == null) {
+            saved.setCore(objectiveIndex, corePos, VillageCorePolicy.MAX_INTEGRITY);
+            max = saved.getCoreMax(objectiveIndex);
+            integrity = saved.getCoreIntegrity(objectiveIndex);
+        }
+        int stage = VillageCorePolicy.stageFor(integrity, max);
+        VillageCoreBlock block = ModBlocks.VILLAGE_CORE_BLOCK.get();
+        for (VillageObeliskLayout.Cell cell : cells) {
+            BlockState desired = block.defaultBlockState().setValue(VillageCoreBlock.PART, cell.part())
+                    .setValue(VillageCoreBlock.STAGE, stage);
+            if (!level.getBlockState(cell.pos()).equals(desired)) level.setBlock(cell.pos(), desired, Block.UPDATE_ALL);
+        }
+        if (level.getBlockEntity(corePos) instanceof VillageCoreBlockEntity entity) {
+            entity.setVillageReference(objectiveIndex, corePos);
+        }
+        if (!level.getBlockState(bellPos).equals(bell)) level.setBlock(bellPos, bell, Block.UPDATE_ALL);
+        if (!level.getBlockState(lanternPos).equals(lantern)) level.setBlock(lanternPos, lantern, Block.UPDATE_ALL);
+        return true;
     }
 
     /**
@@ -935,87 +1016,6 @@ public final class VillageGenerator {
         if (ocupadas > 0) {
             DevilRpg.LOGGER.warn("[Village] Aldea en {}: {} entrada(s) del kiosco sin su escalera porque hay algo"
                     + " puesto ahi (no se toca)", center, ocupadas);
-        }
-    }
-
-    /**
-     * <b>La campana, al CENTRO del kiosco, y el beacon del sello, FUERA</b> (migración 58). Lo pidió el jugador:
-     * <i>"sitúa la campana justo en el centro del kiosco y quita el beacon pues nunca se usa"</i>. Hace dos cosas en
-     * las aldeas <b>ya construidas</b>:
-     * <ul>
-     *   <li><b>La campana, al centro.</b> Medido en el guardado del jugador (aldea 2, centro {@code 1414,1414}, cota
-     *       120): la campana estaba en {@code (1413,121,1415)}, o sea <b>una celda al oeste y una al sur</b> de la
-     *       celda central {@code (1414,121,1414)}, que estaba en aire. Se retira la campana <b>solo si sigue siendo
-     *       una campana</b> y se coloca en el centro <b>solo si esa celda está libre</b> (aire): si el jugador ha
-     *       puesto algo ahí, no se toca <b>nada</b> (mover una campana no vale tirar lo que es suyo, I6) y queda
-     *       dicho en el log. La campana se repone <b>posada</b> ({@code attachment} = {@code floor}) porque su apoyo
-     *       —la plataforma de piedra— va justo debajo; se le conserva el {@code facing} que tenía.</li>
-     *   <li><b>El beacon, fuera.</b> El <b>sello místico</b> lo encendía en la <b>celda central del tejado</b>
-     *       ({@code cota+5}) y lo apagaba al caer la aldea (dejando <b>aire</b>, que además se llevaba por delante al
-     *       farol colgado de ahí, I14). Un beacon <b>sin pirámide no hace nada</b> y el sello no vive en el bloque
-     *       sino en los datos de la aldea ({@code VillageSavedData.isSiegeResolved}; el haz de partículas de
-     *       {@code VillageManager.efectosDeAldeas} sigue saliendo del kiosco igual). Se retira <b>solo si sigue
-     *       siendo un beacon</b> y su celda se repone con la <b>piedra del tejado</b>, <b>nunca con aire</b>: de esa
-     *       celda <b>cuelga</b> el farol del kiosco.</li>
-     * </ul>
-     * Es <b>idempotente</b> (si ya está todo bien no escribe ni una celda) y <b>no rehace el kiosco</b>: su testigo
-     * es la plataforma y rehacerlo tiraría lo de dentro (I15). Va <b>antes</b> de tirar el plano, para que el plano
-     * nuevo se capture con la campana en el centro y <b>sin</b> el beacon: si el beacon siguiera en el plano, el
-     * obrero lo repondría en cuanto alguien tocara ese hueco (I8).
-     */
-    public static void centrarLaCampanaYQuitarElBeacon(ServerLevel level, BlockPos center) {
-        int nivel = cotaDeLaPlaza(level, center);
-        if (nivel <= level.getMinBuildHeight() + 1) {
-            return;
-        }
-        int cambios = 0;
-        // 1) EL BEACON DEL SELLO (celda central del tejado), fuera: se repone la piedra del tejado, que es el
-        //    material de esa celda y el APOYO del farol colgado de debajo (I14).
-        BlockPos techo = new BlockPos(center.getX(), nivel + KIOSCO_POSTE + 1, center.getZ());
-        if (level.getBlockState(techo).is(Blocks.BEACON)) {
-            colocar(level, techo, Blocks.STONE_BRICKS.defaultBlockState(), 3);
-            cambios++;
-        }
-        // 2) LA CAMPANA, al centro de la plataforma. Se busca en TODA la huella del kiosco (no solo en la celda
-        //    vieja) porque el sitio de la campana ha cambiado de trazado más de una vez.
-        BlockPos centro = new BlockPos(center.getX(), nivel + 1, center.getZ());
-        java.util.List<BlockPos> viejas = new java.util.ArrayList<>();
-        for (int dy = 0; dy <= KIOSCO_POSTE + 1; dy++) {
-            for (int dx = -KIOSCO_RADIO; dx <= KIOSCO_RADIO; dx++) {
-                for (int dz = -KIOSCO_RADIO; dz <= KIOSCO_RADIO; dz++) {
-                    BlockPos p = new BlockPos(center.getX() + dx, nivel + dy, center.getZ() + dz);
-                    if (!p.equals(centro) && level.getBlockState(p).is(Blocks.BELL)) {
-                        viejas.add(p);
-                    }
-                }
-            }
-        }
-        boolean centrada = level.getBlockState(centro).is(Blocks.BELL);
-        if (!centrada && !viejas.isEmpty() && !level.getBlockState(centro).isAir()) {
-            // La celda central está OCUPADA por otra cosa (algo del jugador): no se mueve la campana. Nunca se
-            // quita una campana para dejar al pueblo sin su POI de reunión.
-            DevilRpg.LOGGER.warn("[Village] Aldea en {}: la celda central del kiosco ({}) no esta libre: la campana"
-                    + " se queda donde esta", center, centro);
-            viejas.clear();
-        }
-        if (!viejas.isEmpty()) {
-            Direction mira = level.getBlockState(viejas.get(0)).getValue(BellBlock.FACING);
-            for (BlockPos vieja : viejas) {
-                colocar(level, vieja, Blocks.AIR.defaultBlockState(), 3);
-                cambios++;
-            }
-            if (!centrada) {
-                // POSADA en la plataforma (`attachment` = floor): el apoyo va justo debajo. Se le conserva el
-                // `facing` que tenía, pero NO un `attachment` de techo: copiarlo dejaría la campana flotando.
-                colocar(level, centro, Blocks.BELL.defaultBlockState()
-                        .setValue(BellBlock.FACING, mira)
-                        .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR), 3);
-                cambios++;
-            }
-        }
-        if (cambios > 0) {
-            DevilRpg.LOGGER.info("[Village] Aldea en {}: kiosco al dia (campana al centro y beacon del sello fuera,"
-                    + " {} celda(s))", center, cambios);
         }
     }
 
@@ -8221,6 +8221,11 @@ public final class VillageGenerator {
      */
     private static final int ALTURA_MAXIMA_DE_ARBOL = 32;
 
+    /** Single geometry source: the canonical 24-cell obelisk footprint lives in {@link VillageObeliskLayout}. */
+    public static boolean esCeldaDelObelisco(BlockPos center, int nivel, BlockPos pos) {
+        return VillageObeliskLayout.isCoreCell(center, nivel, pos);
+    }
+
     /**
      * Captura el <b>plano</b> de la aldea: todos los bloques construidos dentro del radio de la valla, en una banda
      * de altura medida desde la <b>cota de la aldea</b> (sin vegetación ni cultivos: los árboles y la huerta son cosa
@@ -8250,6 +8255,9 @@ public final class VillageGenerator {
                 // composteros y el tronco de abajo del muro) y se sube hasta cubrir la torre de la iglesia.
                 for (int y = nivel - 2; y <= nivel + ALTURA_MAXIMA_DEL_PLANO; y++) {
                     BlockPos pos = new BlockPos(x, y, z);
+                    if (esCeldaDelObelisco(center, nivel, pos)) {
+                        continue; // la integridad del monumento es persistente; el obrero nunca lo reconstruye
+                    }
                     // LA HUERTA ENTRA SIEMPRE, la tenga el mundo como la tenga: sus celdas (tierra de cultivo y
                     // acequia) son geometría fija del pueblo y el plano tiene que pedirlas aunque en este momento
                     // estén pisoteadas (tierra o césped), vaciadas o con el agua congelada. Sin esto el obrero no
@@ -11363,6 +11371,7 @@ public final class VillageGenerator {
     public static void ruin(ServerLevel level, BlockPos center, int objectiveIndex) {
         RandomSource random = RandomSource.create(objectiveIndex * 31L + 7L);
         int base = spawnY(level, center.getX(), center.getZ());
+        int nivelNucleo = cotaDeLaPlaza(level, center);
         int cambiados = 0;
         // Tope de cambios: la pasada es una sola vez, pero no queremos clavar el servidor con 30.000 bloques.
         int maxCambios = 2500;
@@ -11373,6 +11382,7 @@ public final class VillageGenerator {
                 }
                 for (int dy = 0; dy <= 7; dy++) {
                     BlockPos pos = new BlockPos(center.getX() + dx, base + dy, center.getZ() + dz);
+                    if (esCeldaDelObelisco(center, nivelNucleo, pos)) continue;
                     BlockState state = level.getBlockState(pos);
                     if (state.isAir() || state.is(Blocks.BEDROCK)) {
                         continue;

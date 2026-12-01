@@ -81,6 +81,15 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
     ));
 
+    public static final DeferredHolder<Block, VillageCoreBlock> VILLAGE_CORE_BLOCK = BLOCKS.register("village_core", () -> new VillageCoreBlock(
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .sound(SoundType.AMETHYST)
+                    .lightLevel(state -> state.getValue(VillageCoreBlock.STAGE) == 0 ? 7 : state.getValue(VillageCoreBlock.STAGE) == 1 ? 5 : 3)
+                    .strength(-1.0F, 3_600_000.0F)
+                    .noLootTable()
+    ));
+
     public static final DeferredHolder<Block, LairCoreBlock> LAIR_CORE_BLOCK = BLOCKS.register("lair_core", () -> new LairCoreBlock(
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLACK)

@@ -19,7 +19,9 @@ public class ModCreativeTabs {
             .displayItems((enabledFlags, populator) -> {
                 ModBlocks.BLOCKS.getEntries().forEach(blockRegistryObject -> {
                     // Los sellos de las guaridas son bloques de estructura (inquebrantables): no se reparten.
-                    if (blockRegistryObject == ModBlocks.SCULK_SEAL_BLOCK) {
+                    // El obelisco de la aldea también es de estructura: su integridad es autoridad del servidor.
+                    if (blockRegistryObject == ModBlocks.SCULK_SEAL_BLOCK
+                            || blockRegistryObject == ModBlocks.VILLAGE_CORE_BLOCK) {
                         return;
                     }
                     populator.accept(blockRegistryObject.get());

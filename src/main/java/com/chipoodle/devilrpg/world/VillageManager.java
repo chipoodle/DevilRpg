@@ -1077,7 +1077,7 @@ public final class VillageManager {
         // `generate` devuelve el PLANO CANÓNICO de la aldea (lo que el generador colocó mientras construía), así
         // que se guarda aquí mismo, con la aldea recién hecha: el obrero sabrá qué reponer sin depender de en qué
         // estado se encontrara la aldea después.
-        VillageSavedData.Blueprint plano = VillageGenerator.generate(level, target);
+        VillageSavedData.Blueprint plano = VillageGenerator.generate(level, target, objectiveIndex);
         entregarRemesaInicialSiHaceFalta(level, saved, objectiveIndex, target);
         VillageGenerator.spawnGuardiasFundadores(level, target, objectiveIndex, saved);
         saved.markGenerated(objectiveIndex);
@@ -1091,6 +1091,11 @@ public final class VillageManager {
             saved.setCentre(objectiveIndex, target);
         }
         olvidarCentro(level, objectiveIndex);
+        if (level.hasChunkAt(saved.getCentre(objectiveIndex))) {
+            VillageGenerator.asegurarElObelisco(level, saved.getCentre(objectiveIndex), objectiveIndex);
+            // The monument is deliberately outside the worker blueprint; recapture after its bell relocation.
+            plano = VillageGenerator.captureBlueprint(level, saved.getCentre(objectiveIndex));
+        }
         if (plano != null) {
             saved.setBlueprint(objectiveIndex, plano);
             saved.setLayout(objectiveIndex, CURRENT_LAYOUT);
@@ -1753,6 +1758,13 @@ public final class VillageManager {
                 return;
             }
         }
+        // EL OBELISCO, ANTES DE LA OLEADA (VILLAGE CORE): una aldea vieja atacada antes de su primer latido de paz
+        // no tendría núcleo registrado y sus asaltantes no podrían derribarla. El núcleo es la ÚNICA autoridad de
+        // derrota del asedio, así que se asegura aquí, antes de crear la defensa; es idempotente y no carga chunks.
+        BlockPos centroDelNucleo = centroDe(level, objectiveIndex);
+        if (centroDelNucleo != null) {
+            asegurarNucleoParaElAsedio(level, objectiveIndex, centroDelNucleo);
+        }
         // EL ASEDIO SE ANCLA AL CENTRO AUTORITATIVO (Incremento A), no al que traiga quien llama (que puede venir
         // del ancla del jugador con OTRA Y, o de una aldea distinta). La oleada, el perímetro y la caída se miden
         // todos desde d.center, así que este es el punto que los une.
@@ -1773,8 +1785,25 @@ public final class VillageManager {
         player.displayClientMessage(Component.literal("Llegaste a la aldea... los monstruos se acercan."), false);
     }
 
-    /** La defensa activa de esta aldea (una como máximo), o {@code null} si no hay ninguna. */
-    @Nullable
+    /**
+     * Registra/asegura el núcleo antes de una oleada si la aldea ya existía sin él (aldeas guardadas por versiones
+     * anteriores). Idempotente, no carga chunks: si el chunk del kiosco no está cargado no se toca nada y el
+     * asedio sigue con su regla de plazo.
+     */
+    public static void asegurarNucleoParaElAsedio(ServerLevel level, int objectiveIndex, BlockPos center) {
+        VillageSavedData saved = VillageSavedData.get(level);
+        if (!saved.isGenerated(objectiveIndex)) {
+            return;
+        }
+        if (saved.getCorePos(objectiveIndex) == null && level.hasChunkAt(center)) {
+            VillageGenerator.asegurarElObelisco(level, center, objectiveIndex);
+        } else if (saved.getCorePos(objectiveIndex) != null) {
+            // La etapa visible se deriva de la integridad persistida: si el mundo quedó a medias (crash, recarga),
+            // el asedio empieza con el obelisco y su libro de datos de acuerdo.
+            VillageCoreRuntime.reconcile(level, objectiveIndex);
+        }
+    }
+
     /** IMPLEMENT-08 · claim only exact breach target; no active defense means no coordination needed. */
     public static boolean tryClaimBreach(ServerLevel level, int objectiveIndex, UUID owner, BlockPos target) {
         VillageDefense defense = defensaActivaDe(level, objectiveIndex);
@@ -1940,10 +1969,10 @@ public final class VillageManager {
 
             if (d.waveSpawned) {
                 VillageSavedData datos = VillageSavedData.get(level);
-                // LA CAMPANA ES LA CONDICIÓN DE VICTORIA: si un asaltante la destruyó (Occupied), la
-                // aldea ya está conquistada. Antes se seguía esperando a que la ola muriera o al timeout,
-                // así que una aldea con la campana rota podía declararse "salvada" y pagar recompensa.
-                if (VillageSiegeBellPolicy.laAldeaCaePorCampana(datos.isOccupied(d.objectiveIndex),
+                // EL NÚCLEO ES LA CONDICIÓN DE VICTORIA (VILLAGE CORE): si los asaltantes derribaron el obelisco,
+                // `damageCore` ya marcó la aldea como ocupada. Antes se seguía esperando a que la ola muriera o al
+                // timeout, así que una aldea con su autoridad rota podía declararse "salvada" y pagar recompensa.
+                if (VillageSiegeCorePolicy.laAldeaCaePorNucleo(datos.isOccupied(d.objectiveIndex),
                         datos.isFallen(d.objectiveIndex))) {
                     ServerPlayer player = level.getServer().getPlayerList().getPlayer(d.playerUUID);
                     boolean isCurrentObjective = false;
@@ -1956,7 +1985,7 @@ public final class VillageManager {
                     fallVillage(level, datos, d.objectiveIndex, d.center);
                     if (player != null) {
                         player.displayClientMessage(Component.literal("La aldea cayó: los monstruos"
-                                + " alcanzaron el centro y destruyeron la campana."), false);
+                                + " derribaron el núcleo de cristal del centro."), false);
                         if (isCurrentObjective) {
                             aux.setObjectiveIndex(d.objectiveIndex + 1, player);
                         }
@@ -2670,6 +2699,9 @@ public final class VillageManager {
                     settlement.objectiveIndex(), wave.size());
             return;
         }
+        // VILLAGE CORE: la horda solo puede vencer derribando el núcleo, así que una aldea vieja sin obelisco lo
+        // recibe ANTES de quedar bajo asedio (idempotente, sin cargar chunks).
+        asegurarNucleoParaElAsedio(level, settlement.objectiveIndex(), settlement.center());
         WORLD_SIEGES.computeIfAbsent(level, l -> new ArrayList<>())
                 .add(new WorldSiege(settlement.objectiveIndex(), settlement.center(), wave,
                         level.getGameTime(), pendingDefenders));
@@ -2700,15 +2732,15 @@ public final class VillageManager {
         VillageSavedData saved = VillageSavedData.get(level);
         for (int i = list.size() - 1; i >= 0; i--) {
             WorldSiege siege = list.get(i);
-            // La campana rota también conquista en una horda del mundo: no se espera a que la ola
+            // El núcleo derribado también conquista en una horda del mundo: no se espera a que la ola
             // muera ni al plazo. Sin esto, una aldea con Occupied podía "resistir" al confirmarse
-            // limpias las bajas y quedarse viva con la campana destruida.
-            if (VillageSiegeBellPolicy.laAldeaCaePorCampana(saved.isOccupied(siege.objectiveIndex),
+            // limpias las bajas y quedarse viva con su autoridad destruida.
+            if (VillageSiegeCorePolicy.laAldeaCaePorNucleo(saved.isOccupied(siege.objectiveIndex),
                     saved.isFallen(siege.objectiveIndex))) {
                 list.remove(i);
                 fallVillage(level, saved, siege.objectiveIndex, siege.center);
                 announceNearby(level, siege.center,
-                        "La aldea ha caído: los monstruos alcanzaron el centro y destruyeron la campana.");
+                        "La aldea ha caído: los monstruos derribaron el núcleo de cristal del centro.");
                 for (ServerPlayer p : level.players()) {
                     PlayerAuxiliaryCapabilityInterface aux =
                             IGenericCapability.getUnwrappedPlayerCapability(p, PlayerAuxiliaryCapability.INSTANCE);
@@ -3702,14 +3734,9 @@ public final class VillageManager {
             // y lo que no quepa al almacén. Va después de la taberna —que ya está construida arriba, con su cofre
             // en la cocina— y antes de tirar el plano, para que el kiosco sin cofre entre en el plano nuevo.
             VillageGenerator.retirarDespensaDelKiosco(level, center);
-            // LA CAMPANA, AL CENTRO DEL KIOSCO, Y EL BEACON DEL SELLO, FUERA (migración 58, lo pidió el jugador:
-            // "sitúa la campana justo en el centro del kiosco y quita el beacon pues nunca se usa"). La campana
-            // estaba descentrada (una celda al oeste y al sur) y el beacon del sello ocupaba la celda central del
-            // tejado sin hacer nada (un beacon sin pirámide no da efecto ni luz). Va AQUÍ, después de todo lo que
-            // construye el kiosco y ANTES de tirar el plano: así el plano nuevo se captura con la campana centrada y
-            // sin el beacon (si el beacon siguiera en el plano, el obrero lo repondría). Es idempotente, no rehace el
-            // kiosco (su testigo es la plataforma, I15) y solo mueve/quita si el bloque sigue siendo el suyo.
-            VillageGenerator.centrarLaCampanaYQuitarElBeacon(level, center);
+            // El obelisco sustituye la migración antigua de campana-centro/beacon: se prevalidan todas las celdas,
+            // la campana y el farol se reubican al lateral, y la referencia del núcleo se registra sin cargar chunks.
+            VillageGenerator.asegurarElObelisco(level, center, objectiveIndex);
             // LA ESCALERA DEL DORMITORIO DE LA BARRACA, QUE SE SUBE (migración 59, medida al mirar la barraca de la
             // milicia): tenía tres escalones de cuatro (el 4º lo borraba su propio hueco del forjado), una cama
             // encima del 2º, el arca sobre el último y el FACING de través. Este reparador recoloca la escalera, abre
@@ -9026,6 +9053,12 @@ public final class VillageManager {
         return villager.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.REST);
     }
 
+    private static boolean esCeldaDelNucleo(ServerLevel level, int objectiveIndex, BlockPos pos) {
+        BlockPos center = centroDe(level, objectiveIndex);
+        if (center == null) return false;
+        return VillageGenerator.esCeldaDelObelisco(center, center.getY(), pos);
+    }
+
     /**
      * El hueco del plano que hay que reponer más cercano al obrero, o {@code null} si no hay nada roto a su
      * alcance. {@code excluir} trae las posiciones comprimidas que ese obrero ya descartó por inalcanzables, y
@@ -9042,6 +9075,7 @@ public final class VillageManager {
         BlockPos centro = centroDe(level, objectiveIndex);
         for (int i = 0; i < plano.size(); i++) {
             BlockPos pos = plano.posAt(i);
+            if (esCeldaDelNucleo(level, objectiveIndex, pos)) continue;
             long comprimida = pos.asLong();
             if (excluir.contains(comprimida) || reclamadoPorOtro(level, comprimida, builder)) {
                 continue;
@@ -9168,6 +9202,7 @@ public final class VillageManager {
      * replanta a propósito), así que reponerlos sería levantar troncos flotando (ver {@link #findRepairTarget}).
      */
     public static boolean necesitaReparacion(ServerLevel level, int objectiveIndex, BlockPos pos) {
+        if (esCeldaDelNucleo(level, objectiveIndex, pos)) return false;
         BlockState esperado = blueprintState(level, objectiveIndex, pos);
         if (esperado == null) {
             // NO ESTÁ EN EL PLANO: todavía puede ser un AGUJERO DEL SUELO (el cráter que deja un creeper), que es lo
@@ -9213,6 +9248,7 @@ public final class VillageManager {
      * el agujero es {@code cota - 1} hacia abajo y nunca la capa de arriba.
      */
     public static boolean esAgujeroDelSuelo(ServerLevel level, int objectiveIndex, BlockPos pos) {
+        if (esCeldaDelNucleo(level, objectiveIndex, pos)) return false;
         if (!level.getBlockState(pos).isAir()) {
             return false;
         }
@@ -9267,6 +9303,7 @@ public final class VillageManager {
      */
     @Nullable
     public static BlockState bloqueParaReparar(ServerLevel level, int objectiveIndex, BlockPos pos) {
+        if (esCeldaDelNucleo(level, objectiveIndex, pos)) return null;
         BlockState delPlano = blueprintState(level, objectiveIndex, pos);
         if (delPlano != null) {
             return delPlano;
@@ -9784,7 +9821,7 @@ public final class VillageManager {
     private static void reconciliarAldeasOcupadas(ServerLevel level) {
         VillageSavedData saved = VillageSavedData.get(level);
         for (int objectiveIndex : saved.generatedIndices()) {
-            if (!VillageSiegeBellPolicy.laAldeaCaePorCampana(saved.isOccupied(objectiveIndex),
+            if (!VillageSiegeCorePolicy.laAldeaCaePorNucleo(saved.isOccupied(objectiveIndex),
                     saved.isFallen(objectiveIndex))) {
                 continue;
             }
@@ -9793,7 +9830,7 @@ public final class VillageManager {
                 continue;
             }
             fallVillage(level, saved, objectiveIndex, center);
-            DevilRpg.LOGGER.info("[Village] Aldea {}: estaba OCUPADA (campana destruida) sin caída;"
+            DevilRpg.LOGGER.info("[Village] Aldea {}: estaba OCUPADA (núcleo derribado) sin caída;"
                     + " se corrige a caída", objectiveIndex);
         }
     }
@@ -9806,9 +9843,10 @@ public final class VillageManager {
         // Si el beacon del sello VIEJO sigue en el tejado del kiosco, se apaga: su celda vuelve a ser la PIEDRA del
         // tejado, nunca aire. De esa celda CUELGA el farol del kiosco (I14) y dejarla en aire —como se hacía— se
         // llevaba el farol por delante. (Desde la migración 58 el sello no enciende ningún beacon.)
+        // VILLAGE CORE: esa celda es ahora parte del fuste del obelisco, así que con núcleo registrado NO se toca.
         int cota = VillageGenerator.cotaDeLaPlaza(level, center);
         BlockPos sello = new BlockPos(center.getX(), cota + 5, center.getZ());
-        if (level.getBlockState(sello).is(Blocks.BEACON)) {
+        if (saved.getCorePos(objectiveIndex) == null && level.getBlockState(sello).is(Blocks.BEACON)) {
             level.setBlockAndUpdate(sello, Blocks.STONE_BRICKS.defaultBlockState());
         }
         VillageGenerator.ruin(level, center, objectiveIndex);
@@ -9857,9 +9895,10 @@ public final class VillageManager {
             // en esa aldea, o sea siempre **sobre su kiosco** ✓, que es lo que debe señalar.
             if (protegida && distSqr < (double) VillageGenerator.FENCE_RADIUS * VillageGenerator.FENCE_RADIUS) {
                 int cota = VillageGenerator.cotaDeLaPlaza(level, centro);
+                // VILLAGE CORE: el obelisco ocupa cota+1..cota+8, así que el haz nace POR ENCIMA del remate.
                 for (int h = 0; h < 14; h++) {
                     level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                            centro.getX() + 0.5D, cota + 6.0D + h * 0.9D, centro.getZ() + 0.5D,
+                            centro.getX() + 0.5D, cota + 9.0D + h * 0.9D, centro.getZ() + 0.5D,
                             1, 0.08D, 0.0D, 0.08D, 0.0D);
                 }
             }
@@ -9980,3 +10019,4 @@ public final class VillageManager {
         }
     }
 }
+

@@ -36,6 +36,14 @@ public final class ModEntityBlocks {
             () -> BlockEntityType.Builder.of(BloomingSanctuaryBlockEntity::new, ModBlocks.BLOOMING_SANCTUARY_BLOCK.get()).build(null));
 
     /**
+     * <b>Referencia no autoritativa del núcleo de aldea</b>: solo guarda a qué objetivo y celda BASE pertenece el
+     * obelisco. La integridad y el estado terminal viven en {@code VillageSavedData.Cores}; este BlockEntity existe
+     * únicamente en la celda {@code PART=BASE} del monumento y no decide nada por sí mismo.
+     */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<VillageCoreBlockEntity>> VILLAGE_CORE_ENTITY_BLOCK = BLOCK_ENTITIES.register("villagecoreentityblock",
+            () -> BlockEntityType.Builder.of(VillageCoreBlockEntity::new, ModBlocks.VILLAGE_CORE_BLOCK.get()).build(null));
+
+    /**
      * <b>La entidad del portón doble de la aldea.</b> Es la única que no existe para hacer nada en el mundo, sino para
      * <b>dibujarse</b>: guarda el progreso del giro de las hojas y lo mueve cada tick, y el renderizador del cliente
      * dibuja con él la puerta entera (que con un modelo de bloque no cabe: la geometría está encerrada entre −16 y 32

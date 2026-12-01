@@ -192,6 +192,10 @@ public final class VillageSavedData extends SavedData {
      * jugador estuviera conectado (su spawn) o del punto medio del plano, que se desplaza al crecer la aldea.
      */
     private final Map<Integer, BlockPos> centres = new HashMap<>();
+    /** Authoritative persisted village-core location/integrity, indexed by objective. */
+    private final Map<Integer, CoreData> cores = new HashMap<>();
+    public enum CoreState { ACTIVE, FALLEN }
+    private record CoreData(BlockPos pos, int integrity, int max, int version) {}
     /** Villages whose bell was destroyed by the siege; occupation phase is village-wide. */
     private final Set<Integer> occupied = new HashSet<>();
 
@@ -292,6 +296,25 @@ public final class VillageSavedData extends SavedData {
             Blueprint blueprint = readBlueprint(entry, blocks);
             if (blueprint != null) {
                 data.blueprints.put(entry.getInt("Index"), blueprint);
+            }
+        }
+        for (Tag element : tag.getList("Cores", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) element;
+            try {
+                if (!entry.contains("Index", Tag.TAG_INT)) throw new IllegalArgumentException("missing/invalid Index");
+                int index = entry.getInt("Index");
+                if (!entry.contains("Pos", Tag.TAG_LONG)) throw new IllegalArgumentException("missing/invalid Pos");
+                if (!entry.contains("Integrity", Tag.TAG_INT)) throw new IllegalArgumentException("missing/invalid Integrity");
+                if (entry.contains("Max") && !entry.contains("Max", Tag.TAG_INT)) throw new IllegalArgumentException("invalid Max");
+                if (entry.contains("Ver") && !entry.contains("Ver", Tag.TAG_INT)) throw new IllegalArgumentException("invalid Ver");
+                int max = entry.contains("Max") ? entry.getInt("Max") : VillageCorePolicy.MAX_INTEGRITY;
+                if (max <= 0) max = VillageCorePolicy.MAX_INTEGRITY;
+                int integrity = VillageCorePolicy.clamp(entry.getInt("Integrity"), 0, max);
+                int version = entry.contains("Ver") ? entry.getInt("Ver") : VillageCorePolicy.FORMAT_VERSION;
+                data.cores.put(index, new CoreData(BlockPos.of(entry.getLong("Pos")), integrity, max, version));
+                if (integrity <= 0 && data.occupied.add(index)) data.setDirty();
+            } catch (RuntimeException malformed) {
+                DevilRpg.LOGGER.warn("[Village] núcleo NBT descartado (indice={}): {}", entry.getInt("Index"), malformed.toString());
             }
         }
         return data;
@@ -445,6 +468,18 @@ public final class VillageSavedData extends SavedData {
             blueprintTag.add(one);
         }
         tag.put("Blueprints", blueprintTag);
+        ListTag coreTag = new ListTag();
+        for (Map.Entry<Integer, CoreData> entry : cores.entrySet()) {
+            CoreData core = entry.getValue();
+            CompoundTag one = new CompoundTag();
+            one.putInt("Index", entry.getKey());
+            one.putLong("Pos", core.pos().asLong());
+            one.putInt("Integrity", VillageCorePolicy.clamp(core.integrity(), 0, core.max()));
+            one.putInt("Max", Math.max(1, core.max()));
+            one.putInt("Ver", core.version());
+            coreTag.add(one);
+        }
+        tag.put("Cores", coreTag);
         return tag;
     }
 
@@ -493,6 +528,55 @@ public final class VillageSavedData extends SavedData {
         if (occupied.add(objectiveIndex)) {
             setDirty();
         }
+    }
+
+    /** Registers once; repeated retrofit/generation calls never heal or move a recorded core. */
+    public void setCore(int objectiveIndex, BlockPos pos, int maxIntegrity) {
+        if (cores.containsKey(objectiveIndex) || pos == null) return;
+        int max = maxIntegrity > 0 ? maxIntegrity : VillageCorePolicy.MAX_INTEGRITY;
+        cores.put(objectiveIndex, new CoreData(pos.immutable(), max, max, VillageCorePolicy.FORMAT_VERSION));
+        setDirty();
+    }
+
+    public BlockPos getCorePos(int objectiveIndex) {
+        CoreData data = cores.get(objectiveIndex);
+        return data == null ? null : data.pos();
+    }
+
+    public int getCoreIntegrity(int objectiveIndex) {
+        CoreData data = cores.get(objectiveIndex);
+        return data == null ? 0 : data.integrity();
+    }
+
+    public int getCoreMax(int objectiveIndex) {
+        CoreData data = cores.get(objectiveIndex);
+        return data == null ? VillageCorePolicy.MAX_INTEGRITY : data.max();
+    }
+
+    public CoreState coreState(int objectiveIndex) {
+        CoreData data = cores.get(objectiveIndex);
+        boolean occupiedCore = isOccupied(objectiveIndex);
+        // Repair old/inconsistent NBT where zero integrity was saved without its occupied marker.
+        if (data != null && data.integrity() <= 0 && !occupiedCore) {
+            occupied.add(objectiveIndex);
+            setDirty();
+            occupiedCore = true;
+        }
+        // occupied and legacy fallen remain separate persisted flags; either is terminal for core use.
+        return VillageCorePolicy.isTerminal(data == null ? VillageCorePolicy.MAX_INTEGRITY : data.integrity(), occupiedCore,
+                fallen.contains(objectiveIndex)) ? CoreState.FALLEN : CoreState.ACTIVE;
+    }
+
+    /** Applies damage and transitions to occupied in one operation when the core reaches zero. */
+    public int damageCore(int objectiveIndex, int amount) {
+        CoreData data = cores.get(objectiveIndex);
+        if (data == null || coreState(objectiveIndex) == CoreState.FALLEN) return data == null ? 0 : data.integrity();
+        int next = VillageCorePolicy.damage(data.integrity(), amount, data.max());
+        if (next == data.integrity()) return next;
+        cores.put(objectiveIndex, new CoreData(data.pos(), next, data.max(), data.version()));
+        if (next == 0) occupied.add(objectiveIndex);
+        setDirty();
+        return next;
     }
 
     public boolean isNoticed(int objectiveIndex, UUID player) {

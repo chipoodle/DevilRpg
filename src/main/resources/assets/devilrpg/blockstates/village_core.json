@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "part=base,stage=0": {"model":"devilrpg:block/village_core_base_stage0"},
+    "part=base,stage=1": {"model":"devilrpg:block/village_core_base_stage1"},
+    "part=base,stage=2": {"model":"devilrpg:block/village_core_base_stage2"},
+    "part=body,stage=0": {"model":"devilrpg:block/village_core_body_stage0"},
+    "part=body,stage=1": {"model":"devilrpg:block/village_core_body_stage1"},
+    "part=body,stage=2": {"model":"devilrpg:block/village_core_body_stage2"},
+    "part=crown,stage=0": {"model":"devilrpg:block/village_core_crown_stage0"},
+    "part=crown,stage=1": {"model":"devilrpg:block/village_core_crown_stage1"},
+    "part=crown,stage=2": {"model":"devilrpg:block/village_core_crown_stage2"}
+  }
+}
