@@ -63,8 +63,19 @@ public class VillagerReturnGoal extends Goal {
      * a medias; el gate del minero ({@code VillagerMinerGoal}) ya era XZ. Con XZ ambos coinciden.
      */
     private double distanceSqr() {
-        double dx = villager.getX() - (center.getX() + 0.5D);
-        double dz = villager.getZ() - (center.getZ() + 0.5D);
+        return distanciaHorizontalAlCuadrado(villager.getX(), villager.getZ(), center);
+    }
+
+    /**
+     * Distancia al cuadrado <b>solo en horizontal (XZ)</b> entre un punto y el centro de la aldea.
+     *
+     * <p>Es la costura pura de {@link #distanceSqr()}: la profundidad (Y) no cuenta, porque el retorno significa
+     * «me he alejado del pueblo andando», no «he bajado a la mina». Se expone a nivel de paquete para poder probar
+     * la semántica sin mundo (ver {@code VillagerReturnPolicyTest}).
+     */
+    static double distanciaHorizontalAlCuadrado(double x, double z, BlockPos center) {
+        double dx = x - (center.getX() + 0.5D);
+        double dz = z - (center.getZ() + 0.5D);
         return dx * dx + dz * dz;
     }
 }
