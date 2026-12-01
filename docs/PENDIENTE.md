@@ -1,3 +1,14 @@
+# MISIÓN AUTÓNOMA DE CIERRE — RESULTADOS (01-dic-2026)
+
+- **Estado:** pendientes de la misión resueltos hasta donde el entorno permite; **derrota real por combate y retrofit de aldea preexistente ahora tienen RUNTIME_PASS**.
+- **Informe:** [informe](autonomous-village/2026-12-01-MISSION-AUDIT-AND-RUNTIME-CLOSURE.md) (clasificación PASS/FAIL/NOT_RUN/BLOCKED, defectos corregidos, hashes y límites).
+- **P1 PASS:** `DEFEAT` — 24 asaltantes reales, navegación 67,3→1,0, primer golpe en el tick 883, integridad 240→0, etapas 1 y 2 con 24/24 celdas, aldea `FALLEN`. `RETROFIT_OLD` 10/10 y `RELOAD_OLD` 6/6 sobre una aldea generada sin núcleo.
+- **Defecto corregido:** el retrofit usaba la cota medida (77) en vez del nivel fundacional (78); ahora manda el núcleo persistido y, antes de existir, se prueban nivel fundacional y cota con preflight.
+- **P2:** `SPAWN` PASS 8/8 (15–40 s, límite 30, posiciones, sin jugador no avanza); retorno del aldeano PARTIAL (mecanismo probado con 7 aserciones, recorrido no observado); visual **BLOCKED** (el cliente arranca y carga mundo, pero no hay quickPlay/captura automatizada en este entorno).
+- **Pruebas:** compilación PASS + 7 aserciones de retorno + 5 de dotación; sin repetir suites históricas.
+- **Mundo original:** `New World` intacto (SHA-256 `8A8EA7C5…3895`); desviación declarada: el primer intento de cliente cargó/guardó `New World (1)`.
+
+---
 # CÓDIGO LOCAL CERRADO — TODO PUBLICADO (01-dic-2026)
 
 - **Estado:** árbol de trabajo **limpio**; todo el trabajo local pendiente publicado en `origin/feature/autonomous-village`.
