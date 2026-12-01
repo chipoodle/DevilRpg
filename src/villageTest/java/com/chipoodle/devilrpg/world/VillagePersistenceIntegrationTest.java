@@ -135,6 +135,7 @@ public final class VillagePersistenceIntegrationTest {
             founderMask(registries);
             partialLoads(registries);
             corruptData(registries);
+            villageCorePersistence(registries);
             reconciliation(registries);
             identityAndJobSite(level);
             rosterInvariants(level);
@@ -898,6 +899,261 @@ public final class VillagePersistenceIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // 7b · Nucleo de aldea: registro, integridad, derrota y persistencia
+    // ---------------------------------------------------------------------------------------------
+
+    private static void villageCorePersistence(RegistryAccess.Frozen registries) {
+        System.out.println("[7b] Nucleo de aldea: integridad y persistencia");
+        BlockPos core = new BlockPos(470, 64, 646);
+        BlockPos other = new BlockPos(999, 70, -999);
+
+        // A) Aldea sin nucleo: defaults y dano sin efecto.
+        VillageSavedData empty = VillageSavedData.load(new CompoundTag(), registries);
+        check(empty.getCorePos(0) == null, "nucleo: sin registro -> pos null");
+        check(empty.getCoreIntegrity(0) == 0, "nucleo: sin registro -> integridad 0");
+        check(empty.getCoreMax(0) == VillageCorePolicy.MAX_INTEGRITY, "nucleo: sin registro -> max por defecto");
+        check(empty.coreState(0) == VillageSavedData.CoreState.ACTIVE, "nucleo: sin registro -> ACTIVE");
+        check(empty.damageCore(0, 50) == 0, "nucleo: dano sin registro -> 0");
+        check(empty.getCorePos(0) == null && !empty.isOccupied(0), "nucleo: dano sin registro no crea estado");
+        CompoundTag emptySaved = empty.save(new CompoundTag(), registries);
+        check(emptySaved.getList("Cores", Tag.TAG_COMPOUND).isEmpty(), "nucleo: save vacio escribe Cores vacia");
+
+        // B) Registro idempotente y roundtrip del registro.
+        VillageSavedData data = VillageSavedData.load(new CompoundTag(), registries);
+        data.setCore(3, core, 240);
+        check(core.equals(data.getCorePos(3)), "nucleo: setCore guarda la posicion");
+        check(data.getCoreIntegrity(3) == 240, "nucleo: setCore arranca a max");
+        check(data.getCoreMax(3) == 240, "nucleo: setCore guarda el max");
+        check(data.coreState(3) == VillageSavedData.CoreState.ACTIVE, "nucleo: registro nuevo ACTIVE");
+        check(!data.isOccupied(3), "nucleo: registro nuevo no marca derrota");
+        data.setCore(3, other, 99);
+        check(core.equals(data.getCorePos(3)), "nucleo: setCore repetido no mueve el nucleo");
+        check(data.getCoreMax(3) == 240, "nucleo: setCore repetido no cambia el max");
+        check(data.getCoreIntegrity(3) == 240, "nucleo: setCore repetido no reinicia integridad");
+        data.setCore(9, null, 240);
+        check(data.getCorePos(9) == null, "nucleo: setCore con pos null no registra");
+        data.setCore(10, other, 0);
+        check(data.getCoreMax(10) == VillageCorePolicy.MAX_INTEGRITY, "nucleo: max<=0 usa el valor por defecto");
+
+        CompoundTag saved = data.save(new CompoundTag(), registries);
+        ListTag coresTag = saved.getList("Cores", Tag.TAG_COMPOUND);
+        check(coresTag.size() == 2, "nucleo: save escribe un registro por nucleo");
+        CompoundTag entry = coreEntry(coresTag, 3);
+        check(entry != null, "nucleo: save incluye el indice 3");
+        if (entry != null) {
+            check(entry.getLong("Pos") == core.asLong(), "nucleo: NBT Pos");
+            check(entry.getInt("Integrity") == 240, "nucleo: NBT Integrity");
+            check(entry.getInt("Max") == 240, "nucleo: NBT Max");
+            check(entry.getInt("Ver") == VillageCorePolicy.FORMAT_VERSION, "nucleo: NBT Ver");
+        }
+        VillageSavedData reloaded = VillageSavedData.load(saved, registries);
+        check(core.equals(reloaded.getCorePos(3)), "nucleo: roundtrip posicion");
+        check(reloaded.getCoreIntegrity(3) == 240 && reloaded.getCoreMax(3) == 240, "nucleo: roundtrip integridad/max");
+        check(reloaded.coreState(3) == VillageSavedData.CoreState.ACTIVE, "nucleo: roundtrip ACTIVE");
+
+        // C) Dano, clamp y transicion terminal.
+        VillageSavedData dmg = VillageSavedData.load(new CompoundTag(), registries);
+        dmg.setCore(1, core, 100);
+        check(dmg.damageCore(1, 30) == 70, "nucleo: dano descuenta 30");
+        check(dmg.getCoreIntegrity(1) == 70, "nucleo: integridad 70");
+        check(dmg.damageCore(1, 0) == 70, "nucleo: dano 0 no cambia");
+        check(dmg.damageCore(1, -5) == 70, "nucleo: dano negativo no cambia");
+        check(dmg.damageCore(1, 1000) == 0, "nucleo: dano excesivo deja 0");
+        check(dmg.getCoreIntegrity(1) == 0, "nucleo: integridad 0 tras golpe letal");
+        check(dmg.isOccupied(1), "nucleo: 0 marca occupied");
+        check(dmg.coreState(1) == VillageSavedData.CoreState.FALLEN, "nucleo: 0 -> FALLEN");
+        check(!dmg.isFallen(1), "nucleo: caida por nucleo no usa el flag legacy fallen");
+        check(dmg.damageCore(1, 10) == 0, "nucleo: dano repetido tras FALLEN devuelve 0");
+        check(dmg.getCoreIntegrity(1) == 0 && dmg.isOccupied(1), "nucleo: FALLEN idempotente (no duplica)");
+
+        CompoundTag terminalSaved = dmg.save(new CompoundTag(), registries);
+        VillageSavedData terminalReloaded = VillageSavedData.load(terminalSaved, registries);
+        check(terminalReloaded.getCoreIntegrity(1) == 0, "nucleo: roundtrip integridad 0");
+        check(terminalReloaded.isOccupied(1), "nucleo: roundtrip occupied");
+        check(terminalReloaded.coreState(1) == VillageSavedData.CoreState.FALLEN, "nucleo: roundtrip FALLEN");
+        check(terminalReloaded.damageCore(1, 10) == 0, "nucleo: reload FALLEN no recibe dano");
+
+        // D) Caida legacy (horda) separada de occupied.
+        VillageSavedData legacyFallen = VillageSavedData.load(new CompoundTag(), registries);
+        legacyFallen.setCore(2, core, 240);
+        legacyFallen.markFallen(2);
+        check(!legacyFallen.isOccupied(2), "nucleo: fallen legacy no marca occupied");
+        check(legacyFallen.isFallen(2), "nucleo: fallen legacy persiste su flag");
+        check(legacyFallen.coreState(2) == VillageSavedData.CoreState.FALLEN, "nucleo: fallen legacy -> FALLEN");
+        check(legacyFallen.damageCore(2, 40) == 240, "nucleo: no recibe dano en fallen legacy");
+        check(legacyFallen.getCoreIntegrity(2) == 240, "nucleo: integridad intacta en fallen legacy");
+        VillageSavedData legacyFallenReloaded = VillageSavedData.load(
+                legacyFallen.save(new CompoundTag(), registries), registries);
+        check(legacyFallenReloaded.isFallen(2) && !legacyFallenReloaded.isOccupied(2),
+                "nucleo: roundtrip fallen legacy");
+        check(legacyFallenReloaded.coreState(2) == VillageSavedData.CoreState.FALLEN,
+                "nucleo: roundtrip estado FALLEN legacy");
+
+        // E) Occupied sin dano (conquista legacy por campana): el nucleo queda inoperable.
+        VillageSavedData occupied = VillageSavedData.load(new CompoundTag(), registries);
+        occupied.setCore(4, core, 240);
+        occupied.markOccupied(4);
+        check(!occupied.isFallen(4), "nucleo: occupied legacy no marca fallen");
+        check(occupied.coreState(4) == VillageSavedData.CoreState.FALLEN, "nucleo: occupied -> FALLEN");
+        check(occupied.damageCore(4, 60) == 240, "nucleo: no recibe dano con occupied");
+        check(occupied.getCoreIntegrity(4) == 240, "nucleo: integridad intacta con occupied");
+
+        // F) Carga tolerante: defaults, clamp y entradas corruptas.
+        CompoundTag raw = new CompoundTag();
+        ListTag rawCores = new ListTag();
+        rawCores.add(coreEntryRaw(5, core, 999, 100, 7));
+        rawCores.add(coreEntryRaw(6, other, -5, 0, -1));
+        CompoundTag malformedEntry = new CompoundTag();
+        malformedEntry.putInt("Index", 7);
+        malformedEntry.putLong("Pos", other.asLong());
+        rawCores.add(malformedEntry);
+        CompoundTag corrupt = new CompoundTag();
+        corrupt.putInt("Index", 8);
+        rawCores.add(corrupt);
+        CompoundTag defaultsEntry = new CompoundTag();
+        defaultsEntry.putInt("Index", 10);
+        defaultsEntry.putLong("Pos", other.asLong());
+        defaultsEntry.putInt("Integrity", 50);
+        rawCores.add(defaultsEntry);
+        CompoundTag missingIndex = new CompoundTag();
+        missingIndex.putLong("Pos", other.asLong());
+        missingIndex.putInt("Integrity", 50);
+        rawCores.add(missingIndex);
+        CompoundTag badIndexType = new CompoundTag();
+        badIndexType.putString("Index", "11");
+        badIndexType.putLong("Pos", other.asLong());
+        badIndexType.putInt("Integrity", 50);
+        rawCores.add(badIndexType);
+        CompoundTag badPosType = new CompoundTag();
+        badPosType.putInt("Index", 12);
+        badPosType.putString("Pos", "not a packed position");
+        badPosType.putInt("Integrity", 50);
+        rawCores.add(badPosType);
+        CompoundTag badIntegrityType = new CompoundTag();
+        badIntegrityType.putInt("Index", 13);
+        badIntegrityType.putLong("Pos", other.asLong());
+        badIntegrityType.putString("Integrity", "50");
+        rawCores.add(badIntegrityType);
+        CompoundTag badMaxType = new CompoundTag();
+        badMaxType.putInt("Index", 14);
+        badMaxType.putLong("Pos", other.asLong());
+        badMaxType.putInt("Integrity", 50);
+        badMaxType.putString("Max", "240");
+        rawCores.add(badMaxType);
+        CompoundTag badVersionType = new CompoundTag();
+        badVersionType.putInt("Index", 15);
+        badVersionType.putLong("Pos", other.asLong());
+        badVersionType.putInt("Integrity", 50);
+        badVersionType.putString("Ver", "1");
+        rawCores.add(badVersionType);
+        raw.put("Cores", rawCores);
+        VillageSavedData tolerant = VillageSavedData.load(raw, registries);
+        check(core.equals(tolerant.getCorePos(5)), "nucleo NBT: posicion valida");
+        check(tolerant.getCoreIntegrity(5) == 100, "nucleo NBT: integridad por encima del max se acota");
+        check(tolerant.getCoreMax(5) == 100, "nucleo NBT: max custom");
+        check(tolerant.getCoreIntegrity(6) == 0, "nucleo NBT: integridad negativa se acota a 0");
+        check(tolerant.getCoreMax(6) == VillageCorePolicy.MAX_INTEGRITY, "nucleo NBT: max<=0 usa default");
+        check(tolerant.coreState(6) == VillageSavedData.CoreState.FALLEN,
+                "nucleo NBT: integridad negativa acotada a 0 es terminal FALLEN");
+        check(tolerant.isOccupied(6),
+                "nucleo NBT: integridad negativa acotada a 0 normaliza la derrota a occupied");
+        check(tolerant.getCorePos(7) == null,
+                "nucleo NBT: entrada sin Integrity se descarta (malformada)");
+        check(tolerant.getCorePos(8) == null, "nucleo NBT: entrada sin Pos se descarta");
+        check(tolerant.getCorePos(0) == null, "nucleo NBT: Index ausente no crea núcleo por defecto en índice cero");
+        check(tolerant.getCorePos(11) == null, "nucleo NBT: Index con tipo incorrecto se descarta");
+        check(tolerant.getCorePos(12) == null, "nucleo NBT: Pos con tipo incorrecto se descarta");
+        check(tolerant.getCorePos(13) == null, "nucleo NBT: Integrity con tipo incorrecto se descarta");
+        check(tolerant.getCorePos(14) == null, "nucleo NBT: Max opcional con tipo incorrecto se descarta");
+        check(tolerant.getCorePos(15) == null, "nucleo NBT: Ver opcional con tipo incorrecto se descarta");
+        check(other.equals(tolerant.getCorePos(10)), "nucleo NBT: entrada con Max/Ver ausentes se conserva");
+        check(tolerant.getCoreIntegrity(10) == 50, "nucleo NBT: integridad de la entrada con defaults");
+        check(tolerant.getCoreMax(10) == VillageCorePolicy.MAX_INTEGRITY, "nucleo NBT: max ausente -> default");
+        check(tolerant.coreState(10) == VillageSavedData.CoreState.ACTIVE && !tolerant.isOccupied(10),
+                "nucleo NBT: integridad positiva no se declara caida (sin falso positivo)");
+        check(core.equals(tolerant.getCorePos(5)), "nucleo NBT: entrada corrupta no contamina las validas");
+        CompoundTag tolerantSaved = tolerant.save(new CompoundTag(), registries);
+        ListTag tolerantCores = tolerantSaved.getList("Cores", Tag.TAG_COMPOUND);
+        CompoundTag versionFive = coreEntry(tolerantCores, 5);
+        CompoundTag versionSix = coreEntry(tolerantCores, 6);
+        CompoundTag versionTen = coreEntry(tolerantCores, 10);
+        check(tolerantCores.size() == 3, "nucleo NBT: solo persisten las entradas validas");
+        check(coreEntry(tolerantCores, 7) == null, "nucleo NBT: la entrada malformada no se persiste");
+        check(coreEntry(tolerantCores, 8) == null, "nucleo NBT: la entrada sin Pos no se persiste");
+        check(coreEntry(tolerantCores, 11) == null && coreEntry(tolerantCores, 12) == null
+                        && coreEntry(tolerantCores, 13) == null && coreEntry(tolerantCores, 14) == null
+                        && coreEntry(tolerantCores, 15) == null,
+                "nucleo NBT: tipos incorrectos se descartan antes de persistir");
+        check(versionFive != null && versionFive.getInt("Ver") == 7, "nucleo NBT: conserva Ver custom");
+        check(versionTen != null && versionTen.getInt("Ver") == VillageCorePolicy.FORMAT_VERSION,
+                "nucleo NBT: Ver ausente -> default 1");
+        check(versionSix != null && versionSix.getInt("Ver") == -1, "nucleo NBT: Ver negativo se conserva");
+        VillageSavedData tolerantReloaded = VillageSavedData.load(tolerantSaved, registries);
+        check(tolerantReloaded.getCoreIntegrity(5) == 100 && tolerantReloaded.getCoreMax(5) == 100,
+                "nucleo NBT: roundtrip clamp");
+        check(tolerantReloaded.getCoreIntegrity(6) == 0, "nucleo NBT: roundtrip integridad 0");
+        check(tolerantReloaded.coreState(6) == VillageSavedData.CoreState.FALLEN,
+                "nucleo NBT: roundtrip terminal de integridad acotada");
+        check(tolerantReloaded.isOccupied(6), "nucleo NBT: roundtrip derrota de integridad acotada");
+        check(tolerantReloaded.getCoreMax(10) == VillageCorePolicy.MAX_INTEGRITY,
+                "nucleo NBT: roundtrip default de Max");
+        check(tolerantReloaded.getCoreIntegrity(10) == 50, "nucleo NBT: roundtrip integridad con defaults");
+
+        // G) Invariante terminal: integridad 0 es FALLEN aunque el NBT no traiga Occupied, y no revive.
+        CompoundTag zeroRaw = new CompoundTag();
+        ListTag zeroCores = new ListTag();
+        zeroCores.add(coreEntryRaw(9, core, 0, 240, 1));
+        zeroRaw.put("Cores", zeroCores);
+        VillageSavedData zero = VillageSavedData.load(zeroRaw, registries);
+        check(zero.getCoreIntegrity(9) == 0, "nucleo NBT: integridad 0 cargada");
+        check(zero.coreState(9) == VillageSavedData.CoreState.FALLEN,
+                "nucleo: integridad 0 sin occupied -> FALLEN (invariante terminal)");
+        check(zero.isOccupied(9),
+                "nucleo: integridad 0 normaliza la derrota a occupied (defecto actual si falla)");
+        check(zero.damageCore(9, 2) == 0 && zero.getCoreIntegrity(9) == 0,
+                "nucleo: 0 sin occupied no recibe dano ni sube integridad");
+        check(zero.coreState(9) == VillageSavedData.CoreState.FALLEN,
+                "nucleo: sigue FALLEN tras el intento de dano");
+        VillageSavedData zeroReloaded = VillageSavedData.load(
+                zero.save(new CompoundTag(), registries), registries);
+        check(zeroReloaded.coreState(9) == VillageSavedData.CoreState.FALLEN,
+                "nucleo: roundtrip del estado terminal FALLEN");
+        check(zeroReloaded.isOccupied(9), "nucleo: roundtrip de la derrota marcada");
+        check(zeroReloaded.damageCore(9, 2) == 0, "nucleo: reload terminal no recibe dano");
+
+        // H) save/load/save estable con Cores.
+        VillageSavedData stable = VillageSavedData.load(new CompoundTag(), registries);
+        stable.setCore(0, core, 240);
+        stable.setCore(1, other, 120);
+        stable.damageCore(1, 20);
+        CompoundTag first = stable.save(new CompoundTag(), registries);
+        CompoundTag second = VillageSavedData.load(first, registries).save(new CompoundTag(), registries);
+        check(normalize(first).equals(normalize(second)), "nucleo: save/load/save estable");
+        check(sortedIntList(first.getList("Cores", Tag.TAG_COMPOUND), "Index").size() == 2,
+                "nucleo: dos nucleos persistidos");
+    }
+
+    private static CompoundTag coreEntry(ListTag entries, int index) {
+        for (Tag tag : entries) {
+            CompoundTag entry = (CompoundTag) tag;
+            if (entry.getInt("Index") == index) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private static CompoundTag coreEntryRaw(int index, BlockPos pos, int integrity, int max, int version) {
+        CompoundTag entry = new CompoundTag();
+        entry.putInt("Index", index);
+        entry.putLong("Pos", pos.asLong());
+        entry.putInt("Integrity", integrity);
+        entry.putInt("Max", max);
+        entry.putInt("Ver", version);
+        return entry;
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // 8 · Reconciliacion posterior a la carga + politicas
     // ---------------------------------------------------------------------------------------------
 
@@ -1336,6 +1592,7 @@ public final class VillagePersistenceIntegrationTest {
         copy.put("Pressure", sortedIntList(tag.getList("Pressure", Tag.TAG_COMPOUND), "Index"));
         copy.put("Settlement", sortedIntList(tag.getList("Settlement", Tag.TAG_COMPOUND), "Index"));
         copy.put("Blueprints", sortedIntList(tag.getList("Blueprints", Tag.TAG_COMPOUND), "Index"));
+        copy.put("Cores", sortedIntList(tag.getList("Cores", Tag.TAG_COMPOUND), "Index"));
         return copy;
     }
 

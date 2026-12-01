@@ -54,9 +54,9 @@ public final class VillageTerrainPolicyTest {
         check(false, VillageSpawnGuard.debeCancelar(true, false, MobSpawnType.NATURAL));
         check(false, VillageSpawnGuard.debeCancelar(false, true, MobSpawnType.NATURAL));
         // 14. La campana destruida conquista la aldea (aunque la ola muera después).
-        check(true, VillageSiegeBellPolicy.laAldeaCaePorCampana(true, false));
-        check(false, VillageSiegeBellPolicy.laAldeaCaePorCampana(true, true));
-        check(false, VillageSiegeBellPolicy.laAldeaCaePorCampana(false, false));
+        check(true, VillageSiegeCorePolicy.laAldeaCaePorNucleo(true, false));
+        check(false, VillageSiegeCorePolicy.laAldeaCaePorNucleo(true, true));
+        check(false, VillageSiegeCorePolicy.laAldeaCaePorNucleo(false, false));
         // 15. Probabilidad y poder usan distancias máximas independientes.
         com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile perfil =
                 new com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile(
