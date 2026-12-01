@@ -1,13 +1,19 @@
 package com.chipoodle.devilrpg.entity;
 
 import com.chipoodle.devilrpg.DevilRpg;
+import com.chipoodle.devilrpg.spawnprofile.SpawnProtectionPolicy;
 import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveVexSpawnProfile;
 import com.chipoodle.devilrpg.survival.ThreatLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -16,6 +22,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -46,6 +53,54 @@ public class AggressiveVexEntity extends Vex {
 
     public AggressiveVexEntity(EntityType<? extends Vex> type, Level level) {
         super(type, level);
+    }
+
+    /**
+     * Puerta final de la <b>zona protegida del perfil</b> para toda creación automática que pase por
+     * {@code finalizeSpawn}.
+     * <p>
+     * {@code EntityType.create/spawn} ejecuta {@code finalizeSpawn} después de colocar la posición, así que este veto
+     * cubre el spawneador personalizado, la guarida (oleadas y guardián) y cualquier ruta automática futura (incluido
+     * el spawner de monstruos con NBT mínimo y las estructuras de jigsaw que sí finalizan). Se usa
+     * {@link Mob#setSpawnCancelled(boolean)}: {@code EntityType.create} descarta la entidad y devuelve {@code null},
+     * y NeoForge rechaza además el alta de cualquier mob cancelado en {@code EntityJoinLevelEvent}.
+     * <p>
+     * Excepciones deliberadas y documentadas: {@link MobSpawnType#SPAWN_EGG}, {@link MobSpawnType#DISPENSER} y
+     * {@link MobSpawnType#COMMAND} son acciones explícitas del jugador/administrador (huevo en mano, huevo en
+     * dispensador y {@code /summon}) y no se filtran por el perfil; se registran en el log. Rutas que no pasan por
+     * {@code finalizeSpawn} (plantillas de estructura con {@code finalizeEntities=false}, NBT de spawner con datos
+     * extra) quedan fuera del veto y se documentan como límite aceptado: sólo son alcanzables con datapacks u
+     * operador, no en juego normal.
+     */
+    @Override
+    public SpawnGroupData finalizeSpawn(@NotNull ServerLevelAccessor levelAccessor,
+                                        @NotNull DifficultyInstance difficulty,
+                                        @NotNull MobSpawnType reason,
+                                        @Nullable SpawnGroupData spawnData) {
+        ServerLevel level = levelAccessor.getLevel();
+        if (level != null) {
+            BlockPos shared = level.getSharedSpawnPos();
+            double distance = SpawnProtectionPolicy.horizontalDistance(
+                    getX(), getZ(), shared.getX() + 0.5D, shared.getZ() + 0.5D);
+            if (isExplicitAdminSpawn(reason)) {
+                DevilRpg.LOGGER.debug("[SpawnProfile] vex por accion explicita ({}) a {} bloques de la referencia;"
+                                + " exento de minDistance {}",
+                        reason, String.format(Locale.ROOT, "%.1f", distance), SPAWN_PROFILE.minDistance());
+            } else if (!SpawnProtectionPolicy.isOutsideProtectedZone(SPAWN_PROFILE, distance)) {
+                setSpawnCancelled(true);
+                DevilRpg.LOGGER.warn("[SpawnProfile] vex CANCELADO: {} bloques de la referencia < minDistance {}"
+                                + " (reason {})",
+                        String.format(Locale.ROOT, "%.1f", distance), SPAWN_PROFILE.minDistance(), reason);
+            }
+        }
+        return super.finalizeSpawn(levelAccessor, difficulty, reason, spawnData);
+    }
+
+    /** Huevo en mano, huevo en dispensador y /summon son acciones deliberadas: excepción documentada. */
+    private static boolean isExplicitAdminSpawn(MobSpawnType reason) {
+        return reason == MobSpawnType.SPAWN_EGG
+                || reason == MobSpawnType.DISPENSER
+                || reason == MobSpawnType.COMMAND;
     }
 
     /** Atributos base tomados del perfil del vex (valores reducidos a un tercio). */

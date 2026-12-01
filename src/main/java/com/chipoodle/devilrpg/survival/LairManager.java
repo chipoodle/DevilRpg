@@ -580,6 +580,11 @@ public final class LairManager {
         } else {
             mob = ModEntities.AGGRESSIVE_ZOMBIE.get().create(level, null, posicion, MobSpawnType.MOB_SUMMONED, true, true);
         }
+        if (mob != null && (mob.isRemoved() || mob.isSpawnCancelled())) {
+            // La entidad se vetó en finalizeSpawn (zona protegida del perfil): no se añade ni se audita como spawn.
+            DevilRpg.LOGGER.debug("[Lair] enemigo vetado por la zona protegida del perfil en {}", posicion);
+            return null;
+        }
         if (mob != null) {
             mob.moveTo(posicion.getX() + 0.5D, posicion.getY(), posicion.getZ() + 0.5D, random.nextFloat() * 360.0F, 0.0F);
             if (mob instanceof AggressiveZombieEntity zombie) {

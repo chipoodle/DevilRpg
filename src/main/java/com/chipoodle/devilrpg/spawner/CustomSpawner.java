@@ -128,6 +128,12 @@ public class CustomSpawner {
                         rule.getEntityType().getDescriptionId(), anchor);
                 continue;
             }
+            // Zona protegida del perfil (minDistance duro): se valida el ancla ANTES de crear nada.
+            if (!rule.isSpawnPositionAllowed(level, player, anchor)) {
+                DevilRpg.LOGGER.debug("[CustomSpawner] {} - posicion {} rechazada por la zona protegida del perfil",
+                        rule.getEntityType().getDescriptionId(), anchor);
+                continue;
+            }
             // Cantidad aleatoria entre min y max de la regla.
             int toSpawn = rule.getMinSpawnCount()
                     + level.random.nextInt(rule.getMaxSpawnCount() - rule.getMinSpawnCount() + 1);
@@ -150,6 +156,11 @@ public class CustomSpawner {
                             + " protegida: no se spawnea", rule.getEntityType().getDescriptionId(), pos);
                     continue;
                 }
+                if (!rule.isSpawnPositionAllowed(level, player, pos)) {
+                    DevilRpg.LOGGER.debug("[CustomSpawner] {} - posicion {} de un miembro del grupo rechazada por la"
+                            + " zona protegida del perfil", rule.getEntityType().getDescriptionId(), pos);
+                    continue;
+                }
                 spawn(rule, player, pos);
                 spawned++;
             }
@@ -169,10 +180,26 @@ public class CustomSpawner {
 
     private void spawn(CustomSpawnRule rule, ServerPlayer player, BlockPos pos) {
         EntityType<? extends Mob> type = rule.getEntityType();
+        // Última puerta antes del spawn efectivo: la regla puede rechazar la posición aunque la selección ya la
+        // hubiera aceptado (defensa en profundidad para no dejar bypasses silenciosos).
+        if (!rule.isSpawnPositionAllowed(level, player, pos)) {
+            DevilRpg.LOGGER.debug("[CustomSpawner] {} - spawn final en {} rechazado por la zona protegida del perfil",
+                    rule.getEntityType().getDescriptionId(), pos);
+            return;
+        }
         Mob mob = type.create(level, null, pos, MobSpawnType.MOB_SUMMONED, true, true);
         if (mob == null) {
-            DevilRpg.LOGGER.error("[CustomSpawner] {} en {} - No se pudo crear la entidad en {}",
+            // EntityType.create devuelve null cuando la entidad se veta en finalizeSpawn (zona protegida del perfil):
+            // es un rechazo esperado, no un error. Sólo un fallo real de creación sería excepcional.
+            DevilRpg.LOGGER.debug("[CustomSpawner] {} en {} - creación rechazada en {} (veto de la zona protegida del"
+                            + " perfil o fallo de creación)",
                     rule.getEntityType().getDescriptionId(), level.dimension().location(), pos);
+            return;
+        }
+        // Defensa en profundidad: si alguna versión devolviera la entidad ya cancelada, tampoco se añade.
+        if (mob.isRemoved() || mob.isSpawnCancelled()) {
+            DevilRpg.LOGGER.debug("[CustomSpawner] {} - entidad vetada en {} por la zona protegida del perfil",
+                    rule.getEntityType().getDescriptionId(), pos);
             return;
         }
         // Colocar en el centro del bloque, mirando al jugador para que "patrulle" hacia el.

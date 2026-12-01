@@ -1,27 +1,31 @@
 package com.chipoodle.devilrpg.spawner;
 
-import com.chipoodle.devilrpg.capability.IGenericCapability;
-import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapability;
-import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInterface;
+import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.entity.AggressiveVexEntity;
 import com.chipoodle.devilrpg.init.ModEntities;
-import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveVexSpawnProfile;
-import com.chipoodle.devilrpg.survival.ThreatLevel;
+import com.chipoodle.devilrpg.spawnprofile.SpawnProtectionPolicy;
+import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Vex;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Regla de spawn de los <b>Aggressive Vex</b> ({@link AggressiveVexEntity}): amenaza aérea que ataca al jugador
- * con cuerpo a cuerpo y bolas de hielo, y puede spawnear de día (a diferencia de los zombies, que se
- * queman al sol). Usa su propio {@link AggressiveVexSpawnProfile} para la probabilidad por distancia del jugador a
- * su punto de inicio.
+ * con cuerpo a cuerpo y bolas de hielo, y puede spawnear de día (a diferencia de los zombies, que se queman al sol).
+ *
+ * <p><b>Zona protegida (corregido 01-dic-2026):</b> {@link AggressiveVexSpawnProfile} define {@code minDistance} como
+ * una distancia mínima <b>dura</b> (bloques horizontales) entre la <b>posición real de aparición</b> y la referencia
+ * de mundo ({@code getSharedSpawnPos}). Esta regla la aplica dos veces: al calcular la probabilidad (0 si el jugador
+ * está dentro de la zona) y al validar cada posición candidata antes de devolverla. La amenaza <b>no</b> encoge la
+ * zona protegida ni la probabilidad de spawn (la rampa va del mínimo duro al máximo); la amenaza sigue gobernando el
+ * escalado de poder/XP de la entidad. El detector de la posición final vive además en {@code CustomSpawner}
+ * ({@link CustomSpawnRule#isSpawnPositionAllowed}) y en la propia entidad
+ * ({@code AggressiveVexEntity.finalizeSpawn}) para las rutas de guarida y creación automática.</p>
  */
 public class AggressiveVexSpawnRule implements CustomSpawnRule {
 
@@ -53,12 +57,13 @@ public class AggressiveVexSpawnRule implements CustomSpawnRule {
     @Override
     public float getSpawnChance(ServerLevel level, ServerPlayer player) {
         // Los Vexes no se queman al sol: pueden spawnear tanto de día como de noche.
-        Vec3 spawn = getSpawnPoint(player);
-        if (spawn == null) {
+        double distance = referenceDistance(level, player.getX(), player.getZ());
+        if (!SpawnProtectionPolicy.isOutsideProtectedZone(PROFILE, distance)) {
+            DevilRpg.LOGGER.debug("[AggressiveVexSpawnRule] jugador a {} bloques de la referencia (< {}): probabilidad 0",
+                    String.format(java.util.Locale.ROOT, "%.1f", distance), PROFILE.minDistance());
             return 0.0F;
         }
-        double distance = Math.sqrt(player.distanceToSqr(spawn));
-        return (float) PROFILE.probability(distance, PROFILE.threat(level));
+        return (float) SpawnProtectionPolicy.spawnProbability(PROFILE, distance);
     }
 
     @Override
@@ -70,11 +75,33 @@ public class AggressiveVexSpawnRule implements CustomSpawnRule {
             int x = (int) Math.floor(player.getX() + Math.cos(angle) * distance);
             int z = (int) Math.floor(player.getZ() + Math.sin(angle) * distance);
             BlockPos surface = findSurface(level, new BlockPos(x, player.getBlockY(), z));
-            if (surface != null) {
-                return surface;
+            if (surface == null) {
+                continue;
             }
+            // La zona protegida se mide en la POSICIÓN CANDIDATA, no en la del jugador: si el candidato cae dentro
+            // del mínimo duro, se descarta y se prueba otra posición (antes se aceptaba siempre, a 12-24 del jugador).
+            if (!isSpawnPositionAllowed(level, player, surface)) {
+                continue;
+            }
+            return surface;
         }
         return null;
+    }
+
+    /**
+     * Puerta de distancia que consulta también {@link CustomSpawner} justo antes de crear la entidad, para que
+     * ninguna posición (incluidas las que se vuelven a sortear para los miembros del grupo) se salte la zona
+     * protegida aunque cambie la lógica de selección de posiciones.
+     */
+    @Override
+    public boolean isSpawnPositionAllowed(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        double distance = referenceDistance(level, pos.getX() + 0.5D, pos.getZ() + 0.5D);
+        boolean allowed = SpawnProtectionPolicy.isOutsideProtectedZone(PROFILE, distance);
+        if (!allowed) {
+            DevilRpg.LOGGER.debug("[AggressiveVexSpawnRule] posicion {} rechazada: {} bloques de la referencia (< {})",
+                    pos, String.format(java.util.Locale.ROOT, "%.1f", distance), PROFILE.minDistance());
+        }
+        return allowed;
     }
 
     @Override
@@ -124,12 +151,9 @@ public class AggressiveVexSpawnRule implements CustomSpawnRule {
         return null;
     }
 
-    private Vec3 getSpawnPoint(ServerPlayer player) {
-        PlayerAuxiliaryCapabilityInterface cap = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
-        if (cap == null) {
-            return null;
-        }
-        Vec3 anchor = cap.getAnchorPoint();
-        return anchor != null ? anchor : cap.getSpawnPoint();
+    /** Distancia horizontal (bloques) entre un punto y la referencia de mundo del perfil. */
+    private static double referenceDistance(ServerLevel level, double x, double z) {
+        BlockPos shared = level.getSharedSpawnPos();
+        return SpawnProtectionPolicy.horizontalDistance(x, z, shared.getX() + 0.5D, shared.getZ() + 0.5D);
     }
 }

@@ -17,6 +17,12 @@ import net.minecraft.world.level.Level;
  * <b>El tiempo es por perfil:</b> {@link #threat(Level)} usa {@link #threatFullHours()} de este
  * perfil, no {@code [threat].threatFullHours} global. La config global sigue existiendo para las
  * hordas y el resto del mundo; cada mob puede encoger su zona protegida a su propio ritmo.
+ * <p>
+ * <b>Dos consumidores, dos semánticas (01-dic-2026):</b> el Vex usa {@link #minDistance()} como <b>puerta dura</b> de
+ * spawn a través de {@link SpawnProtectionPolicy} (sin amenaza, sobre la posición real de aparición); el zombi
+ * agresivo y el cultivador siguen usando {@link #effectiveMinDistance(double)} como suelo blando de
+ * probabilidad/escalado. {@code minHardDistance} sólo interviene en esa rampa blanda y en el escalado de poder; no
+ * abre la puerta de spawn del Vex.
  *
  * @param minDistance       distancia por debajo de la cual la probabilidad es 0 (zona protegida / sin spawn)
  * @param maxSpawnDistance  distancia a partir de la cual la <b>probabilidad de spawn</b> es 1

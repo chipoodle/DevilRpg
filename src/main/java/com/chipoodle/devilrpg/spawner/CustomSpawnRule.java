@@ -44,6 +44,15 @@ public interface CustomSpawnRule {
     }
 
     /**
+     * Puerta final de la regla para una posición concreta: el {@link CustomSpawner} la consulta para el ancla y para
+     * <b>cada</b> miembro del grupo justo antes de crear la entidad. Por defecto no filtra ({@code true}); las reglas
+     * con zona protegida (p. ej. el Vex) la implementan. Permite que ninguna ruta del spawneador se salte el perfil.
+     */
+    default boolean isSpawnPositionAllowed(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        return true;
+    }
+
+    /**
      * Numero maximo de criaturas de ESTE tipo que pueden existir a la vez en el nivel (mundo).
      * Cuando se alcanza, el spawneador deja de crear mas hasta que alguna muera/desaparezca.
      * Por defecto sin limite.
