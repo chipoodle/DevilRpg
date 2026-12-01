@@ -368,8 +368,9 @@ public class VillagerGuardGoal extends Goal {
     public boolean canContinueToUse() {
         // Una recuperación de agua vigente tiene prioridad sobre la rendición del puesto y el descanso.
         // Se mantiene acotada: termina al salir del agua, al agotarse el presupuesto o al perder la condición de guardia.
-        if (recuperacionAgua.shouldKeepOwnerActive(villager.isInWater())
-                && esGuardia(villager) && !villager.isBaby() && !villager.isSleeping()) {
+        boolean enAgua = villager.isInWater();
+        if (GuardWaterEscapePolicy.shouldKeepOwnerActive(recuperacionAgua.shouldKeepOwnerActive(enAgua),
+                enAgua, esGuardia(villager), villager.isBaby(), villager.isSleeping())) {
             return true;
         }
         // EL TURNO DE DESCANSO (lo pidió el jugador): cada guardia tiene su turno para comer, descansar o entrenar en
@@ -465,11 +466,13 @@ public class VillagerGuardGoal extends Goal {
             // completa el equipo, se queda de RONDA un rato ({@link #TICKS_ENTRE_VIAJES}) en vez de encadenar viajes:
             // la aldea no se queda sin guardia y el escudo llega cuando llega.
             BlockPos almacen = VillageStorage.puntoDeApoyo(level, center);
-            boolean viajeReciente = level.getGameTime() - ultimoViajeAlAlmacen < TICKS_ENTRE_VIAJES;
+            boolean viajeReciente = viajeAlAlmacenReciente(level.getGameTime(), ultimoViajeAlAlmacen);
             equipando = hayEquipoEnAlmacen && !viajeReciente && almacen != null
                     && !VillageManager.esPuntoFallido(villager, almacen);
             if (equipando) {
-                ultimoViajeAlAlmacen = level.getGameTime();
+                // OJO: el sello de tiempo se pone al TERMINAR el viaje (bloque de llegada), no aquí. Ponerlo al
+                // empezar hacía que el propio viaje se viera como "reciente" al tick siguiente y el guardia
+                // abandonaba el equipamiento sin llegar nunca al almacén (medido en N5-B, runtime 2026-12-01).
                 if (!almacen.equals(destino)) {
                     destino = almacen;
                     mejorDistancia = Double.MAX_VALUE;
@@ -668,6 +671,7 @@ public class VillagerGuardGoal extends Goal {
         if (equipando) {
             boolean listo = equipar(level);
             equipando = false;
+            ultimoViajeAlAlmacen = level.getGameTime();
             paso++;
             destino = puntoDeGuardia(level);
             mejorDistancia = Double.MAX_VALUE;
@@ -693,6 +697,16 @@ public class VillagerGuardGoal extends Goal {
             mejorDistancia = Double.MAX_VALUE;
             stuckTicks = 0;
         }
+    }
+
+    /**
+     * ¿Acaba de volver del almacén? El centinela inicial es {@link Long#MIN_VALUE} y restarlo desborda a negativo,
+     * así que un goal recién creado daba el viaje por "reciente" para siempre y nunca emprendía el equipamiento.
+     * Defecto medido en N5-B (runtime 2026-12-01): con el cofre lleno de equipo y {@code equipado=false},
+     * {@code equipando} jamás pasaba a true y {@code gameTime - Long.MIN_VALUE} salía negativo.
+     */
+    static boolean viajeAlAlmacenReciente(long gameTime, long ultimoViaje) {
+        return ultimoViaje != Long.MIN_VALUE && gameTime - ultimoViaje < TICKS_ENTRE_VIAJES;
     }
 
     @Override

@@ -38,6 +38,7 @@ final class GuardTerrainRecovery {
     private long nextActionAt;
     private long startedAt;
     private boolean active;
+    private String planKind = "NONE";
 
     boolean isActive() {
         return active;
@@ -62,9 +63,9 @@ final class GuardTerrainRecovery {
                 nextActionAt = now + 100L;
                 return false;
             }
-            DevilRpg.LOGGER.info("[GuardTerrain] guard={} plan accepted origin={} target={} blocks={} landing={}",
+            DevilRpg.LOGGER.info("[GuardTerrain] guard={} plan accepted origin={} target={} kind={} blocks={} landing={}",
                     villager.getUUID(), villager.blockPosition().toShortString(), strategicTarget.toShortString(),
-                    pendingBlocks, landing.toShortString());
+                    planKind, pendingBlocks, landing.toShortString());
             active = true;
             startedAt = now;
             nextActionAt = now;
@@ -122,6 +123,7 @@ final class GuardTerrainRecovery {
         pendingBlocks.clear();
         landing = null;
         nextBlock = 0;
+        planKind = "NONE";
 
         BlockPos origin = villager.blockPosition();
         double targetDx = strategicTarget.getX() - villager.getX();
@@ -134,6 +136,8 @@ final class GuardTerrainRecovery {
         int unsupportedColumns = 0;
         int invalidPlacements = 0;
         int overBudgetPlans = 0;
+        int parallelCandidates = 0;
+        int parallelRejected = 0;
 
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             double alignment = direction.getStepX() * targetDx + direction.getStepZ() * targetDz;
@@ -195,6 +199,40 @@ final class GuardTerrainRecovery {
                     bestScore = score;
                     bestBlocks = candidateBlocks;
                     bestLanding = candidateLanding;
+                    planKind = "STRAIGHT";
+                }
+            }
+        }
+
+        // Rampa paralela: cubre el caso de atasco real junto a una pared (la celda +1 está ocupada y la rampa recta
+        // no puede empezar). Acepta paredes de 2 o 3 bloques y construye la escalera a lo largo de ellas hasta su
+        // cornisa; toda la geometría y sus validaciones viven en TerrainRampGeometry (probada aparte).
+        TerrainRampGeometry.Grid grid = gridFor(level);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            double alignment = direction.getStepX() * targetDx + direction.getStepZ() * targetDz;
+            if (alignment <= 0.0D) {
+                continue;
+            }
+            for (int rise = 2; rise <= TerrainRampGeometry.MAX_PARALLEL_RISE; rise++) {
+                for (Direction lateral : new Direction[]{direction.getClockWise(), direction.getCounterClockWise()}) {
+                    parallelCandidates++;
+                    TerrainRampGeometry.Ramp ramp = TerrainRampGeometry.parallelRamp(grid, origin, direction, lateral,
+                            rise);
+                    if (ramp == null) {
+                        parallelRejected++;
+                        continue;
+                    }
+                    if (ramp.blocks().size() > MAX_BLOCKS) {
+                        overBudgetPlans++;
+                        continue;
+                    }
+                    double score = alignment - ramp.blocks().size() * 0.25D - rise * 0.1D;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestBlocks = new ArrayList<>(ramp.blocks());
+                        bestLanding = ramp.landing();
+                        planKind = "PARALLEL";
+                    }
                 }
             }
         }
@@ -204,9 +242,11 @@ final class GuardTerrainRecovery {
             BlockPos support = feet.below();
             DevilRpg.LOGGER.warn("[GuardTerrain] guard={} plan rejected origin={} target={} aligned={} "
                             + "invalidLandings={} unsupportedColumns={} invalidPlacements={} overBudget={} "
+                            + "parallelCandidates={} parallelRejected={} "
                             + "feetFluid={} headFluid={} support={} supportFluid={} chunkLoaded={}",
                     villager.getUUID(), feet.toShortString(), strategicTarget.toShortString(), alignedCandidates,
                     invalidLandings, unsupportedColumns, invalidPlacements, overBudgetPlans,
+                    parallelCandidates, parallelRejected,
                     !level.getFluidState(feet).isEmpty(), !level.getFluidState(feet.above()).isEmpty(),
                     level.getBlockState(support), !level.getFluidState(support).isEmpty(), level.hasChunkAt(feet));
             return false;
@@ -214,6 +254,42 @@ final class GuardTerrainRecovery {
         pendingBlocks.addAll(bestBlocks);
         landing = bestLanding;
         return true;
+    }
+
+    /** Adaptador de solo lectura entre la geometría pura de la rampa y el mundo real. */
+    private static TerrainRampGeometry.Grid gridFor(ServerLevel level) {
+        return new TerrainRampGeometry.Grid() {
+            @Override
+            public boolean chunkLoaded(BlockPos pos) {
+                return level.hasChunkAt(pos);
+            }
+
+            @Override
+            public boolean solid(BlockPos pos) {
+                return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+            }
+
+            @Override
+            public boolean fluidEmpty(BlockPos pos) {
+                return level.getFluidState(pos).isEmpty();
+            }
+
+            @Override
+            public boolean waterFluid(BlockPos pos) {
+                var fluid = level.getFluidState(pos);
+                return !fluid.isEmpty() && fluid.is(FluidTags.WATER);
+            }
+
+            @Override
+            public boolean blockEntity(BlockPos pos) {
+                return level.getBlockState(pos).hasBlockEntity();
+            }
+
+            @Override
+            public boolean protectedCell(BlockPos pos) {
+                return VillageManager.estaProtegida(level, pos);
+            }
+        };
     }
 
     private static int buscarSuelo(ServerLevel level, BlockPos column) {
@@ -286,5 +362,6 @@ final class GuardTerrainRecovery {
         nextBlock = 0;
         nextActionAt = retryAt;
         startedAt = 0L;
+        planKind = "NONE";
     }
 }

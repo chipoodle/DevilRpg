@@ -59,11 +59,32 @@ public final class WaterEscapeController {
     public boolean tick(ServerLevel level, LivingEntity entity, BlockPos strategicTarget,
                         Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation) {
         long now = level.getGameTime();
-        if (!entity.isInWater()) {
+        return tickEpisode(now, entity.isInWater(), entity.blockPosition(), entity.getX(), entity.getZ(),
+                missionDistance(entity, strategicTarget),
+                ground -> level.hasChunkAt(ground)
+                        && level.getFluidState(ground).isEmpty()
+                        && !level.getBlockState(ground).getCollisionShape(level, ground).isEmpty(),
+                validLanding, requestNavigation, shore -> applyShoreImpulse(entity, shore), entity);
+    }
+
+    /** Same episode cycle as production, with world state and movement callbacks replaceable in pure tests. */
+    boolean tickEpisode(long now, boolean inWater, BlockPos position, double x, double z,
+                        double strategicDistance, Predicate<BlockPos> isLand,
+                        Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
+                        Consumer<BlockPos> applyImpulse) {
+        return tickEpisode(now, inWater, position, x, z, strategicDistance, isLand,
+                validLanding, requestNavigation, applyImpulse, null);
+    }
+
+    private boolean tickEpisode(long now, boolean inWater, BlockPos position, double x, double z,
+                                double strategicDistance, Predicate<BlockPos> isLand,
+                                Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
+                                Consumer<BlockPos> applyImpulse, LivingEntity logEntity) {
+        if (!inWater) {
             if (tracking) {
-                if (active && entity instanceof Villager villager) {
+                if (active && logEntity instanceof Villager villager) {
                     DevilRpg.LOGGER.info("[GuardWaterEscape] guard={} reached dry ground at {} after {} ticks",
-                            villager.getUUID(), entity.blockPosition().toShortString(),
+                            villager.getUUID(), position.toShortString(),
                             elapsedTicks(escapeStartedAt, now));
                 }
                 resetEpisode();
@@ -73,12 +94,12 @@ public final class WaterEscapeController {
 
         if (!tracking) {
             tracking = true;
-            lastX = entity.getX();
-            lastZ = entity.getZ();
-            bestMissionDistance = missionDistance(entity, strategicTarget);
+            lastX = x;
+            lastZ = z;
+            bestMissionDistance = strategicDistance;
         }
 
-        updateProgress(entity, strategicTarget);
+        updateProgress(x, z, strategicDistance);
         if (exhausted) {
             return false;
         }
@@ -86,14 +107,14 @@ public final class WaterEscapeController {
         if (active) {
             escapeTicks++;
             if (stuckTicks >= RESELECT_STUCK_TICKS || escapeTicks >= RECALCULATE_TICKS) {
-                requestShore(level, entity, validLanding, now);
+                requestShore(now, position, x, z, isLand, validLanding, logEntity);
             }
             if (!active || shore == null) {
                 return false;
             }
             requestNavigation.accept(shore);
             if (--jumpCooldown <= 0) {
-                applyShoreImpulse(entity, shore);
+                applyImpulse.accept(shore);
                 jumpCooldown = JUMP_INTERVAL_TICKS;
             }
             return true;
@@ -101,9 +122,9 @@ public final class WaterEscapeController {
 
         if (now >= nextAttemptAt
                 && (idleTicks > STUCK_TICKS_BEFORE_ESCAPE || waterDwellTicks > WATER_DWELL_TICKS)) {
-            if (requestShore(level, entity, validLanding, now) && shore != null) {
+            if (requestShore(now, position, x, z, isLand, validLanding, logEntity) && shore != null) {
                 requestNavigation.accept(shore);
-                applyShoreImpulse(entity, shore);
+                applyImpulse.accept(shore);
                 jumpCooldown = JUMP_INTERVAL_TICKS;
                 return true;
             }
@@ -146,12 +167,24 @@ public final class WaterEscapeController {
         return active;
     }
 
-    private void updateProgress(LivingEntity entity, BlockPos strategicTarget) {
-        double dx = entity.getX() - lastX;
-        double dz = entity.getZ() - lastZ;
+    EpisodeSnapshot episodeSnapshot() {
+        return new EpisodeSnapshot(tracking, active, exhausted, budget.intentos(), nextAttemptAt,
+                Set.copyOf(attemptedShores), waterDwellTicks, shore, idleTicks, stuckTicks, escapeTicks,
+                escapeStartedAt, jumpCooldown, lastX, lastZ, bestMissionDistance);
+    }
+
+    record EpisodeSnapshot(boolean tracking, boolean active, boolean exhausted, int budgetAttempts,
+                           long nextAttemptAt, Set<BlockPos> attemptedShores, int waterDwellTicks,
+                           BlockPos shore, int idleTicks, int stuckTicks, int escapeTicks,
+                           long escapeStartedAt, int jumpCooldown, double lastX, double lastZ,
+                           double bestMissionDistance) {}
+
+    private void updateProgress(double x, double z, double strategicDistance) {
+        double dx = x - lastX;
+        double dz = z - lastZ;
         if (Double.isNaN(lastX) || dx * dx + dz * dz > 0.01D) {
-            lastX = entity.getX();
-            lastZ = entity.getZ();
+            lastX = x;
+            lastZ = z;
             idleTicks = 0;
             stuckTicks = 0;
         } else {
@@ -162,38 +195,34 @@ public final class WaterEscapeController {
         }
 
         waterDwellTicks++;
-        double distance = missionDistance(entity, strategicTarget);
-        if (distance < bestMissionDistance - 4.0D) {
-            bestMissionDistance = distance;
+        if (strategicDistance < bestMissionDistance - 4.0D) {
+            bestMissionDistance = strategicDistance;
             waterDwellTicks = 0;
         }
     }
 
-    private boolean requestShore(ServerLevel level, LivingEntity entity, Predicate<BlockPos> validLanding,
-                                 long now) {
+    private boolean requestShore(long now, BlockPos origin, double x, double z, Predicate<BlockPos> isLand,
+                                 Predicate<BlockPos> validLanding, LivingEntity logEntity) {
         active = false;
         shore = null;
         if (!budget.intentar()) {
             exhausted = true;
-            if (entity instanceof Villager villager) {
+            if (logEntity instanceof Villager villager) {
                 DevilRpg.LOGGER.warn("[GuardWaterEscape] guard={} exhausted attempts={}/{}; terrain fallback may run",
                         villager.getUUID(), budget.intentos(), budget.maxIntentos());
             }
             return false;
         }
 
-        BlockPos candidate = findNearestShore(entity.blockPosition(), MAX_RADIUS,
+        BlockPos candidate = findNearestShore(origin, MAX_RADIUS,
                 GUARD_MIN_GROUND_DY, GUARD_MAX_GROUND_DY, attemptedShores,
-                ground -> level.hasChunkAt(ground)
-                        && level.getFluidState(ground).isEmpty()
-                        && !level.getBlockState(ground).getCollisionShape(level, ground).isEmpty(),
-                validLanding);
+                isLand, validLanding);
         if (candidate == null) {
             nextAttemptAt = now + RECALCULATE_TICKS;
             if (budget.agotado()) {
                 exhausted = true;
             }
-            if (entity instanceof Villager villager) {
+            if (logEntity instanceof Villager villager) {
                 DevilRpg.LOGGER.warn("[GuardWaterEscape] guard={} no safe shore found attempt={}/{}",
                         villager.getUUID(), budget.intentos(), budget.maxIntentos());
             }
@@ -207,10 +236,10 @@ public final class WaterEscapeController {
         escapeTicks = 0;
         escapeStartedAt = now;
         jumpCooldown = 0;
-        lastX = entity.getX();
-        lastZ = entity.getZ();
+        lastX = x;
+        lastZ = z;
         nextAttemptAt = now + RECALCULATE_TICKS;
-        if (entity instanceof Villager villager) {
+        if (logEntity instanceof Villager villager) {
             DevilRpg.LOGGER.info("[GuardWaterEscape] guard={} selected shore={} attempt={}/{}",
                     villager.getUUID(), shore.toShortString(), budget.intentos(), budget.maxIntentos());
         }
