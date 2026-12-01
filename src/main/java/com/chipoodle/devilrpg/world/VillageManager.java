@@ -9053,11 +9053,15 @@ public final class VillageManager {
         return villager.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.REST);
     }
 
-    /** Huella canónica del obelisco, medida a la COTA DE LA PLAZA (I1), nunca a la Y del centro guardado. */
+    /**
+     * Huella canónica del obelisco. El nivel sale del NÚCLEO PERSISTIDO cuando ya existe (su BASE está en nivel+1);
+     * antes del retrofit, de la cota de la plaza (I1: nunca de la Y del centro guardado). Así el obrero y la ruina
+     * no confunden celdas si la cota medida deriva un bloque respecto al nivel fundacional.
+     */
     private static boolean esCeldaDelNucleo(ServerLevel level, int objectiveIndex, BlockPos pos) {
         BlockPos center = centroDe(level, objectiveIndex);
         if (center == null) return false;
-        return VillageGenerator.esCeldaDelObelisco(center, VillageGenerator.cotaDeLaPlaza(level, center), pos);
+        return VillageGenerator.esCeldaDelObelisco(center, VillageGenerator.nivelDelNucleo(level, center), pos);
     }
 
     /**

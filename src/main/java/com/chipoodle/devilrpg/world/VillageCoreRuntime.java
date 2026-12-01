@@ -77,7 +77,10 @@ public final class VillageCoreRuntime {
         if (center == null) {
             return 0;
         }
-        int nivel = VillageGenerator.cotaDeLaPlaza(level, center);
+        // El nivel del obelisco es el del núcleo persistido (su BASE está en nivel+1); la cota medida puede haber
+        // derivado un bloque y entonces la etapa se escribiría en celdas que no son el monumento.
+        BlockPos core = saved.getCorePos(index);
+        int nivel = core != null ? core.getY() - 1 : VillageGenerator.cotaDeLaPlaza(level, center);
         int bounded = VillageCorePolicy.clamp(stage, 0, 2);
         int written = 0;
         for (VillageObeliskLayout.Cell cell : VillageObeliskLayout.cells(center, nivel)) {
@@ -117,7 +120,8 @@ public final class VillageCoreRuntime {
         if (center == null) {
             return false;
         }
-        int nivel = VillageGenerator.cotaDeLaPlaza(level, center);
+        BlockPos core = saved.getCorePos(index);
+        int nivel = core != null ? core.getY() - 1 : VillageGenerator.cotaDeLaPlaza(level, center);
         int expected = VillageCorePolicy.stageFor(saved.getCoreIntegrity(index), saved.getCoreMax(index));
         boolean mismatch = false;
         for (VillageObeliskLayout.Cell cell : VillageObeliskLayout.cells(center, nivel)) {

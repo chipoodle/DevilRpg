@@ -903,16 +903,56 @@ public final class VillageGenerator {
     }
 
     /**
+     * Nivel de la aldea al que vive el obelisco: el del <b>núcleo persistido</b> si ya está registrado
+     * ({@code corePos.y - 1}), y si no la cota medida de la plaza.
+     *
+     * <p>Es la autoridad que evita el desajuste real medido al retrodatar una aldea guardada sin núcleo: la cota
+     * medida hoy ({@code cotaDeLaPlaza}) puede valer un bloque menos que el nivel fundacional con el que se
+     * construyó el kiosco (el centro persistido conserva ese nivel). Con dos niveles distintos, el retrofit
+     * colocaba el obelisco un bloque por debajo del suelo y el preflight lo cancelaba por «bloque ajeno».
+     */
+    public static int nivelDelNucleo(ServerLevel level, BlockPos center) {
+        VillageSavedData saved = VillageSavedData.get(level);
+        BlockPos core = saved.getCorePos(saved.objectiveAt(center));
+        return core != null ? core.getY() - 1 : cotaDeLaPlaza(level, center);
+    }
+
+    /**
      * Build or retrofit the registered, persistent-integrity obelisk. Validation is deliberately complete before the
      * first write: a foreign block at any monument/destination cell leaves the entire construction untouched.
+     *
+     * <p>Si el núcleo ya está registrado, su nivel es el único candidato (un monumento existente nunca se mueve).
+     * Si no lo está (retrofit), se prueban el nivel fundacional persistido en el centro y la cota medida, y se
+     * construye en el primero cuyo preflight pase.
      */
     public static boolean asegurarElObelisco(ServerLevel level, BlockPos center, int objectiveIndex) {
-        int nivel = cotaDeLaPlaza(level, center);
-        BlockPos base = new BlockPos(center.getX(), nivel, center.getZ());
         VillageSavedData saved = VillageSavedData.get(level);
-        VillageSavedData.CoreState coreState = saved.coreState(objectiveIndex);
-        if (coreState == VillageSavedData.CoreState.FALLEN) return false;
+        if (saved.coreState(objectiveIndex) == VillageSavedData.CoreState.FALLEN) return false;
 
+        BlockPos persistedCore = saved.getCorePos(objectiveIndex);
+        int measured = cotaDeLaPlaza(level, center);
+        java.util.LinkedHashSet<Integer> candidates = new java.util.LinkedHashSet<>();
+        if (persistedCore != null) {
+            candidates.add(persistedCore.getY() - 1);
+        } else {
+            candidates.add(center.getY());   // nivel fundacional guardado con la aldea
+            candidates.add(measured);         // medida actual de la plaza
+        }
+        for (int nivel : candidates) {
+            if (!preflightDelObelisco(level, center, objectiveIndex, nivel)) {
+                continue;
+            }
+            return construirElObelisco(level, center, objectiveIndex, saved, nivel);
+        }
+        return false;
+    }
+
+    /**
+     * Valida que todas las celdas del obelisco y los destinos de campana/farol sean escribibles en {@code nivel},
+     * sin tocar el mundo. Registra el motivo del rechazo para que el retrofit cancelado sea diagnosticable.
+     */
+    private static boolean preflightDelObelisco(ServerLevel level, BlockPos center, int objectiveIndex, int nivel) {
+        BlockPos base = new BlockPos(center.getX(), nivel, center.getZ());
         List<VillageObeliskLayout.Cell> cells = VillageObeliskLayout.cells(base, nivel);
         BlockPos bellPos = VillageObeliskLayout.bellPos(base, nivel);
         BlockPos lanternPos = VillageObeliskLayout.lanternPos(base, nivel);
@@ -936,8 +976,8 @@ public final class VillageGenerator {
                     && (state.is(Blocks.STONE_BRICKS) || state.is(Blocks.BEACON));
             if (!state.isAir() && !state.is(ModBlocks.VILLAGE_CORE_BLOCK.get())
                     && !ownedBell && !ownedLantern && !ownedRoof) {
-                DevilRpg.LOGGER.warn("[Village] Obelisco de aldea {} cancelado: bloque ajeno en {} ({})",
-                        objectiveIndex, cell.pos(), state);
+                DevilRpg.LOGGER.warn("[Village] Obelisco de aldea {} cancelado en nivel {}: bloque ajeno en {} ({})",
+                        objectiveIndex, nivel, cell.pos(), state);
                 return false;
             }
         }
@@ -945,9 +985,23 @@ public final class VillageGenerator {
         BlockState lanternCurrent = level.getBlockState(lanternPos);
         if (!(bellCurrent.isAir() || bellCurrent.equals(bell))
                 || !(lanternCurrent.isAir() || lanternCurrent.equals(lantern))) {
-            DevilRpg.LOGGER.warn("[Village] Obelisco de aldea {} cancelado: destino de campana/farol ocupado", objectiveIndex);
+            DevilRpg.LOGGER.warn("[Village] Obelisco de aldea {} cancelado en nivel {}: destino de campana/farol ocupado",
+                    objectiveIndex, nivel);
             return false;
         }
+        return true;
+    }
+
+    /** Escribe el obelisco ya validado: 24 celdas con su etapa, referencia del núcleo, campana y farol. */
+    private static boolean construirElObelisco(ServerLevel level, BlockPos center, int objectiveIndex,
+                                               VillageSavedData saved, int nivel) {
+        BlockPos base = new BlockPos(center.getX(), nivel, center.getZ());
+        List<VillageObeliskLayout.Cell> cells = VillageObeliskLayout.cells(base, nivel);
+        BlockPos bellPos = VillageObeliskLayout.bellPos(base, nivel);
+        BlockPos lanternPos = VillageObeliskLayout.lanternPos(base, nivel);
+        BlockState bell = Blocks.BELL.defaultBlockState().setValue(BellBlock.FACING, Direction.SOUTH)
+                .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR);
+        BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
 
         BlockPos corePos = new BlockPos(center.getX(), nivel + 1, center.getZ());
         int max = saved.getCoreMax(objectiveIndex);
@@ -8280,6 +8334,7 @@ public final class VillageGenerator {
         List<Long> posiciones = new ArrayList<>();
         List<Integer> estados = new ArrayList<>();
         int nivel = cotaDeLaPlaza(level, center); // cota del suelo del pueblo (leída de la plaza, no del tejado)
+        int nivelNucleo = nivelDelNucleo(level, center); // el obelisco vive a SU nivel persistido, no al medido hoy
         for (int dx = -FENCE_RADIUS; dx <= FENCE_RADIUS; dx++) {
             for (int dz = -FENCE_RADIUS; dz <= FENCE_RADIUS; dz++) {
                 if (dx * dx + dz * dz > FENCE_RADIUS * FENCE_RADIUS) {
@@ -8296,7 +8351,7 @@ public final class VillageGenerator {
                 // composteros y el tronco de abajo del muro) y se sube hasta cubrir la torre de la iglesia.
                 for (int y = nivel - 2; y <= nivel + ALTURA_MAXIMA_DEL_PLANO; y++) {
                     BlockPos pos = new BlockPos(x, y, z);
-                    if (esCeldaDelObelisco(center, nivel, pos)) {
+                    if (esCeldaDelObelisco(center, nivelNucleo, pos)) {
                         continue; // la integridad del monumento es persistente; el obrero nunca lo reconstruye
                     }
                     // LA HUERTA ENTRA SIEMPRE, la tenga el mundo como la tenga: sus celdas (tierra de cultivo y
@@ -11412,7 +11467,7 @@ public final class VillageGenerator {
     public static void ruin(ServerLevel level, BlockPos center, int objectiveIndex) {
         RandomSource random = RandomSource.create(objectiveIndex * 31L + 7L);
         int base = spawnY(level, center.getX(), center.getZ());
-        int nivelNucleo = cotaDeLaPlaza(level, center);
+        int nivelNucleo = nivelDelNucleo(level, center);
         int cambiados = 0;
         // Tope de cambios: la pasada es una sola vez, pero no queremos clavar el servidor con 30.000 bloques.
         int maxCambios = 2500;
