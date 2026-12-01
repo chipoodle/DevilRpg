@@ -1,3 +1,13 @@
+# CÓDIGO LOCAL CERRADO — TODO PUBLICADO (01-dic-2026)
+
+- **Estado:** árbol de trabajo **limpio**; todo el trabajo local pendiente publicado en `origin/feature/autonomous-village`.
+- **Informe:** [informe](autonomous-village/2026-12-01-LOCAL-CHANGES-CLOSURE.md) (grupos, evidencia reutilizada, correcciones, pendientes reales y SHA).
+- **Publicado:** N5 Water Escape (`2cc1ebe`), protección de spawn Vex (`7bb2482`), minería world-aware + retorno XZ (`7f87fff`), animación de golpe del guardia (`db5ce2d`), escudos iniciales + intervalo local de zombis (`e498bee`) y este cierre documental.
+- **Validación:** no se repitieron campañas ni suites históricas. Solo compilación final (`compileJava compileTestJava compileVillageTestJava`) y la prueba focalizada nueva `VILLAGE_GUARD_LOADOUT_POLICY_TEST: OK (5 assertions)`.
+- **Pendiente real:** visual con cliente (brazo/escudo y modelos del núcleo), runtime de excavación larga (retorno XZ) e intervalo de zombis 15–40 s sin evidencia runtime (decisión de balance del propietario).
+- **No reimplementar:** `VillageCorePolicy/Runtime`, `VillageObeliskLayout`, `GuardWaterEscapePolicy`, `TerrainRampGeometry`, `SpawnProtectionPolicy`, `MineDepthPolicy`, `GuardSwingAnimPolicy`, `VillageGuardLoadoutPolicy`, `VillageGuardLoadoutPolicyTest` ni sus pruebas.
+
+---
 # PENDIENTE — VILLAGE CORE CERRADO (01-dic-2026)
 
 - **VILLAGE CORE COMPLETE** (núcleo de amatista con integridad persistente; la primera aldea sobrevive al asedio real). Informe: `docs/autonomous-village/2026-12-01-VILLAGE-DEFENSE-CAMPAIGN.md` §10. Evidencia: `build/water-escape-lab/village-core-20261201-core7a/evidence/`.

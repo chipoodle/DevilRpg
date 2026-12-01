@@ -1,3 +1,13 @@
+# CÓDIGO LOCAL CERRADO — TODO PUBLICADO (01-dic-2026)
+
+- **Estado:** árbol de trabajo **limpio**; todo el trabajo local pendiente publicado en `origin/feature/autonomous-village`.
+- **Informe:** [2026-12-01-LOCAL-CHANGES-CLOSURE.md](autonomous-village/2026-12-01-LOCAL-CHANGES-CLOSURE.md) (grupos, evidencia reutilizada, correcciones, pendientes reales y SHA).
+- **Publicado:** N5 Water Escape (`2cc1ebe`), protección de spawn Vex (`7bb2482`), minería world-aware + retorno XZ (`7f87fff`), animación de golpe del guardia (`db5ce2d`), escudos iniciales + intervalo local de zombis (`e498bee`) y este cierre documental.
+- **Validación:** no se repitieron campañas ni suites históricas. Solo compilación final (`compileJava compileTestJava compileVillageTestJava`) y la prueba focalizada nueva `VILLAGE_GUARD_LOADOUT_POLICY_TEST: OK (5 assertions)`.
+- **Pendiente real:** visual con cliente (brazo/escudo y modelos del núcleo), runtime de excavación larga (retorno XZ) e intervalo de zombis 15–40 s sin evidencia runtime (decisión de balance del propietario).
+- **No reimplementar:** `VillageCorePolicy/Runtime`, `VillageObeliskLayout`, `GuardWaterEscapePolicy`, `TerrainRampGeometry`, `SpawnProtectionPolicy`, `MineDepthPolicy`, `GuardSwingAnimPolicy`, `VillageGuardLoadoutPolicy`, `VillageGuardLoadoutPolicyTest` ni sus pruebas.
+
+---
 # VILLAGE CORE — COMPLETE (01-dic-2026)
 
 - **Estado:** **VILLAGE CORE COMPLETE**. El núcleo de la aldea es un **obelisco de amatista de 24 celdas** con integridad persistente (240), etapas visibles 0/1/2 y daño de asedio por golpes; **la primera aldea (objetivo 0) sobrevivió a un asedio real de 8 asaltantes durante 3.680 ticks (≈3 min) con sus 4 guardias reales**. Publicado en `origin/feature/autonomous-village` (ver commit y push abajo).
