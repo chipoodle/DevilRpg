@@ -29,8 +29,10 @@ import org.jetbrains.annotations.Nullable;
 public class AggressiveZombieSpawnRule implements CustomSpawnRule {
 
     // --- Configuracion de esta regla (usa constantes) ---
-    private static final int MIN_INTERVAL_SECONDS = 20;      // intervalo minimo entre intentos (20 s)
-    private static final int MAX_INTERVAL_SECONDS = 3 * 60;  // intervalo maximo entre intentos (3 min)
+    // Intervalo local entre intentos de spawn (configuracion del propietario: 15-40 s, sustituye al 20 s..3 min
+    // del repositorio). No se toca ningun otro parametro de la regla ni la zona protegida del Vex.
+    private static final int MIN_INTERVAL_SECONDS = 15;      // intervalo minimo entre intentos (15 s)
+    private static final int MAX_INTERVAL_SECONDS = 40;      // intervalo maximo entre intentos (40 s)
     private static final int MAX_ALIVE_IN_WORLD = 30;        // limite de zombies agresivos vivos simultaneos
 
     private static final int MIN_SPAWN_DISTANCE = 28;        // minimo lejos del jugador (bloques)

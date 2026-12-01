@@ -302,7 +302,11 @@ public final class VillageStorage {
                 new Entrega(Items.LEATHER_LEGGINGS, 4, true),
                 new Entrega(Items.LEATHER_BOOTS, 4, true),
                 new Entrega(Items.WOODEN_SWORD, 2, false),
-                new Entrega(Items.SHIELD, 2, false),
+                // Escudos para todos los puestos de guardia, no 2 (01-dic-2026): una aldea puede alinear 4 puestos
+                // y con solo 2 escudos la mitad de los espadachines no podía bloquear nunca. El herrero sigue
+                // fabricando los que falten, pero la defensa inicial ya es coherente con la composición.
+                // La regla (un escudo por puesto) vive en VillageGuardLoadoutPolicy para poder probarla sin mundo.
+                new Entrega(Items.SHIELD, VillageGuardLoadoutPolicy.escudosIniciales(), false),
                 new Entrega(Items.BOW, 2, false),
                 new Entrega(Items.ARROW, 64, false));
 

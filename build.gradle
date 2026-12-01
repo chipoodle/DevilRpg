@@ -536,7 +536,8 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.world.GenerationBudgetTest',
                 'com.chipoodle.devilrpg.world.VillageCorePolicyTest',
                 'com.chipoodle.devilrpg.world.VillageObeliskLayoutTest',
-                'com.chipoodle.devilrpg.entity.nav.NavCoreObjectivePolicyTest'
+                'com.chipoodle.devilrpg.entity.nav.NavCoreObjectivePolicyTest',
+                'com.chipoodle.devilrpg.world.VillageGuardLoadoutPolicyTest'
         ].each { clase ->
             javaexec {
                 classpath = sourceSets.test.runtimeClasspath
