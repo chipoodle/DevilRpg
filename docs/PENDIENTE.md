@@ -6,7 +6,7 @@
   2. **Cliente real**: modelos de las 3 etapas, partículas del sello y animación de brazo/escudo del guardia.
   3. **Balance**: daño del guardia por arma/atributo (`ATTACK_DAMAGE`), kit de hierro del asaltante por índice de aldea, y si hace falta subir la oleada.
   4. **Retrofit en una aldea real activa**: la aldea 0 del guardado del jugador ya estaba caída; probarlo en una aldea viva cuando exista.
-- **Publicado:** commits `9fe3e7b` (implementación), `781f885` (pruebas), `b418716` (corrección I1) en `origin/feature/autonomous-village`; esta documentación va en el commit de cierre.
+- **Publicado:** commits `9fe3e7b` (implementación), `781f885` (pruebas), `b418716` (corrección I1) en `origin/feature/autonomous-village`; cierre documental `b708765` (verificado en remoto).
 - **No reimplementar:** `VillageCorePolicy`, `VillageCoreRuntime`, `VillageObeliskLayout`, `VillageCoreBlock`/BE, `VillageSavedData.Cores`, `VillageSiegeCorePolicy`, `asegurarElObelisco`, la sonda `VillageCoreProbe` ni sus pruebas.
 
 ---

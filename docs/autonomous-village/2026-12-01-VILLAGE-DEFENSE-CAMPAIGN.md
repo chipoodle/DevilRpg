@@ -330,6 +330,7 @@ cmd /c "gradlew.bat --no-daemon --console plain -I $lab/runtime/init.gradle -Pvc
   - `781f8853b1efadcd2678cf7dc0093a7dfa6494f8` — *test(village): cover core integrity, layout, navigation and persistence* (pruebas + registro en `policyTest`).
   - `b41871675fb40b99c0844c0aeb912e97ede58e1f` — *fix(village): measure obelisk exclusion at the plaza level* (invariante I1; `python tools/lint_aldea.py --strict` pasa).
   - El commit de documentación de esta sección es el último de la campaña; su SHA y el remoto verificado se anotan en el informe de cierre.
+- **SHA del commit de cierre de la campaña:** `b708765fddd84f294a942f7a08a3f296bea25628` (*docs(village): close VILLAGE CORE campaign with runtime evidence*), publicado y verificado con `git ls-remote origin refs/heads/feature/autonomous-village` justo después del push. Este texto se publica en el marcador de verificación inmediatamente posterior (su SHA va en el informe de cierre: un commit no puede contener su propio hash).
 - **Validaciones** ejecutadas sobre el árbol publicado: `compileJava compileTestJava compileVillageTestJava policyTest villagePersistenceTest` → **BUILD SUCCESSFUL** (core policy 40, obelisco 119, nav núcleo 6, persistencia 648, terreno 31); `python tools/lint_aldea.py --strict` → **OK**; `git diff --check` → sin errores.
 - **Hashes SHA-256 del contenido publicado** (blob de Git de cada archivo, no del árbol de trabajo; se calcularon con
   `git cat-file blob <commit>:<ruta>`):
