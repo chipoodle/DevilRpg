@@ -57,7 +57,14 @@ public class VillagerReturnGoal extends Goal {
         VillageManager.caminarHacia(villager, center, SPEED);
     }
 
+    /**
+     * Distancia al centro <b>horizontal</b>: el retorno es "me he alejado del pueblo", no "he bajado a la mina".
+     * Antes medía en 3D y preemptaba al minero a ~57 bloques de profundidad (prioridad 2 sobre 4), dejando la mina
+     * a medias; el gate del minero ({@code VillagerMinerGoal}) ya era XZ. Con XZ ambos coinciden.
+     */
     private double distanceSqr() {
-        return villager.distanceToSqr(center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+        double dx = villager.getX() - (center.getX() + 0.5D);
+        double dz = villager.getZ() - (center.getZ() + 0.5D);
+        return dx * dx + dz * dz;
     }
 }

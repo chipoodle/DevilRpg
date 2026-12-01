@@ -425,6 +425,11 @@ public class VillagerMinerGoal extends Goal {
             restTicks = IDLE_REST_TICKS;
             destino = null;
             celdaDeTrabajo = null;
+            // Traza del caso "no hay faena": antes este camino no dejaba NINGUNA línea en el log y el fallo era
+            // invisible (la mina se daba por terminada en el paso 0 cuando la cota era <= -57).
+            anotar("la mina ya esta en el tope (paso " + paso + " de "
+                    + VillageGenerator.pasosHastaElFondo(level, nivel) + ", fondo "
+                    + VillageGenerator.fondoDeLaMina(level, nivel) + "): no hay faena");
             return false; // la mina ya está hecha (fondo, un mar de agua/lava o un tope)
         }
         int galeriaHecha = VillageGenerator.abreGaleria(paso)
@@ -1144,7 +1149,7 @@ public class VillagerMinerGoal extends Goal {
             if (vecina.getY() >= nivel - 1) {
                 continue; // en la superficie el agua es del pueblo: no se tapia
             }
-            if (VillageGenerator.esCeldaDePasoDelCaracol(center, nivel, vecina)) {
+            if (VillageGenerator.esCeldaDePasoDelCaracol(level, center, nivel, vecina)) {
                 continue; // el paso del CARACOL no se tapiar (un adoquín ahí se leería como la pieza del paso)
             }
             level.setBlock(vecina, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -1278,7 +1283,7 @@ public class VillagerMinerGoal extends Goal {
                 if (!VillageGenerator.elMineroPuedePicar(level.getBlockState(poste))
                         || !level.getBlockState(poste).getFluidState().isEmpty()) {
                     vale = false; // ahí hay algo del pueblo (o agua): ese poste no se pone
-                } else if (VillageGenerator.esCeldaDePasoDeLaMina(center, nivel, poste)) {
+                } else if (VillageGenerator.esCeldaDePasoDeLaMina(level, center, nivel, poste)) {
                     vale = false; // ése es el paso del escalón de al lado (la esquina del anillo)
                 }
             }

@@ -3184,9 +3184,23 @@ public final class VillageGenerator {
         return celda.relative(direccionDeLaGaleria(paso), indice);
     }
 
-    /** Cuántos pasos del caracol caben desde la capa del suelo hasta {@link #MINA_FONDO} (240 con cota 63). */
+    /** Cuántos pasos del caracol caben desde la capa del suelo hasta el fondo efectivo (240 con cota 63). */
+    public static int pasosHastaElFondo(ServerLevel level, int nivel) {
+        return MineDepthPolicy.pasosHastaElFondo(nivel, level.getMinBuildHeight(), MINA_FONDO);
+    }
+
+    /** Fondo efectivo (cota) de la mina en este mundo; nunca por debajo de {@code minBuildHeight + 2}. */
+    public static int fondoDeLaMina(ServerLevel level, int nivel) {
+        return MineDepthPolicy.fondoDeLaMina(nivel, level.getMinBuildHeight(), MINA_FONDO);
+    }
+
+    /**
+     * Variante sin mundo (para escaneos geométricos): asume el overworld normal ({@code minBuildHeight = -64}).
+     * Para decidir si la mina terminó hay que usar {@link #pasosHastaElFondo(ServerLevel, int)}, que sí conoce el
+     * mundo: con el mundo plano de las pruebas (cota -60) esta variante daba 0 y por eso el minero no picaba.
+     */
     public static int pasosHastaElFondo(int nivel) {
-        return 2 * Math.max(0, (nivel - 1) - MINA_FONDO);
+        return MineDepthPolicy.pasosHastaElFondo(nivel, -64, MINA_FONDO);
     }
 
     /**
@@ -3204,7 +3218,7 @@ public final class VillageGenerator {
      * <b>tope</b> ({@link #laMinaLlegoAlTope}).
      */
     public static int progresoDeLaMina(ServerLevel level, BlockPos center, int nivel) {
-        int maximo = pasosHastaElFondo(nivel);
+        int maximo = pasosHastaElFondo(level, nivel);
         int paso = 0;
         while (paso < maximo && level.getBlockState(celdaDelCaracol(center, nivel, paso)).is(piezaDelCaracol(paso)
                 .getBlock())) {
@@ -3249,7 +3263,7 @@ public final class VillageGenerator {
      * aquí", y también la lee el latido para saber que esa aldea ya tiene la mina hecha.
      */
     public static boolean laMinaLlegoAlTope(ServerLevel level, BlockPos center, int nivel, int paso) {
-        return paso >= pasosHastaElFondo(nivel)
+        return paso >= pasosHastaElFondo(level, nivel)
                 || level.getBlockState(celdaDelCaracol(center, nivel, paso)).is(Blocks.STONE_BRICKS);
     }
 
@@ -3334,7 +3348,7 @@ public final class VillageGenerator {
         BlockPos viejo = center.offset(MINA_OFFSET_VIEJO);
         // 1) EL POZO VIEJO: de la boca hacia abajo, mientras las celdas del caracol lleven su pieza.
         int pasos = 0;
-        for (int paso = 0; paso < pasosHastaElFondo(nivel); paso++) {
+        for (int paso = 0; paso < pasosHastaElFondo(level, nivel); paso++) {
             BlockPos pieza = celdaDelCaracolDesdeElEje(viejo, nivel, paso);
             if (!esPiezaDeLaMina(level.getBlockState(pieza))) {
                 break; // aquí ya no hay mina
@@ -3409,6 +3423,15 @@ public final class VillageGenerator {
      * y la de delante, con la pared oeste ya sellada—).
      */
     public static boolean esCeldaDePasoDelCaracol(BlockPos center, int nivel, BlockPos pos) {
+        return esCeldaDePasoDelCaracol(center, nivel, pos, pasosHastaElFondo(nivel));
+    }
+
+    /** Variante consciente del mundo (recomendada): el barrido usa la profundidad real de la mina. */
+    public static boolean esCeldaDePasoDelCaracol(ServerLevel level, BlockPos center, int nivel, BlockPos pos) {
+        return esCeldaDePasoDelCaracol(center, nivel, pos, pasosHastaElFondo(level, nivel));
+    }
+
+    private static boolean esCeldaDePasoDelCaracol(BlockPos center, int nivel, BlockPos pos, int maximo) {
         BlockPos eje = centroDeLaMina(center);
         int dx = pos.getX() - eje.getX();
         int dz = pos.getZ() - eje.getZ();
@@ -3419,7 +3442,7 @@ public final class VillageGenerator {
         if (indice < 0) {
             return false;
         }
-        for (int p = Math.max(indice, 0); p < pasosHastaElFondo(nivel); p += MINA_ANILLO.length) {
+        for (int p = Math.max(indice, 0); p < maximo; p += MINA_ANILLO.length) {
             int y = yDelCaracol(nivel, p);
             if (pos.getY() == y + 1 || pos.getY() == y + 2) {
                 return true;
@@ -3439,18 +3462,27 @@ public final class VillageGenerator {
      * o sea que la mina se quedaba <b>sin salida</b> por su propio soporte y el minero no bajaba.
      */
     public static boolean esCeldaDePasoDeLaMina(BlockPos center, int nivel, BlockPos pos) {
+        return esCeldaDePasoDeLaMina(center, nivel, pos, pasosHastaElFondo(nivel));
+    }
+
+    /** Variante consciente del mundo (recomendada). */
+    public static boolean esCeldaDePasoDeLaMina(ServerLevel level, BlockPos center, int nivel, BlockPos pos) {
+        return esCeldaDePasoDeLaMina(center, nivel, pos, pasosHastaElFondo(level, nivel));
+    }
+
+    private static boolean esCeldaDePasoDeLaMina(BlockPos center, int nivel, BlockPos pos, int maximo) {
         BlockPos eje = centroDeLaMina(center);
         int dx = pos.getX() - eje.getX();
         int dz = pos.getZ() - eje.getZ();
         // 1) El CARACOL: la columna del anillo, y dentro de ella las dos celdas que van encima de su pieza.
-        if (esCeldaDePasoDelCaracol(center, nivel, pos)) {
+        if (esCeldaDePasoDelCaracol(center, nivel, pos, maximo)) {
             return true;
         }
         // 2) Las GALERIAS: la cruz que sale de cada paso que abre galería, a la Y de su celda del caracol (la galería
         //    se anda por su propia celda y por las DOS de encima: desde el 27-sep-2026 el hueco de paso de la
         //    galería son TRES celdas, las mismas que cava `VillagerMinerGoal.picarLaCeldaDeLaGaleria`, porque con
         //    dos celdas el aldeano que viene de la losa del caracol no puede ni entrar ni salir).
-        for (int p = MINA_GALERIA_CADA * 2; p < pasosHastaElFondo(nivel); p += MINA_GALERIA_CADA * 2) {
+        for (int p = MINA_GALERIA_CADA * 2; p < maximo; p += MINA_GALERIA_CADA * 2) {
             BlockPos c = celdaDelCaracolDesdeElEje(eje, nivel, p);
             if (pos.getY() != c.getY() && pos.getY() != c.getY() + 1 && pos.getY() != c.getY() + 2) {
                 continue;
@@ -3490,8 +3522,17 @@ public final class VillageGenerator {
      * dentro de un paso es SUYO (un marco que se tapó a sí mismo) y no algo del pueblo que no se toca.
      */
     public static boolean esPosteDelMarcoDelCaracol(BlockPos center, int nivel, BlockPos pos) {
+        return esPosteDelMarcoDelCaracol(center, nivel, pos, pasosHastaElFondo(nivel));
+    }
+
+    /** Variante consciente del mundo (recomendada). */
+    public static boolean esPosteDelMarcoDelCaracol(ServerLevel level, BlockPos center, int nivel, BlockPos pos) {
+        return esPosteDelMarcoDelCaracol(center, nivel, pos, pasosHastaElFondo(level, nivel));
+    }
+
+    private static boolean esPosteDelMarcoDelCaracol(BlockPos center, int nivel, BlockPos pos, int maximo) {
         BlockPos eje = centroDeLaMina(center);
-        for (int paso = MINA_SOPORTE_CADA; paso < pasosHastaElFondo(nivel); paso += MINA_SOPORTE_CADA) {
+        for (int paso = MINA_SOPORTE_CADA; paso < maximo; paso += MINA_SOPORTE_CADA) {
             BlockPos celda = celdaDelCaracolDesdeElEje(eje, nivel, paso);
             for (BlockPos lado : ladosDeLaCelda(celda, paso)) {
                 for (int dy = 1; dy <= 2; dy++) {
@@ -3546,7 +3587,7 @@ public final class VillageGenerator {
         }
         int abiertas = 0;
         int postes = 0;
-        for (int paso = 0; paso < pasosHastaElFondo(nivel); paso++) {
+        for (int paso = 0; paso < pasosHastaElFondo(level, nivel); paso++) {
             BlockPos celda = celdaDelCaracol(center, nivel, paso);
             if (!esPiezaDeLaMina(level.getBlockState(celda))) {
                 break; // aquí ya no hay mina: lo que venga no es del minero
@@ -3565,7 +3606,7 @@ public final class VillageGenerator {
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                     abiertas++;
                 } else if ((actual.is(Blocks.OAK_LOG) || actual.is(Blocks.OAK_PLANKS))
-                        && esPosteDelMarcoDelCaracol(center, nivel, p)) {
+                        && esPosteDelMarcoDelCaracol(level, center, nivel, p)) {
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                     postes++;
                 }
