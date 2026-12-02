@@ -4551,8 +4551,8 @@ public class AggressiveZombieEntity extends Zombie {
             }
             if (visible) {
                 lastKnownTargetPosition = target.blockPosition().immutable();
-                targetMemoryExpiresAt = zombie.level().getGameTime()
-                        + AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
+                targetMemoryExpiresAt = AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(
+                        zombie.level().getGameTime());
             } else if (!zombie.enContextoDeAsedio() && lastKnownTargetPosition != null) {
                 if (!AdvanceUnderFirePolicy.worldTargetMemoryActive(
                         zombie.level().getGameTime(), targetMemoryExpiresAt)) {
