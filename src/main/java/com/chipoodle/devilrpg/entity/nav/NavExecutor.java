@@ -1666,6 +1666,7 @@ public final class NavExecutor {
         plannedFrom = yo;
         mejorDistEnPresupuesto = Double.MAX_VALUE;
         budgetRetries = 0;
+        deadlineRetries = 0;
         presupuestosSinProgresoTotal = 0;
         intentosObjetivoInvalido = 0;
         mejorDistObjetivoInvalido = Double.MAX_VALUE;
@@ -3434,6 +3435,7 @@ public final class NavExecutor {
         nextBudgetRetryAt = 0L;
         budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
         budgetRetries = 0;
+        deadlineRetries = 0;
         mejorDistEnPresupuesto = Double.MAX_VALUE;
         presupuestosSinProgresoTotal = 0;
         intentosObjetivoInvalido = 0;
@@ -3899,6 +3901,7 @@ public final class NavExecutor {
             nextBudgetRetryAt = 0L;
             budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
             budgetRetries = 0;
+            deadlineRetries = 0;
             // A2 REMEDIACIÓN 2 · el nuevo destino tactico NO reinicia el contador DURO de presupuesto ni
             // finge progreso en el primer hitBudget: la referencia es la distancia ACTUAL al nuevo destino.
             mejorDistEnPresupuesto = mob.distanceToSqr(immutable.getX() + 0.5D, immutable.getY() + 0.5D,
@@ -3940,6 +3943,7 @@ public final class NavExecutor {
         recoveryCooldown = RECOVERY_COOLDOWN_TICKS;
         nextRecoveryAt = 0L;
         budgetRetries = 0;
+        deadlineRetries = 0;
         budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
         mejorDistEnPresupuesto = objective == null ? Double.MAX_VALUE
                 : mob.distanceToSqr(objective.getX() + 0.5D, objective.getY() + 0.5D,
@@ -4180,6 +4184,7 @@ public final class NavExecutor {
             nextBudgetRetryAt = 0L;
             budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
             budgetRetries = 0;
+            deadlineRetries = 0;
         }
     }
 
@@ -4462,6 +4467,7 @@ public final class NavExecutor {
                 nextBudgetRetryAt = 0L;
                 budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
                 budgetRetries = 0;
+                deadlineRetries = 0;
                 mejorDistEnPresupuesto = Double.MAX_VALUE;
                 state = NavState.PLANNING;
                 if (NavTrace.on()) {
@@ -4590,6 +4596,7 @@ public final class NavExecutor {
         nextBudgetRetryAt = 0L;
         budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
         budgetRetries = 0;
+        deadlineRetries = 0;
         mejorDistEnPresupuesto = Double.MAX_VALUE;
         escalonesDeObjetivo = 0;
         fallosDeEscalonDeObjetivo = 0;
@@ -4893,6 +4900,7 @@ public final class NavExecutor {
             if (huboProgreso) {
                 mejorDistEnPresupuesto = distObjetivo;
                 budgetRetries = 0;
+                deadlineRetries = 0;
                 presupuestosSinProgresoTotal = 0;
             }
             budgetHits++;
@@ -4923,6 +4931,7 @@ public final class NavExecutor {
         }
         budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
         budgetRetries = 0;
+        deadlineRetries = 0;
         if (result.route().isEmpty()) {
             // A2 · CALLEJÓN SIN RUTA. Antes de gastar recuperación genérica se pide un plan de túnel
             // subordinado (2 de alto, cardinal, hacia la misión). Si no hay plan válido el flujo no cambia.
@@ -5062,6 +5071,7 @@ public final class NavExecutor {
         // A2 FASE 3 · una ruta aceptada es progreso real: el contador de presupuesto vuelve a cero.
         mejorDistEnPresupuesto = Double.MAX_VALUE;
         budgetRetries = 0;
+        deadlineRetries = 0;
         presupuestosSinProgresoTotal = 0;
         intentosObjetivoInvalido = 0;
         mejorDistObjetivoInvalido = Double.MAX_VALUE;
@@ -7620,6 +7630,7 @@ public final class NavExecutor {
         intentosObjetivoInvalido = 0;
         mejorDistObjetivoInvalido = Double.MAX_VALUE;
         budgetRetries = 0;
+        deadlineRetries = 0;
         // Un cambio de terreno invalida la ruta y también la espera de recuperación que se armó para el
         // terreno VIEJO. Sin esto, quitar una barrera dejaba al ente esperando hasta 400 ticks un cooldown
         // que ya no aplicaba (medido en el escenario runtime `terreno_dinamico`).
