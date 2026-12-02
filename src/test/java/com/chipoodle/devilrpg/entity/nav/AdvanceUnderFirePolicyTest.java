@@ -28,15 +28,24 @@ public final class AdvanceUnderFirePolicyTest {
         // normal (14 bloques = 196), pero un asediador conserva el leash corto para no abandonar su misión.
         comprobar("world zombie pursues at 14 blocks (196)",
                 AdvanceUnderFirePolicy.shouldPursue(false, 196.0));
-        comprobar("world zombie pursues up to the 24-block leash",
-                AdvanceUnderFirePolicy.shouldPursue(false, 576.0));
-        comprobar("world zombie stops pursuing beyond 24 blocks",
-                !AdvanceUnderFirePolicy.shouldPursue(false, 577.0));
+        comprobar("alcance de persecución del mundo = 48 bloques",
+                AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH == 48.0D
+                        && AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR == 2304.0D);
+        comprobar("world zombie pursues a player at 25 blocks (625)",
+                AdvanceUnderFirePolicy.shouldPursue(false, 25.0D * 25.0D));
+        comprobar("world zombie pursues a player at 35 blocks (1225)",
+                AdvanceUnderFirePolicy.shouldPursue(false, 35.0D * 35.0D));
+        comprobar("world zombie pursues a player at 45 blocks (2025)",
+                AdvanceUnderFirePolicy.shouldPursue(false, 45.0D * 45.0D));
+        comprobar("world zombie pursues a player at exactly 48 blocks (2304)",
+                AdvanceUnderFirePolicy.shouldPursue(false, AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR));
+        comprobar("world zombie stops pursuing beyond 48 blocks (2305)",
+                !AdvanceUnderFirePolicy.shouldPursue(false, 2305.0D));
         comprobar("siege attacker keeps the short leash at 14 blocks",
                 !AdvanceUnderFirePolicy.shouldPursue(true, 196.0));
         comprobar("siege attacker still fights in melee",
                 AdvanceUnderFirePolicy.shouldPursue(true, 4.0));
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (16 assertions)");
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (21 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {

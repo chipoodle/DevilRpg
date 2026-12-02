@@ -48,6 +48,7 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.Zombie;
@@ -526,6 +527,32 @@ public class AggressiveZombieEntity extends Zombie {
     private static final int[] RADIOS_DE_APROXIMACION = {96, 80, RADIO_DE_APROXIMACION};
 
     /** El ejecutor propio, para instrumentación. */
+    /** Guarda la posición real del jugador SOLO cuando el zombi lo está viendo (memoria de última posición vista). */
+    public void registrarJugadorVisto(LivingEntity jugador) {
+        if (jugador == null) {
+            return;
+        }
+        this.ultimaPosicionDelJugador = jugador.blockPosition();
+        this.tickUltimaVistaDelJugador = this.level().getGameTime();
+    }
+
+    /** ¿Sigue vigente la última posición vista del jugador? (margen acotado, no conocimiento omnisciente). */
+    public boolean recuerdaAlJugador() {
+        return this.ultimaPosicionDelJugador != null
+                && this.level().getGameTime() - this.tickUltimaVistaDelJugador <= TICKS_MEMORIA_DE_JUGADOR;
+    }
+
+    /** Última posición vista del jugador (puede ser null si nunca lo vio o ya la olvidó). */
+    public BlockPos ultimaPosicionDelJugador() {
+        return this.ultimaPosicionDelJugador;
+    }
+
+    /** Olvida al jugador (memoria agotada o presa cambiada). */
+    public void olvidarJugador() {
+        this.ultimaPosicionDelJugador = null;
+        this.tickUltimaVistaDelJugador = Long.MIN_VALUE;
+    }
+
     public com.chipoodle.devilrpg.entity.nav.NavExecutor navExecutor() {
         return navExecutor;
     }
@@ -587,6 +614,11 @@ public class AggressiveZombieEntity extends Zombie {
      * muerte de la ola, de forma que la recompensa solo se pague si de verdad se limpió la horda.
      */
     private int worldSiegeIndex = -1;
+    /** Ticks que se conserva la última posición VISTA del jugador cuando se pierde la línea de visión. */
+    public static final int TICKS_MEMORIA_DE_JUGADOR = 120;
+    /** Última posición del jugador vista con línea de visión real (nunca se rellena sin verlo). */
+    private BlockPos ultimaPosicionDelJugador;
+    private long tickUltimaVistaDelJugador = Long.MIN_VALUE;
     /** A2 REMEDIACIÓN 2 · una sola notificación de baja confirmada por entidad. */
     private boolean bajaDeAsedioNotificada;
     /** Umbral de distancia para que el zombie pueda romper obsidiana (más lejos = más nivel). */
@@ -2697,6 +2729,20 @@ public class AggressiveZombieEntity extends Zombie {
         for (Goal obsoleto : venganzasHeredadas) {
             this.targetSelector.removeGoal(obsoleto);
         }
+        // El zombi hereda de `Zombie` un `NearestAttackableTargetGoal<Player>` con el FOLLOW_RANGE del mob, que en
+        // este agresivo es 40: detectaba jugadores más allá de los 30 de persecución y se quedaba mirándolos sin
+        // moverse (el jugador lo describió como "me ve y no se mueve hasta que me acerco"). Se retira ese goal
+        // heredado y la detección de jugador queda SOLO en `VigilanciaDelJugadorGoal` (30 en el mundo, FOLLOW_RANGE
+        // en asedio). Los objetivos de aldeano/golem se vuelven a registrar más abajo con sus propias reglas.
+        java.util.List<Goal> objetivosHeredadosDeJugador = new java.util.ArrayList<>();
+        for (WrappedGoal wrapped : this.targetSelector.getAvailableGoals()) {
+            if (wrapped != null && wrapped.getGoal().getClass() == NearestAttackableTargetGoal.class) {
+                objetivosHeredadosDeJugador.add(wrapped.getGoal());
+            }
+        }
+        for (Goal obsoleto : objetivosHeredadosDeJugador) {
+            this.targetSelector.removeGoal(obsoleto);
+        }
         this.targetSelector.addGoal(1, (new HurtByTargetGoal(this, AggressiveZombieEntity.class)).setAlertOthers());
         // Zombie.registerGoals() instala ZombieAttackGoal (prioridad 2), MoveThroughVillageGoal (6) y
         // WaterAvoidingRandomStrollGoal (7). Los tres pueden apropiarse de MOVE; esta entidad delega el movimiento
@@ -2722,7 +2768,10 @@ public class AggressiveZombieEntity extends Zombie {
         this.goalSelector.addGoal(7, new MoveToVillageCenterGoal(this));
         // Y si tiene un "hogar" (guarida), patrullar su radio.
         this.goalSelector.addGoal(8, new PatrolHomeGoal(this));
-        this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, Player.class, true)); // Detectar jugadores   // I379: PRIMERO el jugador (y sus minions, el goal de al lado): es lo que pidio el jugador
+        // I379: PRIMERO el jugador (y sus minions, el goal de al lado): es lo que pidio el jugador.
+        // El alcance de DETECCIÓN se separa por contexto: un agresivo del mundo ve/persigue al jugador a 30
+        // bloques; uno en asedio conserva el alcance normal (16) para que no compita con la misión.
+        this.targetSelector.addGoal(0, new VigilanciaDelJugadorGoal(this));
         // También ataca a las invocaciones (minions) del jugador, no solo al jugador. Usamos LivingEntity
         // (no TamableAnimal) para cubrir también al oso, que extiende AbstractChestedHorse y no TamableAnimal.
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
@@ -2741,6 +2790,100 @@ public class AggressiveZombieEntity extends Zombie {
                 (target) -> this.getVillageCenter() != null));
     }
 
+    /**
+     * <b>Detección del jugador</b> con alcance dependiente del contexto.
+     *
+     * <p>Un agresivo <b>del mundo</b> debe ver y perseguir al jugador hasta <b>48 bloques</b>
+     * ({@link AdvanceUnderFirePolicy#WORLD_PURSUIT_LEASH}); en <b>asedio</b> se conserva el alcance normal del juego
+     * para no robar autoridad a la misión (aldea/núcleo).
+     *
+     * <p>Se mantiene línea de visión REAL para adquirir. Cuando se pierde de vista no se abandona en el acto: se
+     * conserva al jugador como objetivo mientras la <b>memoria de última posición vista</b> siga vigente
+     * ({@link #TICKS_MEMORIA_DE_JUGADOR}); pasado ese margen se olvida y se suelta el objetivo. Así el zombi va a
+     * la última posición conocida y NO sigue la posición real de un jugador escondido (sin información omnisciente).
+     */
+    static final class VigilanciaDelJugadorGoal extends TargetGoal {
+        /** Cada cuántos ticks se vuelve a buscar jugador (no hace falta cada tick). */
+        private static final int INTERVALO_BUSQUEDA = 10;
+        /** Cada cuántos ticks se revisa la línea de visión del objetivo actual. */
+        private static final int INTERVALO_REVISION = 5;
+
+        private Player candidato;
+        private int proximaBusqueda;
+        private int proximaRevision;
+
+        VigilanciaDelJugadorGoal(AggressiveZombieEntity zombie) {
+            super(zombie, true);
+        }
+
+        @Override
+        public boolean canUse() {
+            long now = this.mob.level().getGameTime();
+            LivingEntity actual = this.mob.getTarget();
+            if (actual != null && actual.isAlive()) {
+                return false; // ya tiene presa: la valida `canContinueToUse()` (aquí no se pisa)
+            }
+            AggressiveZombieEntity agresivo = this.mob instanceof AggressiveZombieEntity a ? a : null;
+            if (now < proximaBusqueda) {
+                return false;
+            }
+            proximaBusqueda = (int) (now + INTERVALO_BUSQUEDA);
+            // El alcance se decide EN EL MOMENTO de buscar, no al construir el goal (el campo de contexto del
+            // agresivo aún no existe cuando `registerGoals()` corre dentro del constructor del mob).
+            double alcance = agresivo != null && agresivo.enContextoDeAsedio()
+                    ? this.mob.getAttributeValue(Attributes.FOLLOW_RANGE)
+                    : AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH;
+            this.candidato = this.mob.level().getEntitiesOfClass(Player.class,
+                            this.mob.getBoundingBox().inflate(alcance),
+                            jugador -> !jugador.isSpectator() && jugador.isAlive()
+                                    && this.mob.distanceToSqr(jugador) <= alcance * alcance
+                                    && this.mob.canAttack(jugador)
+                                    && this.mob.getSensing().hasLineOfSight(jugador))
+                    .stream()
+                    .min(java.util.Comparator.comparingDouble(jugador -> this.mob.distanceToSqr(jugador)))
+                    .orElse(null);
+            return this.candidato != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            // El goal sigue VIVO mientras el objetivo sea un jugador: `TargetGoal.stop()` limpia el objetivo, así que
+            // devolver `false` aquí lo soltaría en el acto. Con la memoria de última posición vista se sigue
+            // persiguiendo hasta que esa memoria caduca; solo entonces se devuelve false (y stop() limpia el target).
+            LivingEntity actual = this.mob.getTarget();
+            if (!(actual instanceof Player jugador) || !jugador.isAlive()
+                    || jugador.level() != this.mob.level()) {
+                return false;
+            }
+            long now = this.mob.level().getGameTime();
+            if (now < proximaRevision) {
+                return true;
+            }
+            proximaRevision = (int) (now + INTERVALO_REVISION);
+            AggressiveZombieEntity agresivo = this.mob instanceof AggressiveZombieEntity a ? a : null;
+            if (this.mob.getSensing().hasLineOfSight(jugador)) {
+                if (agresivo != null) {
+                    agresivo.registrarJugadorVisto(jugador);
+                }
+                return true;
+            }
+            if (agresivo != null && !agresivo.recuerdaAlJugador()) {
+                // Memoria agotada: se olvida al jugador; stop() limpiará el objetivo y PursueTargetGoal parará.
+                agresivo.olvidarJugador();
+                return false;
+            }
+            return true;
+        }
+
+        @Override
+        public void start() {
+            this.mob.setTarget(this.candidato);
+            if (this.mob instanceof AggressiveZombieEntity agresivo && this.candidato != null) {
+                agresivo.registrarJugadorVisto(this.candidato);
+            }
+            super.start();
+        }
+    }
     /**
      * ¿Es una presa válida para el zombie? Sí si es un animal dentro del radio de su guarida... salvo que sea
      * <b>ganado de la granja macabra</b> (etiqueta {@link LairGenerator#LIVESTOCK_TAG}). Ese rebaño es del
@@ -4420,6 +4563,10 @@ public class AggressiveZombieEntity extends Zombie {
         private static final double FLANK_RANGE_SQR = 36.0D;
         private static final double FLANK_RADIUS = 3.5D;
         private static final int DESTINATION_REFRESH_TICKS = 20;
+        /** Longitud de tramo que se entrega al planificador local cuando el objetivo está lejos. */
+        private static final double LEG_PURSUIT_RANGE = 12.0D;
+        /** Distancia mínima del waypoint para que el planificador no lo considere "ya llegado". */
+        private static final double LEG_MINIMO = 6.0D;
         private final AggressiveZombieEntity zombie;
         private LivingEntity selectedTarget;
         private BlockPos selectedDestination;
@@ -4493,7 +4640,12 @@ public class AggressiveZombieEntity extends Zombie {
                 destinationRefreshTicks = 0;
                 inAttackRange = false;
             }
-            zombie.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            // Mirar SOLO a lo que se ve: si el jugador está tras un muro, la mirada va a la última posición vista
+            // (no a su posición real escondida).
+            boolean objetivoVisible = zombie.getSensing().hasLineOfSight(target);
+            if (objetivoVisible) {
+                zombie.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            }
             if (com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.holdInMelee(
                     zombie.distanceToSqr(target))) {
                 if (!inAttackRange) {
@@ -4515,6 +4667,10 @@ public class AggressiveZombieEntity extends Zombie {
                 selectedDestination = chooseDestination(target);
                 destinationRefreshTicks = DESTINATION_REFRESH_TICKS;
             }
+            if (!objetivoVisible && selectedDestination != null) {
+                zombie.getLookControl().setLookAt(selectedDestination.getX() + 0.5D,
+                        selectedDestination.getY() + 1.0D, selectedDestination.getZ() + 0.5D, 30.0F, 30.0F);
+            }
             if (com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.tacticalDestinationChanged(
                     lastTacticalDestination == null ? Integer.MIN_VALUE : lastTacticalDestination.getX(),
                     lastTacticalDestination == null ? Integer.MIN_VALUE : lastTacticalDestination.getY(),
@@ -4525,9 +4681,60 @@ public class AggressiveZombieEntity extends Zombie {
             }
         }
 
+        /** Waypoint intermedio a LEG_PURSUIT_RANGE del zombi en dirección al objetivo, sobre una celda caminable. */
+        private BlockPos waypointHacia(BlockPos objetivo, int yObjetivo) {
+            double dx = objetivo.getX() + 0.5D - zombie.getX();
+            double dz = objetivo.getZ() + 0.5D - zombie.getZ();
+            double horizontal = Math.sqrt(dx * dx + dz * dz);
+            if (horizontal < 0.01D) {
+                return objetivo;
+            }
+            double paso = Math.min(LEG_PURSUIT_RANGE, Math.max(LEG_MINIMO, horizontal - 2.0D));
+            int x = (int) Math.floor(zombie.getX() + dx / horizontal * paso);
+            int z = (int) Math.floor(zombie.getZ() + dz / horizontal * paso);
+            // No cargar chunks: si la celda del waypoint no está cargada, se acorta el tramo hacia el zombi.
+            BlockPos waypoint = new BlockPos(x, yObjetivo, z);
+            if (!zombie.level().hasChunkAt(waypoint)) {
+                return objetivo;
+            }
+            int y = zombie.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types
+                    .MOTION_BLOCKING_NO_LEAVES, x, z);
+            return new BlockPos(x, y, z);
+        }
+
         private BlockPos chooseDestination(LivingEntity target) {
-            BlockPos targetPos = target.blockPosition();
-            if (zombie.distanceToSqr(target) <= FLANK_RANGE_SQR) {
+            boolean visible = zombie.getSensing().hasLineOfSight(target);
+            BlockPos targetPos;
+            if (target instanceof Player jugador) {
+                if (visible) {
+                    zombie.registrarJugadorVisto(jugador);
+                    targetPos = jugador.blockPosition();
+                } else if (zombie.recuerdaAlJugador() && zombie.ultimaPosicionDelJugador() != null) {
+                    // Persecución a la ÚLTIMA POSICIÓN VISTA: se sigue yendo hacia donde se le vio, sin seguir su
+                    // posición real oculta. La memoria caduca (TICKS_MEMORIA_DE_JUGADOR) y el goal de vigilancia
+                    // suelta el objetivo cuando expira.
+                    targetPos = zombie.ultimaPosicionDelJugador();
+                } else {
+                    return zombie.blockPosition(); // sin memoria vigente: no se avanza a ciegas
+                }
+            } else {
+                targetPos = target.blockPosition();
+            }
+            // El planificador LOCAL del NavExecutor trabaja con un presupuesto acotado (900 expansiones): una meta
+            // directa a 30-48 bloques agota la búsqueda y el ejecutor se queda en PLANNING sin dar un paso (falta
+            // medida 02-dic-2026: objetivo a 35/45/48 => nav=PLANNING, desplazamiento 0; a 15 sí movía). Para
+            // perseguir lejos se entrega un WAYPOINT intermedio a ~12 bloques en dirección al objetivo; el
+            // NavExecutor sigue siendo la ÚNICA autoridad que planifica y ejecuta el movimiento (nosotros solo
+            // elegimos un destino válido y cercano, refrescado cada 20 ticks). No hay teletransporte ni velocidad
+            // artificial: el zombi camina los tramos.
+            double distanciaAlObjetivoSqr = zombie.distanceToSqr(targetPos.getX() + 0.5D,
+                    targetPos.getY() + 0.5D, targetPos.getZ() + 0.5D);
+            if (distanciaAlObjetivoSqr > LEG_PURSUIT_RANGE * LEG_PURSUIT_RANGE) {
+                return waypointHacia(targetPos, targetPos.getY());
+            }
+            // El flanqueo en grupo solo se calcula cuando el objetivo está a la vista; con el jugador oculto
+            // usaría su posición real y sería información omnisciente.
+            if (!visible || zombie.distanceToSqr(target) <= FLANK_RANGE_SQR) {
                 return targetPos;
             }
             java.util.List<AggressiveZombieEntity> pack = zombie.level().getEntitiesOfClass(

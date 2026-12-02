@@ -28,7 +28,8 @@ public final class AdvanceUnderFirePolicy {
      * quedaba <b>disparando inmóvil</b>: ningún goal reclamaba MOVE y el ejecutor de navegación no tenía objetivo.
      * Los asediadores SÍ seguían moviéndose porque su misión (aldea/núcleo) es dueña de la navegación.
      */
-    public static final double WORLD_PURSUIT_LEASH_SQR = 576.0D; // 24 bloques
+    public static final double WORLD_PURSUIT_LEASH = 48.0D; // 48 bloques de persecución y de detección visual
+    public static final double WORLD_PURSUIT_LEASH_SQR = WORLD_PURSUIT_LEASH * WORLD_PURSUIT_LEASH; // 2304
 
     /**
      * ¿Puede el goal de persecución reclamar MOVE?

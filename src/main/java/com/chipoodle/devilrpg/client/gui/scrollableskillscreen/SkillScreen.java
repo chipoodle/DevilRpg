@@ -65,6 +65,18 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
      * El alto total de la ventana = WINDOW_HEIGHT + INFO_SPACE.
      */
     private static final int INFO_SPACE = 26;
+    /** Ancho base del diseño (unidades de la ventana). Todo el dibujo se hace en estas unidades. */
+    private static final int BASE_WIDTH = WINDOW_WIDTH;
+    /**
+     * Alto base del diseño: el marco completo (WINDOW_HEIGHT) más el espacio inferior donde viven los botones ◀ ▶
+     * del conjunto de skills y su etiqueta. Es la ÚNICA medida que se compara con la altura lógica de la pantalla:
+     * antes se comparaba solo WINDOW_HEIGHT y, en pantalla completa (menos altura lógica), el pie quedaba fuera.
+     */
+    private static final int BASE_HEIGHT = WINDOW_HEIGHT + INFO_SPACE;
+    /** Margen de seguridad (unidades de diseño) que se reserva en los cuatro lados. */
+    private static final int SCREEN_MARGIN = 6;
+    /** Tope del factor de escala: la ventana nunca se agranda por encima de su tamaño base (no crece en pantalla completa). */
+    private static final float MAX_FIT_SCALE = 1.0F;
     /** Prefijo de ruta de todas las texturas de la GUI (textures/gui/). */
     private static final String IMG_LOCATION = DevilRpg.MODID + ":textures/gui/";
     /** Textura del marco de la ventana principal. */
@@ -164,6 +176,9 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
     private double posicionMouseY;
     private double dragPositionMouseX;
     private double dragPositionMouseY;
+    /** Punto de agarre: diferencia (en unidades de diseño) entre el cursor y el origen dibujado del icono. */
+    private double dragGrabOffsetX;
+    private double dragGrabOffsetY;
     private PlayerSkillCapabilityInterface skillCap;
     private PlayerExperienceCapabilityInterface expCap;
     private Set<CustomSkillButton> powerButtonList;
@@ -192,10 +207,22 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
 
     @Override
     protected void init() {
-        this.fitScale = Math.min(1.0F,
-                Math.min((float) this.width / WINDOW_WIDTH, (float) this.height / WINDOW_HEIGHT));
-        offsetLeft = (this.width - (int) (WINDOW_WIDTH * this.fitScale)) / 2;
-        offsetTop = (this.height - (int) (WINDOW_HEIGHT * this.fitScale)) / 2;
+        // Una sola escala uniforme: la ventana completa (BASE_WIDTH x BASE_HEIGHT) debe caber en el área lógica
+        // menos los márgenes. Se toma el mínimo de ambos ejes y se centra. Al entrar/salir de pantalla completa o
+        // redimensionar, Minecraft vuelve a llamar a init(), así que escala y offsets se recalculan solos.
+        this.clearWidgets();
+        if (this.powerButtonList != null) {
+            this.powerButtonList.clear();
+        }
+        float disponibleW = this.width - 2.0F * SCREEN_MARGIN;
+        float disponibleH = this.height - 2.0F * SCREEN_MARGIN;
+        this.fitScale = Math.min(MAX_FIT_SCALE,
+                Math.min(disponibleW / BASE_WIDTH, disponibleH / BASE_HEIGHT));
+        if (this.fitScale <= 0.1F) {
+            this.fitScale = 0.1F;
+        }
+        offsetLeft = Math.round((this.width - BASE_WIDTH * this.fitScale) / 2.0F);
+        offsetTop = Math.round((this.height - BASE_HEIGHT * this.fitScale) / 2.0F);
 
         this.tabs.clear();
         this.selectedTab = null;
@@ -208,14 +235,13 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
                     true);
         }
         if (this.tabs.size() > SkillTabType.MAX_TABS) {
-            int guiLeft = (this.width - WINDOW_WIDTH) / 2;
-            int guiTop = (this.height - WINDOW_HEIGHT) / 2;
-            // pinta boton <
+            // Dentro del diseño (antes se colocaban 50 px POR ENCIMA de la ventana con coordenadas de pantalla: en
+            // pantalla completa quedaban fuera del área visible). Ahora viven en unidades de diseño y se escalan con
+            // el resto de la interfaz.
             addRenderableWidget(Button.builder(Component.literal("<"), b -> tabPage = Math.max(tabPage - 1, 0))
-                    .pos(guiLeft, guiTop - 50).size(20, 20).build());
-            // pinta boton >
+                    .pos(2, 2).size(20, 20).build());
             addRenderableWidget(Button.builder(Component.literal(">"), b -> tabPage = Math.min(tabPage + 1, maxPages))
-                    .pos(guiLeft + WINDOW_WIDTH - 20, guiTop - 50).size(20, 20).build());
+                    .pos(BASE_WIDTH - 22, 2).size(20, 20).build());
         }
 
         //////////////////////////////////////////
@@ -248,9 +274,11 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
      * marco (que queda debajo), y funcionan como zona de clic encima de ella.
      */
     private void addSkillSetButtons() {
-        int y = (int) (offsetTop + WINDOW_HEIGHT * this.fitScale) + SKILL_SET_BUTTON_Y_OFFSET;
-        int leftX = (int) (offsetLeft + (WINDOW_WIDTH - SKILL_SET_BUTTON_RIGHT_MARGIN) * this.fitScale);
-        int rightX = (int) (offsetLeft + (WINDOW_WIDTH - SKILL_SET_BUTTON_RIGHT_MARGIN + SKILL_SET_BUTTON_SPACING) * this.fitScale);
+        // Coordenadas de DISEÑO: el renderEnvuelve los widgets con la misma escala que la ventana, así que aquí no
+        // se aplican offsetLeft/offsetTop/fitScale (hacerlo duplicaba el escalado y descuadraba los clics).
+        int y = WINDOW_HEIGHT + SKILL_SET_BUTTON_Y_OFFSET;
+        int leftX = WINDOW_WIDTH - SKILL_SET_BUTTON_RIGHT_MARGIN;
+        int rightX = leftX + SKILL_SET_BUTTON_SPACING;
         addRenderableWidget(new FrameArrowButton(leftX, y, SKILL_SET_BUTTON_SPACING, SKILL_SET_BUTTON_SPACING, "◀", () -> switchSkillSet(-1)));
         addRenderableWidget(new FrameArrowButton(rightX, y, SKILL_SET_BUTTON_SPACING, SKILL_SET_BUTTON_SPACING, "▶", () -> switchSkillSet(1)));
     }
@@ -270,8 +298,8 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
      * código y de previsualizar fondos nuevos.
      */
     private void addBackgroundButtons() {
-        int midX = this.width / 2;
-        int by = this.height - 44;
+        int midX = BASE_WIDTH / 2;
+        int by = BASE_HEIGHT - 44;
         this.backgroundButtonY = by + 24;
         addRenderableWidget(Button.builder(Component.literal("◀"), b -> SkillBackgroundManager.prev())
                 .pos(midX - 34, by).size(20, 20).build());
@@ -320,8 +348,8 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
      * juego.
      */
     private void addThemeButtons() {
-        int midX = this.width / 2;
-        int by = this.height - 44;
+        int midX = BASE_WIDTH / 2;
+        int by = BASE_HEIGHT - 44;
         this.themeButtonY = by + 34;
         addRenderableWidget(Button.builder(Component.literal("◀"), b -> SkillWidget.changeWidgetTheme(false))
                 .pos(midX + 96, by).size(20, 20).build());
@@ -361,32 +389,34 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
         // Fondo UNA sola vez, antes de la ventana (no se repite encima de esta)
         this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
 
-        // fitScale/offsetLeft/offsetTop se calculan en init() (no cambian entre frames; en un resize
-        // MC vuelve a llamar a init()). Aqui solo se usan, no se recalculan por frame.
-        if (maxPages != 0) {
-            Component page = Component.literal(String.format("%d / %d", tabPage + 1, maxPages + 1));
-            int width = this.font.width(page);
-            //RenderSystem.disableLighting();
-            guiGraphics.drawString(this.font, page.getVisualOrderText(),
-                    (int) (offsetLeft + ((float) (WINDOW_WIDTH * this.fitScale) / 2) - ((float) width / 2)),
-                    offsetTop - 44, -1, true);
-        }
+        // Coordenadas de diseño del cursor (mismas que usa el dibujo y los widgets).
+        int lmX = (int) Math.round(localX(mouseX));
+        int lmY = (int) Math.round(localY(mouseY));
+
         PoseStack pose = guiGraphics.pose();
         pose.pushPose();
         pose.translate(offsetLeft, offsetTop, 0.0F);
         pose.scale(this.fitScale, this.fitScale, 1.0F);
-        // A partir de aqui se dibuja en coordenadas locales de la ventana (0..WINDOW_WIDTH)
-        this.renderInside(guiGraphics, mouseX, mouseY);
+        // A partir de aqui TODO se dibuja en coordenadas de diseño (0..BASE_WIDTH, 0..BASE_HEIGHT):
+        // marco, árbol, tooltips, botones, indicadores y el icono que se arrastra.
+        if (maxPages != 0) {
+            Component page = Component.literal(String.format("%d / %d", tabPage + 1, maxPages + 1));
+            int width = this.font.width(page);
+            guiGraphics.drawString(this.font, page.getVisualOrderText(),
+                    (BASE_WIDTH - width) / 2, BASE_HEIGHT - 12, -1, true);
+        }
+        this.renderInside(guiGraphics, lmX, lmY);
         this.renderWindow(guiGraphics);
         this.renderTooltips(guiGraphics, mouseX, mouseY);
-        pose.popPose();
-        // Botones ENCIMA de la ventana: super.render dibuja los renderables, pero con
-        // skipBackgroundRenderOnce desactivamos su renderBackground para no velar la ventana.
-        this.skipBackgroundRenderOnce = true;
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        this.skipBackgroundRenderOnce = false;
         this.renderSkillButtonPressed(guiGraphics);
         this.renderSkillSetIndicator(guiGraphics);
+        // super.render pinta los widgets renderables. Se ejecuta DENTRO de la misma transformación para que
+        // botones, textos e iconos se escalen y se coloquen exactamente donde está dibujado el marco. Se le pasa
+        // el cursor en coordenadas de diseño para que hover y clics coincidan con lo que se ve.
+        this.skipBackgroundRenderOnce = true;
+        super.render(guiGraphics, lmX, lmY, partialTick);
+        this.skipBackgroundRenderOnce = false;
+        pose.popPose();
         // this.renderBackgroundName(guiGraphics); // etiqueta del fondo: oculta junto con sus botones
         // this.renderWidgetName(guiGraphics); // etiqueta del skin de widget: oculta junto con sus botones
     }
@@ -395,14 +425,14 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
     private void renderBackgroundName(GuiGraphics guiGraphics) {
         String label = SkillBackgroundManager.getSelectedName() + "  "
                 + (SkillBackgroundManager.getSelectedIndex() + 1) + "/" + SkillBackgroundManager.getBackgroundCount();
-        guiGraphics.drawCenteredString(this.font, label, this.width / 2, this.backgroundButtonY, 0xFFCC66);
+        guiGraphics.drawCenteredString(this.font, label, BASE_WIDTH / 2, this.backgroundButtonY, 0xFFCC66);
     }
 
     /** Muestra bajo sus botones el skin de widget actual ("forest_92_raw.png  12/21"). */
     private void renderWidgetName(GuiGraphics guiGraphics) {
         String label = SkillWidget.getWidgetShortName() + "  "
                 + (SkillWidget.getWidgetIndex() + 1) + "/" + SkillWidget.getWidgetCount();
-        guiGraphics.drawCenteredString(this.font, label, this.width / 2 + 133, this.themeButtonY, 0xFFCC66);
+        guiGraphics.drawCenteredString(this.font, label, BASE_WIDTH / 2 + 133, this.themeButtonY, 0xFFCC66);
     }
 
     /** Muestra el conjunto de skills activo ("Set X/Y", traducible) junto a los botones ◀ ▶. */
@@ -414,8 +444,9 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
         int total = skillCap.getSkillSetCount();
         Component label = Component.translatable("gui.skills.skill_set", current, total);
         int textWidth = this.font.width(label);
-        int x = (int) (offsetLeft + (WINDOW_WIDTH - SKILL_SET_BUTTON_RIGHT_MARGIN) * this.fitScale);
-        int y = (int) (offsetTop + WINDOW_HEIGHT * this.fitScale) + SKILL_SET_LABEL_Y_OFFSET;
+        // Coordenadas de diseño (el render ya está dentro de la transformación de la ventana).
+        int x = WINDOW_WIDTH - SKILL_SET_BUTTON_RIGHT_MARGIN;
+        int y = WINDOW_HEIGHT + SKILL_SET_LABEL_Y_OFFSET;
         guiGraphics.drawString(this.font, label, x - textWidth - SKILL_SET_LABEL_X_OFFSET, y, 0xFFFFAA, true);
     }
 
@@ -486,7 +517,7 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
             }
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(localX(mouseX), localY(mouseY), button);
     }
 
     /**
@@ -520,9 +551,28 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
                             draggedSkillWidget.getSkillElement().getSkillCapability())
                     && !draggedSkillWidget.isDisabled();
             if (draggableToPower) {
+                boolean empiezaArrastre = !isDraggingToPowerButton;
                 isDraggingToPowerButton = true;
-                posicionMouseX = mouseX - draggedSkillWidget.getX() - SkillWidget.FRAME_SIZE / ((double) 2);
-                posicionMouseY = mouseY - draggedSkillWidget.getY() - SkillWidget.FRAME_SIZE / ((double) 2);
+                // Coordenadas de DISEÑO (no de pantalla): el icono arrastrado se pinta dentro de la transformación
+                // de la ventana. Al empezar se registra el punto de agarre: cursor menos el origen dibujado del
+                // icono (origen del árbol + scroll + posición del nodo). Así el icono no salta al tomarlo y sigue
+                // al cursor conservando ese agarre en cualquier escala.
+                if (empiezaArrastre) {
+                    double lmX = localX(mouseX);
+                    double lmY = localY(mouseY);
+                    double origenX = TAB_BACKGROUND_WINDOW_AREA_OFFSET_X
+                            + (this.selectedTab == null ? 0.0D : this.selectedTab.getScrollX())
+                            + draggedSkillWidget.getX();
+                    double origenY = TAB_BACKGROUND_WINDOW_AREA_OFFSET_Y
+                            + (this.selectedTab == null ? 0.0D : this.selectedTab.getScrollY())
+                            + draggedSkillWidget.getY();
+                    this.dragGrabOffsetX = lmX - origenX;
+                    this.dragGrabOffsetY = lmY - origenY;
+                }
+                // Base del dibujo del fantasma: drawButton suma su propia posición de nodo (this.x/this.y), así que se
+                // le pasa la base en coordenadas de diseño para que el origen dibujado caiga en cursor - agarre.
+                posicionMouseX = localX(mouseX) - this.dragGrabOffsetX - draggedSkillWidget.getX();
+                posicionMouseY = localY(mouseY) - this.dragGrabOffsetY - draggedSkillWidget.getY();
                 return true;
             } else
                 draggedSkillWidget = null;
@@ -541,7 +591,9 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int state) {
-        boolean returned = super.mouseReleased(mouseX, mouseY, state);
+        double lmX = localX(mouseX);
+        double lmY = localY(mouseY);
+        boolean returned = super.mouseReleased(lmX, lmY, state);
         // Doble comprobación de que no se asigna un PASIVO a una tecla (por si el arrastre se iniciara de
         // cualquier otra forma): los pasivos no se asignan, se aplican solos o los ejecuta su padre activo.
         if (state == ButtonMouse.RIGHT_BUTTON && draggedSkillWidget != null
@@ -550,7 +602,7 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
                         draggedSkillWidget.getSkillElement().getSkillCapability())) { // botón derecho
             DevilRpg.LOGGER.info("|----------- rightMouseReleases: {}, mousex: {}, mousey:{}", draggedSkillWidget.getSkillElement().getSkillCapability().getName(), mouseX, mouseY);
 
-            CustomSkillButton copy = powerButtonList.stream().filter(x -> x.isInside(mouseX, mouseY)).findAny().orElse(null);
+            CustomSkillButton copy = powerButtonList.stream().filter(x -> x.isInside(lmX, lmY)).findAny().orElse(null);
             if (copy != null) {
                 copy.setButtonTexture(draggedSkillWidget.getDisplayInfo().getImage());
                 HashMap<PowerEnum, SkillEnum> powerNames = skillCap == null ? null : skillCap.getSkillsNameOfPowers();
@@ -794,10 +846,16 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
     }
 
     protected void addPowerButtons() {
+        // Si ya había botones (init tras resize o reasignación de una tecla), se retiran antes de recrearlos:
+        // así no se acumulan widgets duplicados ni quedan en coordenadas viejas.
+        if (this.powerButtonList != null) {
+            for (CustomSkillButton viejo : this.powerButtonList) {
+                this.removeWidget(viejo);
+            }
+            this.powerButtonList.clear();
+        }
         int k = 0;
 
-        int offLeft = offsetLeft;
-        int offTop = offsetTop;
         PowerEnum[] powerList = PowerEnum.values();
         //k = powerList.size();
         // Tamano (ancho y alto) del boton.
@@ -809,12 +867,12 @@ public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IL
             // --- Calcular posicion y tamano del boton con variables descriptivas ---
             // Separacion horizontal entre el centro de cada boton.
             int powerButtonSpacing = powerButtonSize + POWER_BUTTON_GAP;
-            // Posicion X de este boton (indice k). Multiplicar las coords de diseno por fitScale
-            // para que queden alineadas con la ventana cuando se escala (evita que se descuadre
-            // segun el tamano de la ventana / guiScale).
-            int powerButtonX = offLeft + (int) ((POWER_INITIAL_X_POSITION + k * powerButtonSpacing + xFix) * this.fitScale);
-            // Posicion Y de este boton (fila inferior, desplazada por POWER_BUTTON_Y_OFFSET).
-            int powerButtonY = offTop + (int) ((TAB_BACKGROUND_WINDOW_AREA_OFFSET_Y + INNER_SCREEN_HEIGHT + POWER_BUTTON_Y_OFFSET) * this.fitScale);
+            // Posición X de este botón (índice k) en unidades de DISEÑO: la transformación uniforme del render es la
+            // que lo lleva a píxeles, así que colocación y clics comparten el mismo sistema de coordenadas.
+            // Coordenadas de diseño (los widgets se dibujan dentro de la transformación de la ventana: el
+            // offset y la escala los aplica el propio render, no cada botón).
+            int powerButtonX = (int) (POWER_INITIAL_X_POSITION + k * powerButtonSpacing + xFix);
+            int powerButtonY = TAB_BACKGROUND_WINDOW_AREA_OFFSET_Y + INNER_SCREEN_HEIGHT + POWER_BUTTON_Y_OFFSET;
 
             CustomSkillButton powerButtons = new CustomSkillButton(
                     powerButtonX,
