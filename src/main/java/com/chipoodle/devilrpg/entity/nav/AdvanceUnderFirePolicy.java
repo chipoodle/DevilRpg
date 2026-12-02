@@ -28,10 +28,22 @@ public final class AdvanceUnderFirePolicy {
      * quedaba <b>disparando inmóvil</b>: ningún goal reclamaba MOVE y el ejecutor de navegación no tenía objetivo.
      * Los asediadores SÍ seguían moviéndose porque su misión (aldea/núcleo) es dueña de la navegación.
      */
-    public static final double WORLD_PURSUIT_LEASH_SQR = 2304.0D; // 48 bloques
+    public static final double WORLD_PURSUIT_LEASH_SQR = 3600.0D; // 60 bloques
     public static final int WORLD_TARGET_MEMORY_TICKS = 120; // 6 segundos
+    /** Carga completa de la bola de fuego: 240 ticks (12 segundos) desde energía vacía. */
+    public static final int FIREBALL_CHARGE_TICKS = 240;
     public static final double WORLD_WAYPOINT_DISTANCE = 12.0D;
     public static final int WORLD_DESTINATION_REFRESH_TICKS = 20;
+
+    /** Avanza la carga un tick sin superar el máximo; la carga no se pierde al quedar fuera de tiro. */
+    public static int advanceFireballCharge(final int chargeTicks) {
+        return Math.min(FIREBALL_CHARGE_TICKS, Math.max(0, chargeTicks) + 1);
+    }
+
+    /** El disparo solo queda habilitado cuando la carga alcanza el 100 %. */
+    public static boolean isFireballCharged(final int chargeTicks) {
+        return chargeTicks >= FIREBALL_CHARGE_TICKS;
+    }
 
     /** Deadline absoluto: no depende de cuántas veces el selector invoque canContinueToUse(). */
     public static long worldTargetMemoryExpiresAt(final long lastSeenGameTime) {
@@ -58,7 +70,7 @@ public final class AdvanceUnderFirePolicy {
      * <ul>
      *   <li><b>En asedio</b> (contexto con misión estratégica): se conserva el leash corto histórico para que la
      *       misión de la aldea/núcleo siga siendo la autoridad del movimiento.</li>
-     *   <li><b>Zombi del mundo</b>: persigue hasta 48 bloques; la memoria LOS/última posición se gestiona en el goal, no en esta política.</li>
+     *   <li><b>Zombi del mundo</b>: persigue hasta 60 bloques; la memoria LOS/última posición se gestiona en el goal, no en esta política.</li>
      * </ul>
      */
     public static boolean shouldPursue(final boolean siegeContext, final double targetDistanceSqr) {
