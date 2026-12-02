@@ -33,7 +33,17 @@ public final class AdvanceUnderFirePolicy {
     public static final double WORLD_WAYPOINT_DISTANCE = 12.0D;
     public static final int WORLD_DESTINATION_REFRESH_TICKS = 20;
 
-    /** LOS renueva la memoria; sin LOS solo se conserva durante la ventana acotada. */
+    /** Deadline absoluto: no depende de cuántas veces el selector invoque canContinueToUse(). */
+    public static long worldTargetMemoryExpiresAt(final long lastSeenGameTime) {
+        return lastSeenGameTime + WORLD_TARGET_MEMORY_TICKS;
+    }
+
+    /** La memoria es válida estrictamente antes del deadline (expira al cumplir 120 ticks). */
+    public static boolean worldTargetMemoryActive(final long gameTime, final long expiresAt) {
+        return expiresAt != Long.MIN_VALUE && gameTime < expiresAt;
+    }
+
+    /** Compatibilidad para las pruebas de política de decremento; la entidad usa deadline absoluto. */
     public static int updateWorldTargetMemory(final boolean hasLineOfSight, final int remainingTicks) {
         return hasLineOfSight ? WORLD_TARGET_MEMORY_TICKS : Math.max(0, remainingTicks - 1);
     }
