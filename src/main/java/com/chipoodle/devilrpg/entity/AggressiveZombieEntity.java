@@ -4769,8 +4769,14 @@ public class AggressiveZombieEntity extends Zombie {
                 return true;
             }
             // El tiempo absoluto evita que la memoria dure el doble cuando el targetSelector
-            // evalúa este goal con una cadencia inferior a la del tick del mundo.
-            return zombie.level().getGameTime() < memoryExpiresAt;
+            // evalúa este goal con una cadencia inferior a la del tick del mundo. También libera el
+            // target aquí: PursueTargetGoal puede estar temporalmente interrumpido por EscapeWaterGoal.
+            if (zombie.level().getGameTime() >= memoryExpiresAt) {
+                zombie.setTarget(null);
+                zombie.navExecutor().clearTacticalObjective();
+                return false;
+            }
+            return true;
         }
     }
 
