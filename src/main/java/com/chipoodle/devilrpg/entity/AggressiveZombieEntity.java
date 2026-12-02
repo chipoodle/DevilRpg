@@ -4461,8 +4461,9 @@ public class AggressiveZombieEntity extends Zombie {
                     visible, targetMemoryTicks)) {
                 return false;
             }
-            double distanceSqr = zombie.distanceToSqr(
-                    pursuitPosition.getX() + 0.5D, pursuitPosition.getY(), pursuitPosition.getZ() + 0.5D);
+            double distanceSqr = visible ? zombie.distanceToSqr(target)
+                    : zombie.distanceToSqr(pursuitPosition.getX() + 0.5D,
+                    pursuitPosition.getY(), pursuitPosition.getZ() + 0.5D);
             return AdvanceUnderFirePolicy.shouldPursue(false, distanceSqr);
         }
 
@@ -4474,10 +4475,10 @@ public class AggressiveZombieEntity extends Zombie {
         @Override
         public void start() {
             activo = true;
-            selectedTarget = null;
+            LivingEntity target = zombie.getTarget();
+            selectedTarget = target;
             selectedDestination = null;
             lastTacticalDestination = null;
-            LivingEntity target = zombie.getTarget();
             lastKnownTargetPosition = target != null && zombie.getSensing().hasLineOfSight(target)
                     ? target.blockPosition().immutable() : null;
             targetMemoryTicks = lastKnownTargetPosition == null ? 0
