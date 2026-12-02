@@ -4450,22 +4450,20 @@ public class AggressiveZombieEntity extends Zombie {
             if (target == null || !target.isAlive()) {
                 return false;
             }
-            boolean siege = zombie.enContextoDeAsedio();
+            // Salida temprana para conservar exactamente la regla anterior del asedio, sin depender de LOS
+            // ni de la memoria introducida exclusivamente para los agresivos sueltos del mundo.
+            if (zombie.enContextoDeAsedio()) {
+                return AdvanceUnderFirePolicy.shouldPursue(true, zombie.distanceToSqr(target));
+            }
             boolean visible = zombie.getSensing().hasLineOfSight(target);
             BlockPos pursuitPosition = visible ? target.blockPosition() : lastKnownTargetPosition;
-            if (pursuitPosition == null) {
+            if (pursuitPosition == null || !AdvanceUnderFirePolicy.shouldContinueWorldPursuit(
+                    visible, targetMemoryTicks)) {
                 return false;
             }
             double distanceSqr = zombie.distanceToSqr(
                     pursuitPosition.getX() + 0.5D, pursuitPosition.getY(), pursuitPosition.getZ() + 0.5D);
-            // El asedio conserva su límite táctico independiente. El agresivo del mundo usa 48 bloques
-            // y puede continuar hacia la última posición realmente vista durante su ventana de memoria.
-            if (siege) {
-                return AdvanceUnderFirePolicy.shouldPursue(true, zombie.distanceToSqr(target));
-            }
-            return targetMemoryTicks > 0 || visible
-                    ? AdvanceUnderFirePolicy.shouldPursue(false, distanceSqr)
-                    : false;
+            return AdvanceUnderFirePolicy.shouldPursue(false, distanceSqr);
         }
 
         @Override
@@ -4705,7 +4703,9 @@ public class AggressiveZombieEntity extends Zombie {
         private int unseenTicks = AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
 
         RememberingPlayerTargetGoal(AggressiveZombieEntity zombie) {
-            super(zombie, Player.class, true);
+            super(zombie, Player.class, 10, true, false,
+                    target -> zombie.enContextoDeAsedio()
+                            || zombie.distanceToSqr(target) <= AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR);
             this.zombie = zombie;
         }
 
@@ -4734,7 +4734,7 @@ public class AggressiveZombieEntity extends Zombie {
                 return false;
             }
             if (zombie.getSensing().hasLineOfSight(target)) {
-                unseenTicks = 120;
+                unseenTicks = AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
                 return true;
             }
             if (unseenTicks > 0) {
