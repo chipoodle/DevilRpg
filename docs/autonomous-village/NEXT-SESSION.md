@@ -1,3 +1,13 @@
+## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
+
+- Documento de diseño/diagnóstico: [2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md).
+- Minions: captura NBT cada 300 ticks como propuesta a benchmarkear, snapshots por UUID, reemplazo atómico, escalonamiento por UUID de jugador; preservar Stowed/adopción/deduplicación/desconexión/ventana de 5 min. NO implementado.
+- Guardia «Asaltando la guarida»: investigar lifecycle de `VillagerGuardGoal`, `marchaDe()`, `objectiveIndex` y descanso; hipótesis aún no confirmada. No alterar descanso ni crear segundo dueño de MOVE.
+- Zombies: latencia de golpe. Código actual usa melee range² 4.0 y cooldown de 20 ticks; `attackTicks` no se reinicia al cambiar `selectedTarget`, posible herencia de cooldown. Diagnóstico runtime pendiente; no bajar cooldown ni cambiar alcance/daño sin medición.
+- Prioridad: medir y corregir golpe zombi; investigar guardia; benchmark de minions antes de Fase 1.
+
+---
+
 # ZOMBI DEL MUNDO — PERCEPCIÓN/PERSECUCIÓN A 48 BLOQUES (02-dic-2026, SIN COMMIT)
 
 - **Estado:** implementado y validado con **cliente real** (jugador real inmóvil en servidor integrado); **sin commit ni push**. Se preservan todos los cambios pendientes anteriores (30 bloques, Skills UI responsive, arrastre).

@@ -1,3 +1,12 @@
+## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
+
+Documento técnico: [docs/autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md).
+- Minions: diseño de snapshot NBT por UUID, captura propuesta cada 300 ticks, escalonamiento por UUID de jugador y reemplazo atómico; benchmark 200/300 ticks antes de implementar.
+- Guardia «Asaltando la guarida»: diagnóstico pendiente en `VillagerGuardGoal`, `marchaDe()`, `objectiveIndex` y ciclo de descanso; no asumir causa raíz.
+- Zombies tardan en golpear: `PursueTargetGoal` tiene cooldown 20 ticks y no reinicia `attackTicks` al cambiar `selectedTarget`; hipótesis candidata a reproducir y medir, sin cambiar balance aún.
+
+---
+
 # ZOMBI DEL MUNDO — PERCEPCIÓN/PERSECUCIÓN A 48 BLOQUES (02-dic-2026, SIN COMMIT)
 
 - **Estado:** implementado y validado con **cliente real** (jugador real inmóvil en servidor integrado); **sin commit ni push**. Se preservan todos los cambios pendientes anteriores (30 bloques, Skills UI responsive, arrastre).
