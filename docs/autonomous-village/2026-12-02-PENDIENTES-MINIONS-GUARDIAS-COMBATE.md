@@ -4,7 +4,7 @@
 **Rama:** `feature/autonomous-village`  
 **Estado:** diseño y diagnóstico pendientes; este documento NO autoriza cambios de producción por sí solo.
 
-Este documento reúne los asuntos de la sesión anterior y el nuevo defecto de combate reportado. No sustituye los contratos permanentes de colaboración ni los informes históricos.
+Este documento reúne los asuntos de la sesión anterior y el nuevo defecto de combate reportado. No sustituye los contratos permanentes de colaboración ni los informes históricos. El comportamiento vigente del zombi del mundo (48 bloques + LOS + memoria) se especifica por separado en [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md); no confundirlo con el pendiente distinto de latencia del golpe cuerpo a cuerpo.
 
 ## 1. Optimización del almacenamiento/restauración de minions
 
