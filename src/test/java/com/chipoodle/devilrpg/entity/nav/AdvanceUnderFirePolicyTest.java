@@ -40,6 +40,12 @@ public final class AdvanceUnderFirePolicyTest {
                 AdvanceUnderFirePolicy.shouldPursue(false, 3600.0));
         comprobar("world zombie stops pursuing beyond 60 blocks",
                 !AdvanceUnderFirePolicy.shouldPursue(false, 3601.0));
+        comprobar("world player acquisition caps vanilla FOLLOW_RANGE 96 at 60",
+                AdvanceUnderFirePolicy.playerAcquisitionRange(false, 96.0D) == 60.0D);
+        comprobar("world player acquisition preserves a configured range below 60",
+                AdvanceUnderFirePolicy.playerAcquisitionRange(false, 48.0D) == 48.0D);
+        comprobar("siege player acquisition preserves configured FOLLOW_RANGE",
+                AdvanceUnderFirePolicy.playerAcquisitionRange(true, 96.0D) == 96.0D);
         comprobar("siege attacker keeps the short leash at 14 blocks",
                 !AdvanceUnderFirePolicy.shouldPursue(true, 196.0));
         comprobar("siege attacker still fights in melee",
