@@ -28,7 +28,7 @@ Son responsabilidades distintas:
 
 ## Implementación publicada en esta rama
 
-- Código de entidad: commit `16cbc84c7e91c74f57fc784657382cd51a3b1022`; pruebas de política/cadencia: commit `d8afc5393aa7647e7e89f191cbdf2ba309847272` (HEAD de esta documentación antes de su actualización final).
+- Código final de entidad: commit `8f84e1ff74ac603a34535fcc73964794a7f9c22d`; pruebas de política/cadencia: commit `d8afc5393aa7647e7e89f191cbdf2ba309847272`. El HEAD de documentación que Harness debe validar se indica en el handoff de esta sesión.
 
 - `AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR = 2304.0`.
 - Constantes compartidas: memoria 120 ticks, waypoint 12 bloques y refresh 20 ticks.
