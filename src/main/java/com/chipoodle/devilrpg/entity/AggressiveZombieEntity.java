@@ -4736,6 +4736,10 @@ public class AggressiveZombieEntity extends Zombie {
                 return false;
             }
             if (zombie.getSensing().hasLineOfSight(target)) {
+                // Si el jugador visible ya salió del radio, dejar de perseguirlo y liberar el selector.
+                if (zombie.distanceToSqr(target) > AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR) {
+                    return false;
+                }
                 unseenTicks = AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
                 return true;
             }
