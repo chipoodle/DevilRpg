@@ -28,14 +28,14 @@ public final class AdvanceUnderFirePolicy {
      * quedaba <b>disparando inmóvil</b>: ningún goal reclamaba MOVE y el ejecutor de navegación no tenía objetivo.
      * Los asediadores SÍ seguían moviéndose porque su misión (aldea/núcleo) es dueña de la navegación.
      */
-    public static final double WORLD_PURSUIT_LEASH_SQR = 576.0D; // 24 bloques
+    public static final double WORLD_PURSUIT_LEASH_SQR = 2304.0D; // 48 bloques
 
     /**
      * ¿Puede el goal de persecución reclamar MOVE?
      * <ul>
      *   <li><b>En asedio</b> (contexto con misión estratégica): se conserva el leash corto histórico para que la
      *       misión de la aldea/núcleo siga siendo la autoridad del movimiento.</li>
-     *   <li><b>Zombi del mundo</b>: persigue mientras el objetivo esté dentro del radio de persecución normal.</li>
+     *   <li><b>Zombi del mundo</b>: persigue hasta 48 bloques; la memoria LOS/última posición se gestiona en el goal, no en esta política.</li>
      * </ul>
      */
     public static boolean shouldPursue(final boolean siegeContext, final double targetDistanceSqr) {
