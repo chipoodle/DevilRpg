@@ -4419,7 +4419,7 @@ public class AggressiveZombieEntity extends Zombie {
         private static final double ATTACK_RANGE_SQR = 4.0D;
         private static final double FLANK_RANGE_SQR = 36.0D;
         private static final double FLANK_RADIUS = 3.5D;
-        private static final int DESTINATION_REFRESH_TICKS = 20;
+        private static final int DESTINATION_REFRESH_TICKS = AdvanceUnderFirePolicy.WORLD_DESTINATION_REFRESH_TICKS;
         private final AggressiveZombieEntity zombie;
         private LivingEntity selectedTarget;
         private BlockPos selectedDestination;
@@ -4481,7 +4481,8 @@ public class AggressiveZombieEntity extends Zombie {
             LivingEntity target = zombie.getTarget();
             lastKnownTargetPosition = target != null && zombie.getSensing().hasLineOfSight(target)
                     ? target.blockPosition().immutable() : null;
-            targetMemoryTicks = lastKnownTargetPosition == null ? 0 : 120;
+            targetMemoryTicks = lastKnownTargetPosition == null ? 0
+                    : AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
             destinationRefreshTicks = 0;
             attackTicks = 0;
             inAttackRange = false;
@@ -4519,9 +4520,9 @@ public class AggressiveZombieEntity extends Zombie {
             boolean visible = zombie.getSensing().hasLineOfSight(target);
             if (visible) {
                 lastKnownTargetPosition = target.blockPosition().immutable();
-                targetMemoryTicks = 120;
+                targetMemoryTicks = AdvanceUnderFirePolicy.updateWorldTargetMemory(true, targetMemoryTicks);
             } else if (!zombie.enContextoDeAsedio() && lastKnownTargetPosition != null) {
-                targetMemoryTicks = Math.max(0, targetMemoryTicks - 1);
+                targetMemoryTicks = AdvanceUnderFirePolicy.updateWorldTargetMemory(false, targetMemoryTicks);
                 if (targetMemoryTicks == 0) {
                     // La memoria expiró: no seguir la posición actual a través de obstáculos.
                     zombie.setTarget(null);
@@ -4594,10 +4595,10 @@ public class AggressiveZombieEntity extends Zombie {
             double dy = destination.getY() - zombie.getY();
             double dz = destination.getZ() + 0.5D - zombie.getZ();
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance <= 12.0D) {
+            if (distance <= AdvanceUnderFirePolicy.WORLD_WAYPOINT_DISTANCE) {
                 return destination;
             }
-            double scale = 12.0D / distance;
+            double scale = AdvanceUnderFirePolicy.WORLD_WAYPOINT_DISTANCE / distance;
             return BlockPos.containing(
                     zombie.getX() + dx * scale,
                     zombie.getY() + dy * scale,
@@ -4684,7 +4685,7 @@ public class AggressiveZombieEntity extends Zombie {
      */
     static class RememberingPlayerTargetGoal extends NearestAttackableTargetGoal<Player> {
         private final AggressiveZombieEntity zombie;
-        private int unseenTicks = 120;
+        private int unseenTicks = AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
 
         RememberingPlayerTargetGoal(AggressiveZombieEntity zombie) {
             super(zombie, Player.class, true);
@@ -4692,8 +4693,17 @@ public class AggressiveZombieEntity extends Zombie {
         }
 
         @Override
+        protected net.minecraft.world.phys.AABB getTargetSearchArea(double followDistance) {
+            // El atributo FOLLOW_RANGE=96 se conserva para el asedio; la detección del zombi suelto
+            // queda acotada a 48 bloques sin reducir el alcance de adquisición de las raids.
+            double radius = zombie.enContextoDeAsedio()
+                    ? followDistance : Math.min(followDistance, 48.0D);
+            return super.getTargetSearchArea(radius);
+        }
+
+        @Override
         public void start() {
-            unseenTicks = 120;
+            unseenTicks = AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
             super.start();
         }
 
