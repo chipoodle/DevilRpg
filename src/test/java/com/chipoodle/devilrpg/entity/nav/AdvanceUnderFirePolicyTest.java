@@ -40,7 +40,20 @@ public final class AdvanceUnderFirePolicyTest {
                 !AdvanceUnderFirePolicy.shouldPursue(true, 196.0));
         comprobar("siege attacker still fights in melee",
                 AdvanceUnderFirePolicy.shouldPursue(true, 4.0));
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (18 assertions)");
+        comprobar("LOS refreshes world target memory to 120 ticks",
+                AdvanceUnderFirePolicy.updateWorldTargetMemory(true, 17)
+                        == AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS);
+        comprobar("hidden target memory decrements by one tick",
+                AdvanceUnderFirePolicy.updateWorldTargetMemory(false, 17) == 16);
+        comprobar("hidden target memory expires at zero",
+                AdvanceUnderFirePolicy.updateWorldTargetMemory(false, 1) == 0);
+        comprobar("world pursuit continues while LOS is lost but memory remains",
+                AdvanceUnderFirePolicy.shouldContinueWorldPursuit(false, 1));
+        comprobar("world pursuit stops when LOS and memory are both absent",
+                !AdvanceUnderFirePolicy.shouldContinueWorldPursuit(false, 0));
+        comprobar("visible target continues pursuit even with no previous memory",
+                AdvanceUnderFirePolicy.shouldContinueWorldPursuit(true, 0));
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (24 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
