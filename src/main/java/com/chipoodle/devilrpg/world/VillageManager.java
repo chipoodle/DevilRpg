@@ -3734,8 +3734,10 @@ public final class VillageManager {
             // y lo que no quepa al almacén. Va después de la taberna —que ya está construida arriba, con su cofre
             // en la cocina— y antes de tirar el plano, para que el kiosco sin cofre entre en el plano nuevo.
             VillageGenerator.retirarDespensaDelKiosco(level, center);
-            // El obelisco sustituye la migración antigua de campana-centro/beacon: se prevalidan todas las celdas,
-            // la campana y el farol se reubican al lateral, y la referencia del núcleo se registra sin cargar chunks.
+            // El obelisco sustituye al kiosco (plataforma de piedra, postes, tejado, escaleras y campana central).
+            // Primero se retira la estructura antigua de la aldea guardada (idempotente y conservador) y después se
+            // prevalidan las 24 celdas del monumento, se reubican campana/farol y se registra el núcleo.
+            VillageGenerator.desmontarKiosco(level, center);
             VillageGenerator.asegurarElObelisco(level, center, objectiveIndex);
             // LA ESCALERA DEL DORMITORIO DE LA BARRACA, QUE SE SUBE (migración 59, medida al mirar la barraca de la
             // milicia): tenía tres escalones de cuatro (el 4º lo borraba su propio hueco del forjado), una cama

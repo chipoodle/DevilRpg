@@ -41,8 +41,13 @@ public final class VillageObeliskLayout {
         return List.of(new BlockPos(center.getX(), level + 5, center.getZ()));
     }
 
+    /**
+     * Farol del monumento: <b>de pie</b> junto al obelisco, sobre el suelo de la plaza. Antes colgaba de la piedra
+     * del tejado del kiosco; al retirarse el kiosco ya no hay de dónde colgarlo, así que se apoya en el suelo
+     * (si quedara en el aire, el juego lo rompería al actualizar el bloque).
+     */
     public static BlockPos lanternPos(BlockPos center, int level) {
-        return new BlockPos(center.getX() + 2, level + 4, center.getZ());
+        return new BlockPos(center.getX() + 3, level + 1, center.getZ());
     }
 
     public static BlockPos bellPos(BlockPos center, int level) {

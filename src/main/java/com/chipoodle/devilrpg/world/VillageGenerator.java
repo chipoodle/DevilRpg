@@ -368,8 +368,9 @@ public final class VillageGenerator {
         // Caminos DESPUÉS, del centro a la puerta de cada construcción (ya se sabe dónde está).
         paths(level, center, puertas);
 
-        // Kiosco de la plaza: plataforma con 4 salidas; el obelisco reemplaza el bell/beacon como autoridad de derrota.
-        kiosco(level, center, nivelVilla);
+        // EL OBELISCO SUSTITUYE AL KIOSCO (01-dic-2026): la plaza ya NO lleva plataforma de piedra tallada, postes,
+        // tejado ni escaleras de entrada. El monumento de cristal es la única estructura del centro y coloca su
+        // propia campana (POI de reunión) y su farol en el lateral. `desmontarKiosco` limpia las aldeas guardadas.
         asegurarElObelisco(level, new BlockPos(center.getX(), nivelVilla, center.getZ()), objectiveIndex);
 
         // LA TABERNA (etapa F): el comedor del pueblo, con la cocina del cocinero abajo y la posada (camas) arriba.
@@ -871,28 +872,16 @@ public final class VillageGenerator {
      * {@code groundY} cuenta el contenedor como suelo, la despensa subía un bloque por latido dejando una columna de
      * piedra debajo (bug que vio el jugador).
      */
+    /**
+     * <b>Latido del centro de la plaza</b>: retira el kiosco antiguo (si queda) y asegura el obelisco de cristal.
+     * Idempotente: en una aldea ya migrada no hay nada que quitar y el monumento no se reescribe.
+     */
     public static void asegurarKiosco(ServerLevel level, BlockPos center) {
         int nivel = cotaDeLaPlaza(level, center);
         if (nivel <= level.getMinBuildHeight() + 1) {
             return;
         }
-        // LAS CUATRO ESCALERAS DE LAS ENTRADAS, ASEGURADAS SIEMPRE (23-sep-2026): van ANTES del testigo de la
-        // plataforma, porque una escalera se puede perder sin que la plataforma se entere. Medido en el guardado del
-        // jugador (aldea 0, centro 470,646, cota 63): la escalera SUR —`(470,63,650)`, la que el constructor pone con
-        // `escalera(Direction.NORTH)`— estaba convertida en `dirt_path`, comida por el camino de la plaza (que se
-        // dibuja DESPUÉS del kiosco y pintaba sobre el bloque de superficie, que ya era la escalera). El jugador lo
-        // preguntó tal cual: *"¿por qué el kiosco tiene un bloque de tierra en vez de escaleras?"*. El testigo de la
-        // plataforma (el poste) seguía en pie, así que el latido daba el kiosco por bueno y la escalera no volvía.
-        asegurarLasEscalerasDelKiosco(level, center, nivel);
-        // El testigo es la PLATAFORMA (su poste), no la despensa: el cofre de la comida vive desde la migración 46
-        // en la cocina de la taberna (lo pidió el jugador). Con el testigo viejo —que exigía el cofre— el kiosco se
-        // reconstruía en cada latido buscando un cofre que ya no está en él (y reconstruirlo tira lo de dentro).
-        boolean kioscoExistente = level.getBlockState(new BlockPos(center.getX() + KIOSCO_RADIO, nivel, center.getZ()))
-                .is(Blocks.STONE_BRICKS);
-        if (!kioscoExistente) {
-            kiosco(level, center, nivel);
-            DevilRpg.LOGGER.info("[Village] Aldea en {}: kiosco de la plaza colocado al nivel del pueblo {}", center, nivel);
-        }
+        desmontarKiosco(level, center);
         VillageSavedData saved = VillageSavedData.get(level);
         int objective = saved.objectiveAt(center);
         BlockPos registeredCenter = saved.getCentre(objective);
@@ -901,22 +890,16 @@ public final class VillageGenerator {
             asegurarElObelisco(level, center, objective);
         }
     }
-
     /**
      * Nivel de la aldea al que vive el obelisco: el del <b>núcleo persistido</b> si ya está registrado
-     * ({@code corePos.y - 1}), y si no la cota medida de la plaza.
-     *
-     * <p>Es la autoridad que evita el desajuste real medido al retrodatar una aldea guardada sin núcleo: la cota
-     * medida hoy ({@code cotaDeLaPlaza}) puede valer un bloque menos que el nivel fundacional con el que se
-     * construyó el kiosco (el centro persistido conserva ese nivel). Con dos niveles distintos, el retrofit
-     * colocaba el obelisco un bloque por debajo del suelo y el preflight lo cancelaba por «bloque ajeno».
+     * ({@code corePos.y - 1}), y si no la cota medida de la plaza. Es la autoridad que evita el desajuste entre la
+     * cota medida hoy y el nivel fundacional con el que se construyó el kiosco (aldeas guardadas sin núcleo).
      */
     public static int nivelDelNucleo(ServerLevel level, BlockPos center) {
         VillageSavedData saved = VillageSavedData.get(level);
         BlockPos core = saved.getCorePos(saved.objectiveAt(center));
         return core != null ? core.getY() - 1 : cotaDeLaPlaza(level, center);
     }
-
     /**
      * Build or retrofit the registered, persistent-integrity obelisk. Validation is deliberately complete before the
      * first write: a foreign block at any monument/destination cell leaves the entire construction untouched.
@@ -964,14 +947,15 @@ public final class VillageGenerator {
         BlockPos oldLanternPos = new BlockPos(center.getX(), nivel + 4, center.getZ());
         BlockState bell = Blocks.BELL.defaultBlockState().setValue(BellBlock.FACING, Direction.SOUTH)
                 .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR);
-        BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+        // Farol DE PIE en la plaza (el kiosco ya no existe: no hay tejado del que colgarlo).
+        BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false);
         BlockPos roofPos = new BlockPos(center.getX(), nivel + 5, center.getZ());
         // Preflight all writes; accept only the exact kiosk fixtures being replaced, never arbitrary player blocks.
         for (VillageObeliskLayout.Cell cell : cells) {
             BlockState state = level.getBlockState(cell.pos());
             boolean ownedBell = cell.pos().equals(oldBellPos) && state.equals(bell)
                     || cell.pos().equals(legacyBellPos) && state.is(Blocks.BELL);
-            boolean ownedLantern = cell.pos().equals(oldLanternPos) && state.equals(lantern);
+            boolean ownedLantern = cell.pos().equals(oldLanternPos) && state.is(Blocks.LANTERN);
             boolean ownedRoof = cell.pos().equals(roofPos)
                     && (state.is(Blocks.STONE_BRICKS) || state.is(Blocks.BEACON));
             if (!state.isAir() && !state.is(ModBlocks.VILLAGE_CORE_BLOCK.get())
@@ -1001,7 +985,8 @@ public final class VillageGenerator {
         BlockPos lanternPos = VillageObeliskLayout.lanternPos(base, nivel);
         BlockState bell = Blocks.BELL.defaultBlockState().setValue(BellBlock.FACING, Direction.SOUTH)
                 .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR);
-        BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+        // Farol DE PIE en la plaza (el kiosco ya no existe: no hay tejado del que colgarlo).
+        BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false);
 
         BlockPos corePos = new BlockPos(center.getX(), nivel + 1, center.getZ());
         int max = saved.getCoreMax(objectiveIndex);
@@ -1024,53 +1009,6 @@ public final class VillageGenerator {
         if (!level.getBlockState(bellPos).equals(bell)) level.setBlock(bellPos, bell, Block.UPDATE_ALL);
         if (!level.getBlockState(lanternPos).equals(lantern)) level.setBlock(lanternPos, lantern, Block.UPDATE_ALL);
         return true;
-    }
-
-    /**
-     * Las <b>cuatro escaleras de las entradas del kiosco</b>, en pie: es <b>idempotente</b> (solo escribe la celda
-     * que no tiene su escalera) y <b>no toca lo que no es suyo</b>: si en esa celda hay algo que no es terreno ni un
-     * camino (lo que haya puesto el jugador), se deja como está y se dice en el log.
-     * <p>
-     * La geometría (qué celda y con qué {@code FACING}) es <b>la misma</b> que la del constructor (I4): las cuatro
-     * celdas a {@code KIOSCO_RADIO + 1} del centro, mirando hacia la plataforma.
-     */
-    private static void asegurarLasEscalerasDelKiosco(ServerLevel level, BlockPos center, int nivel) {
-        int r = KIOSCO_RADIO;
-        Direction[] hacia = {Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH};
-        BlockPos[] celdas = {
-                new BlockPos(center.getX() - r - 1, nivel, center.getZ()),
-                new BlockPos(center.getX() + r + 1, nivel, center.getZ()),
-                new BlockPos(center.getX(), nivel, center.getZ() - r - 1),
-                new BlockPos(center.getX(), nivel, center.getZ() + r + 1),
-        };
-        int repuestas = 0;
-        int ocupadas = 0;
-        for (int i = 0; i < celdas.length; i++) {
-            BlockState estado = level.getBlockState(celdas[i]);
-            if (estado.equals(escalera(hacia[i]))) {
-                continue; // ya está la suya
-            }
-            // Solo se repone donde el camino (o el nivelado) pudo comerse la escalera: tierra, camino o aire. Lo que
-            // haya puesto el jugador NO se toca (I6).
-            if (!esTerrenoNatural(estado) && !estado.isAir()) {
-                ocupadas++;
-                continue;
-            }
-            // lint:ok I9 porque esto NO es una construcción nueva que tenga que rehacerse al migrar: es un
-            // REPARADOR idempotente de una celda que corre en el latido (`asegurarKiosco` se llama desde
-            // `manageNearby`, fuera del bloque de migración), así que llega a las aldeas ya construidas sin subir el
-            // trazado — igual que `asegurarHerreria`, `asegurarBarraca` y el propio `asegurarKiosco`.
-            colocar(level, celdas[i], escalera(hacia[i]), 3);
-            repuestas++;
-        }
-        if (repuestas > 0) {
-            DevilRpg.LOGGER.info("[Village] Aldea en {}: {} escalera(s) de las entradas del kiosco repuestas"
-                    + " (el camino se las habia comido)", center, repuestas);
-        }
-        if (ocupadas > 0) {
-            DevilRpg.LOGGER.warn("[Village] Aldea en {}: {} entrada(s) del kiosco sin su escalera porque hay algo"
-                    + " puesto ahi (no se toca)", center, ocupadas);
-        }
     }
 
     /**
@@ -5663,69 +5601,100 @@ public final class VillageGenerator {
      * la <b>piedra del centro del tejado</b>, que es de donde <b>cuelga</b> el farol (I14: si quedara aire, el farol
      * se caería).
      */
-    private static void kiosco(ServerLevel level, BlockPos center, int nivel) {
-        int r = KIOSCO_RADIO;
-        int cx = center.getX();
-        int cz = center.getZ();
-        // Campanas VIEJAS dentro del kiosco: la campana va en el centro (abajo), así que cualquier otra que quedara
-        // de un trazado anterior se retira ANTES de colocar la buena (el kiosco viejo la tenía una celda al oeste y
-        // al sur). Si no, el kiosco se quedaría con dos campanas y con dos POI de reunión.
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue; // la celda del centro es de la campana nueva
-                }
-                for (int dy = 0; dy <= KIOSCO_POSTE; dy++) {
-                    BlockPos vieja = new BlockPos(cx + dx, nivel + dy, cz + dz);
-                    if (level.getBlockState(vieja).is(Blocks.BELL)) {
-                        colocar(level, vieja, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                }
-            }
-        }
-        // Plataforma 7x7 (radio 3) a la cota del pueblo: se anda un bloque por encima de la plaza.
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
-                colocar(level, new BlockPos(cx + dx, nivel, cz + dz), Blocks.STONE_BRICKS.defaultBlockState(), 3);
-            }
-        }
-        // 4 salidas: una escalera en el centro de cada lado, mirando hacia la plataforma (se sube de un paso).
-        colocar(level, new BlockPos(cx - r - 1, nivel, cz), escalera(Direction.EAST), 3);
-        colocar(level, new BlockPos(cx + r + 1, nivel, cz), escalera(Direction.WEST), 3);
-        colocar(level, new BlockPos(cx, nivel, cz - r - 1), escalera(Direction.SOUTH), 3);
-        colocar(level, new BlockPos(cx, nivel, cz + r + 1), escalera(Direction.NORTH), 3);
-        // Cuatro postes y el tejado.
-        for (int sx = -1; sx <= 1; sx += 2) {
-            for (int sz = -1; sz <= 1; sz += 2) {
-                for (int i = 1; i <= KIOSCO_POSTE; i++) {
-                    colocar(level, new BlockPos(cx + sx * r, nivel + i, cz + sz * r),
-                            Blocks.STONE_BRICKS.defaultBlockState(), 3);
-                }
-            }
-        }
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
-                colocar(level, new BlockPos(cx + dx, nivel + KIOSCO_POSTE + 1, cz + dz),
-                        Blocks.STONE_BRICKS.defaultBlockState(), 3);
-            }
-        }
-        // LA CAMPANA, en la celda central y POSADA en la plataforma (`attachment` = floor: el apoyo va justo
-        // debajo). Es el POI de reunión del pueblo y el pueblo se junta aquí a propósito.
-        colocar(level, new BlockPos(cx, nivel + 1, cz),
-                Blocks.BELL.defaultBlockState().setValue(BellBlock.FACING, Direction.SOUTH)
-                        .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR), 3);
-        // Un farol colgado del tejado, en el centro: el kiosco queda iluminado de noche. Va en la misma vertical que
-        // la campana (cuatro bloques más arriba) y cuelga de la piedra del centro del tejado (I14): por eso esa
-        // celda nunca puede quedar en aire (ver el beacon del sello, migración 58).
-        colocar(level, new BlockPos(cx, nivel + KIOSCO_POSTE, cz),
-                Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
-        // OJO: aquí YA NO va el cofre de la despensa. Estuvo en el kiosco hasta la migración 46 y el jugador pidió
-        // moverlo a la taberna ("el cofre de la comida ya no tiene sentido que esté en el kiosco central... sería
-        // mejor moverlo a la taberna, tomar un cuarto y convertirlo en almacén de comida"): ahora la despensa es el
-        // cofre doble de la COCINA de la taberna (ver `TABERNA_DESPENSA` y `VillagePantry`). La migración rescata lo
-        // que hubiera en el cofre viejo (a la despensa nueva o al almacén) antes de retirarlo.
+    /** Bloque del kiosco antiguo con su estado exacto: permite retirarlo sin tocar nada que no sea suyo. */
+    public record BloqueDelKiosco(BlockPos pos, BlockState estado) {
     }
 
+    /** Huella del kiosco antiguo (solo posiciones), para pruebas puras y conteos. */
+    public static java.util.List<BlockPos> huellaDelKiosco(BlockPos center, int nivel) {
+        return VillageKioskLayout.huella(center, nivel);
+    }
+
+    /** Plano del kiosco antiguo con el estado exacto de cada pieza (lo usa la retirada). */
+    public static java.util.List<BloqueDelKiosco> planDelKiosco(BlockPos center, int nivel) {
+        java.util.List<BloqueDelKiosco> plan = new java.util.ArrayList<>(128);
+        for (VillageKioskLayout.Pieza pieza : VillageKioskLayout.piezas(center, nivel)) {
+            BlockState estado = switch (pieza.tipo()) {
+                case PIEDRA -> Blocks.STONE_BRICKS.defaultBlockState();
+                case ESCALERA -> escalera(pieza.facing());
+                case CAMPANA -> Blocks.BELL.defaultBlockState().setValue(BellBlock.FACING, Direction.SOUTH)
+                        .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR);
+                case FAROL -> Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+            };
+            plan.add(new BloqueDelKiosco(pieza.pos(), estado));
+        }
+        return java.util.List.copyOf(plan);
+    }
+    /**
+     * <b>Retira el kiosco antiguo</b> (la estructura de piedra tallada de la plaza) para que el obelisco de cristal
+     * sea la ÚNICA estructura del centro. Es idempotente y conservador:
+     * <ul>
+     *   <li>Prueba el nivel del núcleo persistido, el nivel fundacional del centro y la cota medida, para cubrir
+     *       aldeas viejas cuyo kiosco se construyó a un nivel distinto del medido hoy.</li>
+     *   <li><b>Nunca toca el obelisco</b>: las celdas de {@link VillageObeliskLayout} se respetan aunque el plano las
+     *       tenga (campana/farol/piedra del centro del tejado quedan sustituidos por el monumento).</li>
+     *   <li>Solo elimina una celda si el bloque actual es <b>exactamente</b> el que puso el kiosco; cualquier otro
+     *       bloque se deja intacto y se cuenta como ajeno.</li>
+     * </ul>
+     *
+     * @return cuántos bloques del kiosco se retiraron (0 si ya no estaba)
+     */
+    // lint:ok I9 porque esto NO construye: RETIRA el kiosco antiguo con una pasada idempotente, así el mundo
+    // guardado se corrige sin subir CURRENT_LAYOUT.
+    public static int desmontarKiosco(ServerLevel level, BlockPos center) {
+        if (!level.hasChunkAt(center)) {
+            return 0;
+        }
+        java.util.LinkedHashSet<Integer> niveles = new java.util.LinkedHashSet<>();
+        VillageSavedData saved = VillageSavedData.get(level);
+        BlockPos core = saved.getCorePos(saved.objectiveAt(center));
+        if (core != null) {
+            niveles.add(core.getY() - 1);
+        }
+        // lint:ok I1 porque aquí la Y del centro es el nivel fundacional persistido y solo se usa como candidato con
+        // coincidencia EXACTA de bloque; la cota medida se prueba también.
+        niveles.add(center.getY());
+        niveles.add(cotaDeLaPlaza(level, center));
+        int quitados = 0;
+        int respetadosDelObelisco = 0;
+        int ajenos = 0;
+        for (int nivel : niveles) {
+            BlockPos base = new BlockPos(center.getX(), nivel, center.getZ());
+            for (BloqueDelKiosco bloque : planDelKiosco(base, nivel)) {
+                if (VillageObeliskLayout.isCoreCell(base, nivel, bloque.pos())) {
+                    respetadosDelObelisco++;
+                    continue;
+                }
+                BlockState actual = level.getBlockState(bloque.pos());
+                if (actual.equals(bloque.estado())) {
+                    // La plataforma y las escaleras estaban AL NIVEL DEL SUELO: su celda se devuelve al pavimento de
+                    // la plaza (tierra de camino), no a aire, para no dejar un hoyo de 7×7. Postes, tejado, campana y
+                    // farol estaban en altura y se retiran a aire.
+                    BlockState reemplazo = bloque.pos().getY() == nivel
+                            ? Blocks.DIRT_PATH.defaultBlockState()
+                            : Blocks.AIR.defaultBlockState();
+                    level.setBlock(bloque.pos(), reemplazo, Block.UPDATE_CLIENTS);
+                    quitados++;
+                } else if (!actual.isAir()) {
+                    ajenos++;
+                }
+            }
+        }
+        // Farol de la PRIMERA versión del obelisco (colgaba del tejado del kiosco en el lateral x+2, y+4): al
+        // retirarse el tejado se quedaría en el aire y el juego lo rompería. Se retira también (solo si es farol).
+        for (int nivel : niveles) {
+            BlockPos farolViejo = new BlockPos(center.getX() + 2, nivel + 4, center.getZ());
+            if (level.getBlockState(farolViejo).is(Blocks.LANTERN)) {
+                level.setBlock(farolViejo, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                quitados++;
+            }
+        }
+        if (quitados > 0 || ajenos > 0) {
+            DevilRpg.LOGGER.info("[Village] Aldea en {}: kiosco antiguo retirado ({} bloques; {} celdas del obelisco"
+                            + " respetadas; {} bloques ajenos intactos)", center, quitados, respetadosDelObelisco, ajenos);
+        }
+        return quitados;
+    }
     /**
      * Un <b>cofre doble</b> mirando a {@code mira}, con las dos mitades en {@code a} y {@code b} (adyacentes).
      * <p>
@@ -5784,7 +5753,9 @@ public final class VillageGenerator {
         // ser la plataforma de piedra del kiosco, que es lo que era.
         BlockPos viejo = new BlockPos(center.getX() + 2, nivel + 1, center.getZ() + 1);
         if (level.getBlockState(viejo).is(Blocks.SMOKER)) {
-            colocar(level, viejo, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            // El kiosco ya no existe (lo sustituye el obelisco): la celda del ahumador viejo queda en AIRE, no en
+            // piedra de una plataforma que se acaba de retirar.
+            colocar(level, viejo, Blocks.AIR.defaultBlockState(), 3);
             // OJO: aquí se ponía además una MESA DE TRABAJO en la CELDA CENTRAL del kiosco (era la mesa del
             // cocinero cuando el kiosco era la cocina). Ya no: desde la etapa F el cocinero tiene su cocina —y su
             // mesa— en la taberna (`cocinaDeLaTaberna`) y la celda central del kiosco es <b>de la campana</b>
@@ -7699,9 +7670,13 @@ public final class VillageGenerator {
     public static boolean estaLaAldeaALaCota(ServerLevel level, BlockPos center) {
         int cota = cotaDeLaPlaza(level, center);
         boolean huerta = bancalHecho(level, center.offset(FARM_PLOTS[0][0], 0, FARM_PLOTS[0][1]), cota);
-        boolean kiosco = level.getBlockState(new BlockPos(center.getX() + KIOSCO_RADIO, cota, center.getZ()))
+        // Testigo del centro: el obelisco nuevo (celda BASE del núcleo) o, en aldeas aún sin migrar, la plataforma
+        // del kiosco antiguo. Así la detección de aldeas apiladas sigue funcionando antes y después de la migración.
+        boolean obelisco = level.getBlockState(new BlockPos(center.getX(), cota + 1, center.getZ()))
+                .is(ModBlocks.VILLAGE_CORE_BLOCK.get());
+        boolean kioscoAntiguo = level.getBlockState(new BlockPos(center.getX() + KIOSCO_RADIO, cota, center.getZ()))
                 .is(Blocks.STONE_BRICKS);
-        return huerta && kiosco;
+        return huerta && (obelisco || kioscoAntiguo);
     }
 
     public static void repararLaAldeaApilada(ServerLevel level, BlockPos center) {

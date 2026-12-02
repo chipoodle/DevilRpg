@@ -38,11 +38,11 @@ public final class VillageObeliskLayoutTest {
         check(cells.stream().anyMatch(c -> c.pos().equals(new BlockPos(123, 78, -45)) && c.part() == VillageCoreBlock.Part.BODY), "amethyst cap y+8 uses amethyst appearance");
         check(cells.stream().anyMatch(c -> c.pos().equals(new BlockPos(123, 77, -45)) && c.part() == VillageCoreBlock.Part.CROWN), "calcite y+7 uses crown part");
         check(VillageObeliskLayout.roofCellsToOpen(center, 70).equals(java.util.List.of(new BlockPos(123, 75, -45))), "opens roof center y+5");
-        check(VillageObeliskLayout.lanternPos(center, 70).equals(new BlockPos(125, 74, -45)), "lantern offset");
+        check(VillageObeliskLayout.lanternPos(center, 70).equals(new BlockPos(126, 71, -45)), "lantern offset");
         check(VillageObeliskLayout.bellPos(center, 70).equals(new BlockPos(125, 71, -45)), "bell offset");
         check(!VillageObeliskLayout.isCoreCell(center, 70, new BlockPos(122, 70, -45)), "platform not core");
         check(VillageObeliskLayout.isCoreCell(center, 70, new BlockPos(123, 75, -45)), "shaft crosses opened roof at y+5");
-        check(!VillageObeliskLayout.isCoreCell(center, 70, new BlockPos(125, 74, -45)), "lantern not core");
+        check(!VillageObeliskLayout.isCoreCell(center, 70, new BlockPos(126, 71, -45)), "lantern not core");
         check(!VillageObeliskLayout.isCoreCell(center, 70, new BlockPos(125, 71, -45)), "bell not core");
         check(VillageObeliskLayout.materialAt(center, 70, new BlockPos(123, 71, -45)) == VillageObeliskLayout.Material.AMETHYST_BLOCK, "base uses vanilla-equivalent amethyst");
         check(VillageObeliskLayout.materialAt(center, 70, new BlockPos(123, 76, -45)) == VillageObeliskLayout.Material.AMETHYST_BLOCK, "shaft uses vanilla-equivalent amethyst");
