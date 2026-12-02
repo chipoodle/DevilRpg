@@ -57,7 +57,18 @@ public final class AdvanceUnderFirePolicyTest {
                 AdvanceUnderFirePolicy.WORLD_WAYPOINT_DISTANCE == 12.0D);
         comprobar("world pursuit refreshes its destination every 20 ticks",
                 AdvanceUnderFirePolicy.WORLD_DESTINATION_REFRESH_TICKS == 20);
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (26 assertions)");
+        comprobar("world memory deadline is exactly 120 game ticks after last LOS",
+                AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L) == 220L);
+        comprobar("world memory remains active at tick 119",
+                AdvanceUnderFirePolicy.worldTargetMemoryActive(219L,
+                        AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L)));
+        comprobar("world memory expires exactly at tick 120",
+                !AdvanceUnderFirePolicy.worldTargetMemoryActive(220L,
+                        AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L)));
+        comprobar("world memory remains expired after selector interruption",
+                !AdvanceUnderFirePolicy.worldTargetMemoryActive(250L,
+                        AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L)));
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (30 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
