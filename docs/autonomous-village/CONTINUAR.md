@@ -1,3 +1,13 @@
+## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
+
+Documento: [2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md).
+- Minions: diseño de snapshot NBT por UUID, captura propuesta cada 300 ticks, trabajo escalonado por UUID de jugador y reemplazo atómico; medir 200/300 ticks. No implementado.
+- Guardia congelado en «Asaltando la guarida»: investigar `VillagerGuardGoal`, `marchaDe()`, `objectiveIndex` y descanso; hipótesis pendiente de confirmar con trazas.
+- Golpe zombi tardío: cooldown explícito de 20 ticks y `attackTicks` no reiniciado al cambiar de objetivo; posible causa, aún sin reproducción runtime.
+- Ningún asunto se considera resuelto. Mantener navegación/asedio y reglas de combate; no cambiar cooldowns o rangos sin evidencia.
+
+---
+
 # ZOMBI INMÓVIL Y KIOSCO — CORREGIDOS Y PUBLICADOS (01-dic-2026)
 
 - **Estado:** los dos defectos funcionales están resueltos y verificados en runtime; **sin PASS visual** (cliente no automatizable en este entorno).
