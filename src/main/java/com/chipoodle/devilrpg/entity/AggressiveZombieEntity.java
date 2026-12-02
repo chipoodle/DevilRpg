@@ -4734,6 +4734,20 @@ public class AggressiveZombieEntity extends Zombie {
         }
 
         @Override
+        public boolean canUse() {
+            // Player targets use Level.getNearestPlayer(TargetingConditions, ...), which does NOT
+            // consult getTargetSearchArea(). The latter's 60-block AABB alone therefore cannot cap
+            // the player query: targetConditions still carried FOLLOW_RANGE=96. Apply the effective
+            // range to the actual vanilla player query on every acquisition attempt, restoring the
+            // entity attribute in siege so the strategic raid contract remains unchanged.
+            double acquisitionRange = zombie.enContextoDeAsedio()
+                    ? zombie.getAttributeValue(Attributes.FOLLOW_RANGE)
+                    : Math.min(zombie.getAttributeValue(Attributes.FOLLOW_RANGE), 60.0D);
+            targetConditions.range(acquisitionRange);
+            return super.canUse();
+        }
+
+        @Override
         protected net.minecraft.world.phys.AABB getTargetSearchArea(double followDistance) {
             // El atributo FOLLOW_RANGE=96 se conserva para el asedio; el zombi suelto usa una caja
             // de búsqueda cúbica de 60 y un predicado esférico exacto (distancia <= 60).
