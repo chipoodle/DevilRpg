@@ -73,6 +73,14 @@ public final class AdvanceUnderFirePolicy {
      *   <li><b>Zombi del mundo</b>: persigue hasta 60 bloques; la memoria LOS/última posición se gestiona en el goal, no en esta política.</li>
      * </ul>
      */
+    /**
+     * Effective range passed to vanilla TargetingConditions for player acquisition.
+     * Siege keeps the entity's configured FOLLOW_RANGE; world pursuit is capped at 60.
+     */
+    public static double playerAcquisitionRange(final boolean siegeContext, final double followRange) {
+        return siegeContext ? followRange : Math.min(followRange, 60.0D);
+    }
+
     public static boolean shouldPursue(final boolean siegeContext, final double targetDistanceSqr) {
         return siegeContext ? targetDistanceSqr <= COMBAT_LEASH_SQR : targetDistanceSqr <= WORLD_PURSUIT_LEASH_SQR;
     }
