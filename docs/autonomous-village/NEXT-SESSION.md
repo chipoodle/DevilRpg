@@ -1,3 +1,18 @@
+# CHECKPOINT 02-dic-2026 — FIX ADQUISICIÓN DE JUGADOR A 61 BLOQUES
+
+- **Reporte Harness:** F3 deadline retry validado en esencial; F3 35 bloques 3/3 PASS, deadline transitorio/persistente PASS, RAID_MOVE y melee PASS. Gate estático PASS. Pendientes del reporte: adquisición a 61 FAIL; agotamiento real de expansiones NOT_RUN; fixture fireball NOT_RUN.
+- **Implementación F3:** `87a889b96825533cd8fbf135367b19dbcee51efb`; **documentación:** `0c95098e0fdb48fce1455d1b021a04a475fcc9a7`.
+- **Causa 61:** el camino vanilla especial para `Player` usa `getNearestPlayer(targetConditions, ...)` y no consulta `getTargetSearchArea()`; el AABB de 60 no limitaba el `TargetingConditions`, que retenía FOLLOW_RANGE 96.
+- **Fix publicado:** `RememberingPlayerTargetGoal.canUse()` ahora establece el rango real de `targetConditions` antes de `super.canUse()`: mundo `min(FOLLOW_RANGE,60)`, asedio conserva FOLLOW_RANGE configurado. Política pura y 3 aserciones nuevas.
+- **HEAD de implementación:** `87953e505c2065b04d45f601dfb9a485f7ac762f`.
+- **HEAD documental:** `a779b693fa60e3b43e8672066492bdd940249327`.
+- **Informe:** [2026-12-02-WORLD-PURSUIT-61-BLOCK-ACQUISITION-FIX.md](2026-12-02-WORLD-PURSUIT-61-BLOCK-ACQUISITION-FIX.md).
+- **Validación:** PENDIENTE. ChatGPT no ejecutó Gradle ni Minecraft. No declarar PASS.
+- **Siguiente acción:** Harness valida HEAD documental `a779b693fa60e3b43e8672066492bdd940249327` (código `87953e5`), ejecuta compileJava, compileTestJava, policyTest, lint, diff-check; después runtime 59/60/60.1/61, liberar target al alejarse, adquisición asedio 61–96 y RAID_MOVE breve. Solo lectura, sin cambios versionados ni mundo original.
+- Los pendientes de agotamiento real de expansiones y fixture de bola de fuego permanecen abiertos, independientes de este fix.
+
+---
+
 # CHECKPOINT 02-dic-2026 — F3 PLANNER DEADLINE RETRY FIX
 
 - **Base diagnosticada:** `07c5740f66cd9fd8bd4e657bcc76a3611e3a6278`; Harness confirmó que el timeout local de 30 ms se confundía con agotamiento de expansiones y disparaba backoff de 80 ticks.
