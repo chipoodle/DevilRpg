@@ -4471,7 +4471,7 @@ public class AggressiveZombieEntity extends Zombie {
             boolean visible = zombie.getSensing().hasLineOfSight(target);
             long now = zombie.level().getGameTime();
             if (visible) {
-                targetMemoryExpiresAt = now + AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
+                targetMemoryExpiresAt = AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(now);
             }
             BlockPos pursuitPosition = visible ? target.blockPosition() : lastKnownTargetPosition;
             if (pursuitPosition == null || (!visible && now >= targetMemoryExpiresAt)) {
@@ -4502,8 +4502,8 @@ public class AggressiveZombieEntity extends Zombie {
             boolean visible = target != null && zombie.getSensing().hasLineOfSight(target);
             if (visible) {
                 lastKnownTargetPosition = target.blockPosition().immutable();
-                targetMemoryExpiresAt = zombie.level().getGameTime()
-                        + AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
+                targetMemoryExpiresAt = AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(
+                        zombie.level().getGameTime());
             }
             targetWasVisible = visible;
             destinationRefreshTicks = 0;
@@ -4554,7 +4554,8 @@ public class AggressiveZombieEntity extends Zombie {
                 targetMemoryExpiresAt = zombie.level().getGameTime()
                         + AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
             } else if (!zombie.enContextoDeAsedio() && lastKnownTargetPosition != null) {
-                if (zombie.level().getGameTime() >= targetMemoryExpiresAt) {
+                if (!AdvanceUnderFirePolicy.worldTargetMemoryActive(
+                        zombie.level().getGameTime(), targetMemoryExpiresAt)) {
                     // La memoria expira por tiempo absoluto del mundo, no por llamadas al goal:
                     // los selectores/entidades pueden evaluarse con cadencias distintas.
                     zombie.setTarget(null);
@@ -4745,8 +4746,8 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public void start() {
-            memoryExpiresAt = zombie.level().getGameTime()
-                    + AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
+            memoryExpiresAt = AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(
+                    zombie.level().getGameTime());
             super.start();
         }
 
@@ -4764,14 +4765,15 @@ public class AggressiveZombieEntity extends Zombie {
                 if (zombie.distanceToSqr(target) > AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR) {
                     return false;
                 }
-                memoryExpiresAt = zombie.level().getGameTime()
-                        + AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
+                memoryExpiresAt = AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(
+                        zombie.level().getGameTime());
                 return true;
             }
             // El tiempo absoluto evita que la memoria dure el doble cuando el targetSelector
             // evalúa este goal con una cadencia inferior a la del tick del mundo. También libera el
             // target aquí: PursueTargetGoal puede estar temporalmente interrumpido por EscapeWaterGoal.
-            if (zombie.level().getGameTime() >= memoryExpiresAt) {
+            if (!AdvanceUnderFirePolicy.worldTargetMemoryActive(
+                    zombie.level().getGameTime(), memoryExpiresAt)) {
                 zombie.setTarget(null);
                 zombie.navExecutor().clearTacticalObjective();
                 return false;
