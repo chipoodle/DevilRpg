@@ -4736,11 +4736,11 @@ public class AggressiveZombieEntity extends Zombie {
         @Override
         protected net.minecraft.world.phys.AABB getTargetSearchArea(double followDistance) {
             // El atributo FOLLOW_RANGE=96 se conserva para el asedio; el zombi suelto usa una caja
-            // de búsqueda cúbica de 48 y un predicado esférico exacto (distancia <= 48).
+            // de búsqueda cúbica de 60 y un predicado esférico exacto (distancia <= 60).
             if (zombie.enContextoDeAsedio()) {
                 return super.getTargetSearchArea(followDistance);
             }
-            double radius = Math.min(followDistance, 48.0D);
+            double radius = Math.min(followDistance, 60.0D);
             return zombie.getBoundingBox().inflate(radius, radius, radius);
         }
 
@@ -4782,25 +4782,20 @@ public class AggressiveZombieEntity extends Zombie {
         }
     }
 
-    // Clase interna para el comportamiento de lanzar fuego
+    // Clase interna para el comportamiento de lanzar fuego mediante carga de energía.
     static class FireballAttackGoal extends Goal {
         /** Distancia MÍNIMA: si está pegado, que use el ataque cuerpo a cuerpo. */
         private static final double MIN_FIREBALL_RANGE = 3.0D;
         /** Distancia MÁXIMA al objetivo para lanzar fuego. */
         private static final double MAX_FIREBALL_RANGE = 16.0D;
-        /** Reintento corto cuando no puede disparar, para hacerlo en cuanto el objetivo esté a tiro. */
-        private static final int OUT_OF_RANGE_RETRY_TICKS = 20;
-        /** Tiempo entre ataques cuando sí dispara. */
-        private static final int ATTACK_INTERVAL_TICKS = 240;
 
         private final AggressiveZombieEntity zombie;
-        private int attackTimer;
+        /** Empieza vacío al crear el goal/entidad; se conserva aunque el objetivo salga temporalmente de tiro. */
+        private int chargeTicks = 0;
 
         public FireballAttackGoal(AggressiveZombieEntity zombie) {
             this.zombie = zombie;
-            // A PROPÓSITO sin flags: es un ataque a distancia instantáneo que NO navega ni mira (dispara
-            // usando posiciones y se apoya en el SmallFireball). Si pidiera MOVE/LOOK bloquearía el
-            // movimiento del zombie mientras tenga objetivo, que es justo lo contrario de lo que se busca.
+            // A PROPÓSITO sin flags: cargar/disparar no reclama MOVE ni LOOK y nunca bloquea la persecución.
         }
 
         @Override
@@ -4810,16 +4805,14 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public boolean canContinueToUse() {
-            // Sin esto, el Goal.canContinueToUse() por defecto (true) lo dejaba "corriendo" para siempre
-            // incluso después de morir el objetivo.
+            // El goal termina al morir/perderse el objetivo, pero la carga acumulada no se reinicia.
             return canUse();
         }
 
         /**
          * ¿Está el objetivo a tiro? Hay que estar entre {@link #MIN_FIREBALL_RANGE} y
-         * {@link #MAX_FIREBALL_RANGE} <b>y con línea de visión</b>. Antes no se comprobaba nada: el zombie
-         * lanzaba bolas de fuego a cualquier distancia y a través de las paredes (el {@code d0 = 4.0} del código
-         * original solo era la dispersión aleatoria del disparo, no un alcance).
+         * {@link #MAX_FIREBALL_RANGE} y con línea de visión. La carga puede completarse antes de que
+         * exista una oportunidad válida; en ese caso se conserva al 100 % hasta poder disparar.
          */
         private boolean isInFireballRange(Entity target) {
             double distanceSqr = zombie.distanceToSqr(target);
@@ -4835,12 +4828,14 @@ public class AggressiveZombieEntity extends Zombie {
             Entity target = zombie.getTarget();
             if (target == null) return;
 
-            if (--attackTimer > 0) return;
+            // La primera oportunidad de disparo llega tras 240 ticks de carga, nunca al adquirir el target.
+            chargeTicks = AdvanceUnderFirePolicy.advanceFireballCharge(chargeTicks);
+            if (!AdvanceUnderFirePolicy.isFireballCharged(chargeTicks)) {
+                return;
+            }
 
+            // Carga completa se conserva fuera de rango o sin LOS; no se consume ni se reinicia.
             if (!isInFireballRange(target)) {
-                // Reintenta pronto: así dispara en cuanto el objetivo entre en rango o deje de estar tras un
-                // muro, en vez de esperar los 240 ticks completos sin haber disparado.
-                attackTimer = OUT_OF_RANGE_RETRY_TICKS;
                 return;
             }
 
@@ -4851,7 +4846,9 @@ public class AggressiveZombieEntity extends Zombie {
             SmallFireball fireball = new ZombieFireball(zombie.level(), zombie, new Vec3(d1 + zombie.getRandom().nextGaussian() * d0, d2, d3 + zombie.getRandom().nextGaussian() * d0));
             fireball.setPos(fireball.getX(), zombie.getY(0.5D) + 0.5D, fireball.getZ());
             zombie.level().addFreshEntity(fireball);
-            attackTimer = ATTACK_INTERVAL_TICKS; // Tiempo entre ataques
+
+            // Consumo total: el siguiente disparo exige una nueva carga completa de 240 ticks.
+            chargeTicks = 0;
         }
     }
 
