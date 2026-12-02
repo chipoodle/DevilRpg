@@ -4711,11 +4711,13 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         protected net.minecraft.world.phys.AABB getTargetSearchArea(double followDistance) {
-            // El atributo FOLLOW_RANGE=96 se conserva para el asedio; la detección del zombi suelto
-            // queda acotada a 48 bloques sin reducir el alcance de adquisición de las raids.
-            double radius = zombie.enContextoDeAsedio()
-                    ? followDistance : Math.min(followDistance, 48.0D);
-            return super.getTargetSearchArea(radius);
+            // El atributo FOLLOW_RANGE=96 se conserva para el asedio; el zombi suelto usa una caja
+            // de búsqueda cúbica de 48 y un predicado esférico exacto (distancia <= 48).
+            if (zombie.enContextoDeAsedio()) {
+                return super.getTargetSearchArea(followDistance);
+            }
+            double radius = Math.min(followDistance, 48.0D);
+            return zombie.getBoundingBox().inflate(radius, radius, radius);
         }
 
         @Override
