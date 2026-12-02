@@ -340,6 +340,8 @@ public final class NavExecutor {
      * puede convertir "presupuesto agotado sin progreso" en un bucle de reintentos.
      */
     private int budgetRetries;
+    /** Consecutive wall-clock deadline aborts; independent from expansion-budget retry accounting. */
+    private int deadlineRetries;
     private int presupuestosSinProgresoTotal;
     private int budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
     private long nextBudgetRetryAt;
@@ -1413,6 +1415,7 @@ public final class NavExecutor {
         nextBudgetRetryAt = 0L;
         budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
         budgetRetries = 0;
+        deadlineRetries = 0;
         mejorDistEnPresupuesto = Double.MAX_VALUE;
         return true;
     }
@@ -4811,6 +4814,32 @@ public final class NavExecutor {
         expansionsLast = result.expansions();
         expansionsTotal += result.expansions();
         lastPlanSummary = result.summary();
+        if (result.hitDeadline()) {
+            if (NavPlanningDeadlinePolicy.shouldRetry(deadlineRetries)) {
+                deadlineRetries = NavPlanningDeadlinePolicy.nextRetryCount(deadlineRetries);
+                nextPlanAt = now + 1L;
+                if (NavTrace.on()) {
+                    NavTrace.ev("PLAN_DEADLINE_RETRY", "uuid=" + mob.getUUID()
+                            + " intento=" + deadlineRetries + "/" + NavPlanningDeadlinePolicy.MAX_RETRIES
+                            + " exp=" + result.expansions() + "/" + MAX_EXPANSIONS_PER_PLAN
+                            + " objetivo=" + objective.toShortString()
+                            + " reintentoEn=1tick");
+                }
+                return; // transient wall-clock pressure: retry next tick, without budget backoff
+            }
+            // Repeated deadline aborts are now bounded; delegate to the existing expansion-budget
+            // recovery path rather than retrying indefinitely.
+            deadlineRetries = 0;
+            if (NavTrace.on()) {
+                NavTrace.ev("PLAN_DEADLINE_FALLBACK", "uuid=" + mob.getUUID()
+                        + " reintentos=" + NavPlanningDeadlinePolicy.MAX_RETRIES
+                        + " exp=" + result.expansions() + "/" + MAX_EXPANSIONS_PER_PLAN
+                        + " objetivo=" + objective.toShortString()
+                        + " desenlace=BACKOFF_PRESUPUESTO");
+            }
+        } else {
+            deadlineRetries = 0;
+        }
         if (result.hitBudget()) {
             // A2 · UNA RUTA GLOBAL VALIDADA SE EJECUTA, NO SE RE-PLANIFICA. Medido en `a2n-20261121-221911`:
             // IDX7 tenía una ruta global de 52 nodos desde SU MISMA celda hasta la misión (con aristas BUILD que
