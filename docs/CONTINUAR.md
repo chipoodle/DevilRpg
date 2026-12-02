@@ -1,3 +1,9 @@
+## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
+
+- Especificación y pruebas pendientes: [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).
+- Código implementado, Harness pendiente: detección/persecución a 48 bloques, LOS, memoria de última posición 120 ticks y waypoints de ~12 bloques cada 20 ticks. No aplicar al asedio.
+- La prueba runtime de 24 bloques del 01-dic es evidencia histórica, no validación del contrato actual.
+
 ## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
 
 Documento técnico: [docs/autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md).
@@ -11,7 +17,7 @@ Documento técnico: [docs/autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARD
 
 - **Estado:** los dos defectos funcionales están resueltos y verificados en runtime; **sin PASS visual** (cliente no automatizable en este entorno).
 - **Informe:** [informe](autonomous-village/2026-12-01-ZOMBIE-IMMOBILE-AND-KIOSK-REMOVAL.md) (causa raíz, corrección, pruebas, hashes y límites).
-- **Zombi inmóvil — causa raíz:** `PursueTargetGoal` exigía ≤2 bloques para reclamar MOVE en TODOS los contextos; un agresivo del mundo con objetivo a 3–16 bloques solo podía disparar (ningún goal movía y el NavExecutor quedaba IDLE). Corregido con `AdvanceUnderFirePolicy.shouldPursue`: asedio conserva el leash corto (la misión manda) y el zombi del mundo persigue hasta 24 bloques.
+- **Zombi inmóvil — causa raíz:** `PursueTargetGoal` exigía ≤2 bloques para reclamar MOVE en TODOS los contextos; un agresivo del mundo con objetivo a 3–16 bloques solo podía disparar (ningún goal movía y el NavExecutor quedaba IDLE). Corregido con `AdvanceUnderFirePolicy.shouldPursue`: asedio conserva el leash corto (la misión manda) y el zombi del mundo persiguió hasta 24 bloques en aquella versión histórica. El contrato actual de 48 bloques está documentado arriba.
 - **Evidencia zombi:** `ZOMBIE_WORLD` PASS 7/7 (14,0→1,3; bola roja en tick 40; sigue acercándose tras disparar; sin teletransporte) y `RAID_MOVE` PASS 2/2 (69,3→2,5 al núcleo, 8 asaltantes vivos).
 - **Kiosco — causa raíz:** el obelisco solo sustituía 24 celdas; la generación y el latido seguían construyendo la plataforma 7×7, postes, tejado y escaleras. Corregido con `VillageKioskLayout` (120 piezas), `desmontarKiosco` conservador/idempotente (solo borra si el bloque es exactamente del kiosco, respeta el obelisco y los bloques ajenos, devuelve la plataforma a pavimento), generación sin kiosco y farol del monumento **de pie** en la plaza.
 - **Evidencia kiosco:** `KIOSK_LEGACY` PASS 7/7 (116 retirados, segunda pasada 0, obelisco 24/24, integridad 240, bloque ajeno intacto), `KIOSK_RELOAD` PASS 4/4 (no reaparece) y `KIOSK_NEW` PASS 3/3; unitarias `VillageKioskPlanTest` 10 y `VillageObeliskLayoutTest` 119.
