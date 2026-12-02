@@ -4476,14 +4476,19 @@ public class AggressiveZombieEntity extends Zombie {
         public void start() {
             activo = true;
             LivingEntity target = zombie.getTarget();
+            if (selectedTarget != target) {
+                lastKnownTargetPosition = null;
+                targetMemoryTicks = 0;
+            }
             selectedTarget = target;
             selectedDestination = null;
             lastTacticalDestination = null;
-            lastKnownTargetPosition = target != null && zombie.getSensing().hasLineOfSight(target)
-                    ? target.blockPosition().immutable() : null;
-            targetMemoryTicks = lastKnownTargetPosition == null ? 0
-                    : AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
-            targetWasVisible = lastKnownTargetPosition != null;
+            boolean visible = target != null && zombie.getSensing().hasLineOfSight(target);
+            if (visible) {
+                lastKnownTargetPosition = target.blockPosition().immutable();
+                targetMemoryTicks = AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
+            }
+            targetWasVisible = visible;
             destinationRefreshTicks = 0;
             attackTicks = 0;
             inAttackRange = false;
@@ -4493,12 +4498,11 @@ public class AggressiveZombieEntity extends Zombie {
         @Override
         public void stop() {
             activo = false;
-            selectedTarget = null;
+            // La interrupción por EscapeWaterGoal u otro goal de prioridad superior no invalida
+            // la última posición vista. El selector de objetivo sigue gobernando la caducidad;
+            // start() descartará esta memoria si se adquiere una presa diferente.
             selectedDestination = null;
             lastTacticalDestination = null;
-            lastKnownTargetPosition = null;
-            targetMemoryTicks = 0;
-            targetWasVisible = false;
             inAttackRange = false;
             zombie.navExecutor().releaseMeleeHold();
             zombie.navExecutor().clearTacticalObjective();
