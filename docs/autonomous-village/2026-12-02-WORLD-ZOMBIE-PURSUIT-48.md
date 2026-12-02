@@ -1,4 +1,6 @@
-# Zombi agresivo del mundo — persecución de 48 bloques, LOS y memoria (02-dic-2026)
+# HISTÓRICO — Zombi agresivo del mundo: persecución de 48 bloques (02-dic-2026)
+
+> **SUPERSEDED:** el contrato vigente se amplió a 60 bloques y añadió carga de bola de fuego. Consultar [2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md). Este archivo conserva la evidencia y la matriz histórica de la implementación de 48 bloques.
 
 **Rama:** `feature/autonomous-village`  
 **Estado:** REMEDIACIÓN F1/F2 PUBLICADA; F3 (movimiento intermitente a 35 bloques) sigue ABIERTA. No declarar PASS global hasta validar el nuevo HEAD en Harness.
