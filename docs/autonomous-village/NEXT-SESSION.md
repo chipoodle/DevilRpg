@@ -1,3 +1,17 @@
+# CHECKPOINT 02-dic-2026 — F3 PLANNER DEADLINE RETRY FIX
+
+- **Base diagnosticada:** `07c5740f66cd9fd8bd4e657bcc76a3611e3a6278`; Harness confirmó que el timeout local de 30 ms se confundía con agotamiento de expansiones y disparaba backoff de 80 ticks.
+- **Implementación + tests:** `87a889b96825533cd8fbf135367b19dbcee51efb`.
+- **Cierre documental:** `1000e371bddd56d751c3c8440b4ed38c92c61ab7`.
+- **Corrección:** `NavPlanner.Result` distingue `hitDeadline` del presupuesto de expansiones; `NavExecutor` permite dos reintentos al tick siguiente, sin tocar contadores/backoff de expansiones. Tras dos fallos consecutivos delega al flujo anterior acotado. `MAX_PLAN_MILLIS=30` y el presupuesto 900 permanecen intactos.
+- **Pruebas añadidas:** siete aserciones en `NavPlannerStateTest`; nueva política pura `NavPlanningDeadlinePolicy`, ya cubierta por el test registrado en `policyTest`.
+- **Informe:** [2026-12-02-F3-PLANNER-DEADLINE-RETRY-FIX.md](2026-12-02-F3-PLANNER-DEADLINE-RETRY-FIX.md).
+- **Validación:** PENDIENTE. ChatGPT no ejecutó Gradle, policyTest, lint ni Minecraft runtime. No declarar PASS.
+- **Siguiente acción única:** Harness valida el HEAD documental exacto `1000e371bddd56d751c3c8440b4ed38c92c61ab7` (incluye implementación/tests de `87a889b`), ejecuta compileJava, compileTestJava, policyTest, lint estricto y diff-check; si el gate estático pasa, ejecuta F3 tres veces a 35 bloques, fixture de deadline transitorio/persistente, agotamiento real de expansiones y regresiones acotadas de 48/60/61, RAID_MOVE, fireball y melee. Seguir los criterios del informe.
+- Harness solo valida; no modifica producción/tests/docs, no hace commit/push ni toca el mundo original. Usar worktree y mundos desechables.
+
+---
+
 ## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
 
 - Especificación y matriz Harness: [2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md).
