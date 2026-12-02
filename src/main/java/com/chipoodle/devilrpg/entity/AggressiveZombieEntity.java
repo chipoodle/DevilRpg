@@ -4823,6 +4823,17 @@ public class AggressiveZombieEntity extends Zombie {
         }
 
         /**
+         * La carga de 240 ticks debe avanzar una vez por tick de juego. Vanilla 1.21 sólo tickea cada tick
+         * los goals que declaran {@code requiresUpdateEveryTick()==true}; sin esta declaración el goal se
+         * tickea en ticks alternos (Mob.serverAiStep alterna tickRunningGoals(false)), duplicando la carga
+         * real a ~480 ticks y retrasando el disparo.
+         */
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        /**
          * ¿Está el objetivo a tiro? Hay que estar entre {@link #MIN_FIREBALL_RANGE} y
          * {@link #MAX_FIREBALL_RANGE} y con línea de visión. La carga puede completarse antes de que
          * exista una oportunidad válida; en ese caso se conserva al 100 % hasta poder disparar.

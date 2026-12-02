@@ -1,6 +1,8 @@
 package com.chipoodle.devilrpg.entity.nav;
 
 public final class AdvanceUnderFirePolicyTest {
+    private static int assertions;
+
     public static void main(String[] args) {
         comprobar("no target: executor advances",
                 AdvanceUnderFirePolicy.executorMayAdvance(true, false, false));
@@ -91,10 +93,29 @@ public final class AdvanceUnderFirePolicyTest {
                 AdvanceUnderFirePolicy.advanceFireballCharge(240) == 240);
         comprobar("fireball charge clamps invalid negative state before advancing",
                 AdvanceUnderFirePolicy.advanceFireballCharge(-5) == 1);
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (37 assertions)");
+        fireballGoalUpdatesEveryTick();
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (" + assertions + " assertions)");
+    }
+
+    private static void fireballGoalUpdatesEveryTick() {
+        try {
+            Class<?> outer = Class.forName("com.chipoodle.devilrpg.entity.AggressiveZombieEntity", false,
+                    AdvanceUnderFirePolicyTest.class.getClassLoader());
+            Class<?> goal = Class.forName(outer.getName() + "$FireballAttackGoal", false,
+                    AdvanceUnderFirePolicyTest.class.getClassLoader());
+            var ctor = goal.getDeclaredConstructor(outer);
+            ctor.setAccessible(true);
+            Object instance = ctor.newInstance(new Object[]{null});
+            var method = goal.getDeclaredMethod("requiresUpdateEveryTick");
+            method.setAccessible(true);
+            comprobar("fireball goal updates every tick", Boolean.TRUE.equals(method.invoke(instance)));
+        } catch (Throwable error) {
+            comprobar("fireball goal updates every tick (" + error + ")", false);
+        }
     }
 
     private static void comprobar(String name, boolean ok) {
+        assertions++;
         if (!ok) throw new AssertionError(name);
     }
 }
