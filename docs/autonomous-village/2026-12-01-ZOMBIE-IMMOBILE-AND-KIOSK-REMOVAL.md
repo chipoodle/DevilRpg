@@ -27,7 +27,7 @@ ejecutor se mueve por ella, aunque el goal de combate no arranque.
 
 - `AdvanceUnderFirePolicy.shouldPursue(siegeContext, distanceSqr)`:
   - **en asedio** se conserva el límite de apropiación táctica (`COMBAT_LEASH_SQR = 36.0`, 6 bloques) para que la misión siga siendo
-    la autoridad estratégica; el hold de melee es otro límite independiente (`MELEE_RANGE_SQR = 4.0`, 2 bloques);
+    la autoridad estratégica; el hold de melee es otro límite independiente (`NavCombatIntentPolicy.TACTICAL_LEASH_SQR = 4.0`, 2 bloques);
   - **zombi del mundo en aquella versión** perseguía hasta `WORLD_PURSUIT_LEASH_SQR = 576.0` (24 bloques).
 - `AggressiveZombieEntity.enContextoDeAsedio()` = `worldSiegeIndex >= 0 || objetivoNucleoActivo()`;
   `PursueTargetGoal.canUse()` usa la nueva política. El proyectil no se ha tocado: sigue funcionando y ya no
