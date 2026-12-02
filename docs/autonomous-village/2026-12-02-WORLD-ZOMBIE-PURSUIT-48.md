@@ -58,7 +58,7 @@ Las correcciones F1/F2 están **publicadas pero no validadas por Harness**. La v
 ### Gate estático
 - Sincronizar la rama y registrar el SHA exacto.
 - `compileJava compileTestJava`.
-- Ejecutar `AdvanceUnderFirePolicyTest` (esperado: 26 assertions).
+- Ejecutar `AdvanceUnderFirePolicyTest` (esperado: 30 assertions).
 - Ejecutar las suites de política relevantes, lint estricto y `git diff --check`.
 - Revisar el diff para confirmar que no se cambió daño, cooldown de melee, temporizador/rango de fuego, atributos globales, spawn, retirada ni código de asedio.
 
