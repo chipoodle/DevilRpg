@@ -1,10 +1,11 @@
 ## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
 
-- Especificación y matriz Harness: [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).
-- Remediación F1/F2 publicada tras el reporte Harness de SHA a11e0ee: se retira el selector Player heredado (96 bloques) y la memoria usa deadline absoluto de 120 ticks. Prueba de política esperada: 30 assertions. **Pendiente validar nuevo HEAD**.
-- F3 sigue abierto: a 35 bloques el movimiento fue intermitente. Repetir 3 corridas cortas registrando NavExecutor.diag(), objetivo táctico, NavState, ruta/path vanilla, goals MOVE activos y desplazamiento. No modificar NavExecutor sin localizar la etapa que falla.
-- Especificación: radio/detección 48 bloques, LOS, última posición 120 ticks, waypoints 12 bloques cada 20 ticks. Asedio independiente.
-- No presentar los 24 bloques ni el runtime PASS del 01-dic como contrato vigente; esa evidencia es histórica y corresponde al código anterior.
+- Especificación y matriz Harness: [2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md).
+- F1/F2 del radio de 48 y memoria absoluta se publicaron después del reporte a11e0ee, pero todavía no tienen validación Harness sobre el HEAD actual. F3 (movimiento intermitente a 35 bloques) sigue abierto y requiere tres corridas con telemetría de NavExecutor, objetivo táctico, NavState, path vanilla, goals MOVE y desplazamiento.
+- Nuevo cambio publicado: detección/persecución del jugador del mundo hasta 60 bloques (distancia² 3600), LOS obligatoria, memoria 120 ticks, waypoints 12 bloques cada 20 ticks. Asedio conserva su radio táctico y FOLLOW_RANGE global.
+- Bola de fuego: carga interna empieza en 0 al crear el FireballAttackGoal de la entidad; acumula 240 ticks (12 s) mientras tiene objetivo. Al 100 % dispara solo con LOS y dentro de 3–16 bloques; si no puede disparar conserva el 100 %. Tras disparar vuelve a 0 y reinicia el ciclo. La carga no reclama MOVE/LOOK ni detiene la persecución. La cadencia de carga se aplica al FireballAttackGoal compartido por los agresivos, incluidos los de asedio.
+- Prueba de política esperada: 37 assertions. Todo el cambio está publicado pero pendiente de compile/test/lint y validación runtime.
+- El documento de 48 bloques se conserva como evidencia/histórico del cambio anterior; no usarlo como contrato vigente.
 
 ## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
 
