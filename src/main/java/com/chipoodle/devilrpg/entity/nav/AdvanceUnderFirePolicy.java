@@ -29,6 +29,19 @@ public final class AdvanceUnderFirePolicy {
      * Los asediadores SÍ seguían moviéndose porque su misión (aldea/núcleo) es dueña de la navegación.
      */
     public static final double WORLD_PURSUIT_LEASH_SQR = 2304.0D; // 48 bloques
+    public static final int WORLD_TARGET_MEMORY_TICKS = 120; // 6 segundos
+    public static final double WORLD_WAYPOINT_DISTANCE = 12.0D;
+    public static final int WORLD_DESTINATION_REFRESH_TICKS = 20;
+
+    /** LOS renueva la memoria; sin LOS solo se conserva durante la ventana acotada. */
+    public static int updateWorldTargetMemory(final boolean hasLineOfSight, final int remainingTicks) {
+        return hasLineOfSight ? WORLD_TARGET_MEMORY_TICKS : Math.max(0, remainingTicks - 1);
+    }
+
+    public static boolean shouldContinueWorldPursuit(final boolean hasLineOfSight,
+                                                      final int remainingMemoryTicks) {
+        return hasLineOfSight || remainingMemoryTicks > 0;
+    }
 
     /**
      * ¿Puede el goal de persecución reclamar MOVE?
