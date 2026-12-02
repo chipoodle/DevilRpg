@@ -4740,9 +4740,8 @@ public class AggressiveZombieEntity extends Zombie {
             // the player query: targetConditions still carried FOLLOW_RANGE=96. Apply the effective
             // range to the actual vanilla player query on every acquisition attempt, restoring the
             // entity attribute in siege so the strategic raid contract remains unchanged.
-            double acquisitionRange = zombie.enContextoDeAsedio()
-                    ? zombie.getAttributeValue(Attributes.FOLLOW_RANGE)
-                    : Math.min(zombie.getAttributeValue(Attributes.FOLLOW_RANGE), 60.0D);
+            double acquisitionRange = AdvanceUnderFirePolicy.playerAcquisitionRange(
+                    zombie.enContextoDeAsedio(), zombie.getAttributeValue(Attributes.FOLLOW_RANGE));
             targetConditions.range(acquisitionRange);
             return super.canUse();
         }
