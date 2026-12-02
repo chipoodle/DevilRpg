@@ -128,3 +128,15 @@ Mundo original del jugador intacto: `run/saves/New World/data/devilrpg_villages.
   anterior ya demostró 240→0). Clasificado como reutilizado, no como PASS nuevo.
 - El farol del obelisco es ahora **de pie** (antes colgaba del tejado del kiosco): decisión de diseño registrada en
   `VillageObeliskLayout` por no existir ya tejado del que colgarlo.
+
+## 6. Incidencia durante la sesión: guardado del jugador restaurado
+
+Al cerrar la validación se detectó que `run/saves/New World` **ya no estaba en disco** (solo quedaba `New World (1)`,
+la segunda partida preexistente del jugador, con datos distintos). El guardado original se ha **restaurado** desde la
+copia íntegra que se hizo al principio de la campaña en
+`build/water-escape-lab/village-core-20261201-core7a/game-real/New World`; el archivo restaurado tiene de nuevo el
+SHA-256 original `8A8EA7C5B68F594239C66A29E32F543F1DA53C7CEA25A7D27BFB7F22E4443895` (49,2 MB).
+
+No se ha tocado `New World (1)` (partida distinta del jugador). No se pudo determinar qué proceso eliminó
+`New World`: no hubo ninguna operación de borrado en `run/` por parte del arnés (todas las pruebas usaron copias en
+`build/water-escape-lab/`). Queda registrado como incidencia y la copia de seguridad se conserva en el laboratorio.
