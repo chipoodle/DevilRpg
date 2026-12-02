@@ -68,7 +68,20 @@ public final class AdvanceUnderFirePolicyTest {
         comprobar("world memory remains expired after selector interruption",
                 !AdvanceUnderFirePolicy.worldTargetMemoryActive(250L,
                         AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L)));
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (30 assertions)");
+        comprobar("fireball charge starts empty and is not ready",
+                !AdvanceUnderFirePolicy.isFireballCharged(0));
+        comprobar("fireball charge advances one tick",
+                AdvanceUnderFirePolicy.advanceFireballCharge(0) == 1);
+        comprobar("fireball remains unready at 239 ticks",
+                !AdvanceUnderFirePolicy.isFireballCharged(239));
+        comprobar("fireball becomes ready at 240 ticks",
+                AdvanceUnderFirePolicy.isFireballCharged(
+                        AdvanceUnderFirePolicy.advanceFireballCharge(239)));
+        comprobar("fireball charge saturates at 240 ticks",
+                AdvanceUnderFirePolicy.advanceFireballCharge(240) == 240);
+        comprobar("fireball charge clamps invalid negative state before advancing",
+                AdvanceUnderFirePolicy.advanceFireballCharge(-5) == 1);
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (36 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
