@@ -2966,6 +2966,13 @@ public class AggressiveZombieEntity extends Zombie {
         }
     }
 
+    /**
+     * ¿Este agresivo pertenece a un contexto de asedio (raid/horda/núcleo)? En ese contexto la misión estratégica
+     * es la autoridad del movimiento; un agresivo suelto del mundo no tiene misión y su combate persigue.
+     */
+    public boolean enContextoDeAsedio() {
+        return worldSiegeIndex >= 0 || objetivoNucleoActivo();
+    }
     private boolean objetivoNucleoActivo() {
         return !ocupacion && !objetivoNucleoTerminado && nucleoObjetivo != null;
     }
@@ -4438,13 +4445,11 @@ public class AggressiveZombieEntity extends Zombie {
             if (target == null || !target.isAlive()) {
                 return false;
             }
-            // The village CORE is the strategic objective: do not chase guards far away from it.
-            // After conquest, only nearby threats take tactical ownership; distant threats leave
-            // the strategic mission with NavExecutor.
-            return AdvanceUnderFirePolicy.shouldChase(zombie.objetivoNucleoActivo(),
-                    zombie.distanceToSqr(target))
-                    && com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.withinTacticalLeash(
-                            zombie.distanceToSqr(target));
+            // En ASEDIO la misión (aldea/núcleo) es la dueña del movimiento y el combate solo reclama MOVE pegado
+            // al objetivo. Un agresivo DEL MUNDO (sin índice de asedio ni núcleo) debe poder perseguir dentro del
+            // radio normal: si no, se queda inmóvil disparando la bola roja (defecto medido 01-dic-2026).
+            return AdvanceUnderFirePolicy.shouldPursue(zombie.enContextoDeAsedio(),
+                    zombie.distanceToSqr(target));
         }
 
         @Override

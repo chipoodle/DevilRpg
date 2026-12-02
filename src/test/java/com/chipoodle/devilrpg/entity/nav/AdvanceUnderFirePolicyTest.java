@@ -24,7 +24,19 @@ public final class AdvanceUnderFirePolicyTest {
                 !AdvanceUnderFirePolicy.shouldMarchToVillage(true, true, 9.0));
         comprobar("without bell objective, pursue even distant target",
                 !AdvanceUnderFirePolicy.shouldMarchToVillage(false, true, 100.0));
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (11 assertions)");
+        // Defecto 01-dic-2026: el agresivo del mundo se quedaba inmóvil disparando. Debe perseguir a distancia
+        // normal (14 bloques = 196), pero un asediador conserva el leash corto para no abandonar su misión.
+        comprobar("world zombie pursues at 14 blocks (196)",
+                AdvanceUnderFirePolicy.shouldPursue(false, 196.0));
+        comprobar("world zombie pursues up to the 24-block leash",
+                AdvanceUnderFirePolicy.shouldPursue(false, 576.0));
+        comprobar("world zombie stops pursuing beyond 24 blocks",
+                !AdvanceUnderFirePolicy.shouldPursue(false, 577.0));
+        comprobar("siege attacker keeps the short leash at 14 blocks",
+                !AdvanceUnderFirePolicy.shouldPursue(true, 196.0));
+        comprobar("siege attacker still fights in melee",
+                AdvanceUnderFirePolicy.shouldPursue(true, 4.0));
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (16 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {

@@ -19,6 +19,29 @@ public final class AdvanceUnderFirePolicy {
         return !bellObjectiveActive || targetDistanceSqr <= COMBAT_LEASH_SQR;
     }
 
+    /**
+     * Radio de persecución de un agresivo <b>del mundo</b> (sin asedio ni núcleo como objetivo): el combate puede
+     * reclamar el movimiento para acercarse al objetivo, no solo a 2 bloques.
+     *
+     * <p><b>Defecto real (01-dic-2026):</b> el goal de persecución exigía estar a ≤2 bloques también para los
+     * zombis sueltos del mundo. Como el lanzallamas (bola roja) alcanza 3–16 bloques, un agresivo normal se
+     * quedaba <b>disparando inmóvil</b>: ningún goal reclamaba MOVE y el ejecutor de navegación no tenía objetivo.
+     * Los asediadores SÍ seguían moviéndose porque su misión (aldea/núcleo) es dueña de la navegación.
+     */
+    public static final double WORLD_PURSUIT_LEASH_SQR = 576.0D; // 24 bloques
+
+    /**
+     * ¿Puede el goal de persecución reclamar MOVE?
+     * <ul>
+     *   <li><b>En asedio</b> (contexto con misión estratégica): se conserva el leash corto histórico para que la
+     *       misión de la aldea/núcleo siga siendo la autoridad del movimiento.</li>
+     *   <li><b>Zombi del mundo</b>: persigue mientras el objetivo esté dentro del radio de persecución normal.</li>
+     * </ul>
+     */
+    public static boolean shouldPursue(final boolean siegeContext, final double targetDistanceSqr) {
+        return siegeContext ? targetDistanceSqr <= COMBAT_LEASH_SQR : targetDistanceSqr <= WORLD_PURSUIT_LEASH_SQR;
+    }
+
     /** A distant target must not suppress both combat pursuit and the strategic village march. */
     public static boolean shouldMarchToVillage(final boolean bellObjectiveActive,
                                                final boolean hasLiveTarget,
