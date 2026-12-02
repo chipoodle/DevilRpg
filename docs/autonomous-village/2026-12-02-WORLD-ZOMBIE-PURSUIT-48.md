@@ -28,7 +28,7 @@ Son responsabilidades distintas:
 
 ## Implementación publicada en esta rama
 
-- Código final de entidad: commit `8f84e1ff74ac603a34535fcc73964794a7f9c22d`; pruebas de política/cadencia: commit `d8afc5393aa7647e7e89f191cbdf2ba309847272`. El HEAD de documentación que Harness debe validar se indica en el handoff de esta sesión.
+- Código final de entidad: commit `24d8d5d29394c620ac410ddb5975ff19d13726fa`; pruebas de política/cadencia: commit `d8afc5393aa7647e7e89f191cbdf2ba309847272`. El HEAD de documentación que Harness debe validar se indica en el handoff de esta sesión.
 
 - `AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR = 2304.0`.
 - Constantes compartidas: memoria 120 ticks, waypoint 12 bloques y refresh 20 ticks.
@@ -60,9 +60,10 @@ La validación de este cambio es **NOT_RUN** hasta que Harness ejecute el gate e
 5. Pared opaca tras adquisición: no actualizar la posición con LOS falso; perseguir la última posición vista.
 6. Mantener LOS bloqueado: la memoria expira a los 120 ticks y el zombi abandona la persecución; no debe rastrear al jugador detrás del muro.
 7. Recuperar LOS antes de 120 ticks: actualizar posición y renovar memoria.
+8. Interrupción temporal por `EscapeWaterGoal`: conservar la última posición y el tiempo restante; al reanudar no perder memoria ni usar la posición oculta.
 8. Bola de fuego: no disparar a través de pared; al recuperar LOS, disparar conforme al rango/cooldown existente y continuar acercándose.
-9. Cuatro zombis: todos adquieren y persiguen al jugador sin congelarse ni teletransportarse; revisar coste MSPT y que los waypoints avancen aproximadamente 12 bloques con refresh de 20 ticks.
-10. Regresión de asedio: ejecutar `RAID_MOVE` y un caso con guardia/objetivo hostil a 3–6 bloques; confirmar que la misión de aldea/núcleo conserva autoridad y que el nuevo radio de mundo no se aplica a asediadores.
+10. Cuatro zombis: todos adquieren y persiguen al jugador sin congelarse ni teletransportarse; revisar coste MSPT y que los waypoints avancen aproximadamente 12 bloques con refresh de 20 ticks.
+11. Regresión de asedio: ejecutar `RAID_MOVE` y un caso con guardia/objetivo hostil a 3–6 bloques; confirmar que la misión de aldea/núcleo conserva autoridad y que el nuevo radio de mundo no se aplica a asediadores.
 
 ### Límites de ejecución
 - Un único pase focalizado de pocos minutos; no campañas infinitas ni Full12K.
