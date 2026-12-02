@@ -940,7 +940,8 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             }
             boolean conocido = true;
             if (minion instanceof SoulWolf wolf) {
-                wolf.updateLevel(player);
+                // La adopción/recreación recupera la salud del NBT; reaplicar el nivel nunca debe curar al lobo.
+                wolf.updateLevelPreservingHealth(player);
             } else if (minion instanceof SoulWispHealth wisp) {
                 wisp.updateLevel(player);
             } else if (minion instanceof SoulWispArcher wisp) {

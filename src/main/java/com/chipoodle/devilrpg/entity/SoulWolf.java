@@ -102,7 +102,25 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
         return false;
     }
 
+    /**
+     * Inicializa un lobo recién invocado con la salud completa correspondiente a sus puntos de habilidad.
+     * Para lobos recuperados del mundo debe utilizarse {@link #updateLevelPreservingHealth(Player)}.
+     */
     public void updateLevel(Player owner) {
+        updateLevel(owner, false);
+    }
+
+    /**
+     * Reaplica el escalado de habilidades a un lobo persistido sin convertir la actualización de atributos
+     * en una curación. La salud actual procede del NBT de LivingEntity; solo se limita si el nuevo máximo
+     * (por cambios legítimos en los puntos del dueño mientras estaba desconectado) es inferior a la salud actual.
+     */
+    public void updateLevelPreservingHealth(Player owner) {
+        updateLevel(owner, true);
+    }
+
+    private void updateLevel(Player owner, boolean preserveCurrentHealth) {
+        float previousHealth = getHealth();
         tame(owner);
         // Usar el `owner` que nos pasan, NO getOwner(): durante el evento de entrada al mundo el jugador todavia
         // no esta registrado en el nivel, getOwner() devuelve null y esto petaba (y te echaba de la partida).
@@ -118,7 +136,15 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
         Objects.requireNonNull(this.getAttribute(Attributes.ARMOR)).setBaseValue(0.35D);
         Objects.requireNonNull(this.getAttribute(Attributes.FOLLOW_RANGE)).setBaseValue(16.0D);
         Objects.requireNonNull(this.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue((0.25 * puntosAsignados) + 2); // 2.25-5
-        setHealth((float) saludMaxima);
+
+        if (preserveCurrentHealth) {
+            // Nunca curar al adoptar/recrear un minion: conserva la salud absoluta guardada.
+            // Si el máximo disminuyó desde el último guardado, se aplica únicamente ese límite.
+            setHealth(Math.min(previousHealth, getMaxHealth()));
+        } else {
+            // La invocación nueva sí comienza con la salud completa.
+            setHealth((float) saludMaxima);
+        }
         random.setSeed(System.currentTimeMillis());
     }
 
