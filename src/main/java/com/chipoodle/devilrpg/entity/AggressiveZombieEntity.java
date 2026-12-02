@@ -2722,7 +2722,7 @@ public class AggressiveZombieEntity extends Zombie {
         this.goalSelector.addGoal(7, new MoveToVillageCenterGoal(this));
         // Y si tiene un "hogar" (guarida), patrullar su radio.
         this.goalSelector.addGoal(8, new PatrolHomeGoal(this));
-        this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, Player.class, true)); // Detectar jugadores   // I379: PRIMERO el jugador (y sus minions, el goal de al lado): es lo que pidio el jugador
+        this.targetSelector.addGoal(0, new RememberingPlayerTargetGoal(this)); // LOS para adquirir; conserva el objetivo hasta 120 ticks sin visión en zombis del mundo.
         // También ataca a las invocaciones (minions) del jugador, no solo al jugador. Usamos LivingEntity
         // (no TamableAnimal) para cubrir también al oso, que extiende AbstractChestedHorse y no TamableAnimal.
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
@@ -4424,6 +4424,10 @@ public class AggressiveZombieEntity extends Zombie {
         private LivingEntity selectedTarget;
         private BlockPos selectedDestination;
         private BlockPos lastTacticalDestination;
+        /** Última celda observada con LOS; nunca se actualiza a través de paredes. */
+        private BlockPos lastKnownTargetPosition;
+        /** Memoria de persecución del mundo: 120 ticks (6 s), independiente del selector vanilla. */
+        private int targetMemoryTicks;
         private int destinationRefreshTicks;
         private int attackTicks;
         private boolean inAttackRange;
@@ -4445,11 +4449,22 @@ public class AggressiveZombieEntity extends Zombie {
             if (target == null || !target.isAlive()) {
                 return false;
             }
-            // En ASEDIO la misión (aldea/núcleo) es la dueña del movimiento y el combate solo reclama MOVE pegado
-            // al objetivo. Un agresivo DEL MUNDO (sin índice de asedio ni núcleo) debe poder perseguir dentro del
-            // radio normal: si no, se queda inmóvil disparando la bola roja (defecto medido 01-dic-2026).
-            return AdvanceUnderFirePolicy.shouldPursue(zombie.enContextoDeAsedio(),
-                    zombie.distanceToSqr(target));
+            boolean siege = zombie.enContextoDeAsedio();
+            boolean visible = zombie.getSensing().hasLineOfSight(target);
+            BlockPos pursuitPosition = visible ? target.blockPosition() : lastKnownTargetPosition;
+            if (pursuitPosition == null) {
+                return false;
+            }
+            double distanceSqr = zombie.distanceToSqr(
+                    pursuitPosition.getX() + 0.5D, pursuitPosition.getY(), pursuitPosition.getZ() + 0.5D);
+            // El asedio conserva su límite táctico independiente. El agresivo del mundo usa 48 bloques
+            // y puede continuar hacia la última posición realmente vista durante su ventana de memoria.
+            if (siege) {
+                return AdvanceUnderFirePolicy.shouldPursue(true, zombie.distanceToSqr(target));
+            }
+            return targetMemoryTicks > 0 || visible
+                    ? AdvanceUnderFirePolicy.shouldPursue(false, distanceSqr)
+                    : false;
         }
 
         @Override
@@ -4463,6 +4478,10 @@ public class AggressiveZombieEntity extends Zombie {
             selectedTarget = null;
             selectedDestination = null;
             lastTacticalDestination = null;
+            LivingEntity target = zombie.getTarget();
+            lastKnownTargetPosition = target != null && zombie.getSensing().hasLineOfSight(target)
+                    ? target.blockPosition().immutable() : null;
+            targetMemoryTicks = lastKnownTargetPosition == null ? 0 : 120;
             destinationRefreshTicks = 0;
             attackTicks = 0;
             inAttackRange = false;
@@ -4475,6 +4494,8 @@ public class AggressiveZombieEntity extends Zombie {
             selectedTarget = null;
             selectedDestination = null;
             lastTacticalDestination = null;
+            lastKnownTargetPosition = null;
+            targetMemoryTicks = 0;
             inAttackRange = false;
             zombie.navExecutor().releaseMeleeHold();
             zombie.navExecutor().clearTacticalObjective();
@@ -4490,8 +4511,25 @@ public class AggressiveZombieEntity extends Zombie {
                 selectedTarget = target;
                 selectedDestination = null;
                 lastTacticalDestination = null;
+                lastKnownTargetPosition = null;
+                targetMemoryTicks = 0;
                 destinationRefreshTicks = 0;
                 inAttackRange = false;
+            }
+            boolean visible = zombie.getSensing().hasLineOfSight(target);
+            if (visible) {
+                lastKnownTargetPosition = target.blockPosition().immutable();
+                targetMemoryTicks = 120;
+            } else if (!zombie.enContextoDeAsedio() && lastKnownTargetPosition != null) {
+                targetMemoryTicks = Math.max(0, targetMemoryTicks - 1);
+                if (targetMemoryTicks == 0) {
+                    // La memoria expiró: no seguir la posición actual a través de obstáculos.
+                    zombie.setTarget(null);
+                    zombie.navExecutor().clearTacticalObjective();
+                    return;
+                }
+            } else if (!zombie.enContextoDeAsedio()) {
+                return;
             }
             zombie.getLookControl().setLookAt(target, 30.0F, 30.0F);
             if (com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.holdInMelee(
@@ -4512,7 +4550,12 @@ public class AggressiveZombieEntity extends Zombie {
             zombie.navExecutor().releaseMeleeHold();
 
             if (selectedDestination == null || --destinationRefreshTicks <= 0) {
-                selectedDestination = chooseDestination(target);
+                BlockPos pursuitPosition = !zombie.enContextoDeAsedio() && !visible
+                        ? lastKnownTargetPosition : target.blockPosition();
+                if (pursuitPosition == null) {
+                    return;
+                }
+                selectedDestination = chooseDestination(target, pursuitPosition, visible);
                 destinationRefreshTicks = DESTINATION_REFRESH_TICKS;
             }
             if (com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.tacticalDestinationChanged(
@@ -4525,23 +4568,40 @@ public class AggressiveZombieEntity extends Zombie {
             }
         }
 
-        private BlockPos chooseDestination(LivingEntity target) {
-            BlockPos targetPos = target.blockPosition();
-            if (zombie.distanceToSqr(target) <= FLANK_RANGE_SQR) {
-                return targetPos;
+        private BlockPos chooseDestination(LivingEntity target, BlockPos targetPos, boolean visible) {
+            BlockPos destination = targetPos;
+            // El flanqueo solo usa la posición viva del objetivo cuando existe LOS. Sin visión,
+            // perseguimos estrictamente la última celda observada, sin inferir movimientos ocultos.
+            if (visible && zombie.distanceToSqr(target) > FLANK_RANGE_SQR) {
+                java.util.List<AggressiveZombieEntity> pack = zombie.level().getEntitiesOfClass(
+                        AggressiveZombieEntity.class, zombie.getBoundingBox().inflate(12.0D),
+                        other -> other == zombie || (other.isAlive() && other.getTarget() == target));
+                if (pack.size() >= 2) {
+                    pack.sort(java.util.Comparator.comparing(AggressiveZombieEntity::getUUID));
+                    int slot = pack.indexOf(zombie);
+                    double angle = Math.PI * 2.0D * Math.max(0, slot) / pack.size();
+                    int x = (int) Math.floor(target.getX() + Math.cos(angle) * FLANK_RADIUS);
+                    int z = (int) Math.floor(target.getZ() + Math.sin(angle) * FLANK_RADIUS);
+                    destination = new BlockPos(x, targetPos.getY(), z);
+                }
             }
-            java.util.List<AggressiveZombieEntity> pack = zombie.level().getEntitiesOfClass(
-                    AggressiveZombieEntity.class, zombie.getBoundingBox().inflate(12.0D),
-                    other -> other == zombie || (other.isAlive() && other.getTarget() == target));
-            if (pack.size() < 2) {
-                return targetPos;
+            return waypointToward(destination);
+        }
+
+        /** Waypoints tácticos de ~12 bloques; NavExecutor sigue siendo el único dueño del movimiento. */
+        private BlockPos waypointToward(BlockPos destination) {
+            double dx = destination.getX() + 0.5D - zombie.getX();
+            double dy = destination.getY() - zombie.getY();
+            double dz = destination.getZ() + 0.5D - zombie.getZ();
+            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance <= 12.0D) {
+                return destination;
             }
-            pack.sort(java.util.Comparator.comparing(AggressiveZombieEntity::getUUID));
-            int slot = pack.indexOf(zombie);
-            double angle = Math.PI * 2.0D * Math.max(0, slot) / pack.size();
-            int x = (int) Math.floor(target.getX() + Math.cos(angle) * FLANK_RADIUS);
-            int z = (int) Math.floor(target.getZ() + Math.sin(angle) * FLANK_RADIUS);
-            return new BlockPos(x, targetPos.getY(), z);
+            double scale = 12.0D / distance;
+            return BlockPos.containing(
+                    zombie.getX() + dx * scale,
+                    zombie.getY() + dy * scale,
+                    zombie.getZ() + dz * scale);
         }
     }
     /**
@@ -4614,6 +4674,47 @@ public class AggressiveZombieEntity extends Zombie {
         private boolean outsideRadius(BlockPos home) {
             double r = zombie.getHomeRadius();
             return zombie.distanceToSqr(home.getX() + 0.5D, home.getY() + 0.5D, home.getZ() + 0.5D) > r * r;
+        }
+    }
+
+    /**
+     * El selector vanilla adquiere al jugador solo con LOS. En zombis del mundo se conserva el target
+     * durante 120 ticks sin visión; el goal de persecución usa su última posición vista. En asedio se
+     * conserva exactamente la política vanilla previa para no cambiar la doctrina de la raid.
+     */
+    static class RememberingPlayerTargetGoal extends NearestAttackableTargetGoal<Player> {
+        private final AggressiveZombieEntity zombie;
+        private int unseenTicks = 120;
+
+        RememberingPlayerTargetGoal(AggressiveZombieEntity zombie) {
+            super(zombie, Player.class, true);
+            this.zombie = zombie;
+        }
+
+        @Override
+        public void start() {
+            unseenTicks = 120;
+            super.start();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            if (zombie.enContextoDeAsedio()) {
+                return super.canContinueToUse();
+            }
+            LivingEntity target = zombie.getTarget();
+            if (!(target instanceof Player) || !target.isAlive() || !zombie.canAttack(target)) {
+                return false;
+            }
+            if (zombie.getSensing().hasLineOfSight(target)) {
+                unseenTicks = 120;
+                return true;
+            }
+            if (unseenTicks > 0) {
+                unseenTicks--;
+                return true;
+            }
+            return false;
         }
     }
 
