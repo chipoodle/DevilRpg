@@ -1,6 +1,8 @@
 # ZOMBI AGRESIVO INMÓVIL + RETIRADA DEFINITIVA DEL KIOSCO (01-dic-2026)
 
 **Rama:** `feature/autonomous-village` · **HEAD de partida:** `44bbbced8b2332298c79b29022b140835fa433b5`.
+
+> **Nota histórica (02-dic-2026):** este informe conserva fielmente el código y las pruebas ejecutadas el 01-dic, cuando el alcance mundial era 24 bloques. No es la especificación vigente. El contrato actual de 48 bloques, LOS, memoria de última posición (120 ticks) y waypoints de 12 bloques está en [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md). Las pruebas runtime de este informe no validan esa ampliación posterior.
 Dos defectos funcionales observados en juego, resueltos y verificados con escenarios runtime desechables.
 
 ## 1. Defecto 1 — zombi agresivo del mundo inmóvil (bola roja sin moverse)
