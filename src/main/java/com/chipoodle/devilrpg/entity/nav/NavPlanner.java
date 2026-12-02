@@ -78,7 +78,11 @@ public final class NavPlanner {
      * Resultado de una planificacion, con resumen ACOTADO (una linea; nunca un log por nodo).
      * `clasif` desglosa los candidatos por categoria de obstruccion y `encolados` cuenta los aceptados.
      */
-    public record Result(NavRoute route, int expansions, boolean hitBudget, String summary) {
+    public record Result(NavRoute route, int expansions, boolean hitBudget, boolean hitDeadline, String summary) {
+        /** Compatibility constructor for results that are not wall-clock deadline aborts. */
+        public Result(NavRoute route, int expansions, boolean hitBudget, String summary) {
+            this(route, expansions, hitBudget, false, summary);
+        }
     }
 
     // ================================================================================================
@@ -1038,8 +1042,11 @@ public final class NavPlanner {
 
     /** Motivo acotado para la métrica local; no influye en el plan. */
     private static String motivoLocal(Result resultado) {
+        if (resultado.hitDeadline()) {
+            return "deadline de reloj local agotado";
+        }
         if (resultado.hitBudget()) {
-            return "presupuesto local agotado";
+            return "presupuesto local de expansiones agotado";
         }
         NavRoute ruta = resultado.route();
         return ruta == null || ruta.isEmpty() ? "sin ruta" : "meta alcanzada";
@@ -1072,6 +1079,7 @@ public final class NavPlanner {
 
         int expansions = 0;
         boolean hitBudget = false;
+        boolean hitDeadline = false;
         BlockPos found = null;
         // A2 diagnostico: desglose por categoria de obstruccion y candidatos realmente encolados.
         int[] porCategoria = new int[NavObstruction.Kind.values().length];
@@ -1089,6 +1097,7 @@ public final class NavPlanner {
         while (!open.isEmpty()) {
             if (System.nanoTime() > planDeadlineNanos) {
                 hitBudget = true;
+                hitDeadline = true;
                 break;
             }
             Node current = open.poll();
@@ -1214,6 +1223,7 @@ public final class NavPlanner {
                 .append(" H=").append(horizontalRange).append(" V=").append(verticalRange)
                 .append(" exp=").append(expansions).append("/").append(maxExpansions)
                 .append(" presupuesto=").append(hitBudget)
+                .append(" deadline=").append(hitDeadline)
                 .append(" evaluados=").append(evaluados).append(" encolados=").append(encolados)
                 .append(" metaEncolada=").append(metaEncolada).append(" alcanzada=").append(found != null)
                 .append(" rechazadasPorCaida=").append(porCategoriaRechazadasPorCaida[0])
@@ -1225,7 +1235,7 @@ public final class NavPlanner {
             }
         }
         if (found == null) {
-            return new Result(new NavRoute(List.of(), goal), expansions, hitBudget, resumen.toString());
+            return new Result(new NavRoute(List.of(), goal), expansions, hitBudget, hitDeadline, resumen.toString());
         }
         // Reconstrucción hacia atrás.
         List<NavRoute.Node> nodes = new ArrayList<>();
@@ -1235,7 +1245,7 @@ public final class NavPlanner {
             int feet = piesDe.getOrDefault(cursor, cursor.getY());
             BlockPos routePos = NavRouteNodePolicy.routePosition(cursor, t, feet, standTo.get(cursor));
             if (t == NavRoute.Transition.BREAK && (routePos == null || actionTo.get(cursor) == null)) {
-                return new Result(new NavRoute(List.of(), goal), expansions, hitBudget,
+                return new Result(new NavRoute(List.of(), goal), expansions, hitBudget, hitDeadline,
                         resumen + " contratoBREAKIncompleto=true");
             }
             nodes.add(new NavRoute.Node(routePos == null ? cursor : routePos, t, actionTo.get(cursor)));
@@ -1243,7 +1253,7 @@ public final class NavPlanner {
         }
         java.util.Collections.reverse(nodes);
         resumen.append(" ruta=").append(nodes.size());
-        return new Result(new NavRoute(nodes, goal), expansions, hitBudget, resumen.toString());
+        return new Result(new NavRoute(nodes, goal), expansions, hitBudget, hitDeadline, resumen.toString());
     }
 
     /**
