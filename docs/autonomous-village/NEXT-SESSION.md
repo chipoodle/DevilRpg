@@ -1,7 +1,9 @@
 ## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
 
 - Especificación y matriz Harness: [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).
-- Código implementado, validación pendiente: radio/detección 48 bloques, LOS, memoria última posición 120 ticks, waypoints 12 bloques cada 20 ticks. Asedio independiente.
+- Remediación F1/F2 publicada tras el reporte Harness de SHA a11e0ee: se retira el selector Player heredado (96 bloques) y la memoria usa deadline absoluto de 120 ticks. Prueba de política esperada: 30 assertions. **Pendiente validar nuevo HEAD**.
+- F3 sigue abierto: a 35 bloques el movimiento fue intermitente. Repetir 3 corridas cortas registrando NavExecutor.diag(), objetivo táctico, NavState, ruta/path vanilla, goals MOVE activos y desplazamiento. No modificar NavExecutor sin localizar la etapa que falla.
+- Especificación: radio/detección 48 bloques, LOS, última posición 120 ticks, waypoints 12 bloques cada 20 ticks. Asedio independiente.
 - No presentar los 24 bloques ni el runtime PASS del 01-dic como contrato vigente; esa evidencia es histórica y corresponde al código anterior.
 
 ## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
