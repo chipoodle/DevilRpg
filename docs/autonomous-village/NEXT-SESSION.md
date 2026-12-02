@@ -1,3 +1,12 @@
+# CHECKPOINT 02-dic-2026 — CIERRE NAV 900 EXPANSIONES + FIREBALL
+
+- **Pruebas de cierre ejecutadas:** agotamiento real de 900 expansiones del `NavPlanner` y ciclo completo de `FireballAttackGoal`.
+- **Resultado:** PASS en ambas (900 con fixture de laboratorio que amplía el deadline; ver informe).
+- **Defecto corregido:** `FireballAttackGoal` no declaraba `requiresUpdateEveryTick()`, por lo que la carga de 240 ticks avanzaba en ticks alternos (~480 ticks reales). Añadido el override mínimo y una aserción de regresión; el test de política pasa a 42 assertions.
+- **Limitación documentada:** con `MAX_PLAN_MILLIS=30` el agotamiento real de 900 expansiones no es alcanzable en producción (el deadline aborta antes); la distinción `hitBudget`/`hitDeadline` y la clasificación de `NavExecutor` se validan con el deadline ampliado sólo en el JVM de laboratorio.
+- **Informe:** [2026-12-02-NAV-900-AND-FIREBALL-CLOSURE.md](2026-12-02-NAV-900-AND-FIREBALL-CLOSURE.md).
+
+---
 # CHECKPOINT 02-dic-2026 — FIX ADQUISICIÓN DE JUGADOR A 61 BLOQUES
 
 - **Reporte Harness:** F3 deadline retry validado en esencial; F3 35 bloques 3/3 PASS, deadline transitorio/persistente PASS, RAID_MOVE y melee PASS. Gate estático PASS. Pendientes del reporte: adquisición a 61 FAIL; agotamiento real de expansiones NOT_RUN; fixture fireball NOT_RUN.
@@ -33,7 +42,7 @@
 - F1/F2 del radio de 48 y memoria absoluta se publicaron después del reporte a11e0ee, pero todavía no tienen validación Harness sobre el HEAD actual. F3 (movimiento intermitente a 35 bloques) sigue abierto y requiere tres corridas con telemetría de NavExecutor, objetivo táctico, NavState, path vanilla, goals MOVE y desplazamiento.
 - Nuevo cambio publicado: detección/persecución del jugador del mundo hasta 60 bloques (distancia² 3600), LOS obligatoria, memoria 120 ticks, waypoints 12 bloques cada 20 ticks. Asedio conserva su radio táctico y FOLLOW_RANGE global.
 - Bola de fuego: carga interna empieza en 0 al crear el FireballAttackGoal de la entidad; acumula 240 ticks (12 s) mientras tiene objetivo. Al 100 % dispara solo con LOS y dentro de 3–16 bloques; si no puede disparar conserva el 100 %. Tras disparar vuelve a 0 y reinicia el ciclo. La carga no reclama MOVE/LOOK ni detiene la persecución. La cadencia de carga se aplica al FireballAttackGoal compartido por los agresivos, incluidos los de asedio.
-- Prueba de política esperada: 37 assertions. Todo el cambio está publicado pero pendiente de compile/test/lint y validación runtime.
+- Prueba de política esperada: 42 assertions. Todo el cambio está publicado pero pendiente de compile/test/lint y validación runtime.
 - El documento de 48 bloques se conserva como evidencia/histórico del cambio anterior; no usarlo como contrato vigente.
 
 ## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
