@@ -4428,6 +4428,7 @@ public class AggressiveZombieEntity extends Zombie {
         private BlockPos lastKnownTargetPosition;
         /** Memoria de persecución del mundo: 120 ticks (6 s), independiente del selector vanilla. */
         private int targetMemoryTicks;
+        private boolean targetWasVisible;
         private int destinationRefreshTicks;
         private int attackTicks;
         private boolean inAttackRange;
@@ -4483,6 +4484,7 @@ public class AggressiveZombieEntity extends Zombie {
                     ? target.blockPosition().immutable() : null;
             targetMemoryTicks = lastKnownTargetPosition == null ? 0
                     : AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS;
+            targetWasVisible = lastKnownTargetPosition != null;
             destinationRefreshTicks = 0;
             attackTicks = 0;
             inAttackRange = false;
@@ -4497,6 +4499,7 @@ public class AggressiveZombieEntity extends Zombie {
             lastTacticalDestination = null;
             lastKnownTargetPosition = null;
             targetMemoryTicks = 0;
+            targetWasVisible = false;
             inAttackRange = false;
             zombie.navExecutor().releaseMeleeHold();
             zombie.navExecutor().clearTacticalObjective();
@@ -4514,10 +4517,18 @@ public class AggressiveZombieEntity extends Zombie {
                 lastTacticalDestination = null;
                 lastKnownTargetPosition = null;
                 targetMemoryTicks = 0;
+                targetWasVisible = false;
                 destinationRefreshTicks = 0;
                 inAttackRange = false;
             }
             boolean visible = zombie.getSensing().hasLineOfSight(target);
+            if (visible != targetWasVisible) {
+                // Al perder/recuperar LOS se abandona el waypoint anterior y se recalcula desde
+                // la posición observada; no se conserva un flanqueo basado en información obsoleta.
+                selectedDestination = null;
+                destinationRefreshTicks = 0;
+                targetWasVisible = visible;
+            }
             if (visible) {
                 lastKnownTargetPosition = target.blockPosition().immutable();
                 targetMemoryTicks = AdvanceUnderFirePolicy.updateWorldTargetMemory(true, targetMemoryTicks);
@@ -4532,8 +4543,14 @@ public class AggressiveZombieEntity extends Zombie {
             } else if (!zombie.enContextoDeAsedio()) {
                 return;
             }
-            zombie.getLookControl().setLookAt(target, 30.0F, 30.0F);
-            if (com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.holdInMelee(
+            if (visible) {
+                zombie.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            } else if (lastKnownTargetPosition != null) {
+                zombie.getLookControl().setLookAt(lastKnownTargetPosition.getX() + 0.5D,
+                        lastKnownTargetPosition.getY(), lastKnownTargetPosition.getZ() + 0.5D);
+            }
+            if ((zombie.enContextoDeAsedio() || visible)
+                    && com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.holdInMelee(
                     zombie.distanceToSqr(target))) {
                 if (!inAttackRange) {
                     inAttackRange = true;
