@@ -25,17 +25,21 @@ public final class AdvanceUnderFirePolicyTest {
         comprobar("without bell objective, pursue even distant target",
                 !AdvanceUnderFirePolicy.shouldMarchToVillage(false, true, 100.0));
         // Defecto 01-dic-2026: el agresivo del mundo se quedaba inmóvil disparando. Debe perseguir a distancia
-        // normal (48 bloques = 2304), pero un asediador conserva su leash táctico independiente.
+        // normal (60 bloques = 3600), pero un asediador conserva su leash táctico independiente.
         comprobar("world zombie pursues at 14 blocks (196)",
                 AdvanceUnderFirePolicy.shouldPursue(false, 196.0));
         comprobar("world zombie pursues at 35 blocks (1225)",
                 AdvanceUnderFirePolicy.shouldPursue(false, 1225.0));
         comprobar("world zombie pursues at 45 blocks (2025)",
                 AdvanceUnderFirePolicy.shouldPursue(false, 2025.0));
-        comprobar("world zombie pursues at the 48-block boundary (2304)",
+        comprobar("world zombie pursues at 48 blocks inside the expanded radius",
                 AdvanceUnderFirePolicy.shouldPursue(false, 2304.0));
-        comprobar("world zombie stops pursuing beyond 48 blocks",
-                !AdvanceUnderFirePolicy.shouldPursue(false, 2305.0));
+        comprobar("world zombie pursues at 49 blocks (2401)",
+                AdvanceUnderFirePolicy.shouldPursue(false, 2401.0));
+        comprobar("world zombie pursues at the 60-block boundary (3600)",
+                AdvanceUnderFirePolicy.shouldPursue(false, 3600.0));
+        comprobar("world zombie stops pursuing beyond 60 blocks",
+                !AdvanceUnderFirePolicy.shouldPursue(false, 3601.0));
         comprobar("siege attacker keeps the short leash at 14 blocks",
                 !AdvanceUnderFirePolicy.shouldPursue(true, 196.0));
         comprobar("siege attacker still fights in melee",
@@ -81,7 +85,7 @@ public final class AdvanceUnderFirePolicyTest {
                 AdvanceUnderFirePolicy.advanceFireballCharge(240) == 240);
         comprobar("fireball charge clamps invalid negative state before advancing",
                 AdvanceUnderFirePolicy.advanceFireballCharge(-5) == 1);
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (36 assertions)");
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (37 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
