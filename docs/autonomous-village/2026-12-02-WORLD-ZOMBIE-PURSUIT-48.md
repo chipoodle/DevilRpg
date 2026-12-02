@@ -61,7 +61,7 @@ La validación de este cambio es **NOT_RUN** hasta que Harness ejecute el gate e
 6. Mantener LOS bloqueado: la memoria expira a los 120 ticks y el zombi abandona la persecución; no debe rastrear al jugador detrás del muro.
 7. Recuperar LOS antes de 120 ticks: actualizar posición y renovar memoria.
 8. Interrupción temporal por `EscapeWaterGoal`: conservar la última posición y el tiempo restante; al reanudar no perder memoria ni usar la posición oculta.
-8. Bola de fuego: no disparar a través de pared; al recuperar LOS, disparar conforme al rango/cooldown existente y continuar acercándose.
+9. Bola de fuego: no disparar a través de pared; al recuperar LOS, disparar conforme al rango/cooldown existente y continuar acercándose.
 10. Cuatro zombis: todos adquieren y persiguen al jugador sin congelarse ni teletransportarse; revisar coste MSPT y que los waypoints avancen aproximadamente 12 bloques con refresh de 20 ticks.
 11. Regresión de asedio: ejecutar `RAID_MOVE` y un caso con guardia/objetivo hostil a 3–6 bloques; confirmar que la misión de aldea/núcleo conserva autoridad y que el nuevo radio de mundo no se aplica a asediadores.
 
