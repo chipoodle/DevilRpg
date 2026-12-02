@@ -53,7 +53,11 @@ public final class AdvanceUnderFirePolicyTest {
                 !AdvanceUnderFirePolicy.shouldContinueWorldPursuit(false, 0));
         comprobar("visible target continues pursuit even with no previous memory",
                 AdvanceUnderFirePolicy.shouldContinueWorldPursuit(true, 0));
-        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (24 assertions)");
+        comprobar("world pursuit uses 12-block intermediate waypoints",
+                AdvanceUnderFirePolicy.WORLD_WAYPOINT_DISTANCE == 12.0D);
+        comprobar("world pursuit refreshes its destination every 20 ticks",
+                AdvanceUnderFirePolicy.WORLD_DESTINATION_REFRESH_TICKS == 20);
+        System.out.println("ADVANCE_UNDER_FIRE_POLICY_TEST: OK (26 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
