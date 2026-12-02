@@ -28,11 +28,13 @@ Son responsabilidades distintas:
 
 ## Implementación publicada en esta rama
 
+- Código de entidad: commit `16cbc84c7e91c74f57fc784657382cd51a3b1022`; pruebas de política/cadencia: commit `d8afc5393aa7647e7e89f191cbdf2ba309847272` (HEAD de esta documentación antes de su actualización final).
+
 - `AdvanceUnderFirePolicy.WORLD_PURSUIT_LEASH_SQR = 2304.0`.
 - Constantes compartidas: memoria 120 ticks, waypoint 12 bloques y refresh 20 ticks.
 - `RememberingPlayerTargetGoal` limita el área de adquisición del jugador del mundo a 48 bloques, conserva LOS y amplía la memoria sin cambiar el FOLLOW_RANGE global de 96 usado por el asedio.
 - `PursueTargetGoal` memoriza únicamente posiciones observadas, cambia a la última posición al perder LOS, evita flanquear/atacar a través de paredes y usa waypoints intermedios.
-- `AdvanceUnderFirePolicyTest` cubre los límites 35/45/48/49 y el ciclo de memoria LOS.
+- `AdvanceUnderFirePolicyTest` cubre los límites 35/45/48/49, memoria LOS, waypoint de 12 bloques y refresh de 20 ticks (26 aserciones esperadas).
 - El `NavExecutor` continúa como único dueño del movimiento dirigido.
 
 ## Relación con la evidencia histórica del 01-dic
@@ -46,7 +48,7 @@ La validación de este cambio es **NOT_RUN** hasta que Harness ejecute el gate e
 ### Gate estático
 - Sincronizar la rama y registrar el SHA exacto.
 - `compileJava compileTestJava`.
-- Ejecutar `AdvanceUnderFirePolicyTest` (esperado: 24 assertions).
+- Ejecutar `AdvanceUnderFirePolicyTest` (esperado: 26 assertions).
 - Ejecutar las suites de política relevantes, lint estricto y `git diff --check`.
 - Revisar el diff para confirmar que no se cambió daño, cooldown de melee, temporizador/rango de fuego, atributos globales, spawn, retirada ni código de asedio.
 
