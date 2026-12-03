@@ -933,6 +933,14 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
      */
     private void prepareAdoptedMinion(ITamableEntity minion, Player player) {
         try {
+            // Conservar el deficito de salud antes de recalcular nivel/atributos. Los updateLevel()
+            // historicamente inicializan salud completa; eso solo es correcto para una invocacion nueva,
+            // no para un minion adoptado durante login, carga de chunk o captura periodica.
+            LivingEntity livingMinion = minion.getEntity() instanceof LivingEntity living ? living : null;
+            float missingHealth = livingMinion == null
+                    ? 0.0F
+                    : Math.max(0.0F, livingMinion.getMaxHealth() - livingMinion.getHealth());
+
             if (minion.getOwnerUUID() == null || !minion.isTame()) {
                 minion.tame(player);
                 DevilRpg.LOGGER.debug("[Minion] {} no tenia dueno guardado (NBT antiguo): se lo reasigno a {}",
@@ -964,8 +972,13 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             if (pasivos != null) {
                 pasivos.applyPassives(minion);
             }
+            // Los tres updateLevel() de wisps y el del oso inicializan salud completa. Restauramos
+            // el deficit previo despues de aplicar nivel y pasivos; los minions nuevos no pasan por aqui.
+            if (livingMinion != null && livingMinion.isAlive()) {
+                livingMinion.setHealth(Math.max(0.0F, livingMinion.getMaxHealth() - missingHealth));
+            }
             if (conocido) {
-                DevilRpg.LOGGER.debug("[Minion] {} nivel de invocacion y pasivos reaplicados (aura y regeneracion del wisp)",
+                DevilRpg.LOGGER.debug("[Minion] {} nivel de invocacion y pasivos reaplicados sin curacion artificial (aura y regeneracion del wisp)",
                         minion.getEntity() != null ? minion.getEntity().getUUID() : "(minion)");
             }
         } catch (Exception e) {
