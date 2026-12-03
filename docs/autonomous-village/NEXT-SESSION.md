@@ -2633,3 +2633,14 @@ Estado: diagnóstico source-level solamente. No se modificó producción, no se 
 - Report: `2026-11-21-A2-DROP-EDGE-STEP-SOURCE-AUDIT.md` (commit `b9e3f31f9ab99f53c77af988e84af116f42ebb1f`).
 - Next: Harness read-only correlate all 18 IDX6 aborts with selected edge, commands, progress, route-node changes and route-guard events in existing logs; verify IDX6 UUID against that run's spawn records. Separately map killer UUID `cc4b9c97-d8f3-40e3-aee1-cf233feab912` against spawn records from the exact run where `minecraft:mob_attack` was captured. No runtime, no production/tests edits.
 - Runtime authorization remains consumed. No Run2/retry, C4 standalone or Full12K. A2 OPEN; last runtime 1/8 strict, 2/8 perimeter. C4 integrated PASS only.
+
+
+# CHECKPOINT 03-dic-2026 — SALUD DE MINIONS
+
+- **Incidente reproducido por el usuario:** lobos y wisps recuperan salud completa al reingresar y también durante el combate.
+- **Causa compartida:** `IPassiveMinionUpdater.applyPassives()` establecía salud máxima al reaplicar cada modificador; además, `SoulWisp.updateLevel()` y `SoulBear.updateLevel()` inicializan salud completa cuando el gestor periódico vuelve a adoptar minions.
+- **Corrección publicada:** reaplicación de pasivos conserva el déficit de salud; `prepareAdoptedMinion()` captura y restaura el déficit después de actualizar nivel/pasivos para lobos, wisps y osos.
+- **Regeneración legítima:** `WISP_REGENERATION` se conserva.
+- **Commits:** `1ed90cd4` (pasivos), `6d16497c` (adopción), `d97afef4` (documentación).
+- **HEAD publicado:** `d97afef413f6ac6309c5ed35feeca616e726ac6d`.
+- **Pendiente:** Harness sincroniza y ejecuta solo `compileJava compileTestJava`; después prueba funcional en Minecraft. No declarar runtime PASS hasta probar carga de chunk y reingreso.
