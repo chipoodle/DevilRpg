@@ -4488,6 +4488,16 @@ public class AggressiveZombieEntity extends Zombie {
             return canUse();
         }
 
+        /**
+         * El selector de vanilla sólo tickea cada tick los goals que lo declaran. Sin esto, este goal corre en
+         * ticks alternos: el golpe de 20 ticks tarda 40 ticks reales, el objetivo tarda en reaccionar y el
+         * movimiento/animación se entrecorta. Es el mismo defecto que ya se corrigió en FireballAttackGoal.
+         */
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
         @Override
         public void start() {
             activo = true;
@@ -4540,6 +4550,7 @@ public class AggressiveZombieEntity extends Zombie {
                 targetWasVisible = false;
                 destinationRefreshTicks = 0;
                 inAttackRange = false;
+                attackTicks = 0; // un objetivo nuevo no hereda el cooldown del anterior
             }
             boolean visible = zombie.getSensing().hasLineOfSight(target);
             if (visible != targetWasVisible) {
