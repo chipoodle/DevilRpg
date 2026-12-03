@@ -4639,6 +4639,12 @@ public class AggressiveZombieEntity extends Zombie {
             return waypointToward(destination);
         }
 
+        private boolean piesValidos(BlockPos p) {
+            var level = zombie.level();
+            return !level.getBlockState(p).isSolid()
+                    && !level.getBlockState(p.above()).isSolid()
+                    && level.getBlockState(p.below()).isSolid();
+        }
         /** Waypoints tácticos de ~12 bloques; NavExecutor sigue siendo el único dueño del movimiento. */
         private BlockPos waypointToward(BlockPos destination) {
             double dx = destination.getX() + 0.5D - zombie.getX();
@@ -4649,10 +4655,31 @@ public class AggressiveZombieEntity extends Zombie {
                 return destination;
             }
             double scale = AdvanceUnderFirePolicy.WORLD_WAYPOINT_DISTANCE / distance;
-            return BlockPos.containing(
-                    zombie.getX() + dx * scale,
-                    zombie.getY() + dy * scale,
-                    zombie.getZ() + dz * scale);
+            double baseX = zombie.getX();
+            double baseY = zombie.getY();
+            double baseZ = zombie.getZ();
+            // El waypoint intermedio no debe caer dentro de un bloque (escalones, laderas, muros).
+            // Sin esto el objetivo táctico queda dentro del terreno, el planificador no puede planificar
+            // (plans=0) y el zombi se queda en PLANNING aunque tenga LOS y objetivo válido.
+            double interpolatedY = baseY + dy * scale;
+            for (double factor = 1.0D; factor >= 0.2D; factor -= 0.1D) {
+                int x = (int) Math.floor(baseX + dx * scale * factor);
+                int z = (int) Math.floor(baseZ + dz * scale * factor);
+                int y0 = (int) Math.floor(interpolatedY);
+                for (int off = 0; off <= 4; off++) {
+                    BlockPos up = new BlockPos(x, y0 + off, z);
+                    if (piesValidos(up)) {
+                        return up;
+                    }
+                    if (off > 0) {
+                        BlockPos down = new BlockPos(x, y0 - off, z);
+                        if (piesValidos(down)) {
+                            return down;
+                        }
+                    }
+                }
+            }
+            return BlockPos.containing(baseX, baseY, baseZ);
         }
     }
     /**
