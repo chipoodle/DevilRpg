@@ -67,3 +67,11 @@ en pies/cabeza, con soporte). Se añadió la sobrecarga de mundo a la política 
 La recuperación acuática compartida queda **validada en runtime** con sus tres consumidores reales (asedio real,
 guardia Brain y zombi normal) y con dos episodios consecutivos limpios. El único defecto encontrado fue la
 aceptación de una orilla sumergida, corregido y cubierto por prueba.
+
+## 7. Repetición de validación (Docker encendido, 03-dic-2026)
+
+Se repitieron los tres fixtures con el SHA `f626b62d8845e525301e548da481ef0237fd0515`:
+- **Asedio real:** PASS. Oleada real `d75e154b-5f89-487b-99b0-590f6c1b400d`, index0/pertenece=true; controlador `active=true`, `attempts=1`, orilla seca; salida; `bajoAtaque=true`, objetivo de misión conservado. `RESULT DONE tint=1825`; 18,13 ms medio / 94 ms máximo / 2 >50 ms.
+- **Guardia real Brain:** PASS. Guardia `b07ca403-5d6b-446b-9052-eb3adfdd1368`, Brain/goal/memoria válidos; controlador `active=true`, `attempts=1`, orilla seca; salida; Brain/goal conservados. `RESULT DONE tick=27`; 44,61 ms medio / 903 ms máximo / 24 >50 ms (generación de aldea).
+- **Dos episodios:** PASS. Ep1 activo/attempts1 → salida → estado limpio; Ep2 activo/attempts1 → salida → estado limpio. `RESULT DONE tick=81`; 8,87 ms medio / 116 ms máximo / 2 >50 ms.
+- Sin cambios de producción en la repetición; ventanas cerradas al terminar.
