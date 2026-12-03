@@ -25,3 +25,23 @@ Esto afectaba tanto al lobo adoptado desde el mundo como al recreado desde el NB
 ## Validación pendiente
 
 ChatGPT publicó los cambios directamente en GitHub, pero no ejecutó Gradle ni el cliente Minecraft. Harness debe sincronizar el repositorio y ejecutar únicamente el gate estático focalizado descrito en el prompt entregado al usuario. No declarar validación runtime ni afirmar que el comportamiento visual ya fue comprobado.
+
+---
+
+## ADENDUM 02-dic-2026 — CORRECCIÓN DE LA CAUSA COMPARTIDA
+
+La prueba en juego reveló que el arreglo anterior era incompleto. Se localizaron dos curaciones artificiales adicionales:
+
+1. **`IPassiveMinionUpdater.applyPassives()`** ejecutaba `t.setHealth(t.getMaxHealth())` dentro del bucle de modificadores. Cada reaplicación de pasivos curaba por completo a cualquier minion afectado. Esto podía ocurrir al cargar una entidad/chunk y al reaplicar pasivos desde el gestor.
+2. **`SoulWisp.updateLevel()`** y **`SoulBear.updateLevel()`** inicializan la salud completa. El gestor periódico captura y vuelve a adoptar minions durante la partida, por lo que llamar esos métodos en una adopción también podía curarlos.
+
+### Corrección publicada en esta revisión
+
+- `IPassiveMinionUpdater.applyPassives()` ahora calcula el déficit de salud antes de modificar atributos, aplica todos los modificadores y restaura el mismo déficit respecto del nuevo máximo. Una entidad nueva que estaba completa sigue completa; una dañada no recibe curación gratuita.
+- `prepareAdoptedMinion()` captura el déficit de salud antes de actualizar nivel y pasivos, y lo restaura al final. Esto cubre lobos, los tres tipos de wisp y osos, incluidas las adopciones periódicas.
+- No se elimina el efecto legítimo `WISP_REGENERATION` ni el aura del wisp.
+- La invocación nueva conserva su inicialización a salud completa.
+
+### Validación
+
+Cambios publicados en GitHub. **Compilación y prueba funcional pendientes**: Harness debe sincronizar y ejecutar `compileJava compileTestJava`; después el usuario debe comprobar en juego daño → carga de chunk y daño → salir/entrar. No se afirma que la corrección esté validada en runtime.
