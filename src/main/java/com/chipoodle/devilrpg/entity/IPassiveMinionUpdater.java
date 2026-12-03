@@ -9,20 +9,28 @@ import java.util.Map;
 
 
 public interface IPassiveMinionUpdater<T extends ITamableEntity> {
-	
-	default void applyPassives(Map<Holder<Attribute>, AttributeModifier> attributes, T t) {
-		attributes.forEach((key, value)->{
-			AttributeInstance attribute = t.getAttribute(key);
-			boolean hasModifier = attribute.hasModifier(value.id());
-			if(hasModifier)
-				attribute.removeModifier(value);			
-			attribute.addTransientModifier(value);
-			t.setHealth(t.getMaxHealth());
-			/*if(attribute.getAttribute().equals(Attributes.MAX_HEALTH)) {
-				t.setHealth((float) (t.getHealth()+attribute.getBaseValue()));
-				setSaludMaxima(t.getHealth());
-			}*/
-			
-		});
-	}
+
+    /**
+     * Reapplies passive attribute modifiers without healing the minion.
+     *
+     * Preserve the amount of missing health while MAX_HEALTH changes: a minion
+     * that was at full health remains full after a vitality bonus, while a
+     * damaged minion keeps the same damage deficit. Apply health only once,
+     * after every modifier has been updated.
+     */
+    default void applyPassives(Map<Holder<Attribute>, AttributeModifier> attributes, T t) {
+        float missingHealth = Math.max(0.0F, t.getMaxHealth() - t.getHealth());
+
+        attributes.forEach((key, value) -> {
+            AttributeInstance attribute = t.getAttribute(key);
+            boolean hasModifier = attribute.hasModifier(value.id());
+            if (hasModifier) {
+                attribute.removeModifier(value);
+            }
+            attribute.addTransientModifier(value);
+        });
+
+        float newHealth = Math.max(0.0F, t.getMaxHealth() - missingHealth);
+        t.setHealth(Math.min(newHealth, t.getMaxHealth()));
+    }
 }
