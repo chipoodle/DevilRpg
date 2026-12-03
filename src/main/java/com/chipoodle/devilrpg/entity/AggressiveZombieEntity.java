@@ -3674,8 +3674,10 @@ public class AggressiveZombieEntity extends Zombie {
         @Override
         public boolean canContinueToUse() {
             // A2 REMEDIACIÓN 2 · finito: si se agotan los escapes, se deja de pedir orillas y el ejecutor
-            // retoma la mision. Antes podía recalcular una orilla nueva cada 200 ticks sin tope.
-            return !escapeAgotado && zombie.isInWater() && zombie.isInWaterOrRain();
+            // retoma la mision. La condición de continuación vive en el controlador compartido con los
+            // guardias (WaterEscapeController); aquí sólo se conserva el adaptador de episodio local.
+            return WaterEscapeController.shouldKeepOwnerActive(
+                    true, zombie.isInWater() && zombie.isInWaterOrRain(), escapeAgotado);
         }
 
         @Override

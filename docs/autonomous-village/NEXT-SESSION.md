@@ -1,3 +1,13 @@
+# CHECKPOINT 03-dic-2026 — AUDITORÍA ARQUITECTÓNICA DE NAVEGACIÓN/RECUPERACIÓN
+
+- Base `5e02cf168340d6a5850552437c7caed2fed99b7a`.
+- Auditoría: `NavExecutor`+`NavPlanner` son la autoridad compartida; mundo y asedio usan la misma `AggressiveZombieEntity`; `WaterEscapeController` ya es compartido por zombi y guardia; `NavRecoveryController/Policy` y `ObstructionRecoveryPolicy` son las únicas recuperaciones del ejecutor.
+- Cambio seguro: `EscapeWaterGoal.canContinueToUse()` delega en `WaterEscapeController.shouldKeepOwnerActive(...)` (elimina condición duplicada).
+- Duplicación pendiente: el ciclo de episodio local de `EscapeWaterGoal` (stuck/dwell/budget/orillas) puede migrarse a `WaterEscapeController.tick(...)`; se difiere por riesgo y se documenta.
+- Informe: [2026-12-03-NAVIGATION-ARCHITECTURE-AUDIT.md](2026-12-03-NAVIGATION-ARCHITECTURE-AUDIT.md).
+- Pruebas: policyTest PASS (`WATER_ESCAPE_CONTROLLER_TEST` 103, `NAV_RECOVERY_CONTROLLER_TEST` 10, `NAV_WAYPOINT_CELL_POLICY_TEST` 14), lint/diff PASS.
+
+---
 # CHECKPOINT 03-dic-2026 — NAVEGACIÓN: WAYPOINTS PISABLES, AGUA Y CAMBIO DE OBJETIVO
 
 - **Base:** `4f22a4b076cae25782055273d35c27c83be2619f`.
