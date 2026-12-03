@@ -102,7 +102,23 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
         return false;
     }
 
+    /**
+     * Configura un lobo recién invocado. La invocación comienza con la salud completa.
+     */
     public void updateLevel(Player owner) {
+        updateLevel(owner, false);
+    }
+
+    /**
+     * Reaplica el nivel y los atributos a un lobo recuperado sin curarlo.
+     * La salud absoluta se conserva; únicamente se limita si el nuevo máximo es inferior.
+     */
+    public void updateLevelPreservingHealth(Player owner) {
+        updateLevel(owner, true);
+    }
+
+    private void updateLevel(Player owner, boolean preserveHealth) {
+        float previousHealth = getHealth();
         tame(owner);
         // Usar el `owner` que nos pasan, NO getOwner(): durante el evento de entrada al mundo el jugador todavia
         // no esta registrado en el nivel, getOwner() devuelve null y esto petaba (y te echaba de la partida).
@@ -118,7 +134,9 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
         Objects.requireNonNull(this.getAttribute(Attributes.ARMOR)).setBaseValue(0.35D);
         Objects.requireNonNull(this.getAttribute(Attributes.FOLLOW_RANGE)).setBaseValue(16.0D);
         Objects.requireNonNull(this.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue((0.25 * puntosAsignados) + 2); // 2.25-5
-        setHealth((float) saludMaxima);
+        setHealth(preserveHealth
+                ? SoulWolfHealthPolicy.afterMaxHealthChange(previousHealth, (float) getMaxHealth())
+                : (float) saludMaxima);
         random.setSeed(System.currentTimeMillis());
     }
 
