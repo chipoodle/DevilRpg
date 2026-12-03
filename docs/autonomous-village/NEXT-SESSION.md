@@ -1,3 +1,13 @@
+# CHECKPOINT 03-dic-2026 — WATER ESCAPE CONTROLLER MIGRADO
+
+- Base `f20e674b0f8cc3bf9fcc07a28612ebb932277c8d`.
+- `EscapeWaterGoal` ya no administra contadores/episodio: sólo adapta `NavExecutor` y `BREAK` al controlador compartido.
+- `WaterEscapeController` centraliza entrada/tracking/atasco/dwell/presupuesto/orillas/impulso/fin y admite rango vertical por perfil.
+- Runtime: zombi normal en agua→tierra PASS (dist 7,01), jugador en agua→orilla PASS/PARCIAL, water-only 4,17 ms medio/5 ms máx/0 >50 ms.
+- Pendiente runtime: asedio real, guardia, repetición de episodios y geometría sin orilla (fixtures no ejecutados/INVALID).
+- Informe: [2026-12-03-WATER-ESCAPE-MIGRATION.md](2026-12-03-WATER-ESCAPE-MIGRATION.md).
+
+---
 # CHECKPOINT 03-dic-2026 — AUDITORÍA ARQUITECTÓNICA DE NAVEGACIÓN/RECUPERACIÓN
 
 - Base `5e02cf168340d6a5850552437c7caed2fed99b7a`.

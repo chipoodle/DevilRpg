@@ -58,13 +58,22 @@ public final class WaterEscapeController {
      */
     public boolean tick(ServerLevel level, LivingEntity entity, BlockPos strategicTarget,
                         Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation) {
+        return tick(level, entity, strategicTarget, GUARD_MIN_GROUND_DY, GUARD_MAX_GROUND_DY,
+                validLanding, requestNavigation);
+    }
+
+    /** Variante con el rango vertical de orilla del propietario (zombi conserva -1..0). */
+    public boolean tick(ServerLevel level, LivingEntity entity, BlockPos strategicTarget,
+                        int minGroundDy, int maxGroundDy,
+                        Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation) {
         long now = level.getGameTime();
         return tickEpisode(now, entity.isInWater(), entity.blockPosition(), entity.getX(), entity.getZ(),
                 missionDistance(entity, strategicTarget),
                 ground -> level.hasChunkAt(ground)
                         && level.getFluidState(ground).isEmpty()
                         && !level.getBlockState(ground).getCollisionShape(level, ground).isEmpty(),
-                validLanding, requestNavigation, shore -> applyShoreImpulse(entity, shore), entity);
+                validLanding, requestNavigation, shore -> applyShoreImpulse(entity, shore), entity,
+                minGroundDy, maxGroundDy);
     }
 
     /** Same episode cycle as production, with world state and movement callbacks replaceable in pure tests. */
@@ -73,13 +82,14 @@ public final class WaterEscapeController {
                         Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
                         Consumer<BlockPos> applyImpulse) {
         return tickEpisode(now, inWater, position, x, z, strategicDistance, isLand,
-                validLanding, requestNavigation, applyImpulse, null);
+                validLanding, requestNavigation, applyImpulse, null, GUARD_MIN_GROUND_DY, GUARD_MAX_GROUND_DY);
     }
 
     private boolean tickEpisode(long now, boolean inWater, BlockPos position, double x, double z,
                                 double strategicDistance, Predicate<BlockPos> isLand,
                                 Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
-                                Consumer<BlockPos> applyImpulse, LivingEntity logEntity) {
+                                Consumer<BlockPos> applyImpulse, LivingEntity logEntity,
+                                int minGroundDy, int maxGroundDy) {
         if (!inWater) {
             if (tracking) {
                 if (active && logEntity instanceof Villager villager) {
@@ -107,7 +117,7 @@ public final class WaterEscapeController {
         if (active) {
             escapeTicks++;
             if (stuckTicks >= RESELECT_STUCK_TICKS || escapeTicks >= RECALCULATE_TICKS) {
-                requestShore(now, position, x, z, isLand, validLanding, logEntity);
+                requestShore(now, position, x, z, isLand, validLanding, logEntity, minGroundDy, maxGroundDy);
             }
             if (!active || shore == null) {
                 return false;
@@ -122,7 +132,7 @@ public final class WaterEscapeController {
 
         if (now >= nextAttemptAt
                 && (idleTicks > STUCK_TICKS_BEFORE_ESCAPE || waterDwellTicks > WATER_DWELL_TICKS)) {
-            if (requestShore(now, position, x, z, isLand, validLanding, logEntity) && shore != null) {
+            if (requestShore(now, position, x, z, isLand, validLanding, logEntity, minGroundDy, maxGroundDy) && shore != null) {
                 requestNavigation.accept(shore);
                 applyImpulse.accept(shore);
                 jumpCooldown = JUMP_INTERVAL_TICKS;
@@ -167,6 +177,22 @@ public final class WaterEscapeController {
         return active;
     }
 
+    public int stuckTicks() {
+        return stuckTicks;
+    }
+
+    public BlockPos shore() {
+        return shore;
+    }
+
+    public int attempts() {
+        return budget.intentos();
+    }
+
+    public boolean isExhausted() {
+        return exhausted;
+    }
+
     EpisodeSnapshot episodeSnapshot() {
         return new EpisodeSnapshot(tracking, active, exhausted, budget.intentos(), nextAttemptAt,
                 Set.copyOf(attemptedShores), waterDwellTicks, shore, idleTicks, stuckTicks, escapeTicks,
@@ -202,7 +228,8 @@ public final class WaterEscapeController {
     }
 
     private boolean requestShore(long now, BlockPos origin, double x, double z, Predicate<BlockPos> isLand,
-                                 Predicate<BlockPos> validLanding, LivingEntity logEntity) {
+                                 Predicate<BlockPos> validLanding, LivingEntity logEntity,
+                                 int minGroundDy, int maxGroundDy) {
         active = false;
         shore = null;
         if (!budget.intentar()) {
@@ -215,7 +242,7 @@ public final class WaterEscapeController {
         }
 
         BlockPos candidate = findNearestShore(origin, MAX_RADIUS,
-                GUARD_MIN_GROUND_DY, GUARD_MAX_GROUND_DY, attemptedShores,
+                minGroundDy, maxGroundDy, attemptedShores,
                 isLand, validLanding);
         if (candidate == null) {
             nextAttemptAt = now + RECALCULATE_TICKS;

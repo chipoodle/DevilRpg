@@ -3556,260 +3556,103 @@ public class AggressiveZombieEntity extends Zombie {
      * prioridad alta, antes que romper o atacar, para que no se quede saltando en el agua fuera de la aldea.
      */
     static class EscapeWaterGoal extends Goal {
-        /** Ticks nadando sin avanzar antes de considerar que está atascado y tocarle buscar la orilla. */
-        /**
-     * Cuántos ticks atascado antes de intentar salir del agua. <b>MEDIDO Y BAJADO (5-oct-2026)</b>: eran <b>40</b> —
-     * <b>DOS SEGUNDOS</b> quieto en el agua antes de reaccionar ✗, que es justo lo que el jugador describió (*«cuando
-     * están en el agua se quedan ahí y avanzan muy lento»* ✓): no es que naden despacio, es que <b>esperan a estar
-     * atascados</b> ✓. Con 8 ticks reaccionan en menos de medio segundo ✓ y el asaltante no se queda plantado ✓.
-     */
-    private static final int STUCK_TICKS_BEFORE_TRYING = WaterEscapeController.STUCK_TICKS_BEFORE_ESCAPE;
-        /**
-         * <b>EL AGUA NO ES UN ATAJO, ES OTRO SITIO POR EL QUE SE ANDA</b> (5-oct-2026, y es el arreglo del "se quedan en el
-         * agua y avanzan muy lento" del jugador).
-         * <p>
-         * Antes esto era un goal de <b>ESCAPE</b>: se rendía a los {@code MAX_ESCAPE_TICKS} = <b>200</b> ticks (10 s) y
-         * al rendirse se ponía un <b>castigo de otros 200 ticks</b> ({@code retryCooldown}) sin tocar el agua. Medido en
-         * el registro del jugador, eso es exactamente lo que se ve: <b>20 segundos</b> en los que el asaltante ni avanza
-         * ni intenta nada. *«Cuando están en el agua se quedan ahí y avanzan muy lento»* ✓.
-         * <p>
-         * Ahora, mientras esté en el agua, el asaltante <b>empuja hacia la orilla más cercana y hacia arriba</b> —a
-         * velocidad de crucero, sin esperas— y la navegación de siempre hace el resto. El tope deja de ser un
-         * "rendirse" y pasa a ser un <b>recálculo</b>: si en 10 s no ha salido, vuelve a buscar orilla (por si la que
-         * eligió no tenía salida) y <b>sigue nadando</b>, sin castigo.
-         */
-        private static final int RECALCULAR_CADA_TICKS = WaterEscapeController.RECALCULATE_TICKS;
-        /** A2 REMEDIACIÓN 2 · escapes de agua por episodio; al agotarlos se retoma la mision. */
-        private static final int MAX_INTENTOS_DE_ESCAPE = WaterEscapeController.MAX_ATTEMPTS;
-
         private final AggressiveZombieEntity zombie;
-        private BlockPos shore = null;
-        /** A2 REMEDIACIÓN 2 · orillas ya pedidas en este episodio, para no repetir la misma. */
-        private final java.util.Set<BlockPos> orillasIntentadas = new java.util.HashSet<>();
-        private final com.chipoodle.devilrpg.entity.nav.TacticalEscapeBudget escapeBudget =
-                new com.chipoodle.devilrpg.entity.nav.TacticalEscapeBudget(MAX_INTENTOS_DE_ESCAPE);
-        private boolean escapeAgotado;
-        private int stuckTicks = 0;
-        private int jumpCooldown = 0;
-        private double lastX, lastZ;
-        // Seguimiento mientras el goal NO está corriendo, para saber si de verdad está atascado.
-        private double trackX = Double.NaN, trackZ = 0;
-        private int idleStuckTicks = 0;
-        private int escapeTicks = 0;
-        // A5.32 · agua atrapada: el movimiento horizontal de una misión no puede aplazar el escape para siempre.
-        // 60 ticks (3 s) sin acercarse a la misión es el umbral independiente; se reinicia al salir del agua o al
-        // acercarse de verdad a la misión.
-        private static final int WATER_DWELL_TICKS = WaterEscapeController.WATER_DWELL_TICKS;
-        private int waterDwellTicks = 0;
-        private double bestMissionDistance = Double.MAX_VALUE;
-        private boolean waterDwellTracked = false;
-        private int recoveryBreaks = 0;
+        private final WaterEscapeController controller =
+                new WaterEscapeController(WaterEscapeController.MAX_ATTEMPTS);
+        private int recoveryBreaks;
+        private BlockPos lastRequestedShore;
 
         public EscapeWaterGoal(AggressiveZombieEntity zombie) {
             this.zombie = zombie;
-            // Este goal NAVEGA (nada hacia la orilla), así que declara MOVE: los flags controlan la prioridad de
-            // `GoalSelector`. En la prueba histórica I235 (9-oct-2026), la prioridad 2 empataba con el
-            // `ZombieAttackGoal` heredado y el nado no arrancaba; registerGoals lo retira ahora. La prioridad 1 se
-            // conserva para que salir del agua tenga precedencia cuando la navegación detecta un atasco real.
+            // El controlador compartido administra todo el episodio; este Goal solo aporta callbacks
+            // propios del zombi (NavExecutor como autoridad de movimiento y rotura de orilla).
             this.setFlags(java.util.EnumSet.of(Goal.Flag.MOVE));
         }
 
-        /**
-         * Solo se activa si de verdad está <b>atascado</b> en el agua (nada y no avanza). Antes se activaba
-         * con solo tocar agua (el antiguo {@code isReallyStuck()} devolvía {@code true} siempre), y como tiene
-         * prioridad alta eso le bloqueaba TODO lo demás —romper bloques, marchar al centro y atacar—, así que
-         * un zombie en el agua se quedaba nadando en el sitio sin hacer nada. Con la aldea flotante rodeada de
-         * agua y las oleadas saliendo a 32–40 bloques (en el agua), eso dejaba al asedio entero inútil.
-         */
+        private net.minecraft.server.level.ServerLevel serverLevel() {
+            return zombie.level() instanceof net.minecraft.server.level.ServerLevel server ? server : null;
+        }
+
+        private BlockPos strategicTarget() {
+            return zombie.navExecutor().objective();
+        }
+
+        private boolean tickController() {
+            net.minecraft.server.level.ServerLevel level = serverLevel();
+            if (level == null) {
+                return false;
+            }
+            return controller.tick(level, zombie, strategicTarget(), -1, 0,
+                    feet -> true, this::requestShore);
+        }
+
+        private void requestShore(BlockPos shore) {
+            if (shore == null || shore.equals(lastRequestedShore)) {
+                return;
+            }
+            lastRequestedShore = shore;
+            if (!zombie.navegarTacticamente(shore)) {
+                DevilRpg.LOGGER.warn("[Siege] asaltante #{}: NavExecutor rechazo la orilla {}",
+                        zombie.getId(), shore.toShortString());
+            }
+        }
+
         @Override
         public boolean canUse() {
             if (!zombie.isInWater() || !zombie.isInWaterOrRain()) {
-                trackX = Double.NaN;
-                idleStuckTicks = 0;
-                waterDwellTicks = 0;
-                waterDwellTracked = false;
-                bestMissionDistance = Double.MAX_VALUE;
-                // Episodio nuevo: al salir del agua se repone el presupuesto de escapes.
-                escapeAgotado = false;
-                escapeBudget.reiniciar();
-                orillasIntentadas.clear();
+                controller.cancel();
+                recoveryBreaks = 0;
+                lastRequestedShore = null;
                 return false;
             }
-            if (escapeAgotado) {
-                return false; // no se vuelve a entrar en el bucle de orillas de este episodio
-            }
-            if (!waterDwellTracked) {
-                waterDwellTracked = true;
-                waterDwellTicks = 0;
-                BlockPos objective = zombie.navExecutor().objective();
-                bestMissionDistance = objective == null ? Double.MAX_VALUE
-                        : zombie.distanceToSqr(objective.getX() + 0.5D, objective.getY() + 0.5D,
-                        objective.getZ() + 0.5D);
-            }
-            waterDwellTicks++;
-            // El movimiento horizontal del goal de misión no reinicia el dwell. Solo lo reinicia un avance
-            // real hacia la misión (>2 bloques más cerca) o salir del agua.
-            BlockPos objective = zombie.navExecutor().objective();
-            if (objective != null && bestMissionDistance < Double.MAX_VALUE) {
-                double d = zombie.distanceToSqr(objective.getX() + 0.5D, objective.getY() + 0.5D,
-                        objective.getZ() + 0.5D);
-                if (d < bestMissionDistance - 4.0D) {
-                    bestMissionDistance = d;
-                    waterDwellTicks = 0;
-                }
-            }
-            // Seguimiento de atasco general para no activarlo mientras nada de verdad.
-            double dx = zombie.getX() - trackX;
-            double dz = zombie.getZ() - trackZ;
-            if (Double.isNaN(trackX) || dx * dx + dz * dz > 0.01D) {
-                trackX = zombie.getX();
-                trackZ = zombie.getZ();
-                idleStuckTicks = 0;
-            } else {
-                idleStuckTicks++;
-            }
-            return idleStuckTicks > STUCK_TICKS_BEFORE_TRYING || waterDwellTicks > WATER_DWELL_TICKS;
+            // El controlador arranca/actualiza el episodio y decide cuando hay atasco real.
+            return tickController();
         }
 
         @Override
         public boolean canContinueToUse() {
-            // A2 REMEDIACIÓN 2 · finito: si se agotan los escapes, se deja de pedir orillas y el ejecutor
-            // retoma la mision. La condición de continuación vive en el controlador compartido con los
-            // guardias (WaterEscapeController); aquí sólo se conserva el adaptador de episodio local.
-            return WaterEscapeController.shouldKeepOwnerActive(
-                    true, zombie.isInWater() && zombie.isInWaterOrRain(), escapeAgotado);
+            return controller.shouldKeepOwnerActive(zombie.isInWater() && zombie.isInWaterOrRain());
         }
 
         @Override
         public void start() {
-            stuckTicks = 0;
-            jumpCooldown = 0;
-            escapeTicks = 0;
             recoveryBreaks = 0;
-            lastX = zombie.getX();
-            lastZ = zombie.getZ();
-            solicitarOrilla(findNearestShore());
-        }
-
-        /** A2 REMEDIACIÓN 2 · pide una orilla contando el intento; al agotar el presupuesto retoma la mision. */
-        private void solicitarOrilla(BlockPos candidata) {
-            if (escapeAgotado) {
-                return;
-            }
-            if (!escapeBudget.intentar()) {
-                escapeAgotado = true;
-                shore = null;
-                // No se declara ARRIVED ni se destruye la mision: el ejecutor vuelve a `misionFinal`.
-                zombie.navExecutor().clearTacticalObjective();
-                DevilRpg.LOGGER.debug("[Siege] asaltante #{}: escapes de agua agotados ({}/{});"
-                                + " se retoma la mision", zombie.getId(), escapeBudget.intentos(),
-                        escapeBudget.maxIntentos());
-                return;
-            }
-            if (candidata == null) {
-                shore = null;
-                return; // no hay orilla segura en este intento; el siguiente recalculo cuenta otro intento
-            }
-            shore = candidata;
-            orillasIntentadas.add(candidata.immutable());
-            // A2 Stage 4Q · AUTORIDAD UNICA DE MOVIMIENTO: si el ejecutor propio esta al mando, este goal
-            // SOMETE el objetivo (la orilla) y no navega por su cuenta; si no, se conserva el comportamiento
-            // de siempre. No se elimina la funcionalidad de salir del agua.
-            if (!zombie.navegarTacticamente(shore)) {
-                DevilRpg.LOGGER.warn("[Siege] asaltante #{}: NavExecutor rechazo la orilla {}",
-                        zombie.getId(), shore.toShortString());
-            } else if (Boolean.getBoolean("n4.trace")) {
-                DevilRpg.LOGGER.info("[N4TRACE] uuid={} shore={} custom=true nav={} obj={}",
-                        zombie.getUUID(), shore.toShortString(), zombie.navExecutor().state(),
-                        zombie.navExecutor().objective());
-            }
         }
 
         @Override
         public void stop() {
-            // SIN CASTIGO: al salir del agua se deja de rastrear, pero no se le prohibe volver a nadar (antes se
-            // ponía `retryCooldown = MAX_ESCAPE_TICKS`, o sea 10 s más sin poder tocar el agua: la mitad de los 20 s
-            // que el jugador veía al asaltante parado en el agua).
-            trackX = Double.NaN;
-            idleStuckTicks = 0;
-            waterDwellTicks = 0;
-            waterDwellTracked = false;
-            // A2 REMEDIACIÓN 2 · al salir del agua se RETOMA la mision; el guard interno no hace nada si no
-            // habia objetivo tactico.
+            // Interrupcion por prioridad superior: se conserva presupuesto/orillas y se devuelve la mision.
+            controller.pause();
+            lastRequestedShore = null;
             zombie.navExecutor().clearTacticalObjective();
         }
 
         @Override
         public void tick() {
-            escapeTicks++;
-            double dx = zombie.getX() - lastX;
-            double dz = zombie.getZ() - lastZ;
-            if (dx * dx + dz * dz < 0.01D) {
-                stuckTicks++;
-            } else {
-                stuckTicks = 0;
-                lastX = zombie.getX();
-                lastZ = zombie.getZ();
+            boolean active = tickController();
+            if (!active) {
+                if (controller.isExhausted()) {
+                    zombie.navExecutor().clearTacticalObjective();
+                }
+                return;
             }
-            // Si no avanza en 80 ticks (4 s), re-buscar la orilla y re-navegar.
-            if (stuckTicks >= WaterEscapeController.RESELECT_STUCK_TICKS) {
-                solicitarOrilla(findNearestShore());
-                stuckTicks = 0;
-                lastX = zombie.getX();
-                lastZ = zombie.getZ();
+            BlockPos shore = controller.shore();
+            if (shore == null) {
+                return;
             }
-            // Y si lleva RECALCULAR_CADA_TICKS sin salir del agua, se vuelve a buscar orilla (la que eligió puede no
-            // tener salida). El presupuesto de escapes es finito: no hay bucle indefinido.
-            if (escapeTicks >= RECALCULAR_CADA_TICKS) {
-                escapeTicks = 0;
-                solicitarOrilla(findNearestShore());
-            }
-            // Empuje hacia la orilla y hacia arriba MIENTRAS ESTÁ EN EL AGUA, a ritmo de nado (cada 6 ticks, que son
-            // 0,3 s): es lo que le hace avanzar a velocidad normal y trepar el desnivel de la orilla. Antes era cada 15
-            // ticks y además con la mitad del tiempo rendido, y eso es "avanzan muy lento".
-            if (zombie.isInWater() && shore != null && --jumpCooldown <= 0) {
-                jumpTowardShore();
-                jumpCooldown = WaterEscapeController.JUMP_INTERVAL_TICKS;
-            }
-            // A5.32 · Stage 2 (break) after the bounded jump has failed. At most 3 blocks per escape attempt.
-            if (zombie.isInWater() && shore != null && stuckTicks >= 20 && recoveryBreaks < 3) {
+            // A5.32: segundo escalon de recuperacion (BREAK) acotado; no es una segunda maquina de estados.
+            if (controller.stuckTicks() >= 20 && recoveryBreaks < 3) {
                 int rotos = zombie.romperRecuperacionHacia(shore);
                 if (rotos > 0) {
                     recoveryBreaks++;
                     zombie.navegarTacticamente(shore);
-                    stuckTicks = 0;
-                    lastX = zombie.getX();
-                    lastZ = zombie.getZ();
+                    lastRequestedShore = shore;
                     DevilRpg.LOGGER.debug("[Siege] asaltante #{} recuperacion de agua: rompio {} bloque(s) hacia {}"
                                     + " (intento {}/3)", zombie.getId(), rotos, shore.toShortString(), recoveryBreaks);
                 }
             }
         }
-
-        /**
-         * Empuja al zombie hacia arriba y en la dirección de la orilla para que trepe el desnivel desde el
-         * agua. Es deliberadamente simple y robusto: no depende de detectar el bloque exacto, solo acerca
-         * el cuerpo a la orilla y lo eleva, para que el pathfinding pueda subir a la tierra.
-         */
-        private void jumpTowardShore() {
-            WaterEscapeController.applyShoreImpulse(zombie, shore);
-        }
-
-        /** Busca el bloque de tierra (no agua) más cercano dentro de un radio, escaneando en espiral. */
-        private BlockPos findNearestShore() {
-            // Se conserva el predicado original de tierra y la misma espiral/radio/orden de búsqueda.
-            return WaterEscapeController.findNearestShore(zombie.blockPosition(), 16, orillasIntentadas,
-                    this::isLand, candidate -> true);
-        }
-
-        private boolean isLand(BlockPos pos) {
-            if (!zombie.level().getFluidState(pos).is(FluidTags.WATER)) {
-                return zombie.level().getBlockState(pos).isSolid();
-            }
-            return false;
-        }
     }
-
     /**
      * Ensancha una brecha <b>tangencialmente</b> (perpendicular a la dirección de entrada). Un hueco de
      * una sola columna deja al zombi sin margen: su AABB de 0,6 puede quedar solapado con los bloques

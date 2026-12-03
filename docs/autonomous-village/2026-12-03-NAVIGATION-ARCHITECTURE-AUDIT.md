@@ -92,3 +92,14 @@ implementación.
    presupuesto (ya cubierto por `WaterEscapeControllerTest` en la parte pura).
 4. No se requiere un motor nuevo: `NavExecutor` (movimiento) + `WaterEscapeController` (agua) + políticas de
    recuperación ya son la base compartida.
+
+## 8. Actualización 03-dic-2026 — migración completada
+
+`EscapeWaterGoal` dejó de administrar un episodio paralelo. Ahora sólo es adaptador de Goal/NavExecutor:
+- El controlador compartido decide entrada, tracking, atasco, dwell, presupuesto, orilla, reselección, impulso,
+  fin y agotamiento.
+- El Goal aporta callbacks de movimiento (`navegarTacticamente`), capacidad `BREAK` acotada y limpieza del
+  objetivo táctico al terminar.
+- `WaterEscapeController` admite el rango vertical de orilla por perfil (zombi `-1..0`, guardia `-2..1`) sin
+  duplicar la política de selección.
+- La duplicación de contadores locales quedó eliminada; informe: [2026-12-03-WATER-ESCAPE-MIGRATION.md](2026-12-03-WATER-ESCAPE-MIGRATION.md).
