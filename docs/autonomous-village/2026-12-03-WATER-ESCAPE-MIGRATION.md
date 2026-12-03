@@ -72,3 +72,9 @@ mismo episodio**.
 - **BLOCKED**: asedio real (la aldea real se generó, pero el atacante de la oleada no pudo añadirse: `addFreshEntity=false`, `getEntity(uuid)=null`; registro de asedio rechazado) y guardia real (guardia con Brain/goal/memoria válidos, pero sin telemetría de salida tras moverlo al agua).
 - **INVALID FIXTURE**: dos episodios consecutivos (el primero no activó `active` ni consumió intentos porque el zombi nadaba sin atascarse; el segundo terminó en agua).
 - Informe detallado: [2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md](2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md).
+## 7. Cierre de validación runtime (03-dic-2026)
+
+- **Defecto real corregido:** el zombi aceptaba como orilla una celda sumergida (`shore` con agua) porque el adaptador pasaba `feet -> true`; ahora usa `NavWaypointCellPolicy.isStandable(level, feet)`.
+- **PASS runtime:** asedio real generado por `VillageManager.start` + oleada real, guardia fundador con Brain, dos episodios consecutivos con limpieza de estado y salida, y espera controlada sin orilla.
+- Prueba de regresión: `NAV_WAYPOINT_CELL_POLICY_TEST` 15 aserciones.
+- Detalle: [2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md](2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md).

@@ -1,3 +1,11 @@
+# CHECKPOINT 03-dic-2026 — WATER ESCAPE VALIDADO (CIERRE)
+
+- Base `7aaf435102030e50b6be3197a51f92cef4542747`; PASS asedio real, guardia Brain, dos episodios y sin orilla.
+- Defecto real corregido: el zombi aceptaba orilla sumergida; ahora `EscapeWaterGoal` usa `NavWaypointCellPolicy.isStandable(level, feet)`. Regresión en `NAV_WAYPOINT_CELL_POLICY_TEST` (15).
+- Fixtures: aldea real + `VillageManager.start` + oleada real; guardia fundador real con Brain; trampas acuáticas con salida liberada sólo tras activación.
+- Informe: [2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md](2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md).
+
+---
 # CHECKPOINT 03-dic-2026 — VALIDACIÓN RUNTIME FINAL (PARCIAL/BLOCKED)
 
 - Base `ed4bf2036193602058adbc1bf1dd17a23139a037`.

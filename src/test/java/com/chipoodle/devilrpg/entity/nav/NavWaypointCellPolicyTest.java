@@ -18,6 +18,8 @@ public final class NavWaypointCellPolicyTest {
                 NavWaypointCellPolicy.isStandable(false, false, true, false, true));
         comprobar("cabeza en fluido no es transitable", false,
                 NavWaypointCellPolicy.isStandable(false, false, false, true, true));
+        comprobar("orilla sumergida con soporte solido no es rellano seco", false,
+                NavWaypointCellPolicy.isStandable(false, false, true, false, true));
 
         comprobar("elige la Y base si ya es válida", 0,
                 NavWaypointCellPolicy.nearestVerticalOffset(70, 4, 4, y -> y == 70));

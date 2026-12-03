@@ -3582,8 +3582,11 @@ public class AggressiveZombieEntity extends Zombie {
             if (level == null) {
                 return false;
             }
+            // La orilla debe ser una celda seca y pisable: aceptar siempre el rellano permitia
+            // seleccionar el fondo sumergido (pies en agua), dejando el escape activo sin salir.
             return controller.tick(level, zombie, strategicTarget(), -1, 0,
-                    feet -> true, this::requestShore);
+                    feet -> com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicy.isStandable(level, feet),
+                    this::requestShore);
         }
 
         private void requestShore(BlockPos shore) {

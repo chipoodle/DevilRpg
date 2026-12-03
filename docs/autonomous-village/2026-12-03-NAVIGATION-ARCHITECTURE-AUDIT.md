@@ -111,3 +111,8 @@ implementación.
 - Guardia real: **BLOCKED/NOT RUN** (guardia real con Brain/goal válido, sin telemetría de salida).
 - Dos episodios: **INVALID FIXTURE** (no se forzó el primer atasco real).
 - No se modificó producción porque no se demostró defecto del controlador compartido.
+## 10. Cierre runtime 03-dic-2026
+
+- Asedio real, guardia Brain, dos episodios y sin orilla: **PASS**.
+- Defecto encontrado: orilla sumergida aceptada como rellano; corregido en el adaptador con la política compartida.
+- `NAV_WAYPOINT_CELL_POLICY_TEST`: 15 aserciones; resto de suites PASS.
