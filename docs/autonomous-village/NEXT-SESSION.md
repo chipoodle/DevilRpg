@@ -1,3 +1,13 @@
+# CHECKPOINT 03-dic-2026 — VALIDACIÓN RUNTIME FINAL (PARCIAL/BLOCKED)
+
+- Base `ed4bf2036193602058adbc1bf1dd17a23139a037`.
+- PASS: zombi normal en agua (fase previa) y espera controlada sin orilla (intentos acotados, sin movimiento permanente).
+- BLOCKED: asedio real (aldea generada; atacante de oleada no añadido/resuelto; registro rechazado) y guardia Brain (guardia real válido, sin telemetría de salida).
+- INVALID FIXTURE: dos episodios consecutivos (no se forzó el primer atasco).
+- Automatizadas: WATER_ESCAPE 103, NAV_RECOVERY 10, WAYPOINT 14, GUARD 7; policy/compile/lint/diff PASS. Rendimiento 3,46 ms medio/9 ms máx/0 >50 ms.
+- Informe: [2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md](2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md).
+
+---
 # CHECKPOINT 03-dic-2026 — WATER ESCAPE CONTROLLER MIGRADO
 
 - Base `f20e674b0f8cc3bf9fcc07a28612ebb932277c8d`.

@@ -65,3 +65,10 @@ mismo episodio**.
 - La repetición de episodios y la geometría sin orilla no se ejecutaron en runtime; el presupuesto finito y el
   reseteo están cubiertos por pruebas puras del controlador.
 - No se modificaron cadencia, combate, cooldown, lobo, minions, guardias, aldeas, asedio ni balance.
+
+## 6. Validación runtime final (03-dic-2026)
+
+- **PASS**: un episodio real de zombi normal en agua (fase anterior: sale, dist 7,01, target conservado) y **espera controlada sin orilla** (intentos 1→2→3, `nextAttemptAt`, posición estable, `nav=IDLE`, objetivo táctico liberado, 0 >50 ms).
+- **BLOCKED**: asedio real (la aldea real se generó, pero el atacante de la oleada no pudo añadirse: `addFreshEntity=false`, `getEntity(uuid)=null`; registro de asedio rechazado) y guardia real (guardia con Brain/goal/memoria válidos, pero sin telemetría de salida tras moverlo al agua).
+- **INVALID FIXTURE**: dos episodios consecutivos (el primero no activó `active` ni consumió intentos porque el zombi nadaba sin atascarse; el segundo terminó en agua).
+- Informe detallado: [2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md](2026-12-03-WATER-FINAL-RUNTIME-VALIDATION.md).

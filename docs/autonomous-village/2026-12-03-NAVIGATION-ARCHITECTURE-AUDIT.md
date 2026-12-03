@@ -103,3 +103,11 @@ implementación.
 - `WaterEscapeController` admite el rango vertical de orilla por perfil (zombi `-1..0`, guardia `-2..1`) sin
   duplicar la política de selección.
 - La duplicación de contadores locales quedó eliminada; informe: [2026-12-03-WATER-ESCAPE-MIGRATION.md](2026-12-03-WATER-ESCAPE-MIGRATION.md).
+## 9. Validación runtime final 03-dic-2026
+
+- Zombi normal en agua: **PASS** (fase anterior).
+- Sin orilla: **PASS de espera controlada** (intentos acotados, sin movimiento permanente).
+- Asedio real: **BLOCKED** por fixture (atacante no añadido/resuelto; la aldea real sí existe).
+- Guardia real: **BLOCKED/NOT RUN** (guardia real con Brain/goal válido, sin telemetría de salida).
+- Dos episodios: **INVALID FIXTURE** (no se forzó el primer atasco real).
+- No se modificó producción porque no se demostró defecto del controlador compartido.
