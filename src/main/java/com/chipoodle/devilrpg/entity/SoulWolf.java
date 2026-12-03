@@ -186,6 +186,9 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
      */
     @Override
     public boolean doHurtTarget(@NotNull Entity target) {
+        // El golpe del lobo debe llevar la animación de mordida aunque su ruta de ataque llame directamente a
+        // doHurtTarget sin pasar por el swing de MeleeAttackGoal. swing() es idempotente por tick.
+        this.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         int randomNumber = random.nextInt(100);
         if (frostbite > 0 && randomNumber <= (frostbite * PROBABILITY_MULTIPLIER)) { //20% randomNumber on lvl5 frostbite
 
