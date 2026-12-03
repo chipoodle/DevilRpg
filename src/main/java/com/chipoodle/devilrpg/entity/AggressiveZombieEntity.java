@@ -4620,7 +4620,7 @@ public class AggressiveZombieEntity extends Zombie {
         }
 
         private BlockPos chooseDestination(LivingEntity target, BlockPos targetPos, boolean visible) {
-            BlockPos destination = targetPos;
+            BlockPos destination = dryApproach(targetPos);
             // El flanqueo solo usa la posición viva del objetivo cuando existe LOS. Sin visión,
             // perseguimos estrictamente la última celda observada, sin inferir movimientos ocultos.
             if (visible && zombie.distanceToSqr(target) > FLANK_RANGE_SQR) {
@@ -4641,9 +4641,52 @@ public class AggressiveZombieEntity extends Zombie {
 
         private boolean piesValidos(BlockPos p) {
             var level = zombie.level();
-            return !level.getBlockState(p).isSolid()
-                    && !level.getBlockState(p.above()).isSolid()
-                    && level.getBlockState(p.below()).isSolid();
+            BlockPos arriba = p.above();
+            var pies = level.getBlockState(p);
+            var cabeza = level.getBlockState(arriba);
+            var suelo = level.getBlockState(p.below());
+            return com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicy.isStandable(
+                    !pies.getCollisionShape(level, p).isEmpty(),
+                    !cabeza.getCollisionShape(level, arriba).isEmpty(),
+                    !pies.getFluidState().isEmpty(),
+                    !cabeza.getFluidState().isEmpty(),
+                    !suelo.getCollisionShape(level, p.below()).isEmpty());
+        }
+
+        /**
+         * Si el objetivo está sumergido, la persecución apunta a una celda seca alcanzable en la orilla.
+         * El diseño actual no navega a través de fluidos; forzar un waypoint dentro del agua deja al
+         * ejecutor en PLANNING para siempre porque esPieValido rechaza celdas con fluido.
+         */
+        private BlockPos dryApproach(BlockPos targetPos) {
+            if (targetPos == null) {
+                return null;
+            }
+            // Un jugador flotando puede tener los pies en aire sobre agua: no basta comprobar fluido;
+            // la celda objetivo debe ser realmente pisable. Si no, se busca orilla seca alcanzable.
+            if (piesValidos(targetPos)) {
+                return targetPos;
+            }
+            com.chipoodle.devilrpg.entity.nav.NavTrace.ev("DRY_APPROACH_TARGET", "target=" + targetPos.toShortString()
+                    + " feetFluid=" + !zombie.level().getFluidState(targetPos).isEmpty());
+            for (int radius = 1; radius <= 12; radius++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                            continue;
+                        }
+                        for (int dy = 2; dy >= -2; dy--) {
+                            BlockPos candidate = targetPos.offset(dx, dy, dz);
+                            if (piesValidos(candidate)) {
+                                com.chipoodle.devilrpg.entity.nav.NavTrace.ev("DRY_APPROACH_PICK", "from="
+                                        + targetPos.toShortString() + " to=" + candidate.toShortString());
+                                return candidate;
+                            }
+                        }
+                    }
+                }
+            }
+            return targetPos;
         }
         /** Waypoints tácticos de ~12 bloques; NavExecutor sigue siendo el único dueño del movimiento. */
         private BlockPos waypointToward(BlockPos destination) {
@@ -4666,17 +4709,10 @@ public class AggressiveZombieEntity extends Zombie {
                 int x = (int) Math.floor(baseX + dx * scale * factor);
                 int z = (int) Math.floor(baseZ + dz * scale * factor);
                 int y0 = (int) Math.floor(interpolatedY);
-                for (int off = 0; off <= 4; off++) {
-                    BlockPos up = new BlockPos(x, y0 + off, z);
-                    if (piesValidos(up)) {
-                        return up;
-                    }
-                    if (off > 0) {
-                        BlockPos down = new BlockPos(x, y0 - off, z);
-                        if (piesValidos(down)) {
-                            return down;
-                        }
-                    }
+                int offset = com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicy.nearestVerticalOffset(
+                        y0, 4, 4, y -> piesValidos(new BlockPos(x, y, z)));
+                if (offset != com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicy.NO_VALID_OFFSET) {
+                    return new BlockPos(x, y0 + offset, z);
                 }
             }
             return BlockPos.containing(baseX, baseY, baseZ);

@@ -464,6 +464,7 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.SoulWolfHealthPolicyTest',
                 'com.chipoodle.devilrpg.entity.MinionHealthPreservationPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.MissionDestinationTest',
+                    'com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.AdvanceUnderFirePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavRecoveryPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavArrivalPolicyTest',

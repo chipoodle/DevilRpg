@@ -1,3 +1,13 @@
+# CHECKPOINT 03-dic-2026 — NAVEGACIÓN: WAYPOINTS PISABLES, AGUA Y CAMBIO DE OBJETIVO
+
+- **Base:** `4f22a4b076cae25782055273d35c27c83be2619f`.
+- **Corrección:** `NavWaypointCellPolicy` pura (celda pisable, sin fluido, búsqueda vertical acotada) usada por `PursueTargetGoal.waypointToward`; `dryApproach` proyecta objetivos sumergidos a orilla seca alcanzable.
+- **Runtime:** normal 10/20/35 PASS, escalón 1 PASS, escalera 2 PASS, caída 2 PASS, muro PASS, zombi en agua→tierra PASS (400 ticks), jugador en agua→orilla PARCIAL/PASS, cambio A→B PASS con segundo FakePlayer (tick 167, objetivo B, dist 1,82).
+- **Pruebas:** `NAV_WAYPOINT_CELL_POLICY_TEST: OK (14 assertions)`, compile/policyTest/lint/diff-check PASS.
+- **Limitaciones:** cambio A→B con FakePlayer, no dos clientes reales; sin navegación acuática completa.
+- **Informe:** [2026-12-03-NAVIGATION-WATER-WAYPOINT-STABILIZATION.md](2026-12-03-NAVIGATION-WATER-WAYPOINT-STABILIZATION.md).
+
+---
 # CHECKPOINT 02-dic-2026 — PERSISTENCIA DE SALUD DEL LOBO
 
 - **Causa:** la restauración adoptaba/recreaba el lobo y llamaba a `SoulWolf.updateLevel()`, cuyo `setHealth(saludMaxima)` lo curaba.
