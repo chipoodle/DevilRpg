@@ -1,3 +1,13 @@
+# CHECKPOINT 02-dic-2026 — PERSISTENCIA DE SALUD DEL LOBO
+
+- **Causa:** la restauración adoptaba/recreaba el lobo y llamaba a `SoulWolf.updateLevel()`, cuyo `setHealth(saludMaxima)` lo curaba.
+- **Corrección:** invocación nueva conserva salud completa; recuperación usa `updateLevelPreservingHealth()` y mantiene la salud absoluta guardada, limitada solo por el nuevo máximo.
+- **Regresión:** `SoulWolfHealthPolicyTest` (5 assertions), agregado a `policyTest`.
+- **Informe:** [2026-12-02-SOUL-WOLF-HEALTH-PERSISTENCE-FIX.md](2026-12-02-SOUL-WOLF-HEALTH-PERSISTENCE-FIX.md).
+- **Validación Harness pendiente.** No se ejecutó cliente Minecraft ni runtime desde ChatGPT.
+
+---
+
 # CHECKPOINT 02-dic-2026 — CIERRE NAV 900 EXPANSIONES + FIREBALL
 
 - **Pruebas de cierre ejecutadas:** agotamiento real de 900 expansiones del `NavPlanner` y ciclo completo de `FireballAttackGoal`.
