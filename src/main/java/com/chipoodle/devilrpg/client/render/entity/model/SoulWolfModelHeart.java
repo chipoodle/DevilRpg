@@ -26,6 +26,9 @@ public class SoulWolfModelHeart<T extends SoulWolf> extends ColorableAgeableList
     private final ModelPart rightEye;
     private final float headBaseY;
     private final float headBaseZ;
+    private final float heartBaseY;
+    private final float heartBaseZ;
+    private final float heartBaseXRot;
 
     public SoulWolfModelHeart(ModelPart model) {
         head = model.getChild("head");
@@ -34,6 +37,9 @@ public class SoulWolfModelHeart<T extends SoulWolf> extends ColorableAgeableList
         heart = model.getChild("heart");
         headBaseY = head.y;
         headBaseZ = head.z;
+        heartBaseY = heart.y;
+        heartBaseZ = heart.z;
+        heartBaseXRot = heart.xRot;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -85,5 +91,10 @@ public class SoulWolfModelHeart<T extends SoulWolf> extends ColorableAgeableList
         this.head.xRot += bite * 0.85F;
         this.head.y = this.headBaseY + bite * 0.65F;
         this.head.z = this.headBaseZ - bite * 1.15F;
+        // El "cuerpo" visible del lobo es el corazón; la cabeza no tiene cubos propios (sólo los ojos).
+        // La embestida debe mover el corazón para que la mordida sea visible.
+        this.heart.y = this.heartBaseY + bite * 1.10F;
+        this.heart.z = this.heartBaseZ - bite * 1.35F;
+        this.heart.xRot = this.heartBaseXRot + bite * 0.45F;
     }
 }

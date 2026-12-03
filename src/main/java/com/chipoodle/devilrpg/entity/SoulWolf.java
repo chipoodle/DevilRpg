@@ -158,6 +158,11 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
 
     @Override
     public void aiStep() {
+        // En 1.21.1 LivingEntity.updateSwingTime() (el unico escritor de attackAnim) solo lo llaman
+        // Monster, Player y RemotePlayer. Wolf/SoulWolf no lo llaman, asi que swing() dejaba
+        // swingTime=-1 y attackAnim=0 para siempre: el golpe existia en servidor pero no se animaba.
+        // Se replica aqui el mismo paso que hace Monster.aiStep.
+        this.updateSwingTime();
         super.aiStep();
         addToAiStep(this);
     }
