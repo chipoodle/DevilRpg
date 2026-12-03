@@ -1,6 +1,8 @@
 # ZOMBI AGRESIVO INMÓVIL + RETIRADA DEFINITIVA DEL KIOSCO (01-dic-2026)
 
 **Rama:** `feature/autonomous-village` · **HEAD de partida:** `44bbbced8b2332298c79b29022b140835fa433b5`.
+
+> **Nota histórica (02-dic-2026):** este informe conserva fielmente el código y las pruebas ejecutadas el 01-dic, cuando el alcance mundial era 24 bloques. No es la especificación vigente. El contrato actual de 48 bloques, LOS, memoria de última posición (120 ticks) y waypoints de 12 bloques está en [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md). Las pruebas runtime de este informe no validan esa ampliación posterior.
 Dos defectos funcionales observados en juego, resueltos y verificados con escenarios runtime desechables.
 
 ## 1. Defecto 1 — zombi agresivo del mundo inmóvil (bola roja sin moverse)
@@ -24,9 +26,9 @@ ejecutor se mueve por ella, aunque el goal de combate no arranque.
 ### Corrección
 
 - `AdvanceUnderFirePolicy.shouldPursue(siegeContext, distanceSqr)`:
-  - **en asedio** se conserva el leash corto histórico (`COMBAT_LEASH_SQR = 4.0`) para que la misión siga siendo
-    la autoridad del movimiento;
-  - **zombi del mundo** persigue hasta `WORLD_PURSUIT_LEASH_SQR = 576.0` (24 bloques).
+  - **en asedio** se conserva el límite de apropiación táctica (`COMBAT_LEASH_SQR = 36.0`, 6 bloques) para que la misión siga siendo
+    la autoridad estratégica; el hold de melee es otro límite independiente (`NavCombatIntentPolicy.TACTICAL_LEASH_SQR = 4.0`, 2 bloques);
+  - **zombi del mundo en aquella versión** perseguía hasta `WORLD_PURSUIT_LEASH_SQR = 576.0` (24 bloques).
 - `AggressiveZombieEntity.enContextoDeAsedio()` = `worldSiegeIndex >= 0 || objetivoNucleoActivo()`;
   `PursueTargetGoal.canUse()` usa la nueva política. El proyectil no se ha tocado: sigue funcionando y ya no
   inmoviliza porque el goal de persecución comparte tick sin reclamar el ataque.

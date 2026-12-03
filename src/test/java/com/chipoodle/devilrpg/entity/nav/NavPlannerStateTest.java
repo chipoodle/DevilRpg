@@ -3,6 +3,26 @@ package com.chipoodle.devilrpg.entity.nav;
 public final class NavPlannerStateTest {
     private static int fallos;
     public static void main(String[] args) {
+        comprobar("deadline retry permits first transient retry",
+                NavPlanningDeadlinePolicy.shouldRetry(0));
+        comprobar("deadline retry permits second transient retry",
+                NavPlanningDeadlinePolicy.shouldRetry(1));
+        comprobar("deadline retry stops after bounded retries",
+                !NavPlanningDeadlinePolicy.shouldRetry(2));
+        comprobar("deadline retry counter increments",
+                NavPlanningDeadlinePolicy.nextRetryCount(0) == 1
+                        && NavPlanningDeadlinePolicy.nextRetryCount(1) == 2);
+        comprobar("deadline retry counter remains capped",
+                NavPlanningDeadlinePolicy.nextRetryCount(2) == 2);
+        NavRoute emptyDeadlineRoute = new NavRoute(java.util.List.of(), net.minecraft.core.BlockPos.ZERO);
+        NavPlanner.Result deadlineResult = new NavPlanner.Result(emptyDeadlineRoute, 5, true, true, "deadline");
+        NavPlanner.Result expansionResult = new NavPlanner.Result(emptyDeadlineRoute, 900, true, false, "expansions");
+        NavPlanner.Result legacyResult = new NavPlanner.Result(emptyDeadlineRoute, 900, true, "legacy");
+        comprobar("planner result distinguishes wall-clock deadline from expansion budget",
+                deadlineResult.hitBudget() && deadlineResult.hitDeadline()
+                        && expansionResult.hitBudget() && !expansionResult.hitDeadline());
+        comprobar("legacy planner result constructor remains expansion-budget compatible",
+                legacyResult.hitBudget() && !legacyResult.hitDeadline());
         comprobar("escalada con hueco y soporte", NavClimbPolicy.escaladaValida(true, true));
         comprobar("escalada sin hueco rechazada", !NavClimbPolicy.escaladaValida(false, true));
         comprobar("escalada sin soporte rechazada", !NavClimbPolicy.escaladaValida(true, false));

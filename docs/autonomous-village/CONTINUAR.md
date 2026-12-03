@@ -1,3 +1,9 @@
+## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
+
+- Especificación: [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).
+- Código implementado; Harness pendiente: 48 bloques, adquisición LOS, memoria de última posición durante 120 ticks y waypoints ~12 bloques refrescados cada 20 ticks. Asedio independiente.
+- Los 24 bloques y runtime PASS del informe del 01-dic son históricos; no validan esta actualización.
+
 ## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
 
 Documento: [2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md).
@@ -8,59 +14,11 @@ Documento: [2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](2026-12-02-PENDIE
 
 ---
 
-# ZOMBI DEL MUNDO — PERCEPCIÓN/PERSECUCIÓN A 48 BLOQUES (02-dic-2026, SIN COMMIT)
-
-- **Estado:** implementado y validado con **cliente real** (jugador real inmóvil en servidor integrado); **sin commit ni push**. Se preservan todos los cambios pendientes anteriores (30 bloques, Skills UI responsive, arrastre).
-- **Informe:** [2026-12-02-ZOMBIE-48-BLOCK-PERCEPTION.md](../autonomous-village/2026-12-02-ZOMBIE-48-BLOCK-PERCEPTION.md).
-- **Causas raíz (3, no solo la constante):**
-  1. `WORLD_PURSUIT_LEASH` 30/900 → **48/2304** y radio de detección 48.
-  2. `VigilanciaDelJugadorGoal.canContinueToUse()` devolvía false y `TargetGoal.stop()` limpiaba el objetivo: el zombi adquiría y soltaba al instante (medido `adq=41` → `target=false`, `nav=IDLE`). Ahora el goal sigue vivo, revalida LOS cada 5 ticks y solo suelta cuando caduca la memoria.
-  3. El planificador local del `NavExecutor` (presupuesto 900 expansiones) dejaba en `PLANNING` indefinido los objetivos directos a 35/45/48 (a 15 sí movía). Se entregan **waypoints intermedios de ~12 bloques** refrescados cada 20 ticks: el ejecutor sigue siendo la única autoridad de movimiento.
-  4. Filtro de distancia real añadido (49 queda fuera) y **memoria de última posición vista** (120 ticks, solo con LOS real; sin rastrear al jugador oculto; mirada a la última vista; bola roja ya exigía LOS).
-- **Evidencia cliente real:** jugador inmóvil; adquisición a 35/45/48 en ticks 57/74/86, movimientos reales (35→28,4 con waypoint `TRAVERSING`), 49 sin objetivo; bola roja 14,7→9,3 mientras avanza; 4/4 zombis reaccionan; muro: conserva última vista (5,-4) mientras el jugador camina oculto a (5,-9) y la suelta al agotar memoria (tick 501). `Zombie48Probe` PASS 13/13.
-- **Regresión asedio:** `RAID48` PASS (69→19 al núcleo, 8 vivos).
-- **Pruebas:** `compileJava compileTestJava` PASS, `AdvanceUnderFirePolicyTest` 21 PASS, lint y diff-check PASS.
-- **Pendiente:** commit/push cuando el usuario lo autorice; sin capturas visuales (evidencia de métricas).
-
----
-# SKILLS UI — ARRASTRE CORREGIDO TRAS EL ESCALADO RESPONSIVE (01-dic-2026, SIN COMMIT)
-
-- **Estado:** corregido y validado con **cliente real**; **sin commit ni push**. Se preservan los cambios pendientes del zombi de 30 bloques.
-- **Informe:** [2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md](../2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md) §11.
-- **Causa raíz:** tras el responsive, `mouseDragged` guardaba `localX(mouseX) - FRAME/2` (sin descontar el nodo) mientras `drawButton` dibuja en `this.x + x`; el fantasma quedaba desplazado por la posición del nodo (abajo/derecha). Antes funcionaba porque se dibujaba fuera del pose en píxeles de pantalla y se restaba `this.x` a mano.
-- **Corrección:** se registra el agarre = cursor_diseño − origen dibujado del icono (TAB + scroll + nodo); la base del fantasma es `localMouse − agarre − nodo.x/y`, de modo que el origen dibujado = cursor − agarre. Todo el ciclo (inicio, movimiento, render dentro del pose, liberación) usa el mismo espacio de diseño.
-- **Validación real:** ventana 940×570 y pantalla completa 1920×1080: sin salto inicial (≤0,5 px), deltas H (+40), V (+30) y diagonal (+25,+15) exactos, icono bajo el cursor, agarre desde esquina, soltar fuera no asigna, soltar en POWER1 asigna MANA_BERRY y limpia estado. Capturas `drag_windowed_940x570.png` y `drag_fullscreen.png`; layout PASS en todos los tamaños.
-- **Pruebas:** `compileJava compileTestJava` PASS, `AdvanceUnderFirePolicyTest` 19 PASS, lint y `git diff --check` PASS.
-- **Pendiente:** commit/push cuando el usuario lo autorice.
-
----
-# SKILLS UI — ESCALADO RESPONSIVE CORREGIDO (01-dic-2026, SIN COMMIT)
-
-- **Estado:** implementado y validado con **cliente real** de Minecraft 1.21.1 NeoForge; **sin commit ni push** (instrucción expresa). Se preservan los cambios pendientes del zombi de 30 bloques.
-- **Informe:** [2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md](../2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md).
-- **Causa raíz:** `SkillScreen.init()` presupuestaba solo `WINDOW_HEIGHT` (248) cuando la interfaz ocupa 274 (`+INFO_SPACE`) y los controles inferiores vivían fuera del marco; además los widgets se posicionaban en píxeles de pantalla mezclando `offset + diseño*fitScale` con tamaños sin escalar. En pantalla completa (área lógica 480×270) el pie se salía 15 px.
-- **Solución:** una única transformación uniforme con base 304×274, márgenes de 6 y tope 1,0 (`min` de ambos ejes); todo (marco, árbol, pestañas, tooltips, botones, indicadores, drag) se dibuja en unidades de diseño dentro de la misma transformación y el ratón se convierte con `(screen-offset)/scale`.
-- **Validación real (capturas + métricas):** 940×570, 1280×720, 900×520, pantalla completa 1920×1080 (lógica 480×270) y vuelta a ventana: panel siempre dentro (p. ej. fullscreen `scale=0,9416`, borde inferior 264 ≤ 270). Clic sobre botón de poder enfoca el widget y clic en pestaña cambia de pestaña.
-- **Pruebas:** `compileJava compileTestJava` PASS, `AdvanceUnderFirePolicyTest` 19 PASS, lint y `git diff --check` PASS.
-- **Artefactos (build, no versionados):** `build/water-escape-lab/skills-client/shots/*.png` y `metrics.txt`.
-- **Pendiente:** commit/push cuando el usuario lo autorice; arrastre skill→tecla no automatizado.
-
----
-# ZOMBI DEL MUNDO — PERSECUCIÓN A 30 BLOQUES (01-dic-2026, SIN COMMIT)
-
-- **Estado:** cambio de comportamiento implementado y verificado en runtime; **no se ha hecho commit ni push** (instrucción expresa). Cambios en el árbol de trabajo.
-- **Informe:** [2026-12-01-WORLD-ZOMBIE-30-BLOCK-PURSUIT.md](autonomous-village/2026-12-01-WORLD-ZOMBIE-30-BLOCK-PURSUIT.md).
-- **Causa raíz doble:** leash de persecución del mundo en 24 bloques y, sobre todo, la detección de jugador la decidía un goal heredado con FOLLOW_RANGE 40: el zombi veía al jugador a 35–40, no podía perseguirlo más allá del leash y se quedaba inmóvil mirándolo.
-- **Solución:** `WORLD_PURSUIT_LEASH = 30` (`…_SQR = 900`); nuevo `VigilanciaDelJugadorGoal` que busca jugadores con visibilidad real a 30 bloques en el mundo (FOLLOW_RANGE en asedio) y retirada del goal heredado de jugador para que la detección tenga una sola autoridad. Asedio intacto.
-- **Evidencia:** `ZOMBIE_RANGE` **PASS 8/8** (25→7,3; 29→4,2; 30→1,8; bola roja a 12,7 y sigue a 8,3; 45 sin persecución; sin LOS no detecta; objetivo tardío 25→1,8) y `RAID_MOVE` **PASS** (69,3→18,0 al núcleo). Unitaria `AdvanceUnderFirePolicyTest` 19; lint y diff-check PASS.
-- **Pendiente:** commit/push a la espera de autorización; verificación visual con cliente (limitación del entorno).
-
----
 # ZOMBI INMÓVIL Y KIOSCO — CORREGIDOS Y PUBLICADOS (01-dic-2026)
 
 - **Estado:** los dos defectos funcionales están resueltos y verificados en runtime; **sin PASS visual** (cliente no automatizable en este entorno).
 - **Informe:** [2026-12-01-ZOMBIE-IMMOBILE-AND-KIOSK-REMOVAL.md](autonomous-village/2026-12-01-ZOMBIE-IMMOBILE-AND-KIOSK-REMOVAL.md) (causa raíz, corrección, pruebas, hashes y límites).
-- **Zombi inmóvil — causa raíz:** `PursueTargetGoal` exigía ≤2 bloques para reclamar MOVE en TODOS los contextos; un agresivo del mundo con objetivo a 3–16 bloques solo podía disparar (ningún goal movía y el NavExecutor quedaba IDLE). Corregido con `AdvanceUnderFirePolicy.shouldPursue`: asedio conserva el leash corto (la misión manda) y el zombi del mundo persigue hasta 24 bloques.
+- **Zombi inmóvil — causa raíz:** `PursueTargetGoal` exigía ≤2 bloques para reclamar MOVE en TODOS los contextos; un agresivo del mundo con objetivo a 3–16 bloques solo podía disparar (ningún goal movía y el NavExecutor quedaba IDLE). Corregido con `AdvanceUnderFirePolicy.shouldPursue`: asedio conserva el leash corto (la misión manda) y el zombi del mundo persiguió hasta 24 bloques en aquella versión histórica. La especificación vigente de 48 bloques está arriba.
 - **Evidencia zombi:** `ZOMBIE_WORLD` PASS 7/7 (14,0→1,3; bola roja en tick 40; sigue acercándose tras disparar; sin teletransporte) y `RAID_MOVE` PASS 2/2 (69,3→2,5 al núcleo, 8 asaltantes vivos).
 - **Kiosco — causa raíz:** el obelisco solo sustituía 24 celdas; la generación y el latido seguían construyendo la plataforma 7×7, postes, tejado y escaleras. Corregido con `VillageKioskLayout` (120 piezas), `desmontarKiosco` conservador/idempotente (solo borra si el bloque es exactamente del kiosco, respeta el obelisco y los bloques ajenos, devuelve la plataforma a pavimento), generación sin kiosco y farol del monumento **de pie** en la plaza.
 - **Evidencia kiosco:** `KIOSK_LEGACY` PASS 7/7 (116 retirados, segunda pasada 0, obelisco 24/24, integridad 240, bloque ajeno intacto), `KIOSK_RELOAD` PASS 4/4 (no reaparece) y `KIOSK_NEW` PASS 3/3; unitarias `VillageKioskPlanTest` 10 y `VillageObeliskLayoutTest` 119.
