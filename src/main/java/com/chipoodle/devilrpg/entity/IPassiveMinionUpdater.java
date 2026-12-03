@@ -4,6 +4,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Map;
 
@@ -19,7 +20,9 @@ public interface IPassiveMinionUpdater<T extends ITamableEntity> {
      * after every modifier has been updated.
      */
     default void applyPassives(Map<Holder<Attribute>, AttributeModifier> attributes, T t) {
-        float missingHealth = Math.max(0.0F, t.getMaxHealth() - t.getHealth());
+        LivingEntity living = t.getEntity() instanceof LivingEntity entity ? entity : null;
+        float previousMaxHealth = t.getMaxHealth();
+        float currentHealth = living != null ? living.getHealth() : previousMaxHealth;
 
         attributes.forEach((key, value) -> {
             AttributeInstance attribute = t.getAttribute(key);
@@ -30,7 +33,12 @@ public interface IPassiveMinionUpdater<T extends ITamableEntity> {
             attribute.addTransientModifier(value);
         });
 
-        float newHealth = Math.max(0.0F, t.getMaxHealth() - missingHealth);
-        t.setHealth(Math.min(newHealth, t.getMaxHealth()));
+        float newHealth = MinionHealthPreservationPolicy.healthAfterMaxHealthChange(
+                currentHealth, previousMaxHealth, t.getMaxHealth());
+        if (living != null) {
+            living.setHealth(newHealth);
+        } else {
+            t.setHealth(newHealth);
+        }
     }
 }

@@ -10,6 +10,7 @@ import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
 import com.chipoodle.devilrpg.capability.tamable_minion.TamableMinionCapability;
 import com.chipoodle.devilrpg.capability.tamable_minion.TamableMinionCapabilityInterface;
 import com.chipoodle.devilrpg.entity.ITamableEntity;
+import com.chipoodle.devilrpg.entity.MinionHealthPreservationPolicy;
 import com.chipoodle.devilrpg.entity.SoulBear;
 import com.chipoodle.devilrpg.entity.SoulWisp;
 import com.chipoodle.devilrpg.entity.SoulWispArcher;
@@ -937,9 +938,8 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             // historicamente inicializan salud completa; eso solo es correcto para una invocacion nueva,
             // no para un minion adoptado durante login, carga de chunk o captura periodica.
             LivingEntity livingMinion = minion.getEntity() instanceof LivingEntity living ? living : null;
-            float missingHealth = livingMinion == null
-                    ? 0.0F
-                    : Math.max(0.0F, livingMinion.getMaxHealth() - livingMinion.getHealth());
+            float previousHealth = livingMinion == null ? 0.0F : livingMinion.getHealth();
+            float previousMaxHealth = livingMinion == null ? 0.0F : livingMinion.getMaxHealth();
 
             if (minion.getOwnerUUID() == null || !minion.isTame()) {
                 minion.tame(player);
@@ -975,7 +975,8 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             // Los tres updateLevel() de wisps y el del oso inicializan salud completa. Restauramos
             // el deficit previo despues de aplicar nivel y pasivos; los minions nuevos no pasan por aqui.
             if (livingMinion != null && livingMinion.isAlive()) {
-                livingMinion.setHealth(Math.max(0.0F, livingMinion.getMaxHealth() - missingHealth));
+                livingMinion.setHealth(MinionHealthPreservationPolicy.healthAfterMaxHealthChange(
+                        previousHealth, previousMaxHealth, livingMinion.getMaxHealth()));
             }
             if (conocido) {
                 DevilRpg.LOGGER.debug("[Minion] {} nivel de invocacion y pasivos reaplicados sin curacion artificial (aura y regeneracion del wisp)",
