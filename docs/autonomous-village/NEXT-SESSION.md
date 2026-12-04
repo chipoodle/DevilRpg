@@ -1,3 +1,14 @@
+# CHECKPOINT 03-dic-2026 — POLÍTICA DE PRUEBAS RUNTIME SIN INTERVENCIÓN
+
+- La interfaz de Minecraft puede mostrarse; la ejecución no puede requerir clics, teclado, foco ni botones.
+- Configuración verificada: `onboardAccessibility:false`, `narrator:0`, `skipMultiplayerWarning:true`,
+  `tutorialStep:none`, `pauseOnLostFocus:false`, `LevelName == carpeta`, `--quickPlaySingleplayer`.
+- Probe obligatorio: respawn automático, cierre de TitleScreen/onboarding, cierre final con watchdog, servidor con halt.
+- Política completa: [TESTING-UNATTENDED-RUNTIME.md](TESTING-UNATTENDED-RUNTIME.md).
+- Regresión que la motivó: el probe del incidente abrió menú/Narrator y se quedó esperando; no volver a usar un
+  cliente sin `options.txt`, sin quickPlay correcto y sin auto-cierre.
+
+---
 # CHECKPOINT 03-dic-2026 — WATER ESCAPE VALIDADO (CIERRE)
 
 - Base `7aaf435102030e50b6be3197a51f92cef4542747`; PASS asedio real, guardia Brain, dos episodios y sin orilla.

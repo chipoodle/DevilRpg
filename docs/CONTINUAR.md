@@ -1,3 +1,7 @@
+> **POLÍTICA DE PRUEBAS RUNTIME (03-dic-2026):** la interfaz puede mostrarse, pero toda ejecución debe ser
+> unattended: quickPlay directo, `options.txt` verificado, respawn/cierre automáticos y limpieza de procesos.
+> Prohibido SendKeys, clics, ESC o depender del usuario. Ver
+> [autonomous-village/TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
 ## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
 
 - Especificación y pruebas pendientes: [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).

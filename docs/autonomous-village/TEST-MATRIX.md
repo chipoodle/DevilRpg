@@ -14,6 +14,7 @@
 | Integración Food | Contenedores/NBT reales | `src/foodTest/java/**` (`foodNbtTest`, `foodIntegrationTest`) | No |
 | Runtime C4 | Servidor NeoForge real, mundo desechable, 3 fases | `tools/c4n/C4StandaloneHarness.java` | **Sí** |
 | Runtime A2 | Servidor NeoForge real, asedio, mundo desechable | `tools/a2n/A2NavHarness.java` | **Sí** |
+| Runtime cliente unattended | Cliente NeoForge real, quickPlay, sin clics/teclado/foco | `build/<lab>/game` + probe cliente | **Sí** (interfaz visible permitida) |
 
 ## 2. Matriz de pruebas por área
 

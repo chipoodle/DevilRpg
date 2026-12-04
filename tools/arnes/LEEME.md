@@ -1,3 +1,6 @@
+> **PRUEBAS CON CLIENTE (03-dic-2026):** la ventana puede mostrarse; la prueba no puede necesitar persona.
+> Usar quickPlay, `options.txt` verificado, respawn/cierre automáticos y cleanup. Ver
+> [TESTING-UNATTENDED-RUNTIME.md](../../docs/autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
 # Arnés de la aldea (servidor headless)
 
 ## REGLA · SI EL CLIENTE ESTÁ ABIERTO, SE MATA Y SE SIGUE (8-oct-2026)
