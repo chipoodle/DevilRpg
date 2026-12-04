@@ -1,3 +1,7 @@
+> **ADDENDUM DE VIGENCIA — 03-dic-2026:** esta matriz es una fotografía histórica de la base `5e02cf1`/`f20e674`. La migración posterior `ed4bf203` movió el episodio completo de `EscapeWaterGoal` a `WaterEscapeController`; el fix `f626b62d` añadió validación de orilla seca/pisable y la repetición runtime quedó documentada en `ae479783`. En el código actual, `EscapeWaterGoal` es adaptador de `NavExecutor` + BREAK acotado; no mantiene una segunda máquina de estado del episodio. No usar la fila histórica de duplicación parcial como descripción del código actual. Ver [2026-12-03-PROJECT-CONSISTENCY-AUDIT.md](2026-12-03-PROJECT-CONSISTENCY-AUDIT.md).
+
+---
+
 # AUDITORÍA ARQUITECTÓNICA — NAVEGACIÓN Y RECUPERACIÓN COMPARTIDAS
 
 **Fecha:** 03-dic-2026 · **Base:** `5e02cf168340d6a5850552437c7caed2fed99b7a`

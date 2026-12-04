@@ -25,7 +25,7 @@ import java.lang.reflect.Method;
  */
 @EventBusSubscriber(modid = DevilRpg.MODID, value = Dist.CLIENT)
 public final class ClientForgeCustomCameraEventSubscriber {
-    private static final Class<?>[] types = {double.class, double.class, double.class};
+    private static final Class<?>[] types = {float.class, float.class, float.class};
     private static boolean firstPersonView = false;
     private static boolean firstTimeShapeshifted = true;
     private static CameraType originalCameraType;
@@ -93,14 +93,14 @@ public final class ClientForgeCustomCameraEventSubscriber {
     }
 
     private static void handleThirdPersonBack(ViewportEvent.ComputeCameraAngles event) throws IllegalAccessException, InvocationTargetException {
-        cameraMoveMethod.invoke(event.getCamera(), 0.0D, 1.1D, 0.0D);
+        cameraMoveMethod.invoke(event.getCamera(), 0.0F, 1.1F, 0.0F);
         marked = false;
         originalCameraType = CameraType.THIRD_PERSON_BACK;
     }
 
     private static void simulateFirstPersonView(ViewportEvent.ComputeCameraAngles event, Player player) throws IllegalAccessException, InvocationTargetException {
         // Establecemos la posición de la cámara para simular la vista de primera persona
-        cameraMoveMethod.invoke(event.getCamera(), 4.80D, 0.20D, 0.0D);
+        cameraMoveMethod.invoke(event.getCamera(), 4.80F, 0.20F, 0.0F);
         // Ajustamos la rotación de la cámara para coincidir con la vista de primera persona
         // Camera.setAnglesInternal was removed in 1.21
         originalCameraType = CameraType.FIRST_PERSON;

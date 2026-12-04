@@ -1,3 +1,7 @@
+> **ARCHIVED — 03-dic-2026.** Harness-centered workflow retained for historical context only. The current operating procedure is [CHATGPT-COLLABORATION-POLICY.md](CHATGPT-COLLABORATION-POLICY.md). Do not route new work to Harness unless the user asks.
+
+---
+
 # Workflow Contract — Shared ChatGPT and DeepSeek Harness Branch
 
 **Status:** Permanent and mandatory  

@@ -109,3 +109,17 @@ En `AggressiveZombieEntity.PursueTargetGoal`:
 - Guardia «Asaltando la guarida»: causa raíz no confirmada; requiere diagnóstico de lifecycle/marcha/descanso.
 - Latencia de ataque zombi: hallazgo estático del cooldown de 20 ticks y posible herencia al cambiar de target; runtime NOT_RUN.
 - Ninguno de los tres asuntos queda cerrado por este documento.
+
+---
+
+## ADDENDUM DE VIGENCIA — 03-dic-2026
+
+Este informe conserva fielmente el diagnóstico original del 02-dic. El código y el flujo operativo cambiaron después:
+
+- **Minions:** la preservación del déficit de salud ya está implementada en `IPassiveMinionUpdater.applyPassives()` y `PlayerMinionCapabilityImplementation.prepareAdoptedMinion()`; el lobo además tiene `updateLevelPreservingHealth()`. Existen `MinionHealthPreservationPolicyTest` y `SoulWolfHealthPolicyTest`, ambas registradas en `policyTest`. Se corrigió una aserción booleana defectuosa de la primera durante la auditoría del 03-dic. Validación de Gradle/runtime todavía pendiente.
+- **Guardia «Asaltando la guarida»:** causa estática localizada y corregida: una marcha no ejecutable por falta de equipo se trataba como asalto, pausaba rescate y evitaba patrulla. `GuardMarchPolicy` ahora distingue PATROL/WAREHOUSE/LAIR, prioriza retorno para un guardia varado y suspende almacén/marcha mientras esté en agua para que `WaterEscapeController` actúe. Runtime en la partida del usuario pendiente; no se modificó descanso ni propiedad de movimiento.
+- **Latencia melee:** el código actual de `PursueTargetGoal.tick()` reinicia `attackTicks=0` cuando cambia `selectedTarget`. La hipótesis específica de heredar cooldown ya no describe el código observado. La latencia real sigue pendiente de medición runtime.
+- **Optimización de snapshots NBT:** permanece como propuesta; no se implementó ni se cambió la cadencia de captura.
+- **Flujo operativo:** Harness ya no es un participante obligatorio. La política vigente está en `CHATGPT-COLLABORATION-POLICY.md`; este informe y sus handoffs Harness son históricos.
+
+No reescribir el diagnóstico original: este addendum es la actualización posterior basada en inspección del código actual.
