@@ -1,78 +1,65 @@
-# ChatGPT Collaboration Policy — DevilRpg Autonomous Village
+# Política operativa vigente — DevilRpg
 
-This document is permanent and mandatory for every future ChatGPT/Harness session.
+**Vigencia:** 03-dic-2026. Esta política sustituye el flujo ChatGPT↔Harness descrito en documentos históricos.
 
-## Repository and branch
+## Identidad inequívoca del proyecto
 
-- Repository: `chipoodle/DevilRpg`
-- Working branch: `feature/autonomous-village`
-- Minecraft 1.21.1 / NeoForge 21.1.249
-- Do not push experimental changes to `master`.
+- Repositorio: `chipoodle/DevilRpg`
+- Rama de trabajo: `feature/autonomous-village`
+- Proyecto Gradle: `devilrpg`
+- Mod ID: `devilrpg`
+- Paquete Java: `com.chipoodle.devilrpg`
+- Minecraft: `1.21.1`
+- NeoForge: `21.1.249`
 
-## Mandatory session start
+**AegisDesk no es este proyecto.** AegisDesk es únicamente el conector/herramienta de acceso al directorio autorizado `/workspace`. El repositorio y el código que contiene ese directorio son DevilRpg. No incorporar código, documentación, configuración ni dependencias del producto AegisDesk al mod.
 
-1. Identify the repository and branch above.
-2. Fetch the remote and verify local HEAD, remote HEAD and divergence.
-3. Read this policy FIRST, then `docs/autonomous-village/NEXT-SESSION.md`, then:
-   - `docs/autonomous-village/CHATGPT-HARNESS-WORKFLOW.md`
-   - `docs/autonomous-village/CONTINUAR.md`
-   - `docs/CONTINUAR.md`
-   - `docs/PENDIENTE.md`
-4. Read every additional document explicitly referenced by `NEXT-SESSION.md`.
-5. Read relevant acceptance criteria, invariants, testing/harness instructions and open investigations before proposing changes.
-6. Verify the actual source against documented claims. A report saying a fix exists is not proof that the source implements it.
-7. Inspect changes since the previous checkpoint and establish the actual state of A2, C4, tests, runs and unresolved defects.
-8. Continue from the verified state; do not restart completed investigations.
+**Harness deja de ser un participante obligatorio.** Los documentos y resultados antiguos que lo mencionan se conservan como historial, pero no se deben emitir nuevos handoffs ni esperar su intervención salvo que el usuario lo solicite expresamente.
 
-## Document precedence
+## Responsabilidad y herramientas
 
-- Historical reports are preserved and are not current instructions by default.
-- The latest verified `NEXT-SESSION.md` defines the current continuation task.
-- This policy and `CHATGPT-HARNESS-WORKFLOW.md` define permanent collaboration rules.
-- The latest applicable dated evidence supersedes older status claims.
-- Do not follow a historical instruction when a later verified report explicitly supersedes it.
-- If two current documents conflict, report and reconcile the conflict; do not guess.
+- ChatGPT dirige la inspección, el diseño, la modificación del código, las pruebas disponibles, la documentación y el mantenimiento del checkpoint.
+- AegisDesk es el mecanismo para leer, listar, crear y editar archivos en `/workspace`; no es un agente que decida cambios.
+- ChatGPT debe verificar el código real antes de aceptar como cierta una afirmación de un informe.
+- Las operaciones de ejecución disponibles por AegisDesk están limitadas a `gradle`, `java` y `javac`. Antes de ejecutar Gradle/Java/Javac se debe pedir aprobación del comando, argumentos y directorio exactos cuando la herramienta lo requiera.
+- No afirmar que una prueba fue ejecutada si solo se leyó su código o su resultado histórico.
+- No usar el API remoto de GitHub para publicar una versión que deje desincronizado el checkout local. No hacer commit/push hasta disponer de una operación Git local verificable y confirmar el estado del árbol.
 
-## Roles and strict division of responsibility
+## Estado Git y límites de verificación
 
-- **ChatGPT is the implementation owner.** ChatGPT investigates defects, reviews actual source, designs corrections, modifies production source directly on GitHub in `feature/autonomous-village`, reviews the diff, publishes commits, and records the implementation handoff.
-- **Harness is the execution and evidence owner.** Harness synchronizes the published branch locally, preserves local-only work, runs builds/tests/lints and automated Minecraft scenarios, measures behavior, captures logs, and writes validation reports.
-- **Harness must not independently modify production source code.** When a defect is found, Harness supplies reproducible evidence and a precise report; ChatGPT performs the source correction on GitHub.
-- **ChatGPT must not claim local execution.** A code review or test added is not a test run. ChatGPT may report PASS only when a verifiable Harness/CI result identifies the exact tested commit.
-- **Harness must validate the exact ChatGPT commit.** A published commit is pending until Harness has fetched that SHA and executed the required checks.
-- Harness may maintain test orchestration, diagnostic scripts and reports without changing production behavior; ambiguous changes must be reported first.
-- Neither party may overwrite newer work from the other.
-- Unpublished local work is not visible to ChatGPT and must be reported as local-only.
-- Every meaningful finding, implementation and validation result must be persisted in the repository.
+- La rama local y la referencia local `origin/feature/autonomous-village` se inspeccionan mediante los archivos de referencia de `.git`; el HEAD debe contrastarse con la rama remota.
+- La coincidencia de HEAD no demuestra que el árbol de trabajo esté limpio.
+- Si no se dispone de una comprobación Git real de `status`, cambios staged, untracked, divergencia y worktrees, declararlo explícitamente como **NO VERIFICADO**.
+- No inferir limpieza ni ausencia de trabajo local a partir de un SHA coincidente.
 
-The required loop is: **ChatGPT implements → Harness validates/measures → Harness documents evidence → ChatGPT reviews/corrects → Harness validates the new SHA.**
+## Precedencia documental
 
-See `docs/autonomous-village/CHATGPT-HARNESS-WORKFLOW.md` for the complete operating protocol and handoff formats.
+1. Código fuente actual y configuración real.
+2. Evidencia de pruebas con SHA exacto.
+3. Checkpoint vigente `NEXT-SESSION.md` y política presente.
+4. Informes fechados, en orden cronológico.
+5. Notas históricas y handoffs antiguos.
 
-## Evidence and acceptance rules
+Los informes históricos no se reescriben para cambiar sus resultados. Las contradicciones se resuelven con un addendum nuevo que indique el SHA, la evidencia posterior y qué afirmación queda supersedida.
 
-- Preserve historical reports; never rewrite old results to look better.
-- Preserve diagnostic worlds and backups; do not recreate/overwrite them.
-- Never weaken collision, support, C4 12/12, or siege acceptance criteria to obtain a PASS.
-- Do not manufacture survival, teleport entities, force job sites, or nerf defenses.
-- Attacker combat deaths are legitimate; evaluate navigation, access, entry and conquest separately.
-- A single passing run is not stable acceptance; report every run, including failures.
-- Distinguish code reviewed, code compiled, tests executed, integration behavior and runtime acceptance.
-- `NEXT-SESSION.md` is the continuation index, not a replacement for reading this policy and its referenced documents.
+## Reglas de ingeniería
 
-## Mandatory session end
+- Preservar los contratos de navegación, colisión, soporte, asedio, C4, presupuestos, cooldowns, persistencia y propiedad de movimiento.
+- No agregar un segundo propietario de MOVE ni duplicar máquinas de estado sin demostrar que la arquitectura actual no cubre el caso.
+- No debilitar criterios de aceptación para conseguir PASS.
+- Mantener las pruebas puras deterministas y comprobar que sus aserciones realmente evalúan el resultado (no aceptar parámetros esperados ignorando el valor real).
+- Distinguir revisión estática, compilación, pruebas unitarias/policy, integración y runtime Minecraft.
+- Todo resultado debe identificar SHA y comando/escenario exacto.
+- Los defectos no reproducidos permanecen como hipótesis o pendientes; no convertirlos en causas confirmadas.
 
-1. ChatGPT publishes intentional source changes with descriptive commits; Harness publishes intentional validation/documentation changes with descriptive commits.
-2. Verify the relevant local and remote HEADs and report exact SHAs.
-3. Update `NEXT-SESSION.md` with the verified SHA and exact state.
-4. Record diagnostics, tests, failures and unresolved issues.
-5. Record local-only artifacts and diagnostic world paths/hashes.
-6. Ensure a new ChatGPT session and a new Harness session can continue without conversational memory.
+## Preservación obligatoria
 
-## Diagnostic worlds
+- No ejecutar `gradlew clean` ni borrar `build/` en bloque.
+- Conservar los 128 scripts no versionados y la evidencia histórica de `build/`.
+- No borrar, mover ni sobrescribir `run/saves/`, `run/world`, `run/logs`, `run-data` ni mundos de laboratorio.
+- Toda eliminación requiere inventario, hashes/manifiesto, referencias y autorización explícita para las rutas exactas.
+- No usar reset, clean, stash, force-push ni revert indiscriminado.
 
-Do not commit complete world directories or large archives. Publish paths, hashes, coordinates and validation manifests. Keep playable worlds in both the standard launcher saves and the project `run/saves`.
+## Cierre de cada sesión
 
-## Conflict handling
-
-If local and remote histories diverge, stop and report. Never force-push. Preserve both versions and resolve only with explicit evidence. Never reset/clean/stash/revert work.
+Actualizar `NEXT-SESSION.md` con: HEAD comprobado, estado Git conocido/desconocido, archivos modificados, hallazgos confirmados, pruebas ejecutadas y no ejecutadas, contradicciones resueltas, pendientes y siguiente acción concreta. Mantener informes históricos y no atribuir al HEAD actual pruebas ejecutadas en commits anteriores.

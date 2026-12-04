@@ -28,9 +28,9 @@ public final class MinionHealthPreservationPolicyTest {
         comprobar("invocación nueva alcanza el máximo", 30.0F,
                 MinionHealthPreservationPolicy.healthAfterMaxHealthChange(20.0F, 20.0F, 30.0F));
 
-        // Escenario 7: nuevo máximo inferior a la salud actual → nunca supera el máximo.
+        // Escenario 6: nuevo máximo inferior a la salud actual → nunca supera el máximo.
         float clamped = MinionHealthPreservationPolicy.healthAfterMaxHealthChange(18.0F, 20.0F, 15.0F);
-        comprobar("nuevo máximo inferior acota la salud", true, clamped <= 15.0F);
+        comprobar("nuevo máximo inferior acota la salud", clamped <= 15.0F);
         comprobar("déficit mayor que el nuevo máximo no produce salud negativa", 0.0F,
                 MinionHealthPreservationPolicy.healthAfterMaxHealthChange(1.0F, 20.0F, 10.0F));
 
@@ -44,9 +44,9 @@ public final class MinionHealthPreservationPolicyTest {
         }
     }
 
-    private static void comprobar(String caso, boolean ok, boolean ignorado) {
+    private static void comprobar(String caso, boolean actual) {
         assertions++;
-        if (!ok) {
+        if (!actual) {
             throw new AssertionError(caso);
         }
     }

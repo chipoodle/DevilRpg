@@ -1,12 +1,26 @@
+# CHECKPOINT VIGENTE — DevilRpg (03-dic-2026)
+
+- Repo: `chipoodle/DevilRpg`, rama `feature/autonomous-village`.
+- HEAD local y ref local origin: `15cdbd61b0f2ed4c8e1e8a38dd733480172a417a`; GitHub reporta el mismo HEAD remoto.
+- Estado de archivos modificados/untracked: **NO VERIFICADO** (no se ejecutó `git status`).
+- AegisDesk es solo la herramienta de acceso a `/workspace`; no es el proyecto ni una dependencia de DevilRpg.
+- Harness queda fuera del flujo operativo actual, salvo petición expresa del usuario.
+- Política vigente: [autonomous-village/CHATGPT-COLLABORATION-POLICY.md](autonomous-village/CHATGPT-COLLABORATION-POLICY.md).
+- Persecución zombi mundo: 60 bloques + LOS + memoria 120 ticks; asedio conserva contrato independiente. Ver [2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md).
+- Recuperación acuática: migración a controlador compartido y validación runtime posterior documentadas; ver informes 03-dic.
+- Guardia «Asaltando la guarida»: fix estático aplicado para que una marcha sin equipo no suprima patrulla/rescate; `GuardMarchPolicyTest` pendiente de ejecución y runtime real pendiente.
+- Corrección local de test pendiente de ejecución: aserción booleana de `MinionHealthPreservationPolicyTest` que antes ignoraba el resultado real.
+- Preservar mundos, logs, laboratorios y scripts no versionados de `build/`; no ejecutar `gradlew clean`.
+
+---
+
 > **POLÍTICA DE PRUEBAS RUNTIME (03-dic-2026):** la interfaz puede mostrarse, pero toda ejecución debe ser
 > unattended: quickPlay directo, `options.txt` verificado, respawn/cierre automáticos y limpieza de procesos.
 > Prohibido SendKeys, clics, ESC o depender del usuario. Ver
 > [autonomous-village/TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
-## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
+## REGISTRO HISTÓRICO — CONTRATO ZOMBI 48 BLOQUES (02-dic-2026)
 
-- Especificación y pruebas pendientes: [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).
-- Código implementado, Harness pendiente: detección/persecución a 48 bloques, LOS, memoria de última posición 120 ticks y waypoints de ~12 bloques cada 20 ticks. No aplicar al asedio.
-- La prueba runtime de 24 bloques del 01-dic es evidencia histórica, no validación del contrato actual.
+Este bloque conserva la especificación anterior. Quedó supersedido por el contrato de 60 bloques descrito en el checkpoint vigente al inicio de este archivo. No usarlo como configuración actual.
 
 ## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
 

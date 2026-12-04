@@ -1,10 +1,24 @@
-## CONTRATO VIGENTE — ZOMBI DEL MUNDO (02-dic-2026)
+# CHECKPOINT VIGENTE — DevilRpg (03-dic-2026)
 
-- Especificación: [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).
-- Código implementado; Harness pendiente: 48 bloques, adquisición LOS, memoria de última posición durante 120 ticks y waypoints ~12 bloques refrescados cada 20 ticks. Asedio independiente.
-- Los 24 bloques y runtime PASS del informe del 01-dic son históricos; no validan esta actualización.
+- HEAD local y ref local origin: `15cdbd61b0f2ed4c8e1e8a38dd733480172a417a`; GitHub reporta mismo HEAD remoto.
+- `git status` y estado untracked: **NO VERIFICADOS**.
+- AegisDesk es la herramienta de acceso, no el proyecto. Harness no participa en el flujo actual salvo petición expresa.
+- Política: [CHATGPT-COLLABORATION-POLICY.md](CHATGPT-COLLABORATION-POLICY.md).
+- Persecución de zombis del mundo: 60 bloques + LOS + memoria 120 ticks. Los informes de 48 bloques son históricos.
+- Water escape: controlador compartido ya posee el episodio; el informe arquitectónico anterior quedó supersedido por la migración `ed4bf203`, el fix de orilla `f626b62d` y la repetición runtime documentada en `ae479783`.
+- Minions: preservación del déficit de salud está implementada y tiene tests registrados; falta ejecutar validación sobre el checkout actual.
+- Guardia «Asaltando la guarida»: causa estática localizada (marcha marcada efectiva sin equipo aunque el destino era el puesto del pueblo); corregida con `GuardMarchPolicy`. Runtime real pendiente.
+- Latencia melee: el cambio de objetivo reinicia `attackTicks` en el código actual; la latencia global sigue pendiente de medición.
+- No limpiar `build/`, no ejecutar `gradlew clean`, no tocar mundos de `run/`.
 
-## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
+---
+
+## CONTRATO HISTÓRICO — ZOMBI DEL MUNDO (02-dic-2026)
+
+- La especificación de 48 bloques que sigue abajo es histórica y quedó supersedida por el contrato de 60 bloques.
+- Mantener los resultados históricos sin reescribirlos.
+
+## REGISTRO HISTÓRICO — PENDIENTES DEL 02-dic-2026 (ACTUALIZADOS EN ADDENDUM 03-dic)
 
 Documento: [2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md).
 - Minions: diseño de snapshot NBT por UUID, captura propuesta cada 300 ticks, trabajo escalonado por UUID de jugador y reemplazo atómico; medir 200/300 ticks. No implementado.

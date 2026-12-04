@@ -317,19 +317,29 @@ public class VillagerGuardGoal extends Goal {
         // cuenta: el núcleo está a 75-95 bloques del pueblo, así que marchar es salirse del término a propósito.
         // Y a la guarida solo se va CON el equipo puesto: sin arma no se asalta nada (se queda de ronda).
         BlockPos marcha = VillageManager.marchaDe(level, objectiveIndex);
-        marchando = marcha != null;
-        if (marchando) {
-            destino = sinEquipo ? (equipando ? VillageStorage.puntoDeApoyo(level, center) : puntoDeGuardia(level))
-                    : marcha;
+        GuardMarchPolicy.Assignment asignacionMarcha = GuardMarchPolicy.resolve(
+                marcha != null, !sinEquipo, equipando, regresandoAlPueblo, villager.isInWater());
+        if (asignacionMarcha == GuardMarchPolicy.Assignment.PATROL
+                && (regresandoAlPueblo || villager.isInWater())) {
+            equipando = false;
+            marchando = false;
+            if (regresandoAlPueblo) {
+                destino = VillageManager.casillaDeLaCalle(level, center);
+                return destino != null;
+            }
+        }
+        marchando = asignacionMarcha == GuardMarchPolicy.Assignment.LAIR;
+        if (marcha != null && asignacionMarcha == GuardMarchPolicy.Assignment.WAREHOUSE) {
+            destino = VillageStorage.puntoDeApoyo(level, center);
             return destino != null;
         }
-        // RESCATE SIN COMPETENCIA: cuando no existe puesto de patrulla y el guardia ni siquiera puede estar de pie
-        // (agua, celda ocupada o sin soporte), no hay asignación militar ejecutable. Se conserva su identidad y se
-        // usa la plaza/calle como objetivo de retorno; el goal de guardia ya no puede reclamar un puesto ficticio.
-        if (regresandoAlPueblo && !equipando) {
-            destino = VillageManager.casillaDeLaCalle(level, center);
+        if (marcha != null && asignacionMarcha == GuardMarchPolicy.Assignment.LAIR) {
+            destino = marcha;
             return destino != null;
         }
+        // Una marcha programada no es una asignación ejecutable si falta equipo: se continúa por el
+        // flujo normal de retorno/patrulla, para no bloquear el rescate ni etiquetar el puesto como guarida.
+        // El retorno por calle ya se resolvió arriba cuando la política devuelve PATROL para un guardia varado.
         if (dist2 > MAX_DISTANCE_FROM_CENTER * MAX_DISTANCE_FROM_CENTER) {
             // LEJOS del pueblo y sin marcha: está VOLVIENDO de un asalto (o se perdió). El destino es volver, no un
             // punto de ronda: antes esto cortaba el goal y el guardia se quedaba plantado donde lo pillara.
@@ -349,7 +359,9 @@ public class VillagerGuardGoal extends Goal {
         cadencia = 0;
         escanear = 0;
         enemigo = null;
-        equipando = false;
+        // canUse() ya resolvió la asignación inicial. No borrar equipando aquí: puede representar una revisión
+        // diaria de equipo mejor para un guardia que YA está equipado; tick() no la reconstruye desde sinEquipo.
+        // Si el guardia entra en agua durante el viaje, GuardMarchPolicy la suspende dinámicamente en tick().
         sinEquipo = false;
         hayEquipoEnAlmacen = false;
         mejorDistancia = Double.MAX_VALUE;
@@ -366,7 +378,7 @@ public class VillagerGuardGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        // Una recuperación de agua vigente tiene prioridad sobre la rendición del puesto y el descanso.
+        // Una recuperación de agua vigente tiene prioridad sobre la rendición, el descanso, el almacén y la marcha mientras el guardia siga en agua (el combate conserva prioridad en tick()).
         // Se mantiene acotada: termina al salir del agua, al agotarse el presupuesto o al perder la condición de guardia.
         boolean enAgua = villager.isInWater();
         if (GuardWaterEscapePolicy.shouldKeepOwnerActive(recuperacionAgua.shouldKeepOwnerActive(enAgua),
@@ -485,12 +497,36 @@ public class VillagerGuardGoal extends Goal {
         // 3) MARCHA: el destino se refresca cada tick (puede empezar o acabar mientras el goal corre). Si se acabó y
         //    el guardia está lejos del pueblo, el destino pasa a ser VOLVER.
         BlockPos marcha = VillageManager.marchaDe(level, objectiveIndex);
-        marchando = marcha != null;
-        if (marchando && !sinEquipo && !equipando && !marcha.equals(destino)) {
-            destino = marcha;
-            mejorDistancia = Double.MAX_VALUE;
-            stuckTicks = 0;
-        } else if (!marchando && !equipando && !destino.closerThan(center, MAX_DISTANCE_FROM_CENTER)) {
+        GuardMarchPolicy.Assignment asignacionMarcha = GuardMarchPolicy.resolve(
+                marcha != null, !sinEquipo, equipando, regresandoAlPueblo, villager.isInWater());
+        if (asignacionMarcha == GuardMarchPolicy.Assignment.PATROL
+                && (regresandoAlPueblo || villager.isInWater())) {
+            equipando = false;
+        }
+        marchando = asignacionMarcha == GuardMarchPolicy.Assignment.LAIR;
+        if (marcha != null && asignacionMarcha == GuardMarchPolicy.Assignment.WAREHOUSE) {
+            BlockPos destinoAsignado = VillageStorage.puntoDeApoyo(level, center);
+            if (!java.util.Objects.equals(destinoAsignado, destino)) {
+                destino = destinoAsignado;
+                mejorDistancia = Double.MAX_VALUE;
+                stuckTicks = 0;
+            }
+        } else if (marcha != null && asignacionMarcha == GuardMarchPolicy.Assignment.LAIR) {
+            if (!marcha.equals(destino)) {
+                destino = marcha;
+                mejorDistancia = Double.MAX_VALUE;
+                stuckTicks = 0;
+            }
+        } else if (marcha != null && asignacionMarcha == GuardMarchPolicy.Assignment.PATROL
+                && !regresandoAlPueblo) {
+            BlockPos destinoPatrulla = puntoDeGuardia(level);
+            if (destinoPatrulla != null && !destinoPatrulla.equals(destino)) {
+                destino = destinoPatrulla;
+                mejorDistancia = Double.MAX_VALUE;
+                stuckTicks = 0;
+            }
+        } else if (marcha == null && !marchando && !equipando
+                && !destino.closerThan(center, MAX_DISTANCE_FROM_CENTER)) {
             destino = new BlockPos(center.getX(), VillageGenerator.cotaDeLaPlaza(level, center), center.getZ());
             mejorDistancia = Double.MAX_VALUE;
             stuckTicks = 0;
@@ -510,7 +546,7 @@ public class VillagerGuardGoal extends Goal {
         //      el pico de hierro. El guardia VA a dejarlas (no espera a pasar por delante: su ronda es un círculo
         //      alrededor del pueblo y no pasa por el almacén). Va DESPUÉS del combate y de la marcha (pelear manda) y
         //      antes de la ronda; si el sitio está aparcado (I33) se queda como estaba.
-        if (!marchando && !equipando && llevaHierro()) {
+        if (!regresandoAlPueblo && !villager.isInWater() && !marchando && !equipando && llevaHierro()) {
             BlockPos almacen = VillageStorage.puntoDeApoyo(level, center);
             if (almacen != null && !VillageManager.esPuntoFallido(villager, almacen)) {
                 if (VillageManager.distanciaA(villager, almacen) <= REACH) {
@@ -525,6 +561,7 @@ public class VillagerGuardGoal extends Goal {
         }
         // El rescate de agua comparte detección/orillas/impulso con EscapeWaterGoal, pero NO su
         // autoridad de movimiento: el callback conserva Brain/WALK_TARGET vía VillageManager.
+        // GuardMarchPolicy suspende almacén/marcha mientras el guardia está en agua para que el rescate no compita.
         if (equipando || marchando) {
             recuperacionAgua.pause();
             if (recuperacionTerreno.isActive()) {

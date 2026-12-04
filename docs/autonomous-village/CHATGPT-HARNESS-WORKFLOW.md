@@ -1,3 +1,7 @@
+> **ARCHIVED — 03-dic-2026.** This workflow is historical and is no longer the active operating procedure. Do not create Harness handoffs or wait for Harness unless the user explicitly requests it. The current authority is [CHATGPT-COLLABORATION-POLICY.md](CHATGPT-COLLABORATION-POLICY.md).
+
+---
+
 # Workflow Contract — ChatGPT and Harness
 
 **Status:** Permanent collaboration contract  

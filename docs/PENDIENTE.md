@@ -1,17 +1,20 @@
-## ACTUALIZACIÓN — ZOMBI DEL MUNDO: 48 BLOQUES + LOS (02-dic-2026)
+## ACTUALIZACIÓN — ZOMBI DEL MUNDO: 60 BLOQUES + LOS (03-dic-2026)
 
-- **Especificación vigente:** [2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-48.md).
-- **Código implementado en GitHub; Harness pendiente:** detección y persecución a 48 bloques, adquisición con LOS, memoria de última posición 120 ticks, waypoints de ~12 bloques refrescados cada 20 ticks. Sin omnisciencia; no cambia el asedio.
-- **Pruebas runtime de 48 bloques:** NOT_RUN. Las pruebas 7/7 del 01-dic validaron el comportamiento histórico de 24 bloques, no esta ampliación.
-- **Siguiente acción:** Harness ejecuta la matriz exacta del documento; Harness no modifica producción, tests ni documentación.
+- **Especificación vigente:** [2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md).
+- **Código observado en el checkout:** `WORLD_PURSUIT_LEASH_SQR=3600`, adquisición de jugadores limitada a `min(FOLLOW_RANGE, 60)`, LOS obligatoria para renovar memoria y memoria de última posición de 120 ticks. El asedio conserva su FOLLOW_RANGE y leash propios.
+- **Estado de validación:** consultar el informe fechado más reciente y su SHA; esta auditoría estática no equivale a ejecutar nuevamente el runtime en el HEAD actual.
+- Los documentos de 48 bloques son históricos y no definen el contrato vigente.
 
-## NUEVOS PENDIENTES — MINIONS, GUARDIA Y LATENCIA DE COMBATE (02-dic-2026)
+## ACTUALIZACIÓN — MINIONS, GUARDIAS Y COMBATE (03-dic-2026)
 
-Documento: [docs/autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md).
-- **Minions:** propuesta de snapshots NBT por UUID cada 300 ticks, escalonados por UUID de jugador y reemplazo atómico. Pendiente benchmark (200/300 ticks), sin implementación.
-- **Guardia:** estado congelado «Asaltando la guarida»; revisar `VillagerGuardGoal`, `marchaDe()`, `objectiveIndex` y descanso. Hipótesis, no causa confirmada.
-- **Zombies:** golpe tardío con objetivo cercano. Hallazgo estático: cooldown 20 ticks y `attackTicks` no se reinicia al cambiar `selectedTarget`; runtime pendiente.
-- No alterar cooldown, rango, daño, descanso ni propietarios de navegación hasta tener reproducción y medición.
+- Persistencia de salud de minions: código y pruebas puras presentes; corregida en esta sesión una aserción booleana que ignoraba el resultado real. Falta ejecutar el gate.
+- Optimización NBT por snapshots cada 300 ticks: solo propuesta; no implementada.
+- Guardia «Asaltando la guarida»: causa estática confirmada en `VillagerGuardGoal`: se conservaba `marchando=true` sin equipo, con destino de patrulla, pausando rescate y evitando rotación. Fix aplicado con `GuardMarchPolicy`; además, el agua suspende almacén/marcha hasta completar el rescate. Runtime en partida real pendiente. No se alteró descanso ni propiedad de MOVE.
+- Latencia melee: pendiente de medición runtime; el código actual sí reinicia `attackTicks` al cambiar `selectedTarget`, por lo que la sospecha anterior sobre ese punto quedó corregida en el código observado. Medir antes de tocar cooldown/rango/daño.
+
+## REGISTRO HISTÓRICO — PENDIENTES DEL 02-dic-2026
+
+Documento de diagnóstico original: [2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md](autonomous-village/2026-12-02-PENDIENTES-MINIONS-GUARDIAS-COMBATE.md). Su addendum del 03-dic y la actualización vigente al inicio de este archivo superseden los estados de implementación descritos aquí. En particular, la preservación de salud de minions ya está implementada y `attackTicks` sí se reinicia al cambiar de objetivo en el código observado. La optimización NBT sigue siendo propuesta y el guardia congelado continúa sin causa confirmada.
 
 ---
 

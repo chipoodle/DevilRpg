@@ -1,4 +1,24 @@
-# CHECKPOINT 03-dic-2026 — AUDITORÍA DE CARPETAS/WORKSPACE (SOLO LECTURA)
+# CHECKPOINT VIGENTE — AUDITORÍA DE CONSISTENCIA (03-dic-2026)
+
+- **Repositorio:** `chipoodle/DevilRpg`; rama `feature/autonomous-village`.
+- **HEAD local:** `15cdbd61b0f2ed4c8e1e8a38dd733480172a417a`; ref local `origin/feature/autonomous-village` y HEAD remoto GitHub coinciden.
+- **Git status:** NO VERIFICADO; no afirmar árbol limpio ni ausencia de untracked.
+- **Identidad:** `/workspace` contiene DevilRpg (Gradle root/mod ID `devilrpg`, paquete `com.chipoodle.devilrpg`). AegisDesk es solo el conector de archivos, no el proyecto. Harness queda fuera del flujo actual salvo petición expresa.
+- **Política vigente:** [CHATGPT-COLLABORATION-POLICY.md](CHATGPT-COLLABORATION-POLICY.md). Los contratos Harness y workflow antiguos quedan archivados.
+- **Docs reconciliados:** índices actualizados a persecución del zombi del mundo de 60 bloques (no 48); la auditoría arquitectónica de navegación queda supersedida por la migración WaterEscapeController y la validación posterior.
+- **Código observado:** EscapeWaterGoal delega el episodio en WaterEscapeController; VillagerGuardGoal usa el mismo controlador con Brain/VillageManager como autoridad de movimiento. Orilla seca validada con NavWaypointCellPolicy.
+- **Código observado:** persecución mundo 60 bloques + LOS + memoria 120 ticks; asedio conserva FOLLOW_RANGE propio. El cambio de objetivo reinicia `attackTicks` en el código actual.
+- **Minions:** preservación del déficit de salud presente en código; helper de prueba corregido para evaluar el booleano real. Según validación externa reportada por Codex (04-dic-2026), `compileJava`, `compileTestJava` y `policyTest` terminaron PASS con Java 21 y Gradle Wrapper 8.8; incluye políticas de guardias, salud de minions y navegación. No confundir con runtime Minecraft, que sigue pendiente. `compileTestJava` y `policyTest` no se ejecutaron.
+- **Guardia «Asaltando la guarida»:** causa estática confirmada en `VillagerGuardGoal`: marcha programada dejaba `marchando=true` aunque faltara equipo y el destino fuera el puesto del pueblo; pausaba rescate y evitaba rotación de patrulla. Corregido con `GuardMarchPolicy`; además, estar en agua suspende temporalmente almacén/marcha para que `WaterEscapeController` rescate primero. Runtime en partida real pendiente.
+- **Otros pendientes:** latencia melee y persistencia de minions requieren runtime actual; la optimización de snapshots NBT sigue siendo propuesta.
+- **Cambios locales de esta auditoría:** `VillagerGuardGoal.java`, nuevos `GuardMarchPolicy.java`/`GuardMarchPolicyTest.java`, registro de test en `build.gradle`, corrección de `MinionHealthPreservationPolicyTest.java`; además política, índices y nuevo informe. No se modificó otra mecánica de producción.
+- **Validación estática (04-dic-2026):** Codex reportó ejecución directa dentro del contenedor AegisDesk con Java 21 y Gradle Wrapper 8.8: `compileJava compileTestJava policyTest` → `BUILD SUCCESSFUL in 35m 47s`, 5 actionable tasks ejecutadas. Las tres tareas reportaron PASS; solo avisos de APIs obsoletas y operaciones unchecked. Esta evidencia procede de Codex, no de la llamada MCP de ChatGPT. El job MCP `e72b8d4c-cff6-4adb-a6ef-c4c909ee8c10` dejó de estar disponible (`COMMAND_JOB_NOT_FOUND`/resultado expirado), así que no se puede reconciliar su estado final desde MCP. No declarar runtime Minecraft PASS. No se ejecutó `clean`. Git status, commit y push siguen sin verificarse/realizarse. No se borró ni movió ningún archivo o mundo.
+- **Informe:** [2026-12-03-PROJECT-CONSISTENCY-AUDIT.md](2026-12-03-PROJECT-CONSISTENCY-AUDIT.md).
+- **Siguiente gate:** se detectó y corrigió otro detalle en `VillagerGuardGoal.start()`: preserva la asignación `equipando` calculada por `canUse()` para no perder la revisión diaria de un guardia ya equipado. Se añadió un caso a `GuardMarchPolicyTest`. Validación del cambio en curso: job AegisDesk `4640d189-6e2f-43e2-837c-fbf824add86b`, Java 21, `gradle compileJava compileTestJava policyTest`. Al terminar, preparar validación runtime acotada de guardias (marcha sin equipo, rescate acuático, revisión diaria y rotación de patrulla) y salud de minions (daño, descarga/carga de chunk y reingreso). Antes de runtime, confirmar Git status/diff con un medio autorizado; no asumir árbol limpio ni commit/push.
+
+---
+
+# CHECKPOINT HISTÓRICO — AUDITORÍA DE CARPETAS/WORKSPACE (SOLO LECTURA)
 
 - **SHA:** `38771d96dff2f4d0d86fe9fc564b087990152475`; local == remoto; árbol limpio.
 - **Workspace real:** `D:\Documents\DevilRpg-autonomous`; Docker AegisDesk lo monta como `/workspace` (RW). Es el único clon/worktree.
