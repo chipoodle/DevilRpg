@@ -1,3 +1,14 @@
+# CHECKPOINT 03-dic-2026 — AUDITORÍA DE CARPETAS/WORKSPACE (SOLO LECTURA)
+
+- **SHA:** `38771d96dff2f4d0d86fe9fc564b087990152475`; local == remoto; árbol limpio.
+- **Workspace real:** `D:\Documents\DevilRpg-autonomous`; Docker AegisDesk lo monta como `/workspace` (RW). Es el único clon/worktree.
+- **Problema original:** carpetas `DevilRpg*` en `D:\Documents` eran worktrees enlazados, no clones independientes. Ya se eliminaron los externos y se convirtió el proyecto en repo standalone.
+- **Pérdida reconocida:** archivos untracked de worktrees de validación borrados sin backup; commits recuperables, untracked no. No hay Papelera.
+- **No se ejecutaron borrados en esta auditoría.** Quedan propuestas de limpieza pendientes de autorización (copias de mundo en `build/incidentlab`/`navlab`, salidas Gradle).
+- **Conservar:** `build/water-escape-lab` (311 MB), `build/validation`, `build/*.log`, `run/saves/New World`, `run/saves/New World (1)`, `run/world`, `run/logs` y los 128 scripts no versionados de `build/`.
+- Informe completo: [2026-12-03-WORKSPACE-FOLDER-RECONCILIATION.md](2026-12-03-WORKSPACE-FOLDER-RECONCILIATION.md).
+
+---
 # CHECKPOINT 03-dic-2026 — POLÍTICA DE PRUEBAS RUNTIME SIN INTERVENCIÓN
 
 - La interfaz de Minecraft puede mostrarse; la ejecución no puede requerir clics, teclado, foco ni botones.
