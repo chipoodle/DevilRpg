@@ -1,6 +1,6 @@
 # Política operativa vigente — DevilRpg
 
-**Vigencia:** 03-dic-2026. Esta política sustituye el flujo ChatGPT↔Harness descrito en documentos históricos.
+**Vigencia:** 04-dic-2026. Esta política sustituye el flujo ChatGPT↔Harness descrito en documentos históricos. Actualizada para formalizar la dirección autónoma de ChatGPT y la publicación Git tras validación.
 
 ## Identidad inequívoca del proyecto
 
@@ -18,12 +18,12 @@
 
 ## Responsabilidad y herramientas
 
-- ChatGPT dirige la inspección, el diseño, la modificación del código, las pruebas disponibles, la documentación y el mantenimiento del checkpoint.
-- AegisDesk es el mecanismo para leer, listar, crear y editar archivos en `/workspace`; no es un agente que decida cambios.
+- ChatGPT dirige de extremo a extremo inspección, diseño, implementación, correcciones, pruebas, auditoría, documentación y checkpoint. Puede tomar decisiones técnicas rutinarias dentro del alcance autorizado; solo escala riesgos reales, ambigüedades destructivas o bloqueos que requieran intervención.
+- Harness no es participante obligatorio; se usa excepcionalmente cuando haga falta una capacidad de runtime/GUI/automatización no disponible directamente. AegisDesk es solo el mecanismo de acceso a `/workspace`, no un agente que decida cambios.
 - ChatGPT debe verificar el código real antes de aceptar como cierta una afirmación de un informe.
-- Las operaciones de ejecución disponibles por AegisDesk están limitadas a `gradle`, `java` y `javac`. Antes de ejecutar Gradle/Java/Javac se debe pedir aprobación del comando, argumentos y directorio exactos cuando la herramienta lo requiera.
+- Las operaciones de ejecución disponibles por AegisDesk están limitadas a `gradle`, `java` y `javac`. Antes de ejecutar se debe pedir aprobación del comando, argumentos, versión Java y directorio exactos cuando la herramienta lo requiera. No ejecutar tareas de limpieza destructiva.
 - No afirmar que una prueba fue ejecutada si solo se leyó su código o su resultado histórico.
-- No usar el API remoto de GitHub para publicar una versión que deje desincronizado el checkout local. No hacer commit/push hasta disponer de una operación Git local verificable y confirmar el estado del árbol.
+- El usuario solicitó que ChatGPT publique los cambios al terminar. Cuando el conjunto esté revisado, compilado y probado según el alcance, crear commit local y hacer push a `origin/feature/autonomous-village`; después verificar igualdad local/remota y estado del árbol. No pedir confirmación redundante para cada commit/push de este flujo. Nunca hacer force-push; si hay divergencia, detener y reconciliar con seguridad. Stagear rutas explícitas.
 
 ## Estado Git y límites de verificación
 
@@ -57,6 +57,7 @@ Los informes históricos no se reescriben para cambiar sus resultados. Las contr
 - No ejecutar `gradlew clean` ni borrar `build/` en bloque.
 - Conservar los 128 scripts no versionados y la evidencia histórica de `build/`.
 - No borrar, mover ni sobrescribir `run/saves/`, `run/world`, `run/logs`, `run-data` ni mundos de laboratorio.
+- Toda prueba de servidor/cliente debe usar un GameDir desechable y único bajo `build/`; nunca apuntar `FMLPaths.GAMEDIR` ni `a2nGameDirectory` a `/workspace/run/world` o al mundo original. Conservar los laboratorios y su evidencia.
 - Toda eliminación requiere inventario, hashes/manifiesto, referencias y autorización explícita para las rutas exactas.
 - No usar reset, clean, stash, force-push ni revert indiscriminado.
 

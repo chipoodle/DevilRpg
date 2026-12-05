@@ -1,3 +1,14 @@
+# CHECKPOINT VIGENTE — RESCATE ACUÁTICO / REANUDACIÓN TRAS SUSPENSIÓN (04-dic-2026)
+
+- **Estado al reanudar:** AegisDesk volvió a responder tras la suspensión del equipo. Rama `feature/autonomous-village`; base local/remota `bdb05a515afe254cf55c387269ad3c6c2ce5d669`; status Git verificado antes de la revalidación: 10 archivos versionados modificados, 0 staged y 3 untracked; al cierre hay 4 untracked (checkpoint histórico reconstruido y 3 informes/procedimientos de esta corrección). El checkpoint histórico reconstruido se preserva y no se stagea. Sin commit/push.
+- **Corrección implementada:** la política `GuardWaterEscapePolicy.shouldPrioritizeRescue` tiene 4 parámetros y ya no usa `sleeping` como condición; se completaron las llamadas de `VillagerGuardGoal` para usar esa firma. Test de policy ampliado para comprobar que un guardia dormido no pierde prioridad de supervivencia. El gate posterior sí se ejecutó: `gradle test` PASS, Java 21, Gradle Wrapper 8.8, exit 0, 8m04s; Guard policy 10 assertions, WaterEscapeController 137, Skill Capability 416, Village Persistence 648, POI 15 casos sin fallos. Informe `2026-12-04-REVALIDACION-GRADLE-TEST.md`.
+- **Hallazgo de auditoría:** una llamada de cinco argumentos había quedado en `canUse`, otra en `canContinueToUse` y otra en la rama `destino == null`; todas fueron actualizadas. Una cuarta invocación de `canContinueToUse` y la invocación de `tick` ya usaban cuatro argumentos. Confirmado por lectura del archivo tras las ediciones.
+- **Validación estática:** diff revisado y `gradle test` PASS sobre el árbol de trabajo (job `1a92abaf-3443-4e81-8955-9fe46ef06eec`, exit 0, 8m04s). Runtime de zombies y regresiones de combate/patrulla/marcha/equipo/retorno/descanso siguen pendientes.
+- **Siguiente gate:** runtime aislado para reanudación de tareas tras llegar a suelo seco, combate/marcha durante rescate y ciclo equivalente del zombi; después diff final, fetch/compare, stage explícito, commit y push si la rama sigue sin divergencia. Nunca usar `/workspace/run/world`.
+- **Política actualizada:** `CHATGPT-COLLABORATION-POLICY.md` formaliza que ChatGPT dirige cambios, Harness es excepcional y commit/push se realizan cuando el conjunto solicitado esté verificado; no force-push.
+
+---
+
 # CHECKPOINT VIGENTE — AUDITORÍA DE CONSISTENCIA (03-dic-2026)
 
 - **Repositorio:** `chipoodle/DevilRpg`; rama `feature/autonomous-village`.

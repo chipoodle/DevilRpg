@@ -67,7 +67,9 @@ public final class WaterEscapeController {
                         int minGroundDy, int maxGroundDy,
                         Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation) {
         long now = level.getGameTime();
-        return tickEpisode(now, entity.isInWater(), entity.blockPosition(), entity.getX(), entity.getZ(),
+        boolean inWater = entity.isInWater();
+        boolean groundedOnDrySupport = !inWater && isOnDryGround(level, entity);
+        return tickEpisode(now, inWater, groundedOnDrySupport, entity.blockPosition(), entity.getX(), entity.getZ(),
                 missionDistance(entity, strategicTarget),
                 ground -> level.hasChunkAt(ground)
                         && level.getFluidState(ground).isEmpty()
@@ -76,22 +78,42 @@ public final class WaterEscapeController {
                 minGroundDy, maxGroundDy);
     }
 
+    /**
+     * Confirma suelo seco real: la entidad está fuera del agua, apoyada y el bloque de soporte no es fluido.
+     * Salir del volumen de agua durante un salto no termina el episodio.
+     */
+    public static boolean isOnDryGround(ServerLevel level, LivingEntity entity) {
+        if (entity.isInWater() || !entity.onGround()) {
+            return false;
+        }
+        BlockPos feet = entity.blockPosition();
+        BlockPos support = feet.below();
+        if (!level.hasChunkAt(feet) || !level.hasChunkAt(support)
+                || !level.getFluidState(feet).isEmpty() || !level.getFluidState(support).isEmpty()) {
+            return false;
+        }
+        return !level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                || !level.getBlockState(support).getCollisionShape(level, support).isEmpty();
+    }
+
     /** Same episode cycle as production, with world state and movement callbacks replaceable in pure tests. */
-    boolean tickEpisode(long now, boolean inWater, BlockPos position, double x, double z,
+    boolean tickEpisode(long now, boolean inWater, boolean groundedOnDrySupport,
+                        BlockPos position, double x, double z,
                         double strategicDistance, Predicate<BlockPos> isLand,
                         Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
                         Consumer<BlockPos> applyImpulse) {
-        return tickEpisode(now, inWater, position, x, z, strategicDistance, isLand,
+        return tickEpisode(now, inWater, groundedOnDrySupport, position, x, z, strategicDistance, isLand,
                 validLanding, requestNavigation, applyImpulse, null, GUARD_MIN_GROUND_DY, GUARD_MAX_GROUND_DY);
     }
 
-    private boolean tickEpisode(long now, boolean inWater, BlockPos position, double x, double z,
+    private boolean tickEpisode(long now, boolean inWater, boolean groundedOnDrySupport,
+                                BlockPos position, double x, double z,
                                 double strategicDistance, Predicate<BlockPos> isLand,
                                 Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
                                 Consumer<BlockPos> applyImpulse, LivingEntity logEntity,
                                 int minGroundDy, int maxGroundDy) {
         if (!inWater) {
-            if (tracking) {
+            if (tracking && groundedOnDrySupport) {
                 if (active && logEntity instanceof Villager villager) {
                     DevilRpg.LOGGER.info("[GuardWaterEscape] guard={} reached dry ground at {} after {} ticks",
                             villager.getUUID(), position.toShortString(),
@@ -159,7 +181,7 @@ public final class WaterEscapeController {
         lastX = Double.NaN;
     }
 
-    /** Reinicio terminal; el episodio normal también se reinicia al detectar que la entidad salió del agua. */
+    /** Reinicio terminal; el episodio normal se reinicia al confirmar soporte sólido y seco. */
     public void cancel() {
         resetEpisode();
     }
@@ -175,6 +197,10 @@ public final class WaterEscapeController {
 
     public boolean isActive() {
         return active;
+    }
+
+    public boolean isTracking() {
+        return tracking;
     }
 
     public int stuckTicks() {

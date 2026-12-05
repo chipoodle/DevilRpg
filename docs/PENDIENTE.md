@@ -1,3 +1,13 @@
+## ACTUALIZACIÓN — RESCATE ACUÁTICO DE GUARDIAS (04-dic-2026)
+
+- **Corrección local:** `canUse()` concede prioridad al rescate desde el primer tick de agua, sin depender de descanso, puesto de patrulla ni destino existente; `tick()` recupera un destino provisional si falta.
+- **Ciclo agotado:** el presupuesto no se reinicia dentro del agua; al evaluar nuevamente el Goal en suelo seco se cancela el episodio agotado y se permite un episodio nuevo posterior.
+- **Validación final tras reanudación:** `gradle test` PASS (Java 21, Gradle Wrapper 8.8, exit 0, 8m04s, job `1a92abaf-3443-4e81-8955-9fe46ef06eec`); `GUARD_WATER_ESCAPE_POLICY_TEST` 10, `WATER_ESCAPE_CONTROLLER_TEST` 137, `GUARD_MARCH_POLICY_TEST` 11, `MINION_HEALTH_PRESERVATION_POLICY_TEST` 9, Skill Capability 416, Village Persistence 648 y POI 15 casos sin fallos. Warnings JNA/OSHI no bloquearon el test. Informe: [2026-12-04-REVALIDACION-GRADLE-TEST.md](autonomous-village/2026-12-04-REVALIDACION-GRADLE-TEST.md).
+- **Runtime confirmado:** Run B PASS 8/8; Run D PASS 10/10; Run I PASS 13/13; `guard-water-priority-20261204k` PASS 15/15. K verifica que el episodio y su presupuesto sobreviven a la salida aérea; el reset ocurre únicamente al apoyar en suelo sólido seco (`-8.02,-61.00,-7.34`), con Goal registrado. `prematureEpisodeReset=false`, 1937 ticks, Java 21, exit 0, GameDir aislado verificado. Ver detalle y salida íntegra en `2026-12-04-REVALIDACION-GRADLE-TEST.md`.
+- **Pendiente runtime:** verificar reanudación de tareas al llegar a suelo seco; validar marcha programada, combate, agotamiento/rearme y regresiones de patrulla/equipo/retorno/descanso; ejecutar una campaña dedicada para comprobar la misma salida aérea y rearme de zombies. Run H fue FAIL del probe por cierre prematuro; Run J detectó el reset prematuro durante un salto; Run K confirma la corrección en guardias. Run C fue un fixture mal parcheado por CRLF/LF y Run E se detuvo antes de iniciar servidor por una guarda de init script inconsistente. Informe: [2026-12-04-GUARD-WATER-PRIORITY-FIX.md](autonomous-village/2026-12-04-GUARD-WATER-PRIORITY-FIX.md). Procedimiento reproducible: [2026-12-04-RUNTIME-ISOLATION-AND-TEST-PROCEDURE.md](autonomous-village/2026-12-04-RUNTIME-ISOLATION-AND-TEST-PROCEDURE.md).
+
+---
+
 ## ACTUALIZACIÓN — ZOMBI DEL MUNDO: 60 BLOQUES + LOS (03-dic-2026)
 
 - **Especificación vigente:** [2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md).

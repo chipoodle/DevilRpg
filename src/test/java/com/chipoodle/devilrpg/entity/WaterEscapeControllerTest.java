@@ -24,6 +24,8 @@ public final class WaterEscapeControllerTest {
         testPauseInactiveAndCooldown();
         testPauseAfterExhaustion();
         testCancelResetsEpisode();
+        testExhaustedEpisodeRearmsAfterDryEvaluation();
+        testAirborneExitDoesNotResetEpisode();
         testNaturalExitStartsIndependentEpisode();
         System.out.println("WATER_ESCAPE_CONTROLLER_TEST: OK (" + assertions + " assertions)");
     }
@@ -189,15 +191,71 @@ public final class WaterEscapeControllerTest {
         assertEpisodeReset("cancel reinicia un episodio agotado", exhausted.controller.episodeSnapshot());
     }
 
+    private static void testExhaustedEpisodeRearmsAfterDryEvaluation() {
+        SimulatedWater sim = new SimulatedWater(false);
+        sim.advanceThrough(9);
+        sim.tick(209);
+        sim.tick(409);
+        sim.tick(609);
+        check("precondición: el episodio previo agotó sus cuatro intentos",
+                sim.controller.isExhausted() && sim.controller.attempts() == WaterEscapeController.MAX_ATTEMPTS);
+
+        boolean shouldReset = com.chipoodle.devilrpg.entity.goal.GuardWaterEscapePolicy
+                .shouldResetEpisode(false, true, sim.controller.isTracking());
+        check("la evaluación del Goal sobre suelo seco solicita reinicio", shouldReset);
+        if (shouldReset) {
+            sim.controller.cancel();
+        }
+        assertEpisodeReset("el Goal rearma el controlador al evaluar en suelo seco",
+                sim.controller.episodeSnapshot());
+
+        sim.inWater = true;
+        sim.landingAvailable = true;
+        sim.advanceThrough(619);
+        WaterEscapeController.EpisodeSnapshot nextEpisode = sim.controller.episodeSnapshot();
+        check("el siguiente ingreso al agua abre un episodio independiente",
+                nextEpisode.tracking() && nextEpisode.active());
+        check("el nuevo episodio vuelve a consumir solo su primer intento", nextEpisode.budgetAttempts() == 1);
+    }
+
+    private static void testAirborneExitDoesNotResetEpisode() {
+        SimulatedWater sim = new SimulatedWater(true);
+        sim.advanceThrough(9);
+        WaterEscapeController.EpisodeSnapshot before = sim.controller.episodeSnapshot();
+        check("precondición: el episodio está activo antes del salto", before.active());
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = false;
+        sim.tick(10);
+        WaterEscapeController.EpisodeSnapshot airborne = sim.controller.episodeSnapshot();
+        check("salir del agua en el aire conserva tracking", airborne.tracking());
+        check("salir del agua en el aire conserva el presupuesto", airborne.budgetAttempts() == before.budgetAttempts());
+        check("salir del agua en el aire conserva la orilla intentada",
+                airborne.attemptedShores().equals(before.attemptedShores()));
+
+        sim.inWater = true;
+        sim.tick(11);
+        WaterEscapeController.EpisodeSnapshot reentered = sim.controller.episodeSnapshot();
+        check("reingresar al agua durante el mismo salto conserva el episodio", reentered.tracking());
+        check("reingresar no concede un intento nuevo", reentered.budgetAttempts() == before.budgetAttempts());
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        sim.tick(12);
+        assertEpisodeReset("alcanzar soporte seco reinicia el episodio", sim.controller.episodeSnapshot());
+    }
+
     private static void testNaturalExitStartsIndependentEpisode() {
         SimulatedWater sim = new SimulatedWater(true);
         sim.advanceThrough(9);
         check("precondición: el episodio está activo antes de salir", sim.controller.isActive());
         sim.inWater = false;
+        sim.groundedOnDrySupport = true;
         sim.tick(10);
-        assertEpisodeReset("salir naturalmente del agua reinicia el episodio", sim.controller.episodeSnapshot());
+        assertEpisodeReset("salir naturalmente del agua y apoyar en suelo seco reinicia el episodio", sim.controller.episodeSnapshot());
 
         sim.inWater = true;
+        sim.groundedOnDrySupport = false;
         sim.advanceThrough(19);
         WaterEscapeController.EpisodeSnapshot secondEpisode = sim.controller.episodeSnapshot();
         check("el reingreso abre un episodio nuevo", secondEpisode.tracking() && secondEpisode.active());
@@ -247,6 +305,7 @@ public final class WaterEscapeControllerTest {
         private final List<BlockPos> impulses = new ArrayList<>();
         private boolean landingAvailable;
         private boolean inWater = true;
+        private boolean groundedOnDrySupport;
 
         private SimulatedWater(boolean landingAvailable) {
             this.landingAvailable = landingAvailable;
@@ -263,7 +322,7 @@ public final class WaterEscapeControllerTest {
 
         private void tick(long now) {
             currentTickValue = now;
-            controller.tickEpisode(now, inWater, ORIGIN, 0.0D, 0.0D, 100.0D,
+            controller.tickEpisode(now, inWater, groundedOnDrySupport, ORIGIN, 0.0D, 0.0D, 100.0D,
                     DRY_GROUND::contains, pos -> landingAvailable && DRY_LANDINGS.contains(pos),
                     navigationRequests::add, impulses::add);
         }

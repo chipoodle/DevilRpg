@@ -265,19 +265,44 @@ public class VillagerGuardGoal extends Goal {
         if (villager.isBaby() || !esGuardia(villager) || !(villager.level() instanceof ServerLevel level)) {
             return false;
         }
+        boolean groundedOnDrySupport = recuperacionAgua.isTracking()
+                && WaterEscapeController.isOnDryGround(level, villager);
+        if (GuardWaterEscapePolicy.shouldResetEpisode(
+                villager.isInWater(), groundedOnDrySupport, recuperacionAgua.isTracking())) {
+            // canContinueToUse() libera el Goal al salir del agua. Solo se rearma al estar apoyado
+            // en suelo seco; abandonar el agua durante un salto no reinicia el presupuesto.
+            recuperacionAgua.cancel();
+        }
+        boolean prioridadRescateAguaAlInicio = GuardWaterEscapePolicy.shouldPrioritizeRescue(
+                villager.isInWater(), !recuperacionAgua.isExhausted(), esGuardia(villager),
+                villager.isBaby());
         boolean fueraDeTerrenoDeGuardia = !sePuedeEstar(level, villager.blockPosition())
                 || !VillageManager.esDeDentroDelMuro(center, villager.blockPosition());
         // No recalcular el costoso puesto de patrulla para todos los guardias sanos: solo se consulta si su posición
         // realmente requiere retorno. Evita una segunda búsqueda de calle por evaluación normal del GoalSelector.
-        boolean retornoPendiente = villager.getPersistentData().getBoolean(VillageManager.GUARD_RETURNING_TAG)
-                || (fueraDeTerrenoDeGuardia && puntoDeGuardia(level) == null);
+        // El agua es una condición temporal: no convertirla por sí sola en un retorno persistente al pueblo.
+        // Si ya existía un retorno pendiente antes de caer al agua, la marca se conserva y se reanuda al salir.
+        boolean retornoPendiente = !prioridadRescateAguaAlInicio
+                && (villager.getPersistentData().getBoolean(VillageManager.GUARD_RETURNING_TAG)
+                || (fueraDeTerrenoDeGuardia && puntoDeGuardia(level) == null));
         regresandoAlPueblo = retornoPendiente;
+        boolean prioridadRescateAgua = GuardWaterEscapePolicy.shouldPrioritizeRescue(
+                villager.isInWater(), !recuperacionAgua.isExhausted(), esGuardia(villager),
+                villager.isBaby());
         if (regresandoAlPueblo && !villager.getPersistentData().getBoolean(VillageManager.GUARD_RETURNING_TAG)) {
             // Se marca antes de las ramas de marcha/equipo: esas tareas conservan prioridad, pero el reparto no debe
             // reasignar ni deslistar al guardia mientras está fuera y espera reanudar el retorno.
             villager.getPersistentData().putBoolean(VillageManager.GUARD_RETURNING_TAG, true);
             DevilRpg.LOGGER.warn("[GuardReturn] guard={} village={} stranded at {}; preserving militia identity",
                     villager.getUUID(), objectiveIndex, villager.blockPosition().toShortString());
+        }
+        if (prioridadRescateAgua) {
+            // El rescate no depende de que exista un puesto de patrulla, una calle de retorno o un almacén accesible.
+            // El controlador sustituye este destino provisional por una orilla segura usando Brain/WALK_TARGET.
+            equipando = false;
+            marchando = false;
+            destino = villager.blockPosition();
+            return true;
         }
         // Un turno de descanso no puede dejar abandonado a un guardia atrapado. El rescate es una condición
         // excepcional de supervivencia/retorno, no una asignación de milicia ni una faena ordinaria.
@@ -287,7 +312,8 @@ public class VillagerGuardGoal extends Goal {
         }
         // EL TURNO DE DESCANSO, TAMBIÉN AQUÍ: sin esta comprobación el goal se reiniciaría al tick siguiente de
         // cortarse por el turno y el guardia no llegaría a descansar nunca (ver `canContinueToUse`).
-        if (!retornoPendiente && !aldeaEnAsalto() && leTocaElTurnoDeDescanso() && !leTocaEntrenar()) {
+        if (!retornoPendiente && !aldeaEnAsalto()
+                && leTocaElTurnoDeDescanso() && !leTocaEntrenar()) {
             return false;
         }
         // OJO: aquí NO se comprueba `estaDescansando` (cosa que sí hacen los demás goals del pueblo): el guardia está
@@ -378,11 +404,12 @@ public class VillagerGuardGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        // Una recuperación de agua vigente tiene prioridad sobre la rendición, el descanso, el almacén y la marcha mientras el guardia siga en agua (el combate conserva prioridad en tick()).
+        // El agua tiene prioridad sobre la rendición, el descanso, el almacén y la marcha desde el primer tick, antes
+        // de que el controlador registre el episodio. El combate conserva prioridad dentro de tick().
         // Se mantiene acotada: termina al salir del agua, al agotarse el presupuesto o al perder la condición de guardia.
         boolean enAgua = villager.isInWater();
-        if (GuardWaterEscapePolicy.shouldKeepOwnerActive(recuperacionAgua.shouldKeepOwnerActive(enAgua),
-                enAgua, esGuardia(villager), villager.isBaby(), villager.isSleeping())) {
+        if (GuardWaterEscapePolicy.shouldPrioritizeRescue(enAgua, !recuperacionAgua.isExhausted(),
+                esGuardia(villager), villager.isBaby())) {
             return true;
         }
         // EL TURNO DE DESCANSO (lo pidió el jugador): cada guardia tiene su turno para comer, descansar o entrenar en
@@ -429,17 +456,22 @@ public class VillagerGuardGoal extends Goal {
 
     @Override
     public void tick() {
-        if (destino == null || !(villager.level() instanceof ServerLevel level)) {
+        if (!(villager.level() instanceof ServerLevel level)) {
             return;
         }
-        // 0) EL TURNO DE ENTRENAMIENTO, LO PRIMERO (lo pidió el jugador: "o entrenando en la sala de entrenamiento de
-        //    sus barracas"): en sus turnos de descanso impares, el guardia se va a la DIANA de la barraca, le pega
-        //    (golpe cada 2 s, con su sonido y sus partículas) y suda la fuerza: cada 5 min de diana cuenta como una
-        //    matanza (I62), así que entrena de verdad pero despacio.
-        if (!regresandoAlPueblo && !aldeaEnAsalto() && enemigo == null && leTocaEntrenar()) {
-            if (entrenar(level)) {
+        if (recuperacionAgua.isTracking() && WaterEscapeController.isOnDryGround(level, villager)) {
+            // El Goal puede continuar por una tarea normal después de salir del agua; rearma aquí también,
+            // sin esperar a que GoalSelector vuelva a invocar canUse().
+            recuperacionAgua.cancel();
+        }
+        if (destino == null) {
+            boolean rescateSinDestino = GuardWaterEscapePolicy.shouldPrioritizeRescue(
+                    villager.isInWater(), !recuperacionAgua.isExhausted(), esGuardia(villager),
+                    villager.isBaby());
+            if (!rescateSinDestino) {
                 return;
             }
+            destino = villager.blockPosition();
         }
         // 1) COMBATE, lo primero: si hay un monstruo cerca, el guardia va a por él (si no, nunca defienden). El
         //    escaneo va cada ESCANEO_TICKS porque buscar entidades no se puede hacer en cada tick.
@@ -463,7 +495,25 @@ public class VillagerGuardGoal extends Goal {
             }
             enemigo = null;
         }
-        // 2) Sin enemigo: el escudo se baja y, si ha perdido el arma (o se ha quedado sin flechas), vuelve al almacén
+        // 2) El rescate de agua es dueño exclusivo de la navegación mientras siga vigente. Debe ejecutarse
+        //    después del combate, pero antes del retorno, entrenamiento, almacén o marcha, que podrían reemplazar
+        //    WALK_TARGET y hacer que el guardia abandone el agua sin consumir el presupuesto de rescate.
+        if (GuardWaterEscapePolicy.shouldPrioritizeRescue(villager.isInWater(), !recuperacionAgua.isExhausted(),
+                esGuardia(villager), villager.isBaby())) {
+            equipando = false;
+            marchando = false;
+            recuperacionAgua.tick(level, villager, villager.blockPosition(),
+                    shore -> esRellanoSeco(level, villager, shore),
+                    shore -> VillageManager.caminarHacia(villager, shore, VELOCIDAD));
+            return;
+        }
+        // 3) EL TURNO DE ENTRENAMIENTO: se evalúa después del combate y del rescate acuático.
+        if (!regresandoAlPueblo && !aldeaEnAsalto() && enemigo == null && leTocaEntrenar()) {
+            if (entrenar(level)) {
+                return;
+            }
+        }
+        // 4) Sin enemigo: el escudo se baja y, si ha perdido el arma (o se ha quedado sin flechas), vuelve al almacén
         //    aunque el goal ya esté en marcha (`canUse` solo se llama al arrancar, y este goal corre de seguido).
         bajarEscudo();
         bajarArco();

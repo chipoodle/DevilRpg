@@ -1,15 +1,18 @@
-# CHECKPOINT VIGENTE — DevilRpg (03-dic-2026)
+# CHECKPOINT VIGENTE — DevilRpg (04-dic-2026)
 
-- Repo: `chipoodle/DevilRpg`, rama `feature/autonomous-village`.
-- HEAD local y ref local origin: `15cdbd61b0f2ed4c8e1e8a38dd733480172a417a`; GitHub reporta el mismo HEAD remoto.
-- Estado de archivos modificados/untracked: **NO VERIFICADO** (no se ejecutó `git status`).
+- Repo: `chipoodle/DevilRpg`, rama `feature/autonomous-village`, Minecraft 1.21.1 / NeoForge 21.1.249.
+- HEAD base local y `origin/feature/autonomous-village`: `bdb05a515afe254cf55c387269ad3c6c2ce5d669`; comparación Git confirmada `identical`. Los cambios descritos abajo aún no están commit/push.
+- Estado Git verificado antes del commit: 13 rutas de la tarea preparadas para stage (10 archivos versionados modificados y 3 documentos nuevos); el checkpoint histórico reconstruido queda fuera del commit y se conserva sin modificar.
 - AegisDesk es solo la herramienta de acceso a `/workspace`; no es el proyecto ni una dependencia de DevilRpg.
 - Harness queda fuera del flujo operativo actual, salvo petición expresa del usuario.
 - Política vigente: [autonomous-village/CHATGPT-COLLABORATION-POLICY.md](autonomous-village/CHATGPT-COLLABORATION-POLICY.md).
+- **Procedimiento runtime aislado:** [2026-12-04-RUNTIME-ISOLATION-AND-TEST-PROCEDURE.md](autonomous-village/2026-12-04-RUNTIME-ISOLATION-AND-TEST-PROCEDURE.md). Comando canónico, Java 21, `a2nGameDirectory`, preflight, evidencia y protección de mundos.
 - Persecución zombi mundo: 60 bloques + LOS + memoria 120 ticks; asedio conserva contrato independiente. Ver [2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md](autonomous-village/2026-12-02-WORLD-ZOMBIE-PURSUIT-60-FIREBALL-CHARGE.md).
-- Recuperación acuática: migración a controlador compartido y validación runtime posterior documentadas; ver informes 03-dic.
-- Guardia «Asaltando la guarida»: fix estático aplicado para que una marcha sin equipo no suprima patrulla/rescate; `GuardMarchPolicyTest` pendiente de ejecución y runtime real pendiente.
-- Corrección local de test pendiente de ejecución: aserción booleana de `MinionHealthPreservationPolicyTest` que antes ignoraba el resultado real.
+- **Rescate acuático de guardias:** corrección local para iniciar desde el primer tick, sin destino de patrulla, preservar prioridad del combate y rearmar el episodio agotado al volver a suelo seco. Informe: [2026-12-04-GUARD-WATER-PRIORITY-FIX.md](autonomous-village/2026-12-04-GUARD-WATER-PRIORITY-FIX.md).
+- **Validación estática final tras reanudar:** `gradle test`, Java 21, Gradle Wrapper 8.8, BUILD SUCCESSFUL, exit 0, 8m04s (job `1a92abaf-3443-4e81-8955-9fe46ef06eec`). Incluye compileJava/compileTestJava, policyTest, FOOD integration/NBT, POI persistence 15/15, Skill Capability 416 assertions y Village Persistence 648 assertions. `GUARD_WATER_ESCAPE_POLICY_TEST` 10 y `WATER_ESCAPE_CONTROLLER_TEST` 137 assertions. Se observaron warnings JNA/OSHI al consultar hardware, no bloqueantes. Informe: [2026-12-04-REVALIDACION-GRADLE-TEST.md](autonomous-village/2026-12-04-REVALIDACION-GRADLE-TEST.md).
+- **Runtime Minecraft:** Run B PASS 8/8; Run D PASS 10/10; Run I PASS 13/13; Run K `guard-water-priority-20261204k` PASS 15/15. K demuestra que el guardia sale temporalmente del agua en el aire sin perder `tracking` ni reiniciar el presupuesto; vuelve a entrar y el episodio solo se reinicia al llegar a soporte sólido seco (`-8.02,-61.00,-7.34`), con Goal registrado. `episodeResets=1` con `drySupport=true`, `prematureEpisodeReset=false`; 1937 ticks, Java 21, exit 0. GameDir aislado verificado en `build/water-escape-lab/guard-water-priority-20261204k/game`. Run J detectó el reset prematuro que K corrige. Run H fue FAIL del probe por cierre prematuro al salir del agua en el aire. Gate completo `gradle test` en la revalidación actual: PASS, exit 0, 8m04s; Skill Capability 416 assertions, Village Persistence 648 assertions, Food Integration/NBT PASS y POI 15 casos PASS.
+- **Runtime pendiente:** validar reanudación de tareas al llegar a suelo seco; probar marcha programada, combate, agotamiento/rearme y regresiones de patrulla/equipo/retorno/descanso; validar la misma salida aérea y rearme para zombies. El gate `gradle test` no sustituye estas campañas. La fixture coloca al guardia dentro del volumen de agua, pero `isInWater()` se confirma después del primer tick físico. Evidencia: [2026-12-04-GUARD-WATER-PRIORITY-FIX.md](autonomous-village/2026-12-04-GUARD-WATER-PRIORITY-FIX.md). Procedimiento: [2026-12-04-RUNTIME-ISOLATION-AND-TEST-PROCEDURE.md](autonomous-village/2026-12-04-RUNTIME-ISOLATION-AND-TEST-PROCEDURE.md).
+- Stash preservado sin modificar: `1ea2b1c6aa2aa98d5cabdc63316159e755d16403`. No eliminar hasta verificar todo su contenido.
 - Preservar mundos, logs, laboratorios y scripts no versionados de `build/`; no ejecutar `gradlew clean`.
 
 ---

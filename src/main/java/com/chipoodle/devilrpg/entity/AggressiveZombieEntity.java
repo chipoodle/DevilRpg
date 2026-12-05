@@ -3603,9 +3603,15 @@ public class AggressiveZombieEntity extends Zombie {
         @Override
         public boolean canUse() {
             if (!zombie.isInWater() || !zombie.isInWaterOrRain()) {
-                controller.cancel();
-                recoveryBreaks = 0;
-                lastRequestedShore = null;
+                net.minecraft.server.level.ServerLevel level = serverLevel();
+                if (controller.isTracking() && level != null
+                        && WaterEscapeController.isOnDryGround(level, zombie)) {
+                    controller.cancel();
+                    recoveryBreaks = 0;
+                    lastRequestedShore = null;
+                }
+                // Un salto puede sacar temporalmente al zombi del agua. stop() pausa la navegación,
+                // pero el episodio conserva presupuesto/orillas hasta que apoye en suelo seco.
                 return false;
             }
             // El controlador arranca/actualiza el episodio y decide cuando hay atasco real.
