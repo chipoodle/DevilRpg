@@ -75,6 +75,8 @@ public class VillagerGuardGoal extends Goal {
      * reservado a "no es guardia", que es lo que necesita el render para decidir.
      */
     private static final int ARQUERO_SINCRONIZADO = 2;
+    /** The guard must remain on dry, solid support for one continuous second before rearming water recovery. */
+    private static final int WATER_DRY_SUPPORT_CONFIRM_TICKS = WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS;
 
     /** Radio de la ronda: por DENTRO del muro (el muro está a FENCE_RADIUS). */
     private static final double RADIO_RONDA = VillageGenerator.FENCE_RADIUS - 7.0D;
@@ -267,8 +269,15 @@ public class VillagerGuardGoal extends Goal {
         }
         boolean groundedOnDrySupport = recuperacionAgua.isTracking()
                 && WaterEscapeController.isOnDryGround(level, villager);
-        if (GuardWaterEscapePolicy.shouldResetEpisode(
+        boolean drySupportConfirmed = recuperacionAgua.confirmDrySupport(level.getGameTime(),
+                villager.isInWater(), groundedOnDrySupport, WATER_DRY_SUPPORT_CONFIRM_TICKS);
+        if (drySupportConfirmed && GuardWaterEscapePolicy.shouldResetEpisode(
                 villager.isInWater(), groundedOnDrySupport, recuperacionAgua.isTracking())) {
+            if (Boolean.getBoolean("devilrpg.guarddiag")) {
+                DevilRpg.LOGGER.info("[GUARDDIAG] water episode reset reason=canUse guard={} tick={} inWater={} onGround={} drySupport={} pos={} attempts={}",
+                        villager.getUUID(), level.getGameTime(), villager.isInWater(), villager.onGround(),
+                        groundedOnDrySupport, villager.position(), recuperacionAgua.attempts());
+            }
             // canContinueToUse() libera el Goal al salir del agua. Solo se rearma al estar apoyado
             // en suelo seco; abandonar el agua durante un salto no reinicia el presupuesto.
             recuperacionAgua.cancel();
@@ -459,7 +468,13 @@ public class VillagerGuardGoal extends Goal {
         if (!(villager.level() instanceof ServerLevel level)) {
             return;
         }
-        if (recuperacionAgua.isTracking() && WaterEscapeController.isOnDryGround(level, villager)) {
+        if (recuperacionAgua.confirmDrySupport(level.getGameTime(), villager.isInWater(),
+                WaterEscapeController.isOnDryGround(level, villager), WATER_DRY_SUPPORT_CONFIRM_TICKS)) {
+            if (Boolean.getBoolean("devilrpg.guarddiag")) {
+                DevilRpg.LOGGER.info("[GUARDDIAG] water episode reset reason=tick guard={} tick={} inWater={} onGround={} drySupport=true pos={} attempts={}",
+                        villager.getUUID(), level.getGameTime(), villager.isInWater(), villager.onGround(),
+                        villager.position(), recuperacionAgua.attempts());
+            }
             // El Goal puede continuar por una tarea normal después de salir del agua; rearma aquí también,
             // sin esperar a que GoalSelector vuelva a invocar canUse().
             recuperacionAgua.cancel();
@@ -477,7 +492,15 @@ public class VillagerGuardGoal extends Goal {
         //    escaneo va cada ESCANEO_TICKS porque buscar entidades no se puede hacer en cada tick.
         if (--escanear <= 0) {
             escanear = ESCANEO_TICKS;
+            Monster enemigoAnterior = enemigo;
             enemigo = buscarEnemigo(level);
+            if (enemigo != enemigoAnterior) {
+                // La prioridad de combate también debe tomar la navegación, no solo WALK_TARGET.
+                // pause() conserva el episodio de agua, pero no cancela la ruta física que ya seguía el aldeano.
+                // Sin detenerla, el guardia puede seguir nadando hacia la antigua orilla mientras el Brain apunta
+                // al monstruo. Al cambiar o perder objetivo, se invalida el camino anterior antes de ceder el MOVE.
+                invalidarNavegacionActual();
+            }
             if (Boolean.getBoolean("devilrpg.guarddiag")) {
                 DevilRpg.LOGGER.info("[GUARDDIAG] acquired guard={} enemy={} dist={} tick={}",
                         villager.getUUID(), enemigo == null ? "-" : enemigo.getUUID(),
@@ -494,6 +517,9 @@ public class VillagerGuardGoal extends Goal {
                 return;
             }
             enemigo = null;
+            // El objetivo puede morir entre dos escaneos. Al terminar el combate, el rescate debe recuperar
+            // la autoridad de navegación sin heredar el camino de persecución.
+            invalidarNavegacionActual();
         }
         // 2) El rescate de agua es dueño exclusivo de la navegación mientras siga vigente. Debe ejecutarse
         //    después del combate, pero antes del retorno, entrenamiento, almacén o marcha, que podrían reemplazar
@@ -503,6 +529,8 @@ public class VillagerGuardGoal extends Goal {
             equipando = false;
             marchando = false;
             recuperacionAgua.tick(level, villager, villager.blockPosition(),
+                    WaterEscapeController.GUARD_MIN_GROUND_DY, WaterEscapeController.GUARD_MAX_GROUND_DY,
+                    WATER_DRY_SUPPORT_CONFIRM_TICKS,
                     shore -> esRellanoSeco(level, villager, shore),
                     shore -> VillageManager.caminarHacia(villager, shore, VELOCIDAD));
             return;
@@ -626,6 +654,8 @@ public class VillagerGuardGoal extends Goal {
                 return;
             }
         } else if (recuperacionAgua.tick(level, villager, destino,
+                WaterEscapeController.GUARD_MIN_GROUND_DY, WaterEscapeController.GUARD_MAX_GROUND_DY,
+                WATER_DRY_SUPPORT_CONFIRM_TICKS,
                 shore -> esRellanoSeco(level, villager, shore),
                 shore -> VillageManager.caminarHacia(villager, shore, VELOCIDAD))) {
             stuckTicks = 0;
@@ -1011,6 +1041,18 @@ public class VillagerGuardGoal extends Goal {
         }
         arcoCargando = false;
         arcoCarga = 0;
+    }
+
+    /**
+     * Cede la ruta física al nuevo propietario de MOVE. VillageManager.parar() es idempotente por tick; por eso
+     * reforzamos aquí la invalidación de navegación y memorias incluso si otro sistema ya llamó a parar() este tick.
+     * No altera el episodio de agua ni su presupuesto.
+     */
+    private void invalidarNavegacionActual() {
+        VillageManager.parar(villager);
+        villager.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET);
+        villager.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.LOOK_TARGET);
+        villager.getNavigation().stop();
     }
 
     /**

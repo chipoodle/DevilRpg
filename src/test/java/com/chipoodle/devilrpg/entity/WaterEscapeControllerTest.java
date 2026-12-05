@@ -26,6 +26,7 @@ public final class WaterEscapeControllerTest {
         testCancelResetsEpisode();
         testExhaustedEpisodeRearmsAfterDryEvaluation();
         testAirborneExitDoesNotResetEpisode();
+        testDrySupportDebouncePreventsBoundaryFlapping();
         testNaturalExitStartsIndependentEpisode();
         System.out.println("WATER_ESCAPE_CONTROLLER_TEST: OK (" + assertions + " assertions)");
     }
@@ -245,6 +246,39 @@ public final class WaterEscapeControllerTest {
         assertEpisodeReset("alcanzar soporte seco reinicia el episodio", sim.controller.episodeSnapshot());
     }
 
+    private static void testDrySupportDebouncePreventsBoundaryFlapping() {
+        SimulatedWater sim = new SimulatedWater(true);
+        sim.advanceThrough(9);
+        int attemptsBefore = sim.controller.attempts();
+        check("precondición: el episodio ya consumió un intento", attemptsBefore == 1);
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        sim.tick(10, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(11, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(12, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("salida breve a suelo seco no cierra el episodio",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+
+        sim.inWater = true;
+        sim.groundedOnDrySupport = false;
+        sim.tick(13, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("reingresar al agua cancela la ventana de confirmación",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        for (long tick = 14; tick < 14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 1; tick++) {
+            sim.tick(tick, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        }
+        check("diecinueve ticks secos todavía conservan el episodio",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+        sim.tick(14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 1,
+                WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("veinte ticks consecutivos sobre soporte seco completan el episodio",
+                !sim.controller.isTracking() && sim.controller.attempts() == 0);
+    }
+
     private static void testNaturalExitStartsIndependentEpisode() {
         SimulatedWater sim = new SimulatedWater(true);
         sim.advanceThrough(9);
@@ -321,10 +355,14 @@ public final class WaterEscapeControllerTest {
         private long currentTickValue;
 
         private void tick(long now) {
+            tick(now, 1);
+        }
+
+        private void tick(long now, int drySupportConfirmTicks) {
             currentTickValue = now;
             controller.tickEpisode(now, inWater, groundedOnDrySupport, ORIGIN, 0.0D, 0.0D, 100.0D,
                     DRY_GROUND::contains, pos -> landingAvailable && DRY_LANDINGS.contains(pos),
-                    navigationRequests::add, impulses::add);
+                    navigationRequests::add, impulses::add, drySupportConfirmTicks);
         }
     }
 }
