@@ -258,6 +258,11 @@ public final class WaterEscapeController {
         return tracking;
     }
 
+    /** Exact evidence for the most recent episode reset; remains stable until a new episode starts. */
+    boolean wasLastResetOnDrySupport() {
+        return lastResetOnDrySupport;
+    }
+
     public int stuckTicks() {
         return stuckTicks;
     }

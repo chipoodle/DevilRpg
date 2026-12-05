@@ -179,6 +179,8 @@ public final class WaterEscapeControllerTest {
                 activeState.active() && activeState.shore() != null && !activeState.attemptedShores().isEmpty());
         active.controller.cancel();
         assertEpisodeReset("cancel reinicia un escape activo", active.controller.episodeSnapshot());
+        check("cancel conserva evidencia exacta de reinicio sobre soporte seco",
+                active.controller.wasLastResetOnDrySupport());
 
         SimulatedWater exhausted = new SimulatedWater(false);
         exhausted.advanceThrough(9);
@@ -239,11 +241,15 @@ public final class WaterEscapeControllerTest {
         WaterEscapeController.EpisodeSnapshot reentered = sim.controller.episodeSnapshot();
         check("reingresar al agua durante el mismo salto conserva el episodio", reentered.tracking());
         check("reingresar no concede un intento nuevo", reentered.budgetAttempts() == before.budgetAttempts());
+        check("un episodio todavía vigente no informa un reinicio seco",
+                !sim.controller.wasLastResetOnDrySupport());
 
         sim.inWater = false;
         sim.groundedOnDrySupport = true;
         sim.tick(12);
         assertEpisodeReset("alcanzar soporte seco reinicia el episodio", sim.controller.episodeSnapshot());
+        check("salida natural registra el reinicio sobre soporte seco",
+                sim.controller.wasLastResetOnDrySupport());
     }
 
     private static void testDrySupportDebouncePreventsBoundaryFlapping() {
