@@ -80,8 +80,9 @@ R demuestra la conservación y reanudación del episodio bajo combate y elimina 
 
 ## Git y preservación
 
-- No se ejecutó commit, merge ni push.
-- Se mantiene la rama temática `test/guard-water-rescue-runtime`.
+- Commit creado: `3ae01ca9` — `fix(guards): debounce dry-support episode resets`.
+- Push completado a `origin/test/guard-water-rescue-runtime`; fetch posterior confirmó `relation=identical`, `localOnly=0`, `remoteOnly=0`.
+- No se hizo merge a `feature/autonomous-village`; la rama predeterminada permanece intacta.
 - El checkpoint histórico no rastreado `docs/autonomous-village/2026-12-03-MASTER-CHECKPOINT-RECONSTRUIDO.md` permanece preservado y fuera del stage.
 - No se ejecutaron `clean`, reset, borrado de mundos ni limpieza de evidencia.
 
