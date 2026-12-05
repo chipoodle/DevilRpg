@@ -5,7 +5,7 @@
 ## Identidad inequívoca del proyecto
 
 - Repositorio: `chipoodle/DevilRpg`
-- Rama de trabajo: `feature/autonomous-village`
+- Rama predeterminada observada: `feature/autonomous-village` (confirmada por `origin/HEAD` el 05-dic-2026). Las ramas de tarea se crean por separado; no se desarrolla directamente en la predeterminada.
 - Proyecto Gradle: `devilrpg`
 - Mod ID: `devilrpg`
 - Paquete Java: `com.chipoodle.devilrpg`
@@ -23,7 +23,19 @@
 - ChatGPT debe verificar el código real antes de aceptar como cierta una afirmación de un informe.
 - Las operaciones de ejecución disponibles por AegisDesk están limitadas a `gradle`, `java` y `javac`. Antes de ejecutar se debe pedir aprobación del comando, argumentos, versión Java y directorio exactos cuando la herramienta lo requiera. No ejecutar tareas de limpieza destructiva.
 - No afirmar que una prueba fue ejecutada si solo se leyó su código o su resultado histórico.
-- El usuario solicitó que ChatGPT publique los cambios al terminar. Cuando el conjunto esté revisado, compilado y probado según el alcance, crear commit local y hacer push a `origin/feature/autonomous-village`; después verificar igualdad local/remota y estado del árbol. No pedir confirmación redundante para cada commit/push de este flujo. Nunca hacer force-push; si hay divergencia, detener y reconciliar con seguridad. Stagear rutas explícitas.
+- El usuario solicitó que ChatGPT complete el ciclo de publicación sin confirmaciones redundantes. Todo cambio nuevo se implementa en una rama temática propia; nunca desarrollar ni hacer commits de tareas directamente en la rama predeterminada. Tras revisión, pruebas y auditoría satisfactorias, publicar la rama temática y fusionarla mediante `git_merge_local` desde la rama predeterminada sincronizada. Verificar el resultado del merge, el estado del árbol y la igualdad con el remoto. Eliminar la rama temática local solo cuando esté integrada y limpia. Nunca hacer force-push; si hay divergencia o conflicto, detenerse y resolver explícitamente. Stagear rutas exactas.
+
+## Flujo obligatorio de ramas temáticas
+
+- Antes de cualquier tarea: inspeccionar `git_status`, `git_branch_list` y `git_operation_state`; ejecutar `git_fetch` y comparar la rama predeterminada con su referencia remota.
+- La rama predeterminada se identifica exclusivamente mediante `origin/HEAD`; nunca asumir `main`, `master` ni una rama histórica.
+- Solo crear una rama cuando la rama predeterminada esté checked out, limpia y exactamente sincronizada con `origin/<default>`. `git_branch_create` aplica estas precondiciones y crea desde el HEAD actual; después cambiar a la rama temática con `git_branch_switch`.
+- Una rama por tarea independiente. No mezclar correcciones, documentación de procesos y funcionalidades distintas en un mismo commit.
+- No hacer stash automático. Si hay cambios, identificar su propiedad y preservarlos conscientemente. Si se usa stash, registrar el hash y selector exactos, aplicar sin eliminarlo, verificar contenido y estado; solo entonces considerar eliminar el stash temporal creado para esa operación. Nunca tocar stashes preexistentes o ambiguos.
+- En la rama temática: implementar, probar, auditar, revisar diff, stagear rutas explícitas, hacer commit y push sin force.
+- Integrar exclusivamente desde la rama predeterminada sincronizada mediante `git_merge_local`. Si hay conflictos, inspeccionar `git_operation_state`, resolverlos explícitamente y continuar con `git_merge_continue`; no ocultarlos ni abortar sin motivo.
+- Después del merge, verificar pruebas relevantes, historial, estado limpio y sincronización remota. `git_branch_delete` solo se usa para ramas locales confirmadas como integradas. Mantener ramas con trabajo pendiente.
+- No crear clones ni worktrees adicionales por defecto. Trabajar secuencialmente en el único `/workspace`; no acumular laboratorios ni archivos temporales.
 
 ## Estado Git y límites de verificación
 
