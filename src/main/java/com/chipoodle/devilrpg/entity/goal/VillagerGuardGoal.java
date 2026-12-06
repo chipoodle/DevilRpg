@@ -291,9 +291,11 @@ public class VillagerGuardGoal extends Goal {
         // realmente requiere retorno. Evita una segunda búsqueda de calle por evaluación normal del GoalSelector.
         // El agua es una condición temporal: no convertirla por sí sola en un retorno persistente al pueblo.
         // Si ya existía un retorno pendiente antes de caer al agua, la marca se conserva y se reanuda al salir.
-        boolean retornoPendiente = !prioridadRescateAguaAlInicio
-                && (villager.getPersistentData().getBoolean(VillageManager.GUARD_RETURNING_TAG)
-                || (fueraDeTerrenoDeGuardia && puntoDeGuardia(level) == null));
+        boolean retornoMarcado = villager.getPersistentData().getBoolean(VillageManager.GUARD_RETURNING_TAG);
+        boolean puestoDeGuardiaNoDisponible = !prioridadRescateAguaAlInicio
+                && fueraDeTerrenoDeGuardia && puntoDeGuardia(level) == null;
+        boolean retornoPendiente = GuardMarchPolicy.shouldPreserveReturn(retornoMarcado,
+                prioridadRescateAguaAlInicio, fueraDeTerrenoDeGuardia, puestoDeGuardiaNoDisponible);
         regresandoAlPueblo = retornoPendiente;
         boolean prioridadRescateAgua = GuardWaterEscapePolicy.shouldPrioritizeRescue(
                 villager.isInWater(), !recuperacionAgua.isExhausted(), esGuardia(villager),

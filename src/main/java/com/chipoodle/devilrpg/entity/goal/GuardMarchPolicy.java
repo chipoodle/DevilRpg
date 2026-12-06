@@ -17,6 +17,18 @@ public final class GuardMarchPolicy {
     private GuardMarchPolicy() {
     }
 
+    /**
+     * Keeps an already-established return assignment across temporary water recovery.
+     * Water alone must not create a persistent return assignment for an otherwise healthy guard.
+     */
+    public static boolean shouldPreserveReturn(boolean returnAlreadyMarked,
+                                               boolean waterRescuePriority,
+                                               boolean outsideGuardTerrain,
+                                               boolean patrolPostUnavailable) {
+        return returnAlreadyMarked
+                || (!waterRescuePriority && outsideGuardTerrain && patrolPostUnavailable);
+    }
+
     public static Assignment resolve(boolean marchAvailable,
                                      boolean hasRequiredEquipment,
                                      boolean equipping,

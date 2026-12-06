@@ -40,7 +40,32 @@ public final class GuardMarchPolicyTest {
                 GuardMarchPolicy.Assignment.PATROL,
                 GuardMarchPolicy.resolve(true, false, true, false, true));
 
+        comprobarRetorno("la marca de retorno sobrevive al reinicio del Goal en agua",
+                true, true, false, false, true);
+        comprobarRetorno("el agua por si sola no crea un retorno persistente",
+                false, true, true, true, false);
+        comprobarRetorno("fuera de la zona y sin puesto disponible inicia retorno al estar seco",
+                false, false, true, true, true);
+        comprobarRetorno("fuera de la zona con puesto disponible conserva la patrulla",
+                false, false, true, false, false);
+        comprobarRetorno("una marca existente se conserva aunque el guardia este dentro del pueblo",
+                true, false, false, false, true);
+
         System.out.println("GUARD_MARCH_POLICY_TEST: OK (" + assertions + " assertions)");
+    }
+
+    private static void comprobarRetorno(String caso,
+                                         boolean returnAlreadyMarked,
+                                         boolean waterRescuePriority,
+                                         boolean outsideGuardTerrain,
+                                         boolean patrolPostUnavailable,
+                                         boolean esperado) {
+        assertions++;
+        boolean real = GuardMarchPolicy.shouldPreserveReturn(returnAlreadyMarked, waterRescuePriority,
+                outsideGuardTerrain, patrolPostUnavailable);
+        if (esperado != real) {
+            throw new AssertionError(caso + ": esperado=" + esperado + ", real=" + real);
+        }
     }
 
     private static void comprobar(String caso,
