@@ -1,5 +1,7 @@
 # ESTADO ACTUAL — Handoff de sesión (navegación autónoma A2)
 
+> **ACTUALIZACIÓN 07-dic-2026 — RESCATE ACUÁTICO / RETORNO DE GUARDIAS.** Corregido el debounce que impedía cerrar el episodio al caminar sobre terreno irregular: 20 observaciones apoyadas, con tolerancia máxima de 4 ticks de interrupción en seco; reingresar al agua reinicia inmediatamente. **PASS:** compileJava, compileTestJava y prueba enfocada `WaterEscapeControllerTest` (148 assertions). La suite global `gradle test` expiró a los 300 s durante `policyTest` (exit 137): NO CONCLUYENTE, no marcar PASS. Runtime integrado de retorno aún pendiente. Registro de resultados que evita repetir gates ya aprobados: [2026-12-07-GUARD-WATER-RETURN-DEBOUNCE-AND-VALIDATION.md](2026-12-07-GUARD-WATER-RETURN-DEBOUNCE-AND-VALIDATION.md); checkpoint: [NEXT-SESSION.md](NEXT-SESSION.md).
+
 > **ACTUALIZACIÓN 25-nov-2026 — FOOD TESTS.** `src/foodTest` ya está en git y en el gate `test`
   (`foodTestSuite`). Se corrigió el `DeferredHolder` headless del huevo estrellado y la retirada
   física que destruía puntos; `pantryPhysical` ahora se ejecuta.

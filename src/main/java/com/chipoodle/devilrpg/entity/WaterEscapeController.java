@@ -30,8 +30,10 @@ public final class WaterEscapeController {
     public static final int GUARD_MAX_GROUND_DY = 1;
     public static final int MAX_ATTEMPTS = 4;
     public static final int JUMP_INTERVAL_TICKS = 6;
-    /** Guard episodes require one continuous second on dry support before their budget is rearmed. */
+    /** Guard episodes require twenty grounded observations before their budget is rearmed. */
     public static final int GUARD_DRY_SUPPORT_CONFIRM_TICKS = 20;
+    /** Short airborne steps while walking on dry terrain do not restart the confirmation window. */
+    public static final int GUARD_DRY_SUPPORT_GAP_TOLERANCE_TICKS = 4;
 
     private final TacticalEscapeBudget budget;
     private final Set<BlockPos> attemptedShores = new HashSet<>();
@@ -229,13 +231,26 @@ public final class WaterEscapeController {
             lastDrySupportTick = now;
             return false;
         }
-        if (inWater || !groundedOnDrySupport) {
+        if (inWater) {
+            // Re-entry into water always starts/continues the same episode; no grace period applies.
             drySupportTicks = 0;
             lastDrySupportTick = now;
             return false;
         }
+        if (!groundedOnDrySupport) {
+            // Walking over uneven dry terrain can briefly lift the entity off the ground. Preserve the
+            // accumulated grounded observations across a small gap, but never indefinitely.
+            if (lastDrySupportTick != Long.MIN_VALUE
+                    && now - lastDrySupportTick > GUARD_DRY_SUPPORT_GAP_TOLERANCE_TICKS) {
+                drySupportTicks = 0;
+                lastDrySupportTick = Long.MIN_VALUE;
+            }
+            return false;
+        }
         if (lastDrySupportTick != now) {
-            drySupportTicks = lastDrySupportTick == now - 1L ? drySupportTicks + 1 : 1;
+            drySupportTicks = lastDrySupportTick != Long.MIN_VALUE
+                    && now - lastDrySupportTick <= GUARD_DRY_SUPPORT_GAP_TOLERANCE_TICKS + 1L
+                    ? drySupportTicks + 1 : 1;
             lastDrySupportTick = now;
         }
         return drySupportTicks >= Math.max(1, requiredTicks);

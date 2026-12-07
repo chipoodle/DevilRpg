@@ -27,6 +27,7 @@ public final class WaterEscapeControllerTest {
         testExhaustedEpisodeRearmsAfterDryEvaluation();
         testAirborneExitDoesNotResetEpisode();
         testDrySupportDebouncePreventsBoundaryFlapping();
+        testDrySupportDebounceToleratesBriefAirborneGaps();
         testNaturalExitStartsIndependentEpisode();
         System.out.println("WATER_ESCAPE_CONTROLLER_TEST: OK (" + assertions + " assertions)");
     }
@@ -282,6 +283,33 @@ public final class WaterEscapeControllerTest {
         sim.tick(14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 1,
                 WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
         check("veinte ticks consecutivos sobre soporte seco completan el episodio",
+                !sim.controller.isTracking() && sim.controller.attempts() == 0);
+    }
+
+    private static void testDrySupportDebounceToleratesBriefAirborneGaps() {
+        SimulatedWater sim = new SimulatedWater(true);
+        sim.advanceThrough(9);
+        int attemptsBefore = sim.controller.attempts();
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        sim.tick(10, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.groundedOnDrySupport = false;
+        sim.tick(11, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(12, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(13, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("tres ticks breves en el aire conservan las observaciones secas acumuladas",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+
+        sim.groundedOnDrySupport = true;
+        for (long tick = 14; tick < 14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 2; tick++) {
+            sim.tick(tick, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        }
+        check("diecinueve observaciones apoyadas no cierran el episodio",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+        sim.tick(14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 1,
+                WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("veinte observaciones apoyadas cierran el episodio aunque hubo saltos breves",
                 !sim.controller.isTracking() && sim.controller.attempts() == 0);
     }
 
