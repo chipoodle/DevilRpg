@@ -148,6 +148,18 @@ public final class WaterEscapeController {
                             elapsedTicks(escapeStartedAt, now));
                 }
                 resetEpisode();
+                return false;
+            }
+            // A guard's escape episode owns movement until dry support is confirmed. Without this
+            // hold, the caller immediately resumes its strategic route on the first airborne/dry
+            // tick, overwrites the shore WALK_TARGET, and pulls the guard back into the same water.
+            // Keep steering to the selected shore while it is active; do not apply another impulse
+            // once the entity has left the water.
+            if (tracking) {
+                if (active && shore != null) {
+                    requestNavigation.accept(shore);
+                }
+                return true;
             }
             return false;
         }

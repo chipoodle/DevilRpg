@@ -28,6 +28,7 @@ public final class WaterEscapeControllerTest {
         testAirborneExitDoesNotResetEpisode();
         testDrySupportDebouncePreventsBoundaryFlapping();
         testDrySupportDebounceToleratesBriefAirborneGaps();
+        testDryExitRetainsShoreNavigationUntilConfirmed();
         testNaturalExitStartsIndependentEpisode();
         System.out.println("WATER_ESCAPE_CONTROLLER_TEST: OK (" + assertions + " assertions)");
     }
@@ -313,6 +314,32 @@ public final class WaterEscapeControllerTest {
                 !sim.controller.isTracking() && sim.controller.attempts() == 0);
     }
 
+    private static void testDryExitRetainsShoreNavigationUntilConfirmed() {
+        SimulatedWater sim = new SimulatedWater(true);
+        sim.advanceThrough(9);
+        BlockPos selectedShore = sim.controller.shore();
+        int impulsesBeforeExit = sim.impulses.size();
+        check("precondición: el rescate tiene una orilla activa", selectedShore != null);
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        sim.tick(10, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("la salida seca aún conserva la propiedad de navegación",
+                sim.lastTickResult && sim.controller.isTracking() && sim.controller.isActive());
+        check("el destino estratégico no sustituye la orilla durante la confirmación",
+                sim.navigationRequests.get(sim.navigationRequests.size() - 1).equals(selectedShore));
+        check("la salida seca no aplica impulsos adicionales", sim.impulses.size() == impulsesBeforeExit);
+
+        for (long tick = 11; tick <= 28; tick++) {
+            sim.tick(tick, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        }
+        check("diecinueve observaciones secas mantienen el rescate como propietario",
+                sim.lastTickResult && sim.controller.isTracking());
+        sim.tick(29, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("al confirmar suelo seco se libera la navegación de rescate",
+                !sim.lastTickResult && !sim.controller.isTracking());
+    }
+
     private static void testNaturalExitStartsIndependentEpisode() {
         SimulatedWater sim = new SimulatedWater(true);
         sim.advanceThrough(9);
@@ -374,6 +401,7 @@ public final class WaterEscapeControllerTest {
         private boolean landingAvailable;
         private boolean inWater = true;
         private boolean groundedOnDrySupport;
+        private boolean lastTickResult;
 
         private SimulatedWater(boolean landingAvailable) {
             this.landingAvailable = landingAvailable;
@@ -394,8 +422,9 @@ public final class WaterEscapeControllerTest {
 
         private void tick(long now, int drySupportConfirmTicks) {
             currentTickValue = now;
-            controller.tickEpisode(now, inWater, groundedOnDrySupport, ORIGIN, 0.0D, 0.0D, 100.0D,
-                    DRY_GROUND::contains, pos -> landingAvailable && DRY_LANDINGS.contains(pos),
+            lastTickResult = controller.tickEpisode(now, inWater, groundedOnDrySupport, ORIGIN,
+                    0.0D, 0.0D, 100.0D, DRY_GROUND::contains,
+                    pos -> landingAvailable && DRY_LANDINGS.contains(pos),
                     navigationRequests::add, impulses::add, drySupportConfirmTicks);
         }
     }

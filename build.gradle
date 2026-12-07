@@ -435,6 +435,16 @@ tasks.register('navBaselineTest', JavaExec) {
     mainClass = 'com.chipoodle.devilrpg.entity.nav.NavSearchBaselineTest'
 }
 
+// Rescate acuático · prueba focal aislada. No usar `test`: esa tarea agrega policyTest,
+// village/skill/POI y foodIntegrationTest, aunque se pase --tests.
+tasks.register('waterEscapeControllerTest', JavaExec) {
+    group = 'verification'
+    description = 'Ejecuta únicamente WaterEscapeControllerTest, sin suites ajenas.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.entity.WaterEscapeControllerTest'
+}
+
 // AV · Contrato headless del catalogo de escenarios runtime (sin servidor ni mundo).
 // Verifica que tools/nav/NavScenarioHarness.java declara los 21 escenarios exigidos, sin duplicados,
 // con transiciones/acciones/presupuestos coherentes, y que el lanzador y el flag Gradle existen.

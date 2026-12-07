@@ -2758,3 +2758,13 @@ Estado: diagnóstico source-level solamente. No se modificó producción, no se 
 - **Commits:** `1ed90cd4` (pasivos), `6d16497c` (adopción), `d97afef4` (documentación).
 - **HEAD publicado:** `d97afef413f6ac6309c5ed35feeca616e726ac6d`.
 - **Pendiente:** Harness sincroniza y ejecuta solo `compileJava compileTestJava`; después prueba funcional en Minecraft. No declarar runtime PASS hasta probar carga de chunk y reingreso.
+
+# CHECKPOINT 07-dic-2026 — RESCATE ACUÁTICO DE GUARDIAS
+
+- **Causa raíz corregida:** `WaterEscapeController.tickEpisode()` devolvía `false` durante la ventana de 20 observaciones secas. `VillagerGuardGoal` reanudaba el destino estratégico antes de confirmar suelo firme y sobrescribía el `WALK_TARGET` de la orilla, atrayendo al guardia de nuevo al agua.
+- **Corrección:** mientras `tracking=true` y no se completa la confirmación seca, el controlador conserva la propiedad de navegación y reafirma la misma orilla; no aplica impulsos extra fuera del agua. Al confirmar 20 observaciones secas, reinicia el episodio y libera la navegación.
+- **Regresión protegida:** `WaterEscapeControllerTest` PASS, 154 aserciones. La tarea Gradle aislada `waterEscapeControllerTest` evita ejecutar suites ajenas que `test --tests` no excluye de sus dependencias.
+- **Runtime PASS:** `guard-water-return-integrated-20261206s`, 584 ticks, 21 checks PASS, 0 FAIL, `episodeResets=1`, `prematureEpisodeReset=false`. El guardia salió del agua, confirmó soporte seco, conservó el destino de retorno, avanzó de distancia 69.77 a 2.73 bloques y regresó a la aldea; el log confirma que reanuda la asignación normal de milicia.
+- **Fixture correcta:** mundo plano 1.21.1 con `generator-settings` explícito; piso Y=-61, pies/agua Y=-60. Los runs `p`, `q` y `r` se conservan como diagnósticos de fixtures desalineadas y no cuentan como PASS.
+- **Informe canónico:** `docs/autonomous-village/2026-12-07-GUARD-WATER-ESCAPE-ROOT-CAUSE-AND-REGRESSION-PREVENTION.md`.
+- **Protecciones:** no tocar `/workspace/run/world`; conservar todas las evidencias `build/water-escape-lab`; no declarar aceptación integrada hasta que el mismo guardia salga del agua, cierre el episodio sobre soporte seco, avance físicamente hacia la calle y limpie el marcador solo al reintegrarse.
