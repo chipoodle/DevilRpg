@@ -431,5 +431,6 @@ centro del harness protegido. Ver `CONTINUAR.md` para el handoff y los comandos.
 - Prueba focal `waterEscapeControllerTest`: PASS, 154 aserciones.
 - Aceptación runtime integrada **PASS** en `guard-water-return-integrated-20261206s`: 584 ticks, 21 checks PASS, 0 FAIL, un único cierre de episodio y ningún reinicio prematuro. El guardia regresó a la aldea y reanudó la asignación normal de milicia. Fixture plano 1.21.1 coherente: suelo Y=-61, pies/agua Y=-60.
 - Runs `p`, `q` y `r` conservados como evidencia de fixtures inconsistentes; no se cuentan como PASS.
+- Commit local de implementación/documentación: `003175c1` en `test/guard-water-rescue-runtime`; no se hizo push.
 - Informe completo: `docs/autonomous-village/2026-12-07-GUARD-WATER-ESCAPE-ROOT-CAUSE-AND-REGRESSION-PREVENTION.md`.
 - `/workspace/run/world` permanece fuera de alcance; conservar las evidencias de `build/water-escape-lab`.
