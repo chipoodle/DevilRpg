@@ -45,3 +45,28 @@ La prueba en juego reveló que el arreglo anterior era incompleto. Se localizaro
 ### Validación
 
 Cambios publicados en GitHub. **Compilación y prueba funcional pendientes**: Harness debe sincronizar y ejecutar `compileJava compileTestJava`; después el usuario debe comprobar en juego daño → carga de chunk y daño → salir/entrar. No se afirma que la corrección esté validada en runtime.
+
+---
+
+## ADENDUM 07-dic-2026 — INTEGRACIÓN DE LA RAMA R2
+
+- Rama destino: `feature/autonomous-village`.
+- Rama integrada: `origin/fix/soul-wolf-health-persistence-r2`.
+- Merge local: `ec66c983` — `Merge remote-tracking branch 'refs/remotes/origin/fix/soul-wolf-health-persistence-r2' into feature/autonomous-village`.
+- Se resolvieron conflictos en `SoulWolf.java` y `PlayerMinionCapabilityImplementation.java`.
+- Resolución: se conservó la implementación compartida que ya estaba en la rama destino: `MinionHealthPreservationPolicy.healthAfterMaxHealthChange(...)`, captura/restauración del déficit antes y después de nivel/pasivos para lobos, wisps y osos. No se sustituyó por la variante anterior que preservaba únicamente la salud absoluta del lobo.
+- La rama R2 queda integrada: comparación posterior informa `remoteOnly=0`.
+- La rama remota `fix/soul-wolf-health-persistence` no se fusionó por separado: R2 es la revisión integrada y la primera rama conserva una línea divergente con commits exclusivos. No se mezclaron ambas variantes a ciegas.
+- Estado de publicación: el merge está local y la rama destino está adelantada respecto de origin; todavía no se ha hecho push.
+- Validación: suite `gradle test` iniciada en Java 21 después del merge; resultado pendiente al momento de este addendum.
+- Runtime Minecraft: no ejecutado en esta validación. No declarar el comportamiento en juego como PASS hasta probar daño → recarga de chunk y daño → salir/entrar.
+
+---
+
+## VALIDACIÓN DEL GATE 07-dic-2026 — RESULTADO CONFIRMADO (Harness)
+
+- Comando: `.\gradlew.bat test --console=plain` sobre `feature/autonomous-village` en `ec66c983` (Java 21, Gradle Wrapper 8.8).
+- Resultado: **BUILD SUCCESSFUL in 2m 43s**, exit 0 — 16 tareas del grafo: 13 ejecutadas, 3 up-to-date. La tarea `test` agrega los gates personalizados (`policyTest`, `villagePersistenceTest`, `skillCapabilityTest`, `poiPersistenceSelftest`, `navScenarioContractTest`, `foodTestSuite`); ninguna tarea falló (exit 0).
+- Suites confirmadas en el log: `FORESTRY_TREE_CLAIMS_TEST: OK`, `FORESTRY_RESOURCE_TRACE_TEST: OK`, `VILLAGE_GOAL_PRIORITY_TEST: OK`, `GUARD_WATER_ESCAPE_POLICY_TEST: OK (10)`, `GUARD_MARCH_POLICY_TEST: OK (11)`, `GUARD_WAREHOUSE_TRIP_POLICY_TEST: OK (6)`, `TERRAIN_RAMP_GEOMETRY_TEST: OK (31)`, `SPAWN_PROTECTION_POLICY_TEST: OK (43)`, `FOOD_INTEGRATION_TEST: OK`, `FOOD_STATE_NBT_TEST: OK`, `VILLAGE_PERSISTENCE_INTEGRATION_TEST: OK (648 assertions)`. El resto de las suites del grafo (incluido `SoulWolfHealthPolicyTest` dentro de `policyTest`) pasó según el exit 0.
+- Alcance: gate estático completo sobre el merge R2. La validación runtime (daño → recarga de chunk → salir/entrar) sigue pendiente; no declarar PASS en juego.
+- Publicación: push de `feature/autonomous-village` a origin inmediatamente después de este commit; la rama queda 3 commits adelante de origin (`4f38def4`, `34ff8672`, `ec66c983` + este commit documental).
