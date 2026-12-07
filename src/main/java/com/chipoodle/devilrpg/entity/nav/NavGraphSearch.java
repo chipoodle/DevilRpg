@@ -127,8 +127,20 @@ public final class NavGraphSearch {
 
         /** @return true only when the search has reached a terminal state. */
         public boolean advance(int expansionSlice) {
+            return advance(expansionSlice, Long.MAX_VALUE);
+        }
+
+        /**
+         * Advances a retained search under both an expansion ceiling and a wall-clock slice.
+         * A time slice is resumable: reaching it leaves OPEN/CLOSED and predecessor maps intact.
+         */
+        public boolean advance(int expansionSlice, long budgetNanos) {
             if (expansionSlice < 1) throw new IllegalArgumentException("expansionSlice must be positive");
+            if (budgetNanos < 1L) throw new IllegalArgumentException("budgetNanos must be positive");
             if (complete) return true;
+            final long startedAt = System.nanoTime();
+            final long deadline = budgetNanos == Long.MAX_VALUE || Long.MAX_VALUE - startedAt < budgetNanos
+                    ? Long.MAX_VALUE : startedAt + budgetNanos;
             int expandedThisSlice = 0;
             int poppedThisSlice = 0;
             int staleThisSlice = 0;
@@ -137,7 +149,7 @@ public final class NavGraphSearch {
             int maxPopsThisSlice = expansionSlice > Integer.MAX_VALUE / 2
                     ? Integer.MAX_VALUE : expansionSlice * 2;
             while (!open.isEmpty() && expandedThisSlice < expansionSlice
-                    && poppedThisSlice < maxPopsThisSlice) {
+                    && poppedThisSlice < maxPopsThisSlice && System.nanoTime() < deadline) {
                 Node current = open.poll();
                 poppedThisSlice++;
                 totalPops++;

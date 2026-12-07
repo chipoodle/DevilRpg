@@ -517,6 +517,7 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.nav.NavVerticalBuildPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavBuildObjectivePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlannerStateTest',
+                'com.chipoodle.devilrpg.entity.nav.NavPlanningTickBudgetTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlannerMetricsTest',
                 'com.chipoodle.devilrpg.entity.nav.NavSearchBaselineTest',
                 'com.chipoodle.devilrpg.entity.nav.NavGoalMetricTest',

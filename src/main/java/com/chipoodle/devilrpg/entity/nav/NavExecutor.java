@@ -1259,6 +1259,15 @@ public final class NavExecutor {
     /** True while the retained strategic A* frontier is being advanced across server ticks. */
     private boolean globalSearchPending;
     private final NavPlanner.GlobalSearchHandle globalSearchHandle = new NavPlanner.GlobalSearchHandle();
+    /** Per-executor tactical pursuit search; never creates a second MOVE owner. */
+    private final NavPlanner.GlobalSearchHandle tacticalSearchHandle = new NavPlanner.GlobalSearchHandle();
+    private BlockPos tacticalSearchStart;
+    private BlockPos tacticalSearchObjective;
+    private java.util.UUID tacticalSearchTarget;
+    private int tacticalSearchSlices;
+    private int tacticalSearchLastExpansions;
+    private boolean tacticalNoBreakAttempted;
+    private boolean tacticalNoBreakPhase;
     private int globalSearchLastExpansions;
     private BlockPos globalSearchStart;
     private long lastGlobalPendingTraceTick = Long.MIN_VALUE;
@@ -3888,29 +3897,47 @@ public final class NavExecutor {
         // Un destino tactico DISTINTO se aplica siempre (aunque este a menos de 3 bloques del objetivo
         // anterior): si no, el ejecutor seguiria apuntando a la mision con la bandera tactica puesta y el
         // tick de llegada la retomaria en bucle.
+        boolean retainTacticalSearch = tacticalSearchObjective != null
+                && immutable.distSqr(tacticalSearchObjective) <= 4.0D;
         if (objective == null || !objective.equals(immutable)) {
+            if (!retainTacticalSearch) {
+                cancelarBusquedaTactica();
+            }
             objective = immutable;
-            objetivoPermiteConstruccion = false;
-            plannedFrom = null;
-            route = null;
-            routeIndex = 0;
-            replans = 0;
-            recoveryActions = 0;
-            lastRouteSignature = 0;
-            nextPlanAt = 0L;
-            nextBudgetRetryAt = 0L;
-            budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
-            budgetRetries = 0;
-            deadlineRetries = 0;
-            // A2 REMEDIACIÓN 2 · el nuevo destino tactico NO reinicia el contador DURO de presupuesto ni
-            // finge progreso en el primer hitBudget: la referencia es la distancia ACTUAL al nuevo destino.
-            mejorDistEnPresupuesto = mob.distanceToSqr(immutable.getX() + 0.5D, immutable.getY() + 0.5D,
-                    immutable.getZ() + 0.5D);
-            intentosObjetivoInvalido = 0;
-            mejorDistObjetivoInvalido = Double.MAX_VALUE;
-            state = NavState.PLANNING;
+            if (!retainTacticalSearch) {
+                objetivoPermiteConstruccion = false;
+                plannedFrom = null;
+                route = null;
+                routeIndex = 0;
+                replans = 0;
+                recoveryActions = 0;
+                lastRouteSignature = 0;
+                nextPlanAt = 0L;
+                nextBudgetRetryAt = 0L;
+                budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
+                budgetRetries = 0;
+                deadlineRetries = 0;
+                // El nuevo destino táctico no reinicia el contador duro de presupuesto.
+                mejorDistEnPresupuesto = mob.distanceToSqr(immutable.getX() + 0.5D, immutable.getY() + 0.5D,
+                        immutable.getZ() + 0.5D);
+                intentosObjetivoInvalido = 0;
+                mejorDistObjetivoInvalido = Double.MAX_VALUE;
+                state = NavState.PLANNING;
+            }
         }
         return true;
+    }
+
+    /** Cancels both retained tactical search phases when their owner/goal is no longer valid. */
+    private void cancelarBusquedaTactica() {
+        NavPlanner.cancelGlobalSearch(tacticalSearchHandle);
+        tacticalSearchStart = null;
+        tacticalSearchObjective = null;
+        tacticalSearchTarget = null;
+        tacticalSearchSlices = 0;
+        tacticalSearchLastExpansions = 0;
+        tacticalNoBreakAttempted = false;
+        tacticalNoBreakPhase = false;
     }
 
     /** A2 FASE 4 · ¿el objetivo activo es tactico (no la mision)? */
@@ -3926,6 +3953,7 @@ public final class NavExecutor {
         if (!objetivoTactico) {
             return;
         }
+        cancelarBusquedaTactica();
         objetivoTactico = false;
         recoveryBacktrackObjective = null;
         objective = misionFinal;
@@ -4659,6 +4687,142 @@ public final class NavExecutor {
                 mob.getId(), mob.blockPosition().toShortString(), motivo);
     }
 
+    /**
+     * Combat pursuit must not invoke the synchronous 30 ms local planner on a dense first plan.
+     * The primary bounded A* retains its frontier across ticks. If it is still pending after four
+     * slices, one short-range no-BREAK fallback is tried through the same executor and MOVE owner.
+     */
+    private boolean intentarPlanTacticoReanudable(long now) {
+        if (!objetivoTactico || !(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity zombie)
+                || zombie.enContextoDeAsedio()) {
+            return false;
+        }
+        net.minecraft.world.entity.LivingEntity target = zombie.getTarget();
+        if (target == null || !target.isAlive()
+                || zombie.distanceToSqr(target) > 32.0D * 32.0D || objective == null) {
+            cancelarBusquedaTactica();
+            return false;
+        }
+        // LOS is required only for the cheap no-BREAK fallback. The primary incremental A*
+        // must still handle nearby targets behind walls; otherwise those cases fall through
+        // to the legacy synchronous planner and can freeze the server tick again.
+        boolean lineOfSight = zombie.getSensing().hasLineOfSight(target);
+        if (mob.distanceToSqr(objective.getX() + 0.5D, objective.getY() + 0.5D,
+                objective.getZ() + 0.5D) > 34.0D * 34.0D) {
+            cancelarBusquedaTactica();
+            return false;
+        }
+
+        java.util.UUID targetId = target.getUUID();
+        BlockPos start = mob.blockPosition();
+        boolean invalidated = (tacticalSearchTarget != null && !tacticalSearchTarget.equals(targetId))
+                || (tacticalSearchStart != null && !tacticalSearchStart.equals(start))
+                || (tacticalSearchObjective != null && objective.distSqr(tacticalSearchObjective) > 4.0D);
+        if (invalidated) {
+            cancelarBusquedaTactica();
+        }
+        if (tacticalSearchStart == null) {
+            tacticalSearchStart = start.immutable();
+            tacticalSearchObjective = objective.immutable();
+            tacticalSearchTarget = targetId;
+        }
+
+        NavPlanner.GlobalResult result;
+        if (tacticalNoBreakPhase) {
+            result = NavPlanner.planTacticalIncremental(mob.level(), mob, tacticalSearchStart,
+                    tacticalSearchObjective, 24, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN, policies,
+                    construidas, exclusionesDescenso, exclusionesBreak, tacticalSearchHandle);
+        } else {
+            result = NavPlanner.planGlobalIncremental(mob.level(), mob, tacticalSearchStart,
+                    tacticalSearchObjective, 24, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN, policies,
+                    construidas, exclusionesDescenso, exclusionesBreak, tacticalSearchHandle);
+        }
+        if (result.expansions() > tacticalSearchLastExpansions) {
+            tacticalSearchSlices++;
+            tacticalSearchLastExpansions = result.expansions();
+        }
+
+        if (result.pending()) {
+            if (!tacticalNoBreakPhase && lineOfSight
+                    && tacticalSearchSlices >= 4 && !tacticalNoBreakAttempted) {
+                tacticalNoBreakAttempted = true;
+                tacticalNoBreakPhase = true;
+                NavPlanner.cancelGlobalSearch(tacticalSearchHandle);
+                tacticalSearchSlices = 0;
+                tacticalSearchLastExpansions = 0;
+                nextPlanAt = now + 1L;
+                noPlanifica("persecucion incremental pendiente; iniciar fallback local sin BREAK");
+                if (NavTrace.on()) {
+                    NavTrace.ev("TACTICAL_NAV_FALLBACK_START", "uuid=" + mob.getUUID()
+                            + " tick=" + now + " target=" + targetId
+                            + " objective=" + tacticalSearchObjective.toShortString()
+                            + " slicesGlobal=4 budget=6ms");
+                }
+                return true;
+            }
+            nextPlanAt = now + 1L;
+            noPlanifica("persecucion incremental pendiente exp=" + result.expansions()
+                    + " noBreak=" + tacticalNoBreakPhase);
+            return true;
+        }
+
+        BlockPos destination = result.route().isEmpty() ? null : result.route().destination();
+        boolean advances = destination != null && !destination.equals(start)
+                && destination.distSqr(tacticalSearchObjective) < start.distSqr(tacticalSearchObjective) - 1.0D;
+        if (advances) {
+            route = result.route();
+            routeIndex = 0;
+            plannedFrom = start.immutable();
+            lastRouteSignature = route.signature();
+            mejorDistEnPresupuesto = Double.MAX_VALUE;
+            budgetRetries = 0;
+            deadlineRetries = 0;
+            presupuestosSinProgresoTotal = 0;
+            intentosObjetivoInvalido = 0;
+            mejorDistObjetivoInvalido = Double.MAX_VALUE;
+            replans = 0;
+            recoveryActions = 0;
+            state = NavState.TRAVERSING;
+            if (NavTrace.on()) {
+                NavTrace.ev("TACTICAL_INCREMENTAL_ROUTE", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " target=" + targetId
+                        + " start=" + start.toShortString()
+                        + " objective=" + tacticalSearchObjective.toShortString()
+                        + " destination=" + destination.toShortString()
+                        + " nodes=" + route.length() + " expansions=" + result.expansions()
+                        + " found=" + result.alcanzoMision()
+                        + " noBreak=" + tacticalNoBreakPhase);
+            }
+            tacticalSearchStart = null;
+            tacticalSearchObjective = null;
+            tacticalSearchTarget = null;
+            tacticalSearchSlices = 0;
+            tacticalSearchLastExpansions = 0;
+            tacticalNoBreakAttempted = false;
+            tacticalNoBreakPhase = false;
+            return true;
+        }
+
+        if (tacticalNoBreakPhase) {
+            // The local fallback found no supported route; restart the bounded primary graph with BREAK enabled.
+            NavPlanner.cancelGlobalSearch(tacticalSearchHandle);
+            tacticalNoBreakPhase = false;
+            tacticalSearchSlices = 0;
+            tacticalSearchLastExpansions = 0;
+            tacticalSearchStart = start.immutable();
+            tacticalSearchObjective = objective.immutable();
+            tacticalSearchTarget = targetId;
+            nextPlanAt = now + 1L;
+            noPlanifica("fallback local sin BREAK agotado; reanudar A* principal");
+            return true;
+        }
+
+        // The incremental primary search exhausted without a useful frontier. Let the existing
+        // bounded recovery chain decide whether a mission/global route or a terminal failure applies.
+        cancelarBusquedaTactica();
+        return false;
+    }
+
     private void tryPlan(long now) {
         if (NavTrace.on()) {
             NavTrace.ev("A2_TRYPLAN_ENTER", "uuid=" + mob.getUUID() + " tick=" + now
@@ -4813,6 +4977,10 @@ public final class NavExecutor {
                 nextPlanAt = now + REPLAN_COOLDOWN_TICKS;
                 return;
             }
+        }
+        // Close-range visible combat pursuit uses a resumable plan before the synchronous local planner.
+        if (intentarPlanTacticoReanudable(now)) {
+            return;
         }
         NavPlanner.Result result = NavPlanner.plan(mob.level(), mob, mob.blockPosition(), objective,
                 HORIZONTAL_RANGE, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN, policies, construidas,

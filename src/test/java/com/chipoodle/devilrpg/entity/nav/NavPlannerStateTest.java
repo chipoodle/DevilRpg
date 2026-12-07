@@ -283,6 +283,25 @@ public final class NavPlannerStateTest {
         while (!bounded.advance(2)) { /* resume with a strict per-slice ceiling */ }
         comprobar("A* incremental conserva el presupuesto total duro",
                 bounded.expansions() == 9 && bounded.result().hitBudget());
+
+        NavGraphSearch.Session timeSliced = NavGraphSearch.begin(0L, 64, new NavGraphSearch.Graph() {
+            public void expand(long s, int f, java.util.function.Consumer<NavGraphSearch.Edge> out) {
+                if (s < 3L) out.accept(new NavGraphSearch.Edge(s + 1L, 1.0D, NavRoute.Transition.WALK, f));
+            }
+            public boolean goal(long s, int f) { return s == 3L; }
+            public double heuristic(long s) { return 3.0D - s; }
+            public double distance(long s) { return 3.0D - s; }
+        }, 10);
+        boolean tinySliceComplete = timeSliced.advance(10, 1L);
+        comprobar("time slice leaves an unfinished search resumable",
+                !tinySliceComplete && !timeSliced.complete() && timeSliced.expansions() <= 1);
+        comprobar("time slice never publishes a partial route",
+                throwsIllegalState(timeSliced));
+        while (!timeSliced.advance(10, Long.MAX_VALUE)) { /* continue retained frontier */ }
+        NavGraphSearch.Result resumed = timeSliced.result();
+        comprobar("time-sliced search resumes to the same complete route",
+                resumed.found() && resumed.route().size() == 3
+                        && resumed.route().get(2).state() == 3L);
         if (fallos > 0) { System.out.println("NAV_PLANNER_STATE_TEST: FAIL (" + fallos + ")"); System.exit(1); }
         System.out.println("NAV_PLANNER_STATE_TEST: OK");
     }
