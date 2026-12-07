@@ -103,7 +103,8 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
     }
 
     /**
-     * Configura un lobo recién invocado. La invocación comienza con la salud completa.
+     * Inicializa un lobo recién invocado con la salud completa correspondiente a sus puntos de habilidad.
+     * Para lobos recuperados del mundo debe utilizarse {@link #updateLevelPreservingHealth(Player)}.
      */
     public void updateLevel(Player owner) {
         updateLevel(owner, false);
@@ -111,7 +112,7 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
 
     /**
      * Reaplica el nivel y los atributos a un lobo recuperado sin curarlo.
-     * La salud absoluta se conserva; únicamente se limita si el nuevo máximo es inferior.
+     * Conserva el déficit absoluto de salud al cambiar el máximo; solo limita si el nuevo máximo es inferior.
      */
     public void updateLevelPreservingHealth(Player owner) {
         updateLevel(owner, true);
