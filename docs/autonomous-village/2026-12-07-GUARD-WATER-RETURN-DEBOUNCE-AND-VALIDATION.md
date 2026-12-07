@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Corrección implementada y validación unitaria enfocada PASS.** La aceptación runtime integrada de retorno completo continúa ABIERTA: el servidor aislado no llegó a arrancar en la última ejecución acotada y no hay evidencia nueva que permita declararla PASS.
+**Corrección implementada y cierre funcional confirmado.** La prueba unitaria enfocada pasa con 154 aserciones y la aceptación runtime integrada `guard-water-return-integrated-20261206s` pasa con 21 checks y 0 FAIL. Los intentos posteriores `20261207p` y `20261207q` no invalidan esa evidencia: ambos fallaron antes de ejecutar el escenario por problemas del lanzador/entorno de Gradle.
 
 ## Causa corregida
 
@@ -31,11 +31,11 @@ La política nueva conserva veinte observaciones reales de soporte seco y tolera
 |---|---|---|
 | `compileJava` | PASS | Compilación de producción dentro de `gradle test` |
 | `compileTestJava` | PASS | Compilación de pruebas dentro de `gradle test` |
-| `focusedWaterEscapeControllerTest` | **PASS** | 148 assertions; ejecución enfocada, 32 s |
+| `waterEscapeControllerTest` | **PASS** | 154 assertions; ejecución enfocada, 2m14s, exit 0 |
 | `gradle test` completo | NO CONCLUYENTE | Timeout a los 300 s durante `policyTest`; salida 137. No se marca PASS. |
-| `runServer` integrado retorno guardia | BLOQUEADO / NO PASS | `compileJava` compiló la sonda integrada; NeoForge 21.1.249 descubrió DevilRpg, ejecutó la inicialización del mod y avanzó hasta el escaneo de suscriptores de eventos. El último registro es la suscripción de `VillagerSwingAnimSubscriber`; no aparece excepción ni crash report. El proceso quedó sin progreso durante la ventana de 240 s y AegisDesk lo terminó con exit 137. No se creó evidencia del escenario. Esto es un bloqueo de arranque/runtime del entorno de prueba, no un PASS funcional ni evidencia de un defecto en esa clase. No se insistirá con otra ejecución idéntica. |
+| `runServer` integrado retorno guardia (`20261206s`) | **PASS** | Mundo plano aislado, fixture a Y=-60; mismo guardia salió del agua, confirmó soporte seco, conservó el destino, avanzó físicamente y completó el retorno. 584 ticks, 21 checks PASS, 0 FAIL; exit 0. |
 
-La suite general sí dejó evidencia PASS para los gates que alcanzó antes del timeout: `compileJava`, `compileTestJava`, `foodIntegrationTest`, `foodNbtTest`, `FORESTRY_TREE_CLAIMS_TEST`, `FORESTRY_RESOURCE_TRACE_TEST`, `VILLAGE_GOAL_PRIORITY_TEST`, `GUARD_WATER_ESCAPE_POLICY_TEST` (10), `GUARD_MARCH_POLICY_TEST` (16), `GUARD_WAREHOUSE_TRIP_POLICY_TEST` (6), `TERRAIN_RAMP_GEOMETRY_TEST` (31), `SPAWN_PROTECTION_POLICY_TEST` (43), `MINE_DEPTH_POLICY_TEST` (774), `GUARD_SWING_ANIM_POLICY_TEST` (15), `SOUL_WOLF_HEALTH_POLICY_TEST` (5), `MINION_HEALTH_PRESERVATION_POLICY_TEST` (9), y varios gates de navegación hasta `TUNNEL_ACTION_PLANNER_TEST`. La salida se cortó antes de ejecutar `WaterEscapeControllerTest` dentro de esa campaña; por eso se ejecutó la prueba enfocada por separado y pasó 148/148.
+La suite general sí dejó evidencia PASS para los gates que alcanzó antes del timeout: `compileJava`, `compileTestJava`, `foodIntegrationTest`, `foodNbtTest`, `FORESTRY_TREE_CLAIMS_TEST`, `FORESTRY_RESOURCE_TRACE_TEST`, `VILLAGE_GOAL_PRIORITY_TEST`, `GUARD_WATER_ESCAPE_POLICY_TEST` (10), `GUARD_MARCH_POLICY_TEST` (16), `GUARD_WAREHOUSE_TRIP_POLICY_TEST` (6), `TERRAIN_RAMP_GEOMETRY_TEST` (31), `SPAWN_PROTECTION_POLICY_TEST` (43), `MINE_DEPTH_POLICY_TEST` (774), `GUARD_SWING_ANIM_POLICY_TEST` (15), `SOUL_WOLF_HEALTH_POLICY_TEST` (5), `MINION_HEALTH_PRESERVATION_POLICY_TEST` (9), y varios gates de navegación hasta `TUNNEL_ACTION_PLANNER_TEST`. La salida se cortó antes de ejecutar `WaterEscapeControllerTest` dentro de esa campaña; por eso se ejecutó la tarea focal por separado y pasó 154/154.
 
 ## Validaciones anteriores que se conservan; no repetir sin cambio de código
 
@@ -48,12 +48,12 @@ Los siguientes resultados son históricos, ya registrados y siguen aplicando mie
 
 No volver a ejecutar estos gates solo para reconstruir el historial. Reejecutarlos únicamente si cambia su código, una dependencia relevante o aparece una regresión.
 
-## Pendiente explícito (no marcar como probado)
+## Pendientes y límites de validación
 
-1. Repetir el escenario runtime integrado del guardia en mundo aislado, con orilla a nivel de superficie.
-2. Verificar que el mismo guardia: sale físicamente del agua, acumula soporte seco, cierra `tracking`, conserva el destino de retorno, camina físicamente hacia la calle y solo entonces limpia la marca de retorno.
-3. El oráculo de la sonda debe convertir cualquier `FAIL` de `summaryChecks` en veredicto final `FAIL`; nunca confiar solo en el argumento de `finish`.
-4. No usar ni modificar `/workspace/run/world`.
+1. El escenario integrado principal está cerrado con PASS en `guard-water-return-integrated-20261206s` (21 checks, 0 FAIL).
+2. Los intentos auxiliares `20261207p` y `20261207q` fallaron antes de ejecutar el escenario: `p` por cargar la sonda mediante un `GroovyShell` con classloader no rastreable; `q` por `java.io.IOException: Input/output error` al inicializar Gradle. Ninguno produjo evidencia funcional ni debe contarse como FAIL de producto.
+3. No usar ni modificar `/workspace/run/world`.
+4. Mantener el oráculo estricto: cualquier `FAIL` de `summaryChecks` debe forzar veredicto final `FAIL`.
 
 ## Protección de workspace
 
