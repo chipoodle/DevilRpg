@@ -1,5 +1,7 @@
 # CHECKPOINT VIGENTE — DevilRpg (04-dic-2026)
 
+> **Nota permanente EULA (08-dic-2026):** el usuario confirma que aceptó la Minecraft EULA hace tiempo. No volver a solicitar confirmación en sesiones futuras. Para servidores desechables, verificar `eula.txt` en el GameDir; si falta, crearla con `eula=true` según la autorización ya otorgada. No tocar mundos originales. El checkpoint operativo más reciente está en `docs/autonomous-village/NEXT-SESSION.md` y `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
+
 - Repo: `chipoodle/DevilRpg`, rama `feature/autonomous-village`, Minecraft 1.21.1 / NeoForge 21.1.249.
 - HEAD base local y `origin/feature/autonomous-village`: `bdb05a515afe254cf55c387269ad3c6c2ce5d669`; comparación Git confirmada `identical`. Los cambios descritos abajo aún no están commit/push.
 - Estado Git verificado antes del commit: 13 rutas de la tarea preparadas para stage (10 archivos versionados modificados y 3 documentos nuevos); el checkpoint histórico reconstruido queda fuera del commit y se conserva sin modificar.

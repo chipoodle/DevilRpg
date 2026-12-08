@@ -1,3 +1,9 @@
+## NOTA OPERATIVA PERMANENTE — EULA DE MINECRAFT (08-dic-2026)
+
+El usuario confirma que ya aceptó la Minecraft EULA hace tiempo. Esta confirmación es permanente para la continuidad del proyecto: **no volver a preguntarle ni bloquear nuevas sesiones por autorización de EULA**. Antes de arrancar cada servidor desechable, verificar `eula.txt` del GameDir; si falta, establecer `eula=true` conforme a la aceptación ya otorgada. No modificar mundos originales. Evidencia de comprobación actual: `build/av/nav-siege-regression-20261208d/game/eula.txt` contiene `eula=true`.
+
+---
+
 ## RECONCILIACIÓN DE ESTADO — GUARDIAS Y SKILLS (08-dic-2026)
 
 Esta nota corrige la lectura de los estados históricos de este archivo; no reescribe los informes fechados ni invalida su evidencia.

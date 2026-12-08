@@ -4,7 +4,9 @@
 **Repositorio:** `chipoodle/DevilRpg` · `/workspace`  
 **Rama:** `fix/nav-planner-resumable-zombies`  
 **Rama verificada:** `fix/nav-planner-resumable-zombies` · `origin` idéntico al cierre. Commit de implementación/fixture runtime: `19de47ec` (base original `2d152fb2`).  
-**Estado:** compilación completa PASS; suite `gradle test` PASS; persecución táctica no-siege 3/3 PASS con 17 zombis; traversal 7/7 PASS (BREAK/BUILD/DROP/STEP_UP y combinaciones). Solo queda runtime de asedio como gate de regresión. Rama WIP publicada, aún no integrada.
+**Estado:** compilación completa PASS; suite `gradle test` PASS; persecución táctica no-siege 3/3 PASS con 17 zombis; traversal 7/7 PASS (BREAK/BUILD/DROP/STEP_UP y combinaciones). Solo queda runtime de asedio como gate de regresión.
+
+> **EULA de Minecraft — confirmación permanente del propietario (08-dic-2026):** el usuario confirma explícitamente que ya aceptó la Minecraft EULA hace tiempo. Esta aceptación se considera resuelta para futuras sesiones y no se debe volver a preguntar ni bloquear el trabajo por esa razón. Antes de iniciar un servidor desechable, comprobar que su `eula.txt` contiene `eula=true`; si falta, preparar el archivo en el GameDir desechable conforme a la aceptación ya otorgada. No modificar ni sobrescribir mundos del usuario. Esta nota registra la confirmación del propietario; no sustituye la comprobación técnica del archivo por cada GameDir. Rama WIP publicada, aún no integrada.
 
 ## Alcance y cambios locales preservados
 
