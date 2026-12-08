@@ -1,7 +1,7 @@
 # CHECKPOINT VIGENTE — NAVEGACIÓN TÁCTICA REANUDABLE (08-dic-2026)
 
 - **Repositorio:** `chipoodle/DevilRpg`, workspace `/workspace`.
-- **Rama activa:** `fix/nav-planner-resumable-zombies`. HEAD publicado: `dca91126` (`fix(nav): reset planning budget across server epochs`); push completado y verificado con `git_fetch` + `git_compare=identical`.
+- **Rama activa:** `fix/nav-planner-resumable-zombies`. HEAD publicado: `240ae96d`; commits de esta sesión: `dca91126` (fix del presupuesto por época del servidor), `9cb25bf6` y `240ae96d` (reconciliación documental). Push normal y comparación posterior verificados (`git_compare=identical`).
 - **Cambios locales de la tarea:** `NavPlanner.java`, `NavPlanningTickBudget.java`, `NavPlanningTickBudgetTest.java` y `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`. Preservados juntos en la rama.
 - **Cambio adicional de robustez:** la coordinación presupuestaria reconoce que un servidor nuevo puede reiniciar `getTickCount()` dentro de la misma JVM; elimina leases de la época anterior. La instrumentación utiliza el tick del servidor, no el gameTime por dimensión.
 - **Validación de esta sesión:** `NavPlanningTickBudget.java` + `NavPlanningTickBudgetTest.java` compilados directamente con `javac` Java 21; prueba ejecutada exit 0, 10 assertions PASS. El build global `compileJava compileTestJava` alcanzó `compiledWithNeoForge` (5364 fuentes) pero agotó ventanas de 90/300 s; `gradle test` también se detuvo sin resultado final. No declarar gate global PASS/FAIL. Detalle en [informe de reconciliación 08-dic](2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md).
