@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-06
 **Rama:** `fix/nav-planner-resumable-zombies`
 **Proyecto:** DevilRpg · Minecraft 1.21.1 · NeoForge 21.1.249
-**Estado al 08-dic-2026:** implementación, compilación global y suite completa `gradle test` PASS; runtime táctico no-siege 3/3 PASS con 17 zombis por corrida. BREAK/BUILD/DROP/escaleras y runtime de asedio aún pendientes.
+**Estado al 08-dic-2026:** implementación, compilación global y suite completa `gradle test` PASS; persecución táctica no-siege 3/3 PASS con 17 zombis por corrida; traversal 7/7 PASS (BREAK/BUILD/DROP/STEP_UP y combinaciones) más A* reanudable 5/5. Solo runtime de asedio sigue pendiente como regresión separada.
 
 ## Problema que se corrige
 
@@ -47,18 +47,18 @@ Comprobaciones relevantes:
 
 ## Validación runtime — persecución no-siege PASS; traversal/asedio pendientes
 
-**Actualización 08-dic-2026:** `gradle compileJava compileTestJava --console=plain` PASS (Java 21, 19m45s, incluye las 5364 fuentes NeoForge); `gradle test --console=plain` PASS (Java 21, 6m11s, 16 tareas; `SKILL_CAPABILITY_INTEGRATION_TEST` 416 assertions, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` 648, `WATER_ESCAPE_CONTROLLER_TEST` 137 y resto de políticas). `NAV_SCENARIO_CONTRACT_TEST` (253) valida el catálogo, no runtime. Además, el servidor dedicado real ejecutó tres corridas no-siege independientes (`tactical-pursuit-runtime-20261208u`, `...v`, `...w`): 17/17 targets inicialmente ocluidos, 17/17 conservaron objetivo/goal, avanzaron ≥1.5 bloques y sobrevivieron en cada corrida; 0 búsquedas globales fallidas y 0 agotamientos de presupuesto. Máximos durante persecución 281.758/120.631/124.980 ms; p95 75.304/69.757/84.145 ms. Run w eliminó el error del parser flat pero registró un retraso de preparación de 2.152 s antes de la medición. El fixture inyecta FakePlayers y no valida adquisición natural ni cliente visual. Evidencia detallada en `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
+**Actualización 08-dic-2026:** `gradle compileJava compileTestJava --console=plain` PASS (Java 21, 19m45s, incluye las 5364 fuentes NeoForge); `gradle test --console=plain` PASS (Java 21, 6m11s, 16 tareas; `SKILL_CAPABILITY_INTEGRATION_TEST` 416 assertions, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` 648, `WATER_ESCAPE_CONTROLLER_TEST` 137 y resto de políticas). `NAV_SCENARIO_CONTRACT_TEST` (253) valida el catálogo, no runtime. El servidor dedicado ejecutó tres corridas no-siege (`...u`, `...v`, `...w`) con 17/17 zombis conservando target/goal, avanzando ≥1.5 bloques y sobreviviendo; 0 búsquedas globales fallidas/agotamientos. `nav-tactical-pursuit-20261208b` validó BREAK/BUILD/DROP/STEP_UP y A* reanudable (5/5); la campaña ampliada `nav-traversal-20261208a` añadió 7/7 PASS en caida, romper, construir, escalera y combinaciones, con 44/44 búsquedas completadas, 0 fallidas y 0 agotamientos. DROP también se repitió aislado y llegó tras un deadline local transitorio recuperado. La campaña ampliada registró un backlog de 3.839 s/76 ticks al preparar la primera geometría; ocurrió antes de la ventana de navegación y se documenta como coste del harness, no del movimiento productivo. Solo runtime de asedio sigue pendiente. Los fixtures de persecución inyectan FakePlayers y no validan adquisición natural ni cliente visual. Evidencia detallada en `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
 
 - [x] Runtime en GameDir desechable con objetivos tácticos inicialmente sin LOS — 3/3 corridas PASS.
 - [x] Runtime con 17 zombis simultáneos y evidencia de progreso físico — 17/17 en las tres corridas.
 - [x] Medir presupuesto agregado/deadlines — 0 búsquedas fallidas, 0 agotamientos; max tick 281.758/120.631/124.980 ms y p95 75.304/69.757/84.145 ms durante persecución.
-- [ ] Confirmar runtime BREAK/BUILD, escaleras y DROP.
-- [ ] Confirmar runtime de asedio; el fixture actual es no-siege.
+- [x] Runtime de BREAK/BUILD/DROP/STEP_UP — 7/7 escenarios PASS en servidor dedicado; A* incremental 5/5 en campaña independiente.
+- [ ] Confirmar runtime de asedio como regresión separada; el fixture de persecución actual es no-siege.
 - [x] Ejecutar el gate completo `gradlew.bat test` con Java 21 — `BUILD SUCCESSFUL` (1m56s); incluye `NAV_PLANNER_STATE_TEST`, `NAV_PLANNING_TICK_BUDGET_TEST`, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` (648 assertions) y demás suites.
 - [x] Ejecutar `python tools/lint_aldea.py --strict` — `OK (sin patrones peligrosos)`.
 - [x] Revisar diff-check; se corrigieron espacios finales del documento de esta nota.
 - [x] Validación de runtime táctico no-siege en GameDir desechable; 3/3 PASS. Adquisición natural de jugador y cliente visual no están cubiertos por el fixture FakePlayer.
-- [ ] Revisar diff final, commit y publicar las evidencias/cambios del harness. Fusionar únicamente después de las regresiones BREAK/BUILD/DROP/escaleras y asedio.
+- [ ] Revisar diff final y fusionar únicamente después de la regresión runtime de asedio; BREAK/BUILD/DROP/STEP_UP ya están cubiertos y publicados.
 
 ## Seguridad de runtime
 

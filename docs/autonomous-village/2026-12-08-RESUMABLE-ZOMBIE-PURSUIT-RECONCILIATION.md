@@ -4,7 +4,7 @@
 **Repositorio:** `chipoodle/DevilRpg` · `/workspace`  
 **Rama:** `fix/nav-planner-resumable-zombies`  
 **Rama verificada:** `fix/nav-planner-resumable-zombies` · `origin` idéntico al cierre. Commit de implementación/fixture runtime: `19de47ec` (base original `2d152fb2`).  
-**Estado:** compilación completa PASS; suite `gradle test` PASS; runtime táctico no-siege con 17 zombis PASS en tres corridas independientes (`...u`, `...v`, `...w`). Regresiones BREAK/BUILD/DROP/escaleras y asedio todavía pendientes. Rama WIP publicada, aún no integrada.
+**Estado:** compilación completa PASS; suite `gradle test` PASS; persecución táctica no-siege 3/3 PASS con 17 zombis; traversal 7/7 PASS (BREAK/BUILD/DROP/STEP_UP y combinaciones). Solo queda runtime de asedio como gate de regresión. Rama WIP publicada, aún no integrada.
 
 ## Alcance y cambios locales preservados
 
@@ -13,7 +13,7 @@ Se revisaron los cuatro cambios locales existentes, todos pertenecientes a la mi
 - `NavPlanner.java`: instrumentación usa `MinecraftServer.getTickCount()` para obtener un contador monotónico del servidor; retorna -1 si el nivel no tiene servidor.
 - `NavPlanningTickBudget.java`: detecta reinicio del contador de ticks (nuevo servidor en la misma JVM) y limpia leases/owners de la época anterior.
 - `NavPlanningTickBudgetTest.java`: agrega regresión para el reinicio del contador de 500 a 0 y evita conservar owners de la instancia previa.
-- `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`: actualiza el gate estático y registra evidencia runtime no-siege 3/3 PASS; deja explícitas las regresiones de traversal/asedio pendientes.
+- `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`: actualiza el gate estático y registra persecución no-siege 3/3 PASS y traversal 7/7 PASS; mantiene asedio como gate pendiente.
 
 No se descartó, reescribió ni separó ninguno de estos cambios.
 
@@ -122,14 +122,52 @@ La sonda ejecutó el servidor Minecraft dedicado real, no un test simulado. Regi
 
 **Estado de este intento:** FAIL exploratorio supersedido por las corridas PASS `...u`, `...v` y `...w`, que cambiaron de un objetivo compartido y pared común a 17 pares independientes en carriles aislados. No se atribuye el fallo de esta primera geometría a producción.
 
+## Runtime traversal — 5/5 escenarios PASS
+
+**Run:** `nav-tactical-pursuit-20261208b` · GameDir `build/av/nav-tactical-pursuit-20261208b/game` · NeoForge 21.1.249 · servidor dedicado · 50% de escala · 1 repetición por escenario.
+
+`fin.txt`: `NAV_PASS escenarios=5 pass=5 fail=0 invalid=0`.
+
+| Escenario | Resultado físico observado |
+|---|---|
+| `romper` | PASS; el bloque objetivo esperado quedó en aire, BREAK observado, 199 ticks, llegó al destino, sin cambios de terreno inesperados |
+| `construir` | PASS; colocó 2 bloques de cobblestone y los atravesó, 201 ticks, llegó al destino |
+| `caida` | PASS; transición WALK/DROP, cayó de Y=201 a Y=198, 203 ticks, llegó al destino |
+| `escalera` | PASS; transición WALK/STEP_UP, 2 ascensos, llegó a Y=204 en 332 ticks |
+| `astar_reanudacion` | PASS; 2 búsquedas globales, segunda reanudada, 312 expansiones, ruta de 55 nodos reconstruida; este caso valida A* incremental y no exige movimiento físico |
+
+**Métricas agregadas del run:** 46 búsquedas, 45 completadas, 1 fallida y 1 agotamiento de presupuesto, 743 expansiones, 1 reanudación. El único fallo transitorio fue la primera búsqueda local del escenario `caida` (deadline de reloj); el ejecutor reintentó en el tick siguiente, completó la ruta y el escenario llegó sin timeout ni estado FAILED. No ocultar ese intento al resumir el PASS.
+
+### Repetición aislada de DROP
+
+**Run:** `nav-drop-retest-20261208a` · GameDir desechable nuevo · solo escenario `caida` · 50% de escala. Resultado `NAV_PASS escenarios=1 pass=1 fail=0 invalid=0`; llegó a `30011,198,30000` en 204 ticks, con transición WALK/DROP y sin cambios de terreno inesperados.
+
+La primera búsqueda local volvió a superar su deadline (73.99 ms; 10 expansiones); el siguiente intento completó en 14.61 ms (22 expansiones). El preflight global del harness tardó 925.77 ms y el servidor registró `Can't keep up! Running 4152ms or 83 ticks behind` durante preparación. En el run b el mismo preflight de DROP tardó 612.92 ms y hubo advertencia de 2128 ms/42 ticks. Esas demoras se originan en el preflight síncrono del harness y la preparación del fixture, no en la ventana de persecución táctica medida en los runs u/v/w; sin embargo, son una limitación real de esta sonda y no deben presentarse como rendimiento normal del juego.
+
+**Lectura:** BREAK, BUILD, DROP y STEP_UP tienen evidencia funcional de llegada en servidor dedicado; el caso A* demuestra reanudación entre ticks. El deadline local transitorio de DROP se recupera, pero se deja registrado como comportamiento de retry y como oportunidad de optimizar/aislar el preflight del harness. No se modificó código productivo a partir de estos resultados.
+
+### Campaña ampliada de traversal PASS — `nav-traversal-20261208a`
+
+**GameDir:** `build/av/nav-traversal-20261208a/game` · servidor dedicado headless · NeoForge 21.1.249 · Java 21 · job AegisDesk `c2009ab5-ee4d-49da-9dc2-a8b5a574ef67` (exit 0, 280.886 s).
+
+- `fin.txt`: `NAV_PASS escenarios=7 pass=7 fail=0 invalid=0`.
+- Escenarios: `caida` PASS (203 ticks, DROP); `romper` PASS (199 ticks, BREAK y 1 rotura); `construir` PASS (201 ticks, 2 bloques construidos y atravesados); `caida_construir` PASS (215 ticks, DROP+BUILD); `romper_construir` PASS (203 ticks, BREAK+BUILD); `caida_romper_construir` PASS (211 ticks, las tres acciones); `escalera` PASS (312 ticks, 2 STEP_UP).
+- Los 7 mobs llegaron a `ARRIVED`, permanecieron vivos, no salieron del área ni hicieron cambios de terreno inesperados. Cada escenario pasó C1–C8.
+- Métricas agregadas: 44 búsquedas, 44 completadas, 0 fallidas, 0 canceladas, 684 expansiones y 0 agotamientos de presupuesto; 7 entidades.
+- El log registra `Done (3.903s)`, `NAV_PASS` y apagado normal. También registra `Can't keep up! Running 3839ms or 76 ticks behind` al preparar la primera geometría, antes de la ventana de navegación medida. Es un coste síncrono del fixture/preflight, no se oculta ni se atribuye a la fase de movimiento; optimizarlo en el harness sería una tarea separada.
+- Evidencia: `resultado.json`, `fin.txt`, siete `escenario-*-r1.json`, `metrics-agregado.csv`, `metrics-*-r1.csv`, `nav-trace.log` y `game/logs/latest.log`.
+
+**Conclusión:** BREAK, BUILD, DROP y STEP_UP quedan cubiertos en servidor dedicado con escenarios simples y combinados. El único gate de regresión pendiente de esta rama es el runtime de asedio.
+
 ## Pendientes reales de esta rama
 
-- Ejecutar runtime de BREAK/BUILD, escaleras y DROP; el fixture de carriles actual usa paredes BEDROCK y no cubre esas acciones.
-- Ejecutar runtime de asedio por separado; ambos PASS actuales son explícitamente no-siege.
-- La reproducibilidad del escenario no-siege ya quedó confirmada: runs `...u` y `...v`, ambos PASS. No repetir el mismo fixture salvo cambios en el código de navegación.
-- Solo después de esas validaciones considerar merge a `feature/autonomous-village`.
+- BREAK/BUILD/DROP/STEP_UP y A* reanudable tienen runtime PASS en `nav-tactical-pursuit-20261208b` (5/5); la campaña ampliada `nav-traversal-20261208a` agregó 7/7 PASS con 44/44 búsquedas completadas y cero fallidas/agotadas. DROP adicionalmente se repitió aislado y llegó tras un deadline local transitorio recuperado.
+- La reproducibilidad no-siege está confirmada: runs `...u`, `...v`, `...w`, 3/3 PASS con 17/17 zombis. No repetir salvo cambios de navegación.
+- **Único gate de regresión aún abierto para integrar:** runtime de asedio separado, porque el cambio preserva explícitamente la exclusión de entidades en contexto de asedio. A2N raid no valida la ruta táctica no-siege, pero sí sirve como regresión independiente del flujo de asedio.
+- Adquisición natural de jugadores y cliente visual no están cubiertos por el fixture FakePlayer; son límites de cobertura, no defectos observados ni bloqueantes del cambio al planificador una vez que el target ya existe.
+- Después del gate de asedio, revisar diff/status y considerar merge a `feature/autonomous-village`.
 
-El modo `raid` del harness A2N no es fixture válido para esta corrección porque excluye el camino táctico fuera de asedio.
+El modo `raid` del harness A2N no valida la ruta táctica fuera de asedio porque la excluye deliberadamente; sí es un fixture separado adecuado para comprobar que la navegación de asedio existente no regresa.
 
 ## Reconciliación de estados heredados: guardias y skills
 
@@ -139,4 +177,4 @@ El modo `raid` del harness A2N no es fixture válido para esta corrección porqu
 
 ## Preservación
 
-No se ejecutó `clean`, reset, stash, borrado de mundos ni modificación de `run/`. Los GameDir de runtime fueron exclusivamente desechables bajo `build/av/`; los servidores de los runs `...u` y `...v` se apagaron normalmente. Compilación y suite `gradle test` terminaron PASS.
+No se ejecutó `clean`, reset, stash, borrado de mundos ni modificación de `run/`. Todos los GameDir fueron desechables bajo `build/av/`; los servidores de persecución, traversal y DROP retest se apagaron normalmente. Compilación y suite `gradle test` terminaron PASS.
