@@ -1,7 +1,7 @@
 # CHECKPOINT VIGENTE — NAVEGACIÓN TÁCTICA REANUDABLE (08-dic-2026)
 
 - **Repositorio:** `chipoodle/DevilRpg`, workspace `/workspace`.
-- **Rama activa:** `fix/nav-planner-resumable-zombies`. HEAD publicado al último push verificado: `5fad90cf`; commits de esta sesión: `dca91126`, `9cb25bf6`, `240ae96d` y `5fad90cf`. Las últimas actualizaciones documentales de compilación/suite están pendientes de commit/push.
+- **Rama activa:** `fix/nav-planner-resumable-zombies`. HEAD publicado al último push verificado: `19de47ec`; commits de esta sesión: `dca91126`, `9cb25bf6`, `240ae96d`, `5fad90cf` y `19de47ec`. `git_fetch` + `git_compare` confirmaron `relation=identical`, `localOnly=0`, `remoteOnly=0`.
 - **Cambios locales de la tarea:** `NavPlanner.java`, `NavPlanningTickBudget.java`, `NavPlanningTickBudgetTest.java` y `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`. Preservados juntos en la rama.
 - **Cambio adicional de robustez:** la coordinación presupuestaria reconoce que un servidor nuevo puede reiniciar `getTickCount()` dentro de la misma JVM; elimina leases de la época anterior. La instrumentación utiliza el tick del servidor, no el gameTime por dimensión.
 - **Validación de esta sesión:** `gradle compileJava compileTestJava --console=plain` Java 21 PASS, exit 0, BUILD SUCCESSFUL en 19m45s; NeoForge `sourcesWithNeoForge` 654.75s y `compiledWithNeoForge` 1006.32s (5364 fuentes). `gradle test --console=plain` PASS, exit 0, BUILD SUCCESSFUL en 6m11s; incluye `SKILL_CAPABILITY_INTEGRATION_TEST` (416), `VILLAGE_PERSISTENCE_INTEGRATION_TEST` (648), `WATER_ESCAPE_CONTROLLER_TEST` (137), `NAV_PLANNING_TICK_BUDGET_TEST` (10), contrato de escenarios (253) y resto de políticas. Aviso JNA no impidió la suite. Runtime táctico no-siege 2/2 PASS (`...u`, `...v`): 17/17 zombis por corrida conservaron target/goal, avanzaron ≥1.5 bloques y sobrevivieron; 0 búsquedas fallidas y 0 agotamientos de presupuesto. Max tick 281.758/120.631 ms; p95 75.304/69.757 ms. Límite: targets FakePlayer inyectados, no adquisición natural ni cliente visual. Detalle en [informe de reconciliación 08-dic](2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md).
@@ -10,6 +10,7 @@
 - **Skills:** el árbol/capability está operativo; `SKILL_CAPABILITY_INTEGRATION_TEST` tiene evidencia de 416 assertions. No mantener Mana Pool ni el sistema de skills como pendiente. Las notas antiguas de GUI son límites históricos, no prueba de defecto actual.
 - **Minions:** optimización de snapshots NBT cada 300 ticks sigue siendo propuesta de rendimiento, no defecto funcional ni bloqueante.
 - **Integración:** rama temática publicada como WIP en `origin/fix/nav-planner-resumable-zombies`; compilación, tests y runtime no-siege 2/2 PASS. No fusionar a `feature/autonomous-village` hasta completar regresiones BREAK/BUILD/DROP/escaleras y runtime de asedio.
+- **Workspace residual no versionado:** `build.gradle` aparece M en Git status pero `git diff` no muestra cambio textual; dos copias auxiliares de la sonda (`tools/nav/TacticalPursuitRuntimeProbe.java`, `tools/nav/runtime-probe-src/`) permanecen untracked y no fueron incluidas en el commit. No limpiar ni borrar sin autorización específica.
 - **Preservación:** no ejecutar `clean`, reset, stash, force-push ni tocar mundos de `run/`; Harness no es obligatorio.
 
 ---

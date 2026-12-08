@@ -3,7 +3,7 @@
 **Fecha:** 08-dic-2026  
 **Repositorio:** `chipoodle/DevilRpg` · `/workspace`  
 **Rama:** `fix/nav-planner-resumable-zombies`  
-**HEAD publicado actual:** `5fad90cf` (la base original era `2d152fb2`).  
+**HEAD publicado actual:** `19de47ec` (la base original era `2d152fb2`).  
 **Estado:** compilación completa PASS; suite `gradle test` PASS; runtime táctico no-siege con 17 zombis PASS en dos corridas independientes (`...u` y `...v`). Regresiones BREAK/BUILD/DROP/escaleras y asedio todavía pendientes. Rama WIP publicada, aún no integrada.
 
 ## Alcance y cambios locales preservados
@@ -29,10 +29,10 @@ No se descartó, reescribió ni separó ninguno de estos cambios.
 - `git fetch origin`: completado.
 - `git_compare fix/nav-planner-resumable-zombies`: `relation=identical`, `localOnly=0`, `remoteOnly=0` antes del nuevo commit.
 - Los cambios estaban unstaged; no había cambios staged.
-- Commits publicados en la sesión: `dca91126` (fix del presupuesto por época), `9cb25bf6` (reconciliación documental), `240ae96d` (evidencia de build) y `5fad90cf` (checkpoint actualizado).
-- Push normal verificado hasta `5fad90cf` en `origin/fix/nav-planner-resumable-zombies`.
+- Commits publicados en la sesión: `dca91126` (fix del presupuesto por época), `9cb25bf6` (reconciliación documental), `240ae96d` (evidencia de build), `5fad90cf` (checkpoint actualizado) y `19de47ec` (fixture runtime táctico 2/2 + documentación).
+- Push normal verificado hasta `19de47ec` en `origin/fix/nav-planner-resumable-zombies`.
 - `git_fetch` posterior + `git_compare`: `relation=identical`, `localOnly=0`, `remoteOnly=0`.
-- `git_status`: rama limpia y sincronizada con origin en la última verificación.
+- `git_status` tras el push: rama sincronizada; quedan `build.gradle` como modificado sin diff textual y dos copias auxiliares no versionadas bajo `tools/nav/`. No se stagearon ni se incluyeron en el commit.
 - La rama temática se conserva; no se cambió a la rama predeterminada ni se fusionó.
 - La publicación sigue WIP hasta completar regresiones de BREAK/BUILD/DROP/escaleras y runtime de asedio; compilación, suite headless y fixture táctico no-siege 2/2 ya pasaron. No integrar todavía.
 
