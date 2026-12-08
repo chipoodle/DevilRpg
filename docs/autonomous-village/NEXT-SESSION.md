@@ -1,7 +1,7 @@
 # CHECKPOINT VIGENTE — NAVEGACIÓN TÁCTICA REANUDABLE (08-dic-2026)
 
 - **Repositorio:** `chipoodle/DevilRpg`, workspace `/workspace`.
-- **Rama activa:** `fix/nav-planner-resumable-zombies`. HEAD base previo a la publicación: `2d152fb2`; rama remota sincronizada antes del commit (`git_fetch` + `git_compare=identical`).
+- **Rama activa:** `fix/nav-planner-resumable-zombies`. HEAD publicado: `dca91126` (`fix(nav): reset planning budget across server epochs`); push completado y verificado con `git_fetch` + `git_compare=identical`.
 - **Cambios locales de la tarea:** `NavPlanner.java`, `NavPlanningTickBudget.java`, `NavPlanningTickBudgetTest.java` y `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`. Preservados juntos en la rama.
 - **Cambio adicional de robustez:** la coordinación presupuestaria reconoce que un servidor nuevo puede reiniciar `getTickCount()` dentro de la misma JVM; elimina leases de la época anterior. La instrumentación utiliza el tick del servidor, no el gameTime por dimensión.
 - **Validación de esta sesión:** `gradle test` y `gradle compileJava compileTestJava` se intentaron con Java 21, pero la fase `createMinecraftArtifacts/transformSources` no terminó dentro de las ventanas observadas. Jobs detenidos controladamente y verificados CANCELLED; no declarar PASS ni FAIL. `gradle --status` confirmó que no quedaron daemons activos. Detalles en [informe de reconciliación 08-dic](2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md).
@@ -9,7 +9,7 @@
 - **Guardias:** la corrección de «Asaltando la guarida» mediante `GuardMarchPolicy` está implementada. La prioridad/salida acuática cuenta con pruebas estáticas y Run K PASS 15/15. No reabrir como defecto funcional; regresiones adicionales son cobertura.
 - **Skills:** el árbol/capability está operativo; `SKILL_CAPABILITY_INTEGRATION_TEST` tiene evidencia de 416 assertions. No mantener Mana Pool ni el sistema de skills como pendiente. Las notas antiguas de GUI son límites históricos, no prueba de defecto actual.
 - **Minions:** optimización de snapshots NBT cada 300 ticks sigue siendo propuesta de rendimiento, no defecto funcional ni bloqueante.
-- **Integración:** publicar la rama temática como WIP si el usuario solicita el push; no fusionar a `feature/autonomous-village` hasta completar validación estática y runtime de esta corrección.
+- **Integración:** rama temática publicada como WIP en `origin/fix/nav-planner-resumable-zombies`; no fusionar a `feature/autonomous-village` hasta completar validación estática y runtime de esta corrección.
 - **Preservación:** no ejecutar `clean`, reset, stash, force-push ni tocar mundos de `run/`; Harness no es obligatorio.
 
 ---

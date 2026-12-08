@@ -22,8 +22,11 @@ No se descartó, reescribió ni separó ninguno de estos cambios.
 - `git fetch origin`: completado.
 - `git_compare fix/nav-planner-resumable-zombies`: `relation=identical`, `localOnly=0`, `remoteOnly=0` antes del nuevo commit.
 - Los cambios estaban unstaged; no había cambios staged.
+- Commit publicado: `dca91126` (`fix(nav): reset planning budget across server epochs`).
+- Push normal completado: `2d152fb2..dca91126` a `origin/fix/nav-planner-resumable-zombies`.
+- `git_fetch` posterior + `git_compare`: `relation=identical`, `localOnly=0`, `remoteOnly=0`.
 - La rama temática se conserva; no se cambió a la rama predeterminada ni se fusionó.
-- La publicación de este commit es WIP explícito porque la validación fresca quedó bloqueada; no equivale a aprobación para integrar.
+- La publicación es WIP explícito porque la validación fresca quedó bloqueada; no equivale a aprobación para integrar.
 
 ## Validación intentada en esta sesión
 
