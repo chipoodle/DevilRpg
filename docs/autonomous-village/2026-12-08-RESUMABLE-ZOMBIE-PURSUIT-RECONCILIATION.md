@@ -30,12 +30,12 @@ No se descartó, reescribió ni separó ninguno de estos cambios.
 
 ## Validación intentada en esta sesión
 
-1. `gradle test`, Java 21, `/workspace`, job `f26735f5-8175-4e69-b278-5c49f6a077ec`: permaneció RUNNING más de 26 minutos sin resultado final recuperable. Se detuvo para evitar un proceso indefinido. Estado final del job: CANCELLED / COMMAND_INTERRUPTED. **No clasificar como PASS ni como fallo de tests.**
-2. `gradle compileJava compileTestJava`, Java 21: la ejecución síncrona de 90 segundos terminó por timeout (exit 137). La última salida visible estaba en `:createMinecraftArtifacts`, dentro de la herramienta externa `net.neoforged.jst:jst-cli-bundle:2.0.10`, fase `transformSources`.
-3. Se repitió compile en job `c360eab1-9e81-4ddb-afd8-f2175c1cc916`; después de 10 minutos seguía RUNNING sin salida incremental. Se detuvo de forma controlada. Estado final CANCELLED / COMMAND_INTERRUPTED.
-4. `gradle --status` después de detener ambos jobs confirmó exit 0 y que no quedaban daemons activos.
+1. `gradle test`, Java 21, `/workspace`, job `f26735f5-8175-4e69-b278-5c49f6a077ec`: permaneció RUNNING más de 26 minutos sin resultado final recuperable. Se detuvo para evitar un proceso indefinido. Estado final CANCELLED / COMMAND_INTERRUPTED. **No clasificar como PASS ni como fallo de tests.**
+2. `gradle compileJava compileTestJava`, Java 21: la primera ejecución de 90 segundos quedó en `:createMinecraftArtifacts/transformSources`. Tras generar caché, los reintentos mostraron `transformSources` y `recompile` como cacheados y llegaron a `compiledWithNeoForge` (compilación de 5364 fuentes); dos ventanas de 90 segundos y una de 300 segundos finalizaron por timeout (exit 137). El último job fue `014a1ecc-3d35-4b55-9526-acb5af54431d`, estado final TIMED_OUT. No se obtuvo salida de error del compilador.
+3. Validación focalizada independiente: `javac` compiló `NavPlanningTickBudget.java` y `NavPlanningTickBudgetTest.java` con Java 21; ejecución directa de `NavPlanningTickBudgetTest` terminó exit 0: `NAV_PLANNING_TICK_BUDGET_TEST: 10 assertions`. Esto valida el cambio del coordinador y su regresión, pero no sustituye la compilación del proyecto ni compila el cambio de instrumentación en `NavPlanner.java`.
+4. `gradle --status` después de detener los jobs iniciales confirmó exit 0 y que no quedaban daemons activos. Los jobs fueron detenidos de forma controlada; no se ejecutó `clean`.
 
-**Conclusión de validación:** BLOCKED por la fase de transformación/preparación de fuentes NeoForge, sin evidencia de error de compilación ni de ejecución de tests. Reintentar en una sesión de build aislada cuando la descarga/herramienta JST pueda completar; no repetir inmediatamente el mismo proceso largo sin diagnosticar esa dependencia.
+**Conclusión de validación:** PASS focalizado para `NavPlanningTickBudget` (10 assertions); compilación global y `gradle test` BLOCKED/TIMED_OUT dentro de `compiledWithNeoForge`, sin evidencia de error de compilación ni de fallo de tests. El siguiente intento debe centrarse en la etapa de compilación de NeoForge (5364 fuentes) y no volver a atribuir el bloqueo a `transformSources`, que quedó cacheado.
 
 ## Pendientes reales de esta rama
 
