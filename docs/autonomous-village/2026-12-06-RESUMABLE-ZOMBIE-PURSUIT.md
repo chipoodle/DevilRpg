@@ -53,7 +53,8 @@ Comprobaciones relevantes:
 - [x] Runtime con 17 zombis simultáneos y evidencia de progreso físico — 17/17 en las tres corridas.
 - [x] Medir presupuesto agregado/deadlines — 0 búsquedas fallidas, 0 agotamientos; max tick 281.758/120.631/124.980 ms y p95 75.304/69.757/84.145 ms durante persecución.
 - [x] Runtime de BREAK/BUILD/DROP/STEP_UP — 7/7 escenarios PASS en servidor dedicado; A* incremental 5/5 en campaña independiente.
-- [ ] Confirmar runtime de asedio como regresión separada; el fixture de persecución actual es no-siege.
+- [ ] Confirmar runtime A2N raid/asedio como regresión separada; el fixture de persecución actual es no-siege.
+  - NO RUN por ahora: el launcher oficial exige `feature/autonomous-village`, árbol rastreado limpio y aceptación explícita de Minecraft EULA; AegisDesk actual solo ejecuta Linux Gradle/Java. No cambiar de rama ni eludir guardas para forzar el PASS.
 - [x] Ejecutar el gate completo `gradlew.bat test` con Java 21 — `BUILD SUCCESSFUL` (1m56s); incluye `NAV_PLANNER_STATE_TEST`, `NAV_PLANNING_TICK_BUDGET_TEST`, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` (648 assertions) y demás suites.
 - [x] Ejecutar `python tools/lint_aldea.py --strict` — `OK (sin patrones peligrosos)`.
 - [x] Revisar diff-check; se corrigieron espacios finales del documento de esta nota.

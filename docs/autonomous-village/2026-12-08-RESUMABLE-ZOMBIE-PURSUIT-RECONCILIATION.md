@@ -169,6 +169,13 @@ La primera búsqueda local volvió a superar su deadline (73.99 ms; 10 expansion
 
 El modo `raid` del harness A2N no valida la ruta táctica fuera de asedio porque la excluye deliberadamente; sí es un fixture separado adecuado para comprobar que la navegación de asedio existente no regresa.
 
+### A2N raid — NO RUN (precondiciones pendientes)
+
+- El launcher oficial es `tools/a2n/lanzar-phase55-diagnostico.ps1`, que delega en `lanzar-a2n.ps1`. El script versionado fija `branchExpected=feature/autonomous-village` y exige el árbol rastreado limpio.
+- La rama activa es `fix/nav-planner-resumable-zombies`; no se cambió a la rama principal ni se saltó el guard del launcher. Además, AegisDesk en este entorno ejecuta Linux Gradle/Java, no el launcher PowerShell/Windows directamente.
+- No hay un `eula.txt` previamente aceptado disponible en el GameDir A2N desechable. No se inició el servidor A2N ni se marcó aceptación de EULA para el usuario.
+- Para ejecutar el gate restante se necesita aceptación explícita de la Minecraft EULA y una ruta de ejecución que permita esta rama temática manteniendo la validación de rama/árbol limpio. No se debe cambiar a `feature/autonomous-village`, fusionar ni eludir los guardas solo para conseguir el PASS.
+
 ## Reconciliación de estados heredados: guardias y skills
 
 - **Guardias:** no se registra como pendiente de implementación el estado «Asaltando la guarida». La corrección `GuardMarchPolicy` ya está aplicada; el rescate acuático y la prioridad de guardia tienen evidencia estática y runtime documentada (Run K, 15/15). Las pruebas adicionales de regresión de ciclo normal/combate/marcha son cobertura complementaria, no evidencia de que el comportamiento base siga roto.
