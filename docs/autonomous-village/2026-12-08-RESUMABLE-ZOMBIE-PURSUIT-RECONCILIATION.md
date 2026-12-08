@@ -3,8 +3,8 @@
 **Fecha:** 08-dic-2026  
 **Repositorio:** `chipoodle/DevilRpg` · `/workspace`  
 **Rama:** `fix/nav-planner-resumable-zombies`  
-**HEAD publicado actual:** `19de47ec` (la base original era `2d152fb2`).  
-**Estado:** compilación completa PASS; suite `gradle test` PASS; runtime táctico no-siege con 17 zombis PASS en dos corridas independientes (`...u` y `...v`). Regresiones BREAK/BUILD/DROP/escaleras y asedio todavía pendientes. Rama WIP publicada, aún no integrada.
+**Rama verificada:** `fix/nav-planner-resumable-zombies` · `origin` idéntico al cierre. Commit de implementación/fixture runtime: `19de47ec` (base original `2d152fb2`).  
+**Estado:** compilación completa PASS; suite `gradle test` PASS; runtime táctico no-siege con 17 zombis PASS en tres corridas independientes (`...u`, `...v`, `...w`). Regresiones BREAK/BUILD/DROP/escaleras y asedio todavía pendientes. Rama WIP publicada, aún no integrada.
 
 ## Alcance y cambios locales preservados
 
@@ -13,7 +13,7 @@ Se revisaron los cuatro cambios locales existentes, todos pertenecientes a la mi
 - `NavPlanner.java`: instrumentación usa `MinecraftServer.getTickCount()` para obtener un contador monotónico del servidor; retorna -1 si el nivel no tiene servidor.
 - `NavPlanningTickBudget.java`: detecta reinicio del contador de ticks (nuevo servidor en la misma JVM) y limpia leases/owners de la época anterior.
 - `NavPlanningTickBudgetTest.java`: agrega regresión para el reinicio del contador de 500 a 0 y evita conservar owners de la instancia previa.
-- `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`: actualiza el gate estático y registra evidencia runtime no-siege 2/2 PASS; deja explícitas las regresiones de traversal/asedio pendientes.
+- `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`: actualiza el gate estático y registra evidencia runtime no-siege 3/3 PASS; deja explícitas las regresiones de traversal/asedio pendientes.
 
 No se descartó, reescribió ni separó ninguno de estos cambios.
 
@@ -29,12 +29,12 @@ No se descartó, reescribió ni separó ninguno de estos cambios.
 - `git fetch origin`: completado.
 - `git_compare fix/nav-planner-resumable-zombies`: `relation=identical`, `localOnly=0`, `remoteOnly=0` antes del nuevo commit.
 - Los cambios estaban unstaged; no había cambios staged.
-- Commits publicados en la sesión: `dca91126` (fix del presupuesto por época), `9cb25bf6` (reconciliación documental), `240ae96d` (evidencia de build), `5fad90cf` (checkpoint actualizado) y `19de47ec` (fixture runtime táctico 2/2 + documentación).
-- Push normal verificado hasta `19de47ec` en `origin/fix/nav-planner-resumable-zombies`.
+- Commits relevantes publicados: `dca91126` (fix del presupuesto por época), `9cb25bf6` (reconciliación documental), `240ae96d` (evidencia de build), `5fad90cf` (checkpoint), `19de47ec` (fixture runtime táctico), `4e31ea48` (checkpoint documental). Las corridas `...v` y `...w` y sus resultados se agregan en esta actualización documental.
+- Push normal verificado en `origin/fix/nav-planner-resumable-zombies`; `git_fetch` + `git_compare` confirmaron `relation=identical`. El HEAD exacto de cierre se consulta con `git log`.
 - `git_fetch` posterior + `git_compare`: `relation=identical`, `localOnly=0`, `remoteOnly=0`.
 - `git_status` tras el push: rama sincronizada; quedan `build.gradle` como modificado sin diff textual y dos copias auxiliares no versionadas bajo `tools/nav/`. No se stagearon ni se incluyeron en el commit.
 - La rama temática se conserva; no se cambió a la rama predeterminada ni se fusionó.
-- La publicación sigue WIP hasta completar regresiones de BREAK/BUILD/DROP/escaleras y runtime de asedio; compilación, suite headless y fixture táctico no-siege 2/2 ya pasaron. No integrar todavía.
+- La publicación sigue WIP hasta completar regresiones de BREAK/BUILD/DROP/escaleras y runtime de asedio; compilación, suite headless y fixture táctico no-siege 3/3 ya pasaron. No integrar todavía.
 
 ## Entorno y reintento extendido (08-dic)
 
@@ -57,7 +57,7 @@ No se descartó, reescribió ni separó ninguno de estos cambios.
    - `PoiPersistenceReport.autotest: PASS casos=15 fallos=0`; `FOOD_INTEGRATION_TEST: OK`; `FOOD_STATE_NBT_TEST: OK`.
    - Advertencia de entorno: JNA no pudo mapear biblioteca nativa temporal por restricción de memoria/ejecución del contenedor; el test de persistencia continuó y terminó PASS con 648 assertions. También aparecen avisos de terminal avanzado y deprecaciones Gradle; no provocaron fallo.
 
-**Conclusión de validación:** compilación global PASS; suite completa `gradle test` PASS; prueba focalizada del presupuesto PASS; runtime táctico no-siege PASS en dos corridas independientes con 17 zombis cada una. La sonda inyecta FakePlayers como targets para activar los goals productivos; no valida adquisición natural de jugador ni experiencia visual del cliente. Las regresiones BREAK/BUILD/DROP/escaleras y runtime de asedio siguen pendientes.
+**Conclusión de validación:** compilación global PASS; suite completa `gradle test` PASS; prueba focalizada del presupuesto PASS; runtime táctico no-siege PASS en tres corridas independientes con 17 zombis cada una. La sonda inyecta FakePlayers como targets para activar los goals productivos; no valida adquisición natural de jugador ni experiencia visual del cliente. Las regresiones BREAK/BUILD/DROP/escaleras y runtime de asedio siguen pendientes.
 
 ### Intentos anteriores (históricos)
 
@@ -66,7 +66,7 @@ Intentos históricos de compilación con ventanas de 90/300 segundos (incluido j
 La validación focalizada anterior está registrada en el punto 3 de la sección de validación actual.
 Los timeouts históricos fueron detenidos de forma controlada; no se ejecutó `clean` ni se modificaron los mundos.
 
-**Conclusión anterior supersedida:** el estado vigente es compilación global PASS, prueba focalizada PASS, suite completa `gradle test` PASS y runtime táctico no-siege 2/2 PASS. No equivale todavía a cierre de BREAK/BUILD/DROP/escaleras/asedio.
+**Conclusión anterior supersedida:** el estado vigente es compilación global PASS, prueba focalizada PASS, suite completa `gradle test` PASS y runtime táctico no-siege 3/3 PASS. No equivale todavía a cierre de BREAK/BUILD/DROP/escaleras/asedio.
 
 ## Runtime táctico — corridas instrumentadas (08-dic-2026)
 
@@ -81,7 +81,14 @@ Los timeouts históricos fueron detenidos de forma controlada; no se ejecutó `c
 - Al final 6 seguían sin LOS y 11 habían recuperado visión al flanquear los extremos de sus paredes. Esto no invalida el caso: el criterio comprueba pérdida inicial de LOS, retención del objetivo y avance físico; el flanqueo es un resultado válido.
 - Evidencia: `summary.json` schema `devilrpg-tactical-pursuit/3`, `metrics.csv`, `tick-trace.csv`, `events.log`, `manifest.txt`, `fin.txt`. El log confirma `Done (3.405s)`, `TACTICAL_PROBE FINISH verdict=PASS` y apagado normal del servidor.
 
-**Límite:** es runtime real del servidor/mod y goals productivos, pero no prueba adquisición natural de jugadores (FakePlayers inyectados), cliente visual ni combate melee. Ambas corridas muestran el aviso de parser `No key layers in MapLike[{}]` para el mundo flat; los servidores arrancaron, ejecutaron el fixture y cerraron normalmente. Corregir el `generator-settings` en futuras corridas, sin alterar la geometría controlada.
+### Repeticiones independientes PASS — runs `...v` y `...w`
+
+- **Run v:** PASS 17/17, 100 ticks, target/goal retenidos 17/17, movimiento >=1 bloque 17/17, reducción de distancia >=1.5 bloques 17/17, vivos 17/17, 0 búsquedas fallidas. 66 búsquedas, 59 reanudadas; máximo de intervalo durante persecución 120.631 ms y p95 69.757 ms. El script de este run aún tenía `generator-settings={}` y repitió el error no fatal `No key layers in MapLike[{}]`.
+- **Run w:** PASS 17/17 con los mismos criterios, 57 búsquedas, 56 reanudadas, 0 fallidas; máximo durante persecución 124.980 ms y p95 84.145 ms. Se corrigió el JSON de `generator-settings`: desapareció el error de parser y el servidor arrancó/cerró normalmente.
+- En run w el servidor emitió `Can't keep up! Running 2152ms or 43 ticks behind` durante el bootstrap/carga inicial, antes de `LOS_BLOCKED` y antes de la ventana usada para calcular max/p95. Por transparencia, esta latencia de preparación no se oculta ni se incluye en la métrica de persecución. No hubo advertencia equivalente dentro de la ventana de persecución.
+- **Reproducibilidad:** tres corridas consecutivas de la misma fixture (u/v/w) PASS con 17/17 entidades. Las métricas de tick citadas corresponden solo a la fase de persecución después de insertar/verificar las paredes.
+
+**Límite:** es runtime real del servidor/mod y goals productivos, pero no prueba adquisición natural de jugadores (FakePlayers inyectados), cliente visual ni combate melee. Los runs `...u` y `...v` muestran el aviso de parser `No key layers in MapLike[{}]`; en `...w` se corrigió el JSON y desapareció. El run `...w` tuvo un backlog de preparación de 43 ticks antes de `LOS_BLOCKED`; la ventana de persecución registró max 124.980 ms y p95 84.145 ms. Este backlog de fixture se conserva explícitamente como advertencia de setup, no se oculta ni se atribuye a la fase de persecución.
 
 ### Repetición independiente PASS — `tactical-pursuit-runtime-20261208v`
 
@@ -94,7 +101,7 @@ Los timeouts históricos fueron detenidos de forma controlada; no se ejecutó `c
 - 5 terminaron sin LOS y 12 recuperaron visión al flanquear; el criterio requiere oclusión inicial, retención y avance, no permanecer bloqueados.
 - Evidencia en `summary.json`, `metrics.csv`, `tick-trace.csv`, `events.log`, `manifest.txt` y `fin.txt`.
 
-**Reproducibilidad:** 2/2 corridas PASS con 17 carriles independientes. Ambas registraron el aviso de configuración flat `No key layers in MapLike[{}]`; no impidió el arranque, la prueba ni el apagado. Corregirlo en el init script de futuras corridas, sin cambiar código de navegación.
+**Reproducibilidad:** las tres corridas `...u`, `...v` y `...w` PASS con 17 carriles independientes. El warning de parser desapareció en `...w` al corregir `generator-settings`; la preparación aún puede producir backlog antes de iniciar la ventana medida.
 
 ### Corrida exploratoria inicial — `tactical-pursuit-runtime-20261208c` (FAIL)
 
@@ -113,7 +120,7 @@ La sonda ejecutó el servidor Minecraft dedicado real, no un test simulado. Regi
 
 **Lectura técnica provisional:** el runtime confirma que el goal mantiene el objetivo y el A* incremental reanuda trabajo bajo 17 propietarios sin búsquedas fallidas ni un tick bloqueado. No confirma todavía progreso físico uniforme. El límite de LOS es de geometría del fixture (pared de 13 bloques que puede rodearse); el bajo avance de tres entidades puede deberse a congestión/ruta/tiempo insuficiente o a un defecto de ejecución. No se modifica producción ni se rebajan criterios basándose en esta única corrida.
 
-**Estado de este intento:** FAIL exploratorio supersedido por las corridas PASS `...u` y `...v`, que cambiaron de un objetivo compartido y pared común a 17 pares independientes en carriles aislados. No se atribuye el fallo de esta primera geometría a producción.
+**Estado de este intento:** FAIL exploratorio supersedido por las corridas PASS `...u`, `...v` y `...w`, que cambiaron de un objetivo compartido y pared común a 17 pares independientes en carriles aislados. No se atribuye el fallo de esta primera geometría a producción.
 
 ## Pendientes reales de esta rama
 
