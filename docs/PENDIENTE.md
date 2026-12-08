@@ -1,3 +1,14 @@
+## RECONCILIACIÓN DE ESTADO — GUARDIAS Y SKILLS (08-dic-2026)
+
+Esta nota corrige la lectura de los estados históricos de este archivo; no reescribe los informes fechados ni invalida su evidencia.
+
+- **Guardias — «Asaltando la guarida»: CERRADO EN IMPLEMENTACIÓN.** La causa estática quedó corregida con `GuardMarchPolicy`; la marcha que no puede ejecutarse por falta de equipo ya no se trata como asalto ni bloquea la rotación normal. No listarlo como bug abierto. El rescate acuático tiene pruebas de política y runtime documentadas, incluida salida física y conservación del episodio durante salto en Run K (15/15). La reanudación de tareas normales/combate/marcha es cobertura de regresión adicional, no una razón para afirmar que el comportamiento base está roto.
+- **Skills: CERRADO COMO FUNCIONALIDAD.** No hay pendiente abierto de Mana Pool, click handler, packet ni compra de puntos. La suite `SKILL_CAPABILITY_INTEGRATION_TEST` registró 416 assertions PASS en el gate del 04-dic; el usuario confirma que las habilidades ya funcionan. Las notas históricas sobre ausencia de cliente real describen el alcance de esas ejecuciones antiguas y no deben reciclarse como defecto actual.
+- **Minions:** preservar salud está implementado y su política pasó en el gate documentado. La optimización de snapshots NBT cada 300 ticks sigue siendo propuesta de rendimiento, no defecto funcional ni prioridad de cierre.
+- **Trabajo activo distinto:** persecución táctica zombi reanudable y presupuesto por tick, documentados en [2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md](2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md) y [reconciliación 08-dic](2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md). No confundirlo con los pendientes ya cerrados de guardias/skills.
+
+---
+
 ## ACTUALIZACIÓN — RESCATE ACUÁTICO DE GUARDIAS (04-dic-2026)
 
 - **Corrección local:** `canUse()` concede prioridad al rescate desde el primer tick de agua, sin depender de descanso, puesto de patrulla ni destino existente; `tick()` recupera un destino provisional si falta.

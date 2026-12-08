@@ -1,4 +1,20 @@
-# CHECKPOINT VIGENTE — RESCATE ACUÁTICO / REANUDACIÓN TRAS SUSPENSIÓN (04-dic-2026)
+# CHECKPOINT VIGENTE — NAVEGACIÓN TÁCTICA REANUDABLE (08-dic-2026)
+
+- **Repositorio:** `chipoodle/DevilRpg`, workspace `/workspace`.
+- **Rama activa:** `fix/nav-planner-resumable-zombies`. HEAD base previo a la publicación: `2d152fb2`; rama remota sincronizada antes del commit (`git_fetch` + `git_compare=identical`).
+- **Cambios locales de la tarea:** `NavPlanner.java`, `NavPlanningTickBudget.java`, `NavPlanningTickBudgetTest.java` y `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`. Preservados juntos en la rama.
+- **Cambio adicional de robustez:** la coordinación presupuestaria reconoce que un servidor nuevo puede reiniciar `getTickCount()` dentro de la misma JVM; elimina leases de la época anterior. La instrumentación utiliza el tick del servidor, no el gameTime por dimensión.
+- **Validación de esta sesión:** `gradle test` y `gradle compileJava compileTestJava` se intentaron con Java 21, pero la fase `createMinecraftArtifacts/transformSources` no terminó dentro de las ventanas observadas. Jobs detenidos controladamente y verificados CANCELLED; no declarar PASS ni FAIL. `gradle --status` confirmó que no quedaron daemons activos. Detalles en [informe de reconciliación 08-dic](2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md).
+- **Runtime táctico:** NOT RUN. Requiere fixture no-siege en GameDir desechable; A2N raid no sirve porque excluye ese camino. Faltan objetivo sin LOS, concurrencia de hasta 17 zombis, progreso físico, presupuesto/deadlines y regresiones BREAK/BUILD/escaleras/DROP/asedio.
+- **Guardias:** la corrección de «Asaltando la guarida» mediante `GuardMarchPolicy` está implementada. La prioridad/salida acuática cuenta con pruebas estáticas y Run K PASS 15/15. No reabrir como defecto funcional; regresiones adicionales son cobertura.
+- **Skills:** el árbol/capability está operativo; `SKILL_CAPABILITY_INTEGRATION_TEST` tiene evidencia de 416 assertions. No mantener Mana Pool ni el sistema de skills como pendiente. Las notas antiguas de GUI son límites históricos, no prueba de defecto actual.
+- **Minions:** optimización de snapshots NBT cada 300 ticks sigue siendo propuesta de rendimiento, no defecto funcional ni bloqueante.
+- **Integración:** publicar la rama temática como WIP si el usuario solicita el push; no fusionar a `feature/autonomous-village` hasta completar validación estática y runtime de esta corrección.
+- **Preservación:** no ejecutar `clean`, reset, stash, force-push ni tocar mundos de `run/`; Harness no es obligatorio.
+
+---
+
+# CHECKPOINT HISTÓRICO — RESCATE ACUÁTICO / REANUDACIÓN TRAS SUSPENSIÓN (04-dic-2026)
 
 - **Estado al 05-dic-2026:** AegisDesk operativo. `origin/HEAD` identifica `feature/autonomous-village` como rama predeterminada; `git_fetch` y `git_compare` confirmaron `relation=identical` con `origin/feature/autonomous-village`. HEAD actual `4e9decc1ce61c351d6987d1664e3a1cc9b20e87f`, commit `fix(guards): preserve water rescue until dry support`. El rescate acuático quedó comprometido directamente en la rama predeterminada antes de formalizar el flujo temático; no reescribir ni retirar ese historial. A partir de ahora, toda tarea nueva usa rama propia.
 - **Flujo Git nuevo:** rama temática `test/guard-water-rescue-runtime` creada desde el HEAD sincronizado, aún sin commits y reservada para validación runtime; rama `docs/git-branch-workflow` activa para documentar la política. El documento histórico `2026-12-03-MASTER-CHECKPOINT-RECONSTRUIDO.md` fue preservado en un stash nuevo `ca89700e58eca8b712f6f99cc5fdae7299ed8543` (selector observado `stash@{0}`); no se aplicó ni eliminó. El stash anterior `1ea2b1c6aa2aa98d5cabdc63316159e755d16403` permanece intacto. Al cerrar la rama documental, restaurar el checkpoint histórico con `git_stash_apply` y verificarlo; conservar ambos stashes hasta confirmar recuperación sin ambigüedad.

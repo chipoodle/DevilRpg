@@ -32,6 +32,16 @@ public final class NavPlanningTickBudgetTest {
                 "next-tick slice remains bounded");
 
         NavPlanningTickBudget.resetForTests();
+        NavPlanningTickBudget.acquire(first, 500L);
+        NavPlanningTickBudget.acquire(second, 500L);
+        long restartedServerSlice = NavPlanningTickBudget.acquire(first, 0L);
+        comprobar(restartedServerSlice > 0L,
+                "server tick counter reset starts a fresh coordinator epoch");
+        NavPlanningTickBudget.complete(first, 0L, restartedServerSlice);
+        comprobar(NavPlanningTickBudget.acquire(second, 1L) == 0L,
+                "owners from the previous server epoch are not retained");
+
+        NavPlanningTickBudget.resetForTests();
         for (int i = 0; i < 20; i++) {
             NavPlanningTickBudget.acquire(new UUID(0L, i), 199L);
         }

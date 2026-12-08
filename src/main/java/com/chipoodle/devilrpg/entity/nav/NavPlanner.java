@@ -45,7 +45,11 @@ public final class NavPlanner {
      * de modo que la instrumentación nunca obliga a que el llamador sea un {@code Level}.
      */
     private static long tickDeInstrumentacion(CollisionGetter level) {
-        return level instanceof net.minecraft.world.level.Level world ? world.getGameTime() : -1L;
+        if (level instanceof net.minecraft.world.level.Level world) {
+            net.minecraft.server.MinecraftServer server = world.getServer();
+            return server == null ? -1L : server.getTickCount();
+        }
+        return -1L;
     }
 
     /** Coste base de caminar una celda. */

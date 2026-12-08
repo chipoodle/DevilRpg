@@ -1,9 +1,9 @@
 # Corrección de persecución zombi con A* reanudable
 
-**Fecha:** 2026-12-06  
-**Rama:** `fix/nav-planner-resumable-zombies`  
-**Proyecto:** DevilRpg · Minecraft 1.21.1 · NeoForge 21.1.249  
-**Estado:** cambios implementados; validación estática PASS; runtime táctico PENDIENTE.
+**Fecha:** 2026-12-06
+**Rama:** `fix/nav-planner-resumable-zombies`
+**Proyecto:** DevilRpg · Minecraft 1.21.1 · NeoForge 21.1.249
+**Estado:** implementación y validación estática PASS; runtime táctico PENDIENTE.
 
 ## Problema que se corrige
 
@@ -51,8 +51,11 @@ Comprobaciones relevantes:
 - [ ] Runtime con 17 zombis simultáneos y evidencia de progreso físico.
 - [ ] Verificar ausencia de ticks congelados/deadlines y medir el presupuesto agregado.
 - [ ] Confirmar que no hay regresión en BREAK/BUILD, escaleras, DROP, guardias y asedio.
-- [ ] Ejecutar el gate completo `gradle test` con Java 21.
-- [ ] Revisar diff, commit, publicar la rama y fusionar únicamente después de las validaciones anteriores.
+- [x] Ejecutar el gate completo `gradlew.bat test` con Java 21 — `BUILD SUCCESSFUL` (1m56s); incluye `NAV_PLANNER_STATE_TEST`, `NAV_PLANNING_TICK_BUDGET_TEST`, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` (648 assertions) y demás suites.
+- [x] Ejecutar `python tools/lint_aldea.py --strict` — `OK (sin patrones peligrosos)`.
+- [x] Revisar diff-check; se corrigieron espacios finales del documento de esta nota.
+- [ ] Validación de runtime táctico en GameDir desechable según el procedimiento de seguridad.
+- [ ] Revisar diff final, commit, publicar la rama y fusionar únicamente después de las validaciones anteriores.
 
 ## Seguridad de runtime
 

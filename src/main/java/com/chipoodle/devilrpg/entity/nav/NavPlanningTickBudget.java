@@ -34,6 +34,14 @@ public final class NavPlanningTickBudget {
 
     public static synchronized long acquire(UUID owner, long gameTick) {
         if (owner == null) throw new IllegalArgumentException("owner UUID is required");
+        // A newly started integrated/dedicated server can restart its tick counter at zero while
+        // this static coordinator remains loaded in the JVM. Do not retain leases from that server.
+        if (activeTick != Long.MIN_VALUE && gameTick < activeTick) {
+            activeOwners.clear();
+            servedThisTick.clear();
+            eligibleThisTick.clear();
+            activeTick = Long.MIN_VALUE;
+        }
         if (gameTick != activeTick) beginTick(gameTick);
         activeOwners.put(owner, gameTick);
         // Bootstrap a brand-new server/tick without waiting an extra tick for its first owner.
