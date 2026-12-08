@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-06
 **Rama:** `fix/nav-planner-resumable-zombies`
 **Proyecto:** DevilRpg · Minecraft 1.21.1 · NeoForge 21.1.249
-**Estado al 08-dic-2026:** implementación, compilación global y suite completa `gradle test` PASS; runtime táctico específico PENDIENTE.
+**Estado al 08-dic-2026:** implementación, compilación global y suite completa `gradle test` PASS; runtime táctico no-siege 2/2 PASS con 17 zombis. BREAK/BUILD/DROP/escaleras y runtime de asedio aún pendientes.
 
 ## Problema que se corrige
 
@@ -45,22 +45,23 @@ Comprobaciones relevantes:
 - `WORLD_SIEGE_POLICY_TEST: OK`.
 - Resto de `policyTest`: PASS según salida completa del job AegisDesk `84c07ec3-af76-4c3f-a253-3021d580e7dd`.
 
-## Validación pendiente — runtime táctico aún no cerrado
+## Validación runtime — persecución no-siege PASS; traversal/asedio pendientes
 
-**Actualización 08-dic-2026:** `gradle compileJava compileTestJava --console=plain` PASS (Java 21, 19m45s, incluye las 5364 fuentes NeoForge); `gradle test --console=plain` PASS (Java 21, 6m11s, 16 tareas; `SKILL_CAPABILITY_INTEGRATION_TEST` 416 assertions, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` 648, `WATER_ESCAPE_CONTROLLER_TEST` 137 y resto de políticas). La suite incluye `NAV_SCENARIO_CONTRACT_TEST` (253 comprobaciones), que valida el catálogo pero no ejecuta Minecraft. Evidencia y advertencias de entorno en `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
+**Actualización 08-dic-2026:** `gradle compileJava compileTestJava --console=plain` PASS (Java 21, 19m45s, incluye las 5364 fuentes NeoForge); `gradle test --console=plain` PASS (Java 21, 6m11s, 16 tareas; `SKILL_CAPABILITY_INTEGRATION_TEST` 416 assertions, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` 648, `WATER_ESCAPE_CONTROLLER_TEST` 137 y resto de políticas). `NAV_SCENARIO_CONTRACT_TEST` (253) valida el catálogo, no runtime. Además, el servidor dedicado real ejecutó dos corridas no-siege independientes (`tactical-pursuit-runtime-20261208u` y `...v`): 17/17 targets inicialmente ocluidos, 17/17 conservaron objetivo/goal, avanzaron ≥1.5 bloques y sobrevivieron; 0 búsquedas globales fallidas y 0 agotamientos de presupuesto. Max tick 281.758/120.631 ms; p95 75.304/69.757 ms. El fixture inyecta FakePlayers y no valida adquisición natural ni cliente visual. Evidencia detallada en `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
 
-- [ ] Runtime en GameDir desechable con objetivos tácticos sin línea de visión.
-- [ ] Runtime con 17 zombis simultáneos y evidencia de progreso físico.
-- [ ] Verificar ausencia de ticks congelados/deadlines y medir el presupuesto agregado.
-- [ ] Confirmar que no hay regresión en BREAK/BUILD, escaleras, DROP, guardias y asedio.
+- [x] Runtime en GameDir desechable con objetivos tácticos inicialmente sin LOS — 2/2 corridas PASS.
+- [x] Runtime con 17 zombis simultáneos y evidencia de progreso físico — 17/17 en ambas corridas.
+- [x] Medir presupuesto agregado/deadlines — 0 búsquedas fallidas, 0 agotamientos; max tick 281.758/120.631 ms y p95 75.304/69.757 ms.
+- [ ] Confirmar runtime BREAK/BUILD, escaleras y DROP.
+- [ ] Confirmar runtime de asedio; el fixture actual es no-siege.
 - [x] Ejecutar el gate completo `gradlew.bat test` con Java 21 — `BUILD SUCCESSFUL` (1m56s); incluye `NAV_PLANNER_STATE_TEST`, `NAV_PLANNING_TICK_BUDGET_TEST`, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` (648 assertions) y demás suites.
 - [x] Ejecutar `python tools/lint_aldea.py --strict` — `OK (sin patrones peligrosos)`.
 - [x] Revisar diff-check; se corrigieron espacios finales del documento de esta nota.
-- [ ] Validación de runtime táctico en GameDir desechable según el procedimiento de seguridad.
-- [ ] Revisar diff final, commit, publicar la rama y fusionar únicamente después de las validaciones anteriores.
+- [x] Validación de runtime táctico no-siege en GameDir desechable; 2/2 PASS. Adquisición natural de jugador y cliente visual no están cubiertos por el fixture FakePlayer.
+- [ ] Revisar diff final, commit y publicar las evidencias/cambios del harness. Fusionar únicamente después de las regresiones BREAK/BUILD/DROP/escaleras y asedio.
 
 ## Seguridad de runtime
 
 Seguir `2026-12-04-RUNTIME-ISOLATION-AND-TEST-PROCEDURE.md`: cada corrida usa un RUN_ID nuevo, init script que valida el GameDir y `-Pa2nGameDirectory` apuntando a `build/`. Nunca ejecutar contra `/workspace/run`, ni modificar mundos guardados. No reutilizar ni borrar laboratorios o evidencias.
 
-El modo `raid` del arnés A2N existente no valida esta corrección: marca los atacantes con `worldSiegeIndex=0`, por lo que excluye deliberadamente el camino táctico fuera de asedio. No usar sus resultados como evidencia de esta corrección. Hace falta un fixture táctico no-siege específico antes de atribuir PASS runtime.
+El modo `raid` del arnés A2N existente no valida esta corrección: marca los atacantes con `worldSiegeIndex=0`, por lo que excluye deliberadamente el camino táctico fuera de asedio. El fixture no-siege específico ya existe y pasó 2/2; los resultados de `raid` siguen sin sustituir la prueba separada de asedio.

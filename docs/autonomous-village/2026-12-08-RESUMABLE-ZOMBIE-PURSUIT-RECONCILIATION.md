@@ -4,7 +4,7 @@
 **Repositorio:** `chipoodle/DevilRpg` · `/workspace`  
 **Rama:** `fix/nav-planner-resumable-zombies`  
 **HEAD publicado actual:** `5fad90cf` (la base original era `2d152fb2`).  
-**Estado:** compilación completa PASS; suite `gradle test` PASS; runtime táctico NOT RUN. Rama WIP publicada, aún no integrada.
+**Estado:** compilación completa PASS; suite `gradle test` PASS; runtime táctico no-siege con 17 zombis PASS en dos corridas independientes (`...u` y `...v`). Regresiones BREAK/BUILD/DROP/escaleras y asedio todavía pendientes. Rama WIP publicada, aún no integrada.
 
 ## Alcance y cambios locales preservados
 
@@ -13,9 +13,16 @@ Se revisaron los cuatro cambios locales existentes, todos pertenecientes a la mi
 - `NavPlanner.java`: instrumentación usa `MinecraftServer.getTickCount()` para obtener un contador monotónico del servidor; retorna -1 si el nivel no tiene servidor.
 - `NavPlanningTickBudget.java`: detecta reinicio del contador de ticks (nuevo servidor en la misma JVM) y limpia leases/owners de la época anterior.
 - `NavPlanningTickBudgetTest.java`: agrega regresión para el reinicio del contador de 500 a 0 y evita conservar owners de la instancia previa.
-- `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`: actualiza el gate estático previamente registrado y mantiene explícito que el runtime táctico sigue pendiente.
+- `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`: actualiza el gate estático y registra evidencia runtime no-siege 2/2 PASS; deja explícitas las regresiones de traversal/asedio pendientes.
 
 No se descartó, reescribió ni separó ninguno de estos cambios.
+
+## Integración del fixture runtime
+
+- `src/main/java/com/chipoodle/devilrpg/debug/TacticalPursuitRuntimeProbe.java` es la sonda del fixture de 17 carriles; crea FakePlayers independientes, zombis reales del mod y paredes BEDROCK, y escribe summary/metrics/trace en el GameDir desechable.
+- `tools/nav/NavScenarioHarness.java` incorpora una ruta opt-in: con `-Ddevilrpg.tactical.probe.run=true` delega `ServerStartedEvent` y `ServerTickEvent.Pre` a la sonda y retorna antes de iniciar el arnés normal. Sin esa propiedad, el flujo habitual del harness permanece intacto.
+- La compilación/runtime se ejecutó con `-PnavHarness=true`, Java 21 y un init script que valida el GameDir. No se cambió el código de navegación productivo para obtener el PASS.
+- Las copias auxiliares locales bajo `tools/nav/TacticalPursuitRuntimeProbe.java` y `tools/nav/runtime-probe-src/` no son el origen compilado ni se incluyen en el commit; el origen canónico es el archivo bajo `src/main/java`.
 
 ## Git y publicación
 
@@ -27,7 +34,7 @@ No se descartó, reescribió ni separó ninguno de estos cambios.
 - `git_fetch` posterior + `git_compare`: `relation=identical`, `localOnly=0`, `remoteOnly=0`.
 - `git_status`: rama limpia y sincronizada con origin en la última verificación.
 - La rama temática se conserva; no se cambió a la rama predeterminada ni se fusionó.
-- La publicación es WIP explícito hasta completar runtime táctico; compilación y suite headless ya pasaron. No integrar antes de runtime.
+- La publicación sigue WIP hasta completar regresiones de BREAK/BUILD/DROP/escaleras y runtime de asedio; compilación, suite headless y fixture táctico no-siege 2/2 ya pasaron. No integrar todavía.
 
 ## Entorno y reintento extendido (08-dic)
 
@@ -50,7 +57,7 @@ No se descartó, reescribió ni separó ninguno de estos cambios.
    - `PoiPersistenceReport.autotest: PASS casos=15 fallos=0`; `FOOD_INTEGRATION_TEST: OK`; `FOOD_STATE_NBT_TEST: OK`.
    - Advertencia de entorno: JNA no pudo mapear biblioteca nativa temporal por restricción de memoria/ejecución del contenedor; el test de persistencia continuó y terminó PASS con 648 assertions. También aparecen avisos de terminal avanzado y deprecaciones Gradle; no provocaron fallo.
 
-**Conclusión de validación:** compilación global PASS; suite completa `gradle test` PASS; prueba focalizada del presupuesto PASS. Esto es evidencia estática/integración headless, no sustituye runtime táctico real. Runtime táctico sigue NOT RUN.
+**Conclusión de validación:** compilación global PASS; suite completa `gradle test` PASS; prueba focalizada del presupuesto PASS; runtime táctico no-siege PASS en dos corridas independientes con 17 zombis cada una. La sonda inyecta FakePlayers como targets para activar los goals productivos; no valida adquisición natural de jugador ni experiencia visual del cliente. Las regresiones BREAK/BUILD/DROP/escaleras y runtime de asedio siguen pendientes.
 
 ### Intentos anteriores (históricos)
 
@@ -59,14 +66,60 @@ Intentos históricos de compilación con ventanas de 90/300 segundos (incluido j
 La validación focalizada anterior está registrada en el punto 3 de la sección de validación actual.
 Los timeouts históricos fueron detenidos de forma controlada; no se ejecutó `clean` ni se modificaron los mundos.
 
-**Conclusión anterior supersedida:** el estado vigente es compilación global PASS, prueba focalizada PASS y suite completa `gradle test` PASS. Runtime táctico aún NOT RUN.
+**Conclusión anterior supersedida:** el estado vigente es compilación global PASS, prueba focalizada PASS, suite completa `gradle test` PASS y runtime táctico no-siege 2/2 PASS. No equivale todavía a cierre de BREAK/BUILD/DROP/escaleras/asedio.
+
+## Runtime táctico — corridas instrumentadas (08-dic-2026)
+
+### Corrida de aceptación PASS — `tactical-pursuit-runtime-20261208u`
+
+**GameDir:** `build/av/tactical-pursuit-runtime-20261208u/game` · NeoForge 21.1.249 · servidor dedicado · mundo desechable con plataforma controlada. La sonda usa 17 carriles independientes, 17 FakePlayers inmóviles y 17 `AggressiveZombieEntity`; el target se inyecta manualmente porque el selector vanilla no adquiere FakePlayers en este fixture headless.
+
+- 17/17 tenían LOS y `PursueTargetGoal` activo antes de insertar paredes BEDROCK; después 17/17 quedaron sin LOS (`blockedAfterWall=17`).
+- Tras 100 ticks: 17/17 conservaron target y goal activo; 17/17 avanzaron al menos 1 bloque y 17/17 redujeron distancia al target al menos 1.5 bloques; 17/17 siguieron vivos.
+- 17 propietarios de búsqueda global; 54 búsquedas; 54 marcadas como reanudadas; 0 fallidas; 0 presupuesto agotado. 32 completadas, 20 canceladas por el propietario y 2 seguían abiertas al cierre de la ventana.
+- Intervalo máximo entre ticks 281.758 ms; p95 75.304 ms. Ambos bajo umbrales de aceptación (500/250 ms).
+- Al final 6 seguían sin LOS y 11 habían recuperado visión al flanquear los extremos de sus paredes. Esto no invalida el caso: el criterio comprueba pérdida inicial de LOS, retención del objetivo y avance físico; el flanqueo es un resultado válido.
+- Evidencia: `summary.json` schema `devilrpg-tactical-pursuit/3`, `metrics.csv`, `tick-trace.csv`, `events.log`, `manifest.txt`, `fin.txt`. El log confirma `Done (3.405s)`, `TACTICAL_PROBE FINISH verdict=PASS` y apagado normal del servidor.
+
+**Límite:** es runtime real del servidor/mod y goals productivos, pero no prueba adquisición natural de jugadores (FakePlayers inyectados), cliente visual ni combate melee. Ambas corridas muestran el aviso de parser `No key layers in MapLike[{}]` para el mundo flat; los servidores arrancaron, ejecutaron el fixture y cerraron normalmente. Corregir el `generator-settings` en futuras corridas, sin alterar la geometría controlada.
+
+### Repetición independiente PASS — `tactical-pursuit-runtime-20261208v`
+
+**GameDir:** `build/av/tactical-pursuit-runtime-20261208v/game` · NeoForge 21.1.249 · Java 21 · job AegisDesk `ab9759a6-a1e8-4359-b89d-19ad710b3b85` (exit 0; runServer cerró normalmente).
+
+- 17/17 targets con LOS inicial; paredes BEDROCK bloquearon 17/17.
+- A 100 ticks: 17/17 retuvieron target, mantuvieron activo `PursueTargetGoal`, avanzaron ≥1 bloque y redujeron distancia ≥1.5 bloques; 17/17 vivos.
+- 17 propietarios globales; 66 búsquedas, 59 reanudadas, 0 fallidas, 0 agotamientos de presupuesto; 42 completadas y 24 canceladas por propietario.
+- Máximo entre ticks 120.631 ms; p95 69.757 ms.
+- 5 terminaron sin LOS y 12 recuperaron visión al flanquear; el criterio requiere oclusión inicial, retención y avance, no permanecer bloqueados.
+- Evidencia en `summary.json`, `metrics.csv`, `tick-trace.csv`, `events.log`, `manifest.txt` y `fin.txt`.
+
+**Reproducibilidad:** 2/2 corridas PASS con 17 carriles independientes. Ambas registraron el aviso de configuración flat `No key layers in MapLike[{}]`; no impidió el arranque, la prueba ni el apagado. Corregirlo en el init script de futuras corridas, sin cambiar código de navegación.
+
+### Corrida exploratoria inicial — `tactical-pursuit-runtime-20261208c` (FAIL)
+
+**Run:** `tactical-pursuit-runtime-20261208c` · GameDir aislado `build/av/tactical-pursuit-runtime-20261208c/game` · NeoForge 21.1.249 · Java 21.
+
+La sonda ejecutó el servidor Minecraft dedicado real, no un test simulado. Registró 17 `AggressiveZombieEntity` fuera de asedio contra un FakePlayer inmóvil. Se comprobó que los 17 tenían LOS antes de insertar el obstáculo; después de insertar una pared de bedrock, los 17 quedaron inicialmente sin LOS y conservaron el target.
+
+**Resultado: FAIL de aceptación compuesta, no fallo de arranque.**
+- 17/17 conservaron el objetivo durante 100 ticks.
+- 17/17 mantuvieron activo `PursueTargetGoal`.
+- 17/17 tuvieron búsqueda global; 68 búsquedas, 23 completadas, 37 canceladas, 8 abiertas; 63 búsquedas reanudadas y 0 marcadas como fallidas.
+- 14/17 alcanzaron progreso físico >=1.5 bloques. Tres quedaron por debajo (0.853, 1.295 y 0.538 bloques).
+- 15/17 seguían sin LOS al final; dos rodearon el extremo de la pared y recuperaron visión.
+- Intervalo máximo entre ticks 172.507 ms; p95 109.252 ms. No hubo evidencia de tick congelado ni deadline >2 s en esta corrida.
+- La sonda terminó el servidor limpiamente y dejó `summary.json`, `metrics.csv`, `tick-trace.csv`, `events.log` y `fin.txt`.
+
+**Lectura técnica provisional:** el runtime confirma que el goal mantiene el objetivo y el A* incremental reanuda trabajo bajo 17 propietarios sin búsquedas fallidas ni un tick bloqueado. No confirma todavía progreso físico uniforme. El límite de LOS es de geometría del fixture (pared de 13 bloques que puede rodearse); el bajo avance de tres entidades puede deberse a congestión/ruta/tiempo insuficiente o a un defecto de ejecución. No se modifica producción ni se rebajan criterios basándose en esta única corrida.
+
+**Estado de este intento:** FAIL exploratorio supersedido por las corridas PASS `...u` y `...v`, que cambiaron de un objetivo compartido y pared común a 17 pares independientes en carriles aislados. No se atribuye el fallo de esta primera geometría a producción.
 
 ## Pendientes reales de esta rama
 
-- Runtime táctico no-siege en GameDir desechable: objetivo sin LOS, y campaña con hasta 17 zombis simultáneos.
-- Medir progreso físico, deadlines/ticks y presupuesto agregado.
-- Regresión de BREAK/BUILD, escaleras, DROP y asedio.
-- Ejecutar runtime táctico no-siege aislado y capturar evidencia de progreso físico y presupuesto; compilación y suite headless ya están PASS.
+- Ejecutar runtime de BREAK/BUILD, escaleras y DROP; el fixture de carriles actual usa paredes BEDROCK y no cubre esas acciones.
+- Ejecutar runtime de asedio por separado; ambos PASS actuales son explícitamente no-siege.
+- La reproducibilidad del escenario no-siege ya quedó confirmada: runs `...u` y `...v`, ambos PASS. No repetir el mismo fixture salvo cambios en el código de navegación.
 - Solo después de esas validaciones considerar merge a `feature/autonomous-village`.
 
 El modo `raid` del harness A2N no es fixture válido para esta corrección porque excluye el camino táctico fuera de asedio.
@@ -79,4 +132,4 @@ El modo `raid` del harness A2N no es fixture válido para esta corrección porqu
 
 ## Preservación
 
-No se ejecutó `clean`, reset, stash, borrado de mundos ni modificación de `run/`. No se lanzó Minecraft runtime. Compilación y suite `gradle test` terminaron normalmente con PASS.
+No se ejecutó `clean`, reset, stash, borrado de mundos ni modificación de `run/`. Los GameDir de runtime fueron exclusivamente desechables bajo `build/av/`; los servidores de los runs `...u` y `...v` se apagaron normalmente. Compilación y suite `gradle test` terminaron PASS.

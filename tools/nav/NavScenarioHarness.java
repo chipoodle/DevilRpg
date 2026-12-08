@@ -111,6 +111,7 @@ public final class NavScenarioHarness {
      * ni detener el servidor de otro arnés. Sin la propiedad, es un no-op total.
      */
     private static final boolean ENABLED = System.getProperty("devilrpg.nav.harness.run") != null;
+    private static final boolean TACTICAL_PROBE_ENABLED = Boolean.getBoolean("devilrpg.tactical.probe.run");
     /** Cabecera exacta del índice convenida con el agregador de rendimiento (no cambiar a mitad de campaña). */
     private static final String CABECERA_INDICE = "escenario,repeticion,entidad,tipo_busqueda,presupuesto,encontrado,presupuesto_agotado,longitud_ruta,expansiones,nanos_metricas,nanos_pared,avances,ticks,aristas,candidatos,encolados,motivo,metrics_csv";
 
@@ -140,6 +141,10 @@ public final class NavScenarioHarness {
 
     @SubscribeEvent
     public static void alArrancar(final ServerStartedEvent evento) {
+        if (TACTICAL_PROBE_ENABLED) {
+            TacticalPursuitRuntimeProbe.onServerStarted(evento);
+            return;
+        }
         if (!ENABLED) {
             DevilRpg.LOGGER.warn("[NAVSCN] NavScenarioHarness cargado SIN -PnavHarnessRun; no se activa.");
             return;
@@ -177,6 +182,10 @@ public final class NavScenarioHarness {
 
     @SubscribeEvent
     public static void alTick(final ServerTickEvent.Pre evento) {
+        if (TACTICAL_PROBE_ENABLED) {
+            TacticalPursuitRuntimeProbe.onServerTick(evento);
+            return;
+        }
         if (!ENABLED || !iniciado || terminado) {
             return;
         }
