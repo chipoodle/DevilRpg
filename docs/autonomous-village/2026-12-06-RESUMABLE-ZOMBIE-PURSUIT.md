@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-06
 **Rama:** `fix/nav-planner-resumable-zombies`
 **Proyecto:** DevilRpg · Minecraft 1.21.1 · NeoForge 21.1.249
-**Estado:** implementación y validación estática PASS; runtime táctico PENDIENTE.
+**Estado al 08-dic-2026:** implementación, compilación global y suite completa `gradle test` PASS; runtime táctico específico PENDIENTE.
 
 ## Problema que se corrige
 
@@ -39,13 +39,15 @@ gradle compileJava compileTestJava policyTest
 
 Comprobaciones relevantes:
 - `NAV_PLANNER_STATE_TEST: OK`: A* reanudable conserva su estado, no publica rutas parciales y reconstruye la ruta completa.
-- `NAV_PLANNING_TICK_BUDGET_TEST: 8 assertions`: slice acotada, una concesión por UUID/tick, cobro de tiempo, reset de tick, límite duro de 17 propietarios y presupuesto global.
+- `NAV_PLANNING_TICK_BUDGET_TEST: 10 assertions` (08-dic): además de slice acotada, concesión por UUID/tick, cobro de tiempo y límite duro de 17 propietarios, valida que un nuevo servidor con contador reiniciado no herede propietarios/leases de la época anterior.
 - `NAV_SEARCH_BASELINE_TEST: OK (119 comprobaciones)`.
 - `SIEGE_WAVE_TEST: OK`.
 - `WORLD_SIEGE_POLICY_TEST: OK`.
 - Resto de `policyTest`: PASS según salida completa del job AegisDesk `84c07ec3-af76-4c3f-a253-3021d580e7dd`.
 
-## Validación pendiente — no declarar resuelto aún
+## Validación pendiente — runtime táctico aún no cerrado
+
+**Actualización 08-dic-2026:** `gradle compileJava compileTestJava --console=plain` PASS (Java 21, 19m45s, incluye las 5364 fuentes NeoForge); `gradle test --console=plain` PASS (Java 21, 6m11s, 16 tareas; `SKILL_CAPABILITY_INTEGRATION_TEST` 416 assertions, `VILLAGE_PERSISTENCE_INTEGRATION_TEST` 648, `WATER_ESCAPE_CONTROLLER_TEST` 137 y resto de políticas). La suite incluye `NAV_SCENARIO_CONTRACT_TEST` (253 comprobaciones), que valida el catálogo pero no ejecuta Minecraft. Evidencia y advertencias de entorno en `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
 
 - [ ] Runtime en GameDir desechable con objetivos tácticos sin línea de visión.
 - [ ] Runtime con 17 zombis simultáneos y evidencia de progreso físico.
