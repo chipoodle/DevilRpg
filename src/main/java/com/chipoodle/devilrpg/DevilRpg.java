@@ -2,6 +2,7 @@ package com.chipoodle.devilrpg;
 
 import com.chipoodle.devilrpg.config.ConfigHolder;
 import com.chipoodle.devilrpg.init.*;
+import com.chipoodle.devilrpg.world.A2HarnessTicketController;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -34,6 +35,8 @@ public class DevilRpg {
         modContainer.registerConfig(ModConfig.Type.SERVER, ConfigHolder.SERVER_SPEC);
         // Register networking payloads
         modEventBus.addListener(ModNetwork::registerPayloads);
+        // Headless A2 diagnostics need NeoForge's full entity-ticking tickets without a player.
+        modEventBus.addListener(A2HarnessTicketController::register);
         // Opt-in A2 damage/death telemetry; no-op unless NavTrace is enabled.
         NeoForge.EVENT_BUS.addListener(A2DamageTelemetry::onDamage);
         NeoForge.EVENT_BUS.addListener(A2DamageTelemetry::onDeath);

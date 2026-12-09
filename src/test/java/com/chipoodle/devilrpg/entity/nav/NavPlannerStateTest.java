@@ -3,6 +3,58 @@ package com.chipoodle.devilrpg.entity.nav;
 public final class NavPlannerStateTest {
     private static int fallos;
     public static void main(String[] args) {
+        net.minecraft.core.BlockPos duplicateStart = new net.minecraft.core.BlockPos(574, 7, 533);
+        comprobar("same route signature at unchanged origin is rejected",
+                NavRouteDuplicatePolicy.shouldReject(493027596, 493027596, duplicateStart, duplicateStart));
+        comprobar("same route signature after physical progress is accepted",
+                !NavRouteDuplicatePolicy.shouldReject(493027596, 493027596, duplicateStart,
+                        new net.minecraft.core.BlockPos(575, 7, 533)));
+        comprobar("same route signature with unknown previous origin is accepted",
+                !NavRouteDuplicatePolicy.shouldReject(493027596, 493027596, null, duplicateStart));
+        comprobar("different route signature is accepted at unchanged origin",
+                !NavRouteDuplicatePolicy.shouldReject(493027597, 493027596, duplicateStart, duplicateStart));
+
+        net.minecraft.core.BlockPos rebaseAnchor = new net.minecraft.core.BlockPos(10, 64, 10);
+        net.minecraft.core.BlockPos rebaseFirst = new net.minecraft.core.BlockPos(11, 64, 10);
+        net.minecraft.core.BlockPos rebaseAction = new net.minecraft.core.BlockPos(12, 64, 11);
+        net.minecraft.core.BlockPos rebaseSecond = new net.minecraft.core.BlockPos(12, 64, 10);
+        NavRoute anchoredRoute = new NavRoute(java.util.List.of(
+                new NavRoute.Node(rebaseFirst, NavRoute.Transition.WALK),
+                new NavRoute.Node(rebaseSecond, NavRoute.Transition.BREAK, rebaseAction)),
+                rebaseSecond);
+        comprobar("route rebase at anchor preserves original route",
+                NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor, rebaseAnchor) == anchoredRoute);
+        NavRoute rebasedAtFirst = NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor, rebaseFirst);
+        comprobar("route rebase accepts exact occupied intermediate node",
+                rebasedAtFirst != null && rebasedAtFirst.length() == 2
+                        && rebasedAtFirst.nodes().get(0).pos().equals(rebaseFirst));
+        comprobar("route rebase preserves action transition and action cell",
+                rebasedAtFirst != null
+                        && rebasedAtFirst.nodes().get(1).transition() == NavRoute.Transition.BREAK
+                        && rebaseAction.equals(rebasedAtFirst.nodes().get(1).actionPos()));
+        NavRoute rebasedAtGoal = NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor, rebaseSecond);
+        comprobar("route rebase retains the exact occupied action node for executor validation",
+                rebasedAtGoal != null && rebasedAtGoal.length() == 1
+                        && rebasedAtGoal.nodes().get(0).transition() == NavRoute.Transition.BREAK);
+        comprobar("route rebase rejects a nearby cell not present in the route",
+                NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor,
+                        new net.minecraft.core.BlockPos(11, 64, 11)) == null);
+
+        comprobar("local exact search keeps every terrain action transition",
+                java.util.Arrays.stream(NavRoute.Transition.values()).allMatch(t ->
+                        NavExactSearchTransitionPolicy.allows(t, 64, 63, false)));
+        comprobar("exact recovery permits WALK, STEP_UP and JUMP_UP",
+                NavExactSearchTransitionPolicy.allows(NavRoute.Transition.WALK, 64, 64, true)
+                        && NavExactSearchTransitionPolicy.allows(NavRoute.Transition.STEP_UP, 64, 65, true)
+                        && NavExactSearchTransitionPolicy.allows(NavRoute.Transition.JUMP_UP, 64, 66, true));
+        comprobar("exact recovery permits only one-block DROP",
+                NavExactSearchTransitionPolicy.allows(NavRoute.Transition.DROP, 64, 63, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.DROP, 64, 62, true));
+        comprobar("exact recovery rejects DOOR and terrain actions",
+                !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.DOOR, 64, 64, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.BREAK, 64, 64, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.BRIDGE, 64, 65, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.BUILD, 64, 65, true));
         comprobar("deadline retry permits first transient retry",
                 NavPlanningDeadlinePolicy.shouldRetry(0));
         comprobar("deadline retry permits second transient retry",

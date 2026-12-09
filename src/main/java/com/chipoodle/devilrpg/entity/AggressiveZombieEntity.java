@@ -85,6 +85,8 @@ public class AggressiveZombieEntity extends Zombie {
 
     /** Contador de instrumentación: cuántas veces el ejecutor propio pidió una recuperación. */
     private int navRecoveryRequests;
+    /** Runtime probe: número de invocaciones reales a aiStep() de esta entidad. */
+    private long aiStepCallsDiagA2;
 
     private com.chipoodle.devilrpg.entity.nav.NavObstruction.Policies buildNavPolicies() {
         return new com.chipoodle.devilrpg.entity.nav.NavObstruction.Policies() {
@@ -2858,6 +2860,7 @@ public class AggressiveZombieEntity extends Zombie {
     @Override
 
     public void aiStep() {
+        aiStepCallsDiagA2++;
         // A2 · el ejecutor propio, si está encendido, es el ÚNICO que mueve. Se le da el tick ANTES de los goals.
         // A2 REMEDIACIÓN 2 · PROPIEDAD ÚNICA: con un objetivo de combate vivo, el movimiento lo lleva el goal
         // de combate (planificador heredado). El ejecutor se suspende para no emitir un segundo `moveTo` ni
@@ -2929,6 +2932,10 @@ public class AggressiveZombieEntity extends Zombie {
     private boolean retiradaFalloRegistrado;
     private double retiradaDistanciaInicial;
     private BlockPos retiradaPosicionInicial;
+    /** Server-side health observation independent of optional combat telemetry. */
+    private float saludObservadaRetirada = Float.NaN;
+    private long ultimoDanoObservadoRetirada = Long.MIN_VALUE / 2L;
+    private long ultimoAvisoRecuperacionRetirada = Long.MIN_VALUE / 2L;
     // --- OBJETIVO DE ASEDIO: EL NÚCLEO PERSISTIDO DE LA ALDEA (autoridad de derrota, solo servidor) -----------
     /** Posición del núcleo según {@link VillageSavedData#getCorePos(int)}; nunca se escanea el mundo para hallarlo. */
     private BlockPos nucleoObjetivo;
@@ -3118,11 +3125,45 @@ public class AggressiveZombieEntity extends Zombie {
         return best;
     }
 
+    /**
+     * Observes real health changes on the server tick, so retreat recovery works even when NavTrace is disabled.
+     * A short damage-free window is required before the bounded recovery can restore health up to 85%.
+     */
+    private void observarDanoYRecuperarTrasRetirada(final long now) {
+        float health = getHealth();
+        if (Float.isNaN(saludObservadaRetirada)) {
+            saludObservadaRetirada = health;
+            ultimoDanoObservadoRetirada = now;
+            return;
+        }
+        if (health + 1.0E-4F < saludObservadaRetirada) {
+            ultimoDanoObservadoRetirada = now;
+        }
+        float recovery = AttackerRetreatPolicy.recoveryAmount(health, getMaxHealth(),
+                retiradasUsadas, now, ultimoDanoObservadoRetirada);
+        if (recovery > 0.0F) {
+            setHealth(health + recovery);
+            saludObservadaRetirada = getHealth();
+            if (NavTrace.on() && now - ultimoAvisoRecuperacionRetirada >= 20L) {
+                ultimoAvisoRecuperacionRetirada = now;
+                NavTrace.ev("ATTACKER_RECOVERY_HEAL", "uuid=" + getUUID() + " tick=" + now
+                        + " amount=" + String.format(java.util.Locale.ROOT, "%.3f", recovery)
+                        + " health=" + String.format(java.util.Locale.ROOT, "%.3f", getHealth())
+                        + " cap=" + String.format(java.util.Locale.ROOT, "%.3f",
+                        getMaxHealth() * AttackerRetreatPolicy.HEALTH_FRACTION)
+                        + " damageFreeTicks=" + (now - ultimoDanoObservadoRetirada));
+            }
+        } else {
+            saludObservadaRetirada = health;
+        }
+    }
+
     private boolean tickRetiradaTactica() {
         if (!AttackerRetreatPolicy.isValidActivation(getHealth(), isAlive())) {
             return false;
         }
         long now = level().getGameTime();
+        observarDanoYRecuperarTrasRetirada(now);
         Villager threat = amenazaMasCercana(AttackerRetreatPolicy.THREAT_RANGE);
 
         if (retiradaTicks > 0) {
@@ -3169,20 +3210,6 @@ public class AggressiveZombieEntity extends Zombie {
             }
         }
         return count;
-    }
-
-    /** Called by the damage telemetry immediately after a non-fatal hit. */
-    public void reaccionarADanoA2() {
-        if (level().isClientSide || worldSiegeIndex < 0 || retiradaTicks > 0) {
-            return;
-        }
-        if (!AttackerRetreatPolicy.isValidActivation(getHealth(), isAlive())) {
-            return;
-        }
-        Villager threat = amenazaMasCercana(AttackerRetreatPolicy.THREAT_RANGE);
-        if (threat != null) {
-            iniciarRetirada(threat, level().getGameTime(), "DANO");
-        }
     }
 
     private void iniciarRetirada(final Villager threat, final long now, final String causa) {
@@ -4228,6 +4255,21 @@ public class AggressiveZombieEntity extends Zombie {
     /** Read-only diagnostic: strategic executor suspension state. */
     public boolean navExecutorSuspendedA2() {
         return navExecutor.suspendidoDiag();
+    }
+
+    /** Read-only runtime probe: distinguishes entity ticking from a stalled navigation executor. */
+    public int entityTickCountDiagA2() {
+        return tickCount;
+    }
+
+    /** Read-only runtime probe: counts actual invocations of this entity's aiStep(). */
+    public long aiStepCallsDiagA2() {
+        return aiStepCallsDiagA2;
+    }
+
+    /** Read-only runtime probe: reports whether vanilla currently considers this mob's AI effective. */
+    public boolean effectiveAiDiagA2() {
+        return isEffectiveAi();
     }
 
     static class MoveToVillageCenterGoal extends Goal {

@@ -4408,3 +4408,22 @@ run/saves; hashes match; structural verification only.
 - DROP edge-step source audit: 17 abortos `no_progress` significan 21 ticks sin mejorar >0.01 la distancia horizontal al centro del landing, no necesariamente inmovilidad. Falta correlacionar muestras por UUID/tick y el guard 12/12 antes de tocar comportamiento.
 - Próximo: extracción Harness read-only de logs existentes; mapear IDX6 y UUID del atacante `cc4b9c97-d8f3-40e3-aee1-cf233feab912` en sus respectivos runs. Sin cambios producción/tests y sin runtime.
 - Reportes: `2026-11-21-A2-BUILD-PROVENANCE-BREAK-DIAGNOSTICS-STATIC-VALIDATION.md`, `2026-11-21-A2-DROP-EDGE-STEP-SOURCE-AUDIT.md`.
+
+## 2026-12-09 — A2: continuidad incremental A* (WIP, no cerrar)
+
+- Evidencia: `nav-siege-regression-20261209t/nav-trace.log` contiene 144 reinicios. 118 cambian start; 36 cambian objetivo; 16 cambian ambos; 6 mantienen ambos. IDX4 tiene 17 reinicios (15 por start cambiado); IDX8 uno (6 expansiones descartadas por start 756,63,533 → 749,63,533).
+- Corrección integrada en `NavExecutor`: anclaje de búsqueda global/local, deriva máxima 8 bloques, rebase solo a nodo exacto, rechazo y replanificación si posición física no conecta con ruta; cancelar ambas sesiones en `terrainChanged()`.
+- Instrumentación de reinicios incluye start/goal/level/fingerprint/modos/límites; handle tiene generación por sesión para no mezclar contadores de expansiones.
+- Pruebas añadidas a `NavPlannerStateTest` para rebase seguro (5 aserciones). Informe: `docs/autonomous-village/2026-12-09-A2-SEARCH-RESTART-ROOT-CAUSE.md`.
+- Build post-patch: job `f8bb9f44-6bf3-40b4-a6a0-f19a7fe7dc2f`, sigue en ejecución al último sondeo. Verificar resultado real.
+- Siguiente: build + policyTest; lint --strict + diff check; inspección de diff/estado; runtime corto diagnóstico nuevo y C4; solo después A2 12.000 ticks. No afirmar PASS A2 sin gate real.
+- Qwen 4: el usuario lo designó para asumir la dirección técnica después de que ChatGPT cierre los pendientes actuales; todavía no hará el relevo. La integración AegisDesk chat/análisis no recibe herramientas y devuelve HTTP 400. No hay auditoría independiente válida. Requisito: implementar agente con acceso acotado al workspace, Git y ejecución; ver `2026-12-09-QWEN4-LEADERSHIP-HANDOFF-AND-BUILD-RESULT.md`.
+- Build posterior al parche `4ca60f3b-027a-473a-ac63-2a1c5790b960`: compileJava/compileTestJava UP-TO-DATE y policyTest ejecutado; BUILD SUCCESSFUL, Wrapper 8.8 / Java 21. No es evidencia runtime.
+
+## 2026-12-09 — A2 runtime diagnóstico post-parche y C4
+
+- Suite completa `gradle test` PASS (job `fa4d48ce-7b07-4cba-8600-566c7562ed4a`, 8m28s). Lint estricto equivalente: 12 reglas/17 archivos, 0 infracciones; script Python bloqueado por ausencia de `python3`. Diff staged revisado por archivo, sin whitespace/conflict markers tras corregir hard breaks Markdown.
+- Run `nav-siege-postpatch-diag-20261209y`: servidor dedicado 1.21.1/NeoForge 21.1.249, GameDir desechable, A2 t=3600 + C4 recovery 1200. Fixture válida, muro 992/992, 8/8 spawn.
+- A2 diagnóstico: 4/8 entraron al perímetro; 4 murieron después de cruzar; 0 dentro al final. No es aceptación de 12.000 ticks. `GLOBAL_SEARCH_RESTART=7` frente a 144 previos; IDX3/4/7/8 aún tenían búsquedas pendientes. Informe: `docs/autonomous-village/2026-12-09-A2-POSTPATCH-DIAGNOSTIC-RUNTIME.md`.
+- C4 PASS: 4/4 guardias combatieron, 12/12 trabajadores reanudados, 0 bajas, 0 no resueltos, 11 job-site assignments, 0 huérfanos y 0 duplicados.
+- Próximo gate: A2 full acceptance de 12.000 ticks con GameDir nuevo; no declarar A2 cerrado hasta 8/8 entrada y conquista de campana según el contrato vigente.

@@ -5899,3 +5899,22 @@ run/saves; hashes match; structural verification only.
 - DROP source audit confirms no-progress is based only on >0.01 improvement toward landing center and aborts after 21 consecutive non-improving ticks while AABB support remains. This is not proof of immobility; existing abort telemetry lacks sufficient state. Report: `docs/autonomous-village/2026-11-21-A2-DROP-EDGE-STEP-SOURCE-AUDIT.md`.
 - Next: Harness read-only correlate 18 IDX6 aborts and route-guard exhaustion; verify same-run UUID/IDX mapping and map killer UUID `cc4b9c97-d8f3-40e3-aee1-cf233feab912` in the exact mob-attack run. No runtime or production/test changes.
 - Runtime authorization consumed; no retry/Run2/C4 standalone/Full12K. A2 OPEN.
+
+## 2026-12-09 — A2 resumable A* continuity correction
+
+- Recounted `build/a2n/nav-siege-regression-20261209t/nav-trace.log`: 144 `GLOBAL_SEARCH_RESTART`; 118 changed start, 36 changed goal, 16 changed both, 6 changed neither. Prior summary said 137; preserve discrepancy and use source trace + `tools/a2n/SummarizeGlobalRestarts.java` as reproducible count.
+- IDX4: 17 restarts / 15 with changed start. IDX8: 1 restart, start 756,63,533 → 749,63,533 after 6 expansions. See `docs/autonomous-village/2026-12-09-A2-SEARCH-RESTART-ROOT-CAUSE.md`.
+- Integrated anchored start + 8-block drift limit and exact route-node suffix rebase into global and siege-local planning. Rebase retains action node (BREAK/BUILD/DROP) for executor validation; off-route position rejects result and replans.
+- `terrainChanged()` now cancels global and siege-local retained frontiers. `GlobalSearchHandle.generation()` makes expansion deltas reset per actual retained session.
+- Added `NavRouteRebasePolicy` and five assertions in `NavPlannerStateTest`; added richer restart trace fields.
+- Current branch remains `fix/nav-planner-resumable-zombies`; workspace is intentionally dirty with prior authorized work plus this patch. No commit, push, cleanup, stash, or merge performed.
+- Latest post-patch build job: `f8bb9f44-6bf3-40b4-a6a0-f19a7fe7dc2f`, Gradle `compileJava compileTestJava policyTest`, Java 21; check terminal status. A previous job ID expired; do not report that job as PASS.
+- Qwen endpoint status is connected and default `unsloth/Qwen4-35B-A3-GGUF` is available, but `local_llm_chat` returns HTTP 400. No Qwen review completed.
+- A2 remains OPEN; no declarar cierre sin evidencia runtime posterior al parche y la campaña de aceptación de 12.000 ticks.
+
+## 2026-12-09 — Build A* PASS y relevo solicitado a Qwen 4
+
+- Job `4ca60f3b-027a-473a-ac63-2a1c5790b960`: `compileJava compileTestJava policyTest --console=plain -Pa2nDiagnostics=true`, Java 21 / Wrapper 8.8, exitCode=0, BUILD SUCCESSFUL (5m27s). `compileJava` y `compileTestJava` UP-TO-DATE; `policyTest` ejecutado y PASS.
+- Qwen 4 fue designado para asumir la dirección técnica **después de que ChatGPT cierre los pendientes actuales**. El usuario aclaró que todavía no hará el relevo. La transferencia técnica además requiere agente AegisDesk con herramientas; hoy chat/análisis no tiene acceso al workspace y devolvió HTTP 400. No atribuir hallazgos a Qwen ni enviar todavía el handoff.
+- Informe y requisitos de integración: `docs/autonomous-village/2026-12-09-QWEN4-LEADERSHIP-HANDOFF-AND-BUILD-RESULT.md`.
+- Runtime diagnóstico posterior al parche completado: `nav-siege-postpatch-diag-20261209y`, 8/8 spawn, 4/8 entraron al perímetro a t=3600; 7 reinicios globales vs 144 anteriores. C4 PASS: 12/12 trabajadores reanudados, 0 bajas, 0 huérfanos/duplicados. Informe `docs/autonomous-village/2026-12-09-A2-POSTPATCH-DIAGNOSTIC-RUNTIME.md`. A2 sigue OPEN: falta la aceptación completa de 12.000 ticks.

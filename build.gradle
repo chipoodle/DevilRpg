@@ -87,6 +87,13 @@ neoForge {
                 systemProperty 'devilrpg.a2n.traceGlobalSearch',
                         providers.gradleProperty('a2nTraceGlobalSearch').get()
             }
+            if (providers.gradleProperty('a2nTraceStair').isPresent()) {
+                systemProperty 'devilrpg.a2n.traceStair', providers.gradleProperty('a2nTraceStair').get()
+            }
+            if (providers.gradleProperty('a2nTraceStairCandidates').isPresent()) {
+                systemProperty 'devilrpg.a2n.traceStairCandidates',
+                        providers.gradleProperty('a2nTraceStairCandidates').get()
+            }
             if (providers.gradleProperty('a2nGuardDiag').isPresent()) {
                 systemProperty 'devilrpg.guarddiag', providers.gradleProperty('a2nGuardDiag').get()
             }
@@ -210,8 +217,9 @@ sourceSets.main {
             exclude 'com/chipoodle/devilrpg/debug/N4GoalLab.java'
             exclude 'com/chipoodle/devilrpg/debug/R3TerrainLab.java'
         } else {
-            // The C4 server run loads only the selected A2NavHarness; other debug subscribers
+            // The A2 diagnostic server loads only A2NavHarness; C4 and other debug subscribers
             // must not compete for startup, ticks, worlds, or shutdown.
+            exclude 'com/chipoodle/devilrpg/debug/C4StandaloneHarness.java'
             exclude 'com/chipoodle/devilrpg/debug/A2EntryProbe.java'
             exclude 'com/chipoodle/devilrpg/debug/A2FoundationBootstrap.java'
             exclude 'com/chipoodle/devilrpg/debug/A2ProdNavProbe.java'
@@ -464,11 +472,13 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.GuardSwingAnimPolicyTest',
                 'com.chipoodle.devilrpg.entity.SoulWolfHealthPolicyTest',
                 'com.chipoodle.devilrpg.entity.MinionHealthPreservationPolicyTest',
+                'com.chipoodle.devilrpg.entity.AttackerRetreatPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.MissionDestinationTest',
                     'com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.AdvanceUnderFirePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavRecoveryPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavArrivalPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavOscillationPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavRouteNodePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavDropTakeoffPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavSourceCellPolicyTest',

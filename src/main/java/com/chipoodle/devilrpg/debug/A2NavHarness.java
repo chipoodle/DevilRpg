@@ -2526,6 +2526,7 @@ public final class A2NavHarness {
     // ================================================================================================
     private static final boolean TRACE_NAV = Boolean.getBoolean("devilrpg.a2n.traceNav");
     private static java.io.BufferedWriter trOut;
+    private static java.io.BufferedWriter trHealthOut;
     private static long trRecords;
     private static long trDropped;
     private static long trFallos;
@@ -2552,6 +2553,13 @@ public final class A2NavHarness {
             trOut.write("# schema=a2n-navtrace/1 run=" + run + " traceNav=" + TRACE_NAV
                     + " navCustom=true (single authority)\n");
             trOut.write("# cols=tickServidor,raidTick,idx,uuid,tipo,x,y,z,bbox,objetivo,dist2D,dist3D,movio,estado,cambioEstado,rutaAccion,descenso\n");
+            try {
+                trHealthOut = java.nio.file.Files.newBufferedWriter(dir.resolve("ai-health.tsv"));
+                trHealthOut.write("serverTick\traidTick\tidx\tuuid\tentityTickCount\taiStepCalls\teffectiveAi\tnoAi\talive\tremoved\tnavDone\thasPath\tgoToCenterActive\tmeleeHold\ttargetUuid\ttargetDistanceSqr\tactiveGoals\tnavDiag\tentityTicking\tserverPlayers\n");
+            } catch (java.io.IOException healthError) {
+                trHealthOut = null;
+                log("TRACE NAV ai-health no disponible: " + healthError.getMessage());
+            }
             log("TRACE NAV habilitado: " + dir.resolve("nav-trace.log"));
             // Edit 11(b): puente produccion -> este artefacto. NavTrace no hace nada si la bandera esta
             // apagada; aqui solo instalamos el consumidor cuando la traza esta activa.
@@ -2608,6 +2616,33 @@ public final class A2NavHarness {
                         + "{" + a.navExecutor().rutaAccionDiag() + "},"
                         + "{" + a.navExecutor().descensoDiag() + "}\n");
                 trRecords++;
+                if (trHealthOut != null) {
+                    StringBuilder runningGoals = new StringBuilder();
+                    for (var wrapped : a.goalSelector.getAvailableGoals()) {
+                        if (wrapped.isRunning()) {
+                            if (runningGoals.length() > 0) runningGoals.append('|');
+                            runningGoals.append(wrapped.getGoal().getClass().getSimpleName());
+                        }
+                    }
+                    var target = a.getTarget();
+                    trHealthOut.write(serverTick + "\t" + rTicks + "\t" + (k + 1) + "\t" + a.getUUID()
+                            + "\t" + a.entityTickCountDiagA2()
+                            + "\t" + a.aiStepCallsDiagA2()
+                            + "\t" + a.effectiveAiDiagA2()
+                            + "\t" + a.isNoAi()
+                            + "\t" + a.isAlive()
+                            + "\t" + a.isRemoved()
+                            + "\t" + a.getNavigation().isDone()
+                            + "\t" + (a.getNavigation().getPath() != null)
+                            + "\t" + a.isGoToCenterActive()
+                            + "\t" + a.navExecutor().meleeHoldDiag()
+                            + "\t" + (target == null ? "-" : target.getUUID())
+                            + "\t" + (target == null ? -1.0D : a.distanceToSqr(target))
+                            + "\t" + runningGoals
+                            + "\t" + a.navExecutor().diag().replace('\t', ' ')
+                            + "\t" + server.overworld().isPositionEntityTicking(a.blockPosition())
+                            + "\t" + server.getPlayerList().getPlayers().size() + "\n");
+                }
             } catch (RuntimeException | java.io.IOException e) {
                 trFallos++;
                 if (trFallos <= 5) {
@@ -2635,6 +2670,10 @@ public final class A2NavHarness {
                 }
             }
             trOut.close();
+            if (trHealthOut != null) {
+                trHealthOut.close();
+                trHealthOut = null;
+            }
             log("TRACE NAV cerrado: registros=" + trRecords + " descartados=" + trDropped + " fallos=" + trFallos);
         } catch (RuntimeException | java.io.IOException e) {
             trFallos++;
@@ -3097,12 +3136,22 @@ public final class A2NavHarness {
                             (requestedCenter.getZ() >> 4) + dz));
                 }
             }
+            int accepted = 0;
             for (net.minecraft.world.level.ChunkPos pos : rChunkPositions) {
-                level.getChunkSource().updateChunkForced(pos, true);
+                if (!A2HarnessTicketController.forceEntityTicking(level, requestedCenter, pos, true)) {
+                    liberarTicketsRaid(level);
+                    fallosDeInstrumento++;
+                    rChunkLoadFailed = true;
+                    log("C4 CHUNKS TICKET REJECTED pos=" + pos + " controller=a2n_harness ticking=true");
+                    return false;
+                }
+                accepted++;
             }
             rChunkDeadline = level.getGameTime() + rChunkTimeoutTicks;
             log("C4 CHUNKS TICKETS requested=" + rChunkPositions.size()
-                    + " ticketOnly=true timeoutTicks=" + rChunkTimeoutTicks
+                    + " accepted=" + accepted + " controller=a2n_harness ticking=true"
+                    + " playerCount=" + level.players().size()
+                    + " timeoutTicks=" + rChunkTimeoutTicks
                     + " center=" + requestedCenter.toShortString());
             return false;
         }
@@ -3117,27 +3166,43 @@ public final class A2NavHarness {
             rChunkLastLoaded = loaded;
             log("C4 CHUNKS WAIT loaded=" + loaded + "/" + rChunkPositions.size()
                     + " pending=" + (rChunkPositions.size() - loaded)
+                    + " entityTickingCenter=" + level.isPositionEntityTicking(requestedCenter)
                     + " elapsed=" + (now - (rChunkDeadline - rChunkTimeoutTicks))
                     + " remaining=" + Math.max(0L, rChunkDeadline - now));
         }
         if (now >= rChunkDeadline) {
-            for (net.minecraft.world.level.ChunkPos pos : rChunkPositions) {
-                level.getChunkSource().updateChunkForced(pos, false);
-            }
+            liberarTicketsRaid(level);
             fallosDeInstrumento++;
             rChunkLoadFailed = true;
             log("C4 CHUNKS TIMEOUT loaded=" + loaded + "/" + rChunkPositions.size()
                     + " pending=" + (rChunkPositions.size() - loaded)
-                    + " timeoutTicks=" + rChunkTimeoutTicks + " ticketsReleased=true");
+                    + " timeoutTicks=" + rChunkTimeoutTicks + " tickingTicketsReleased=true");
             return false;
         }
         if (loaded == rChunkPositions.size()) {
             log("C4 CHUNKS READY loaded=" + loaded + "/" + rChunkPositions.size()
+                    + " entityTickingCenter=" + level.isPositionEntityTicking(requestedCenter)
+                    + " playerCount=" + level.players().size()
                     + " center=" + requestedCenter.toShortString()
                     + " elapsed=" + (now - (rChunkDeadline - rChunkTimeoutTicks)));
             return true;
         }
         return false;
+    }
+
+    private static void liberarTicketsRaid(final ServerLevel level) {
+        if (!rChunkTicketsRequested || level == null) {
+            return;
+        }
+        final BlockPos owner = new BlockPos(661, 71, 533);
+        int released = 0;
+        for (net.minecraft.world.level.ChunkPos pos : rChunkPositions) {
+            if (A2HarnessTicketController.forceEntityTicking(level, owner, pos, false)) {
+                released++;
+            }
+        }
+        rChunkTicketsRequested = false;
+        log("C4 CHUNKS TICKING TICKETS RELEASED=" + released + "/" + rChunkPositions.size());
     }
 
     private static void prepararRaidFixture(final MinecraftServer server) {
@@ -3593,6 +3658,9 @@ public final class A2NavHarness {
     }
 
     private static void cerrar(final String veredicto, final String detalle, final MinecraftServer server) {
+        if ("raid".equals(MODE) && server != null) {
+            liberarTicketsRaid(server.overworld());
+        }
         traceClose();   // Edit 11(a): cierra y resume el artefacto de traza si estaba activo
         int ok = casosOk;
         int total = casosTotal;

@@ -126,3 +126,22 @@ Herramientas de evidencia:
   dedicado con jugador ni la UI de cliente (`SkillScreen`/HUD). La doble ejecución cliente/servidor de
   `onKeyInput` sigue sin revisar en cliente real. Ver
   `2026-11-24-SKILLS-RUNTIME-WEREWOLF-MANA.md` y `2026-11-24-P1-SKILLS-SERVER-SAFE-TREE-AND-TESTS.md`.
+
+## A2 — Resumable siege A* continuity (09-dic-2026)
+
+| Gate | Check | Estado |
+|---|---|---|
+| A2-NAV-01 | Reinicios globales contabilizados desde traza original | DONE: 144; 118 cambiaron start |
+| A2-NAV-02 | IDX4/IDX8 correlacionados | DONE: IDX4 17 (15 start cambiado); IDX8 1 (6 expansiones) |
+| A2-NAV-03 | Sesión global conserva start anclado entre slices | IMPLEMENTED; `compileJava` + suite completa PASS |
+| A2-NAV-04 | Sesión local de asedio conserva start anclado entre slices | IMPLEMENTED; `compileJava` + suite completa PASS |
+| A2-NAV-05 | Rebase solo a nodo exacto y conserva transición de acción | IMPLEMENTED; 5 assertions PASS en `NavPlannerStateTest` y suite completa PASS |
+| A2-NAV-06 | Cambios de terreno cancelan global + local | IMPLEMENTED; suite completa PASS |
+| A2-NAV-07 | Instrumentación distingue start/goal/level/fingerprint/mode/limits | IMPLEMENTED; runtime posterior pendiente |
+| A2-NAV-08 | Lint strict + diff check | PARCIAL: 12 reglas equivalentes/17 archivos = 0 infracciones; script Python bloqueado por ausencia de `python3`; staged diff whitespace scan = 0 problemas; `git diff --check` exacto no ejecutado |
+| A2-NAV-09 | Runtime diagnóstico corto: movimiento físico, continuidad y sin churn | DONE diagnóstico, NO PASS A2: `nav-siege-postpatch-diag-20261209y`, 8/8 spawn, 4/8 entraron al perímetro en t=3600, 7 reinicios globales vs 144 previos; búsquedas IDX3/4/7/8 seguían pendientes. |
+| A2-NAV-10 | C4 regression | PASS en `nav-siege-postpatch-diag-20261209y`: 4/4 guardias combatieron; 12/12 trabajadores reanudados; 0 bajas; 0 no resueltos; 11 job-site assignments, 0 huérfanos/duplicados. |
+| A2-NAV-11 | Full A2 acceptance 12,000 ticks, criterios originales | PENDING; required for A2 PASS |
+
+**No declarar A2 PASS** por los gates estáticos ni por los escenarios aislados. La campaña previa `nav-siege-liveness-20261208q` permanece FAIL (5/8 vivos, 1/8 dentro, 20 bloques faltantes). La nueva corrección solo puede cambiar ese estado tras evidencia runtime real. Informes: `2026-12-09-A2-SEARCH-RESTART-ROOT-CAUSE.md` y `2026-12-09-A2-POSTPATCH-DIAGNOSTIC-RUNTIME.md`.
+

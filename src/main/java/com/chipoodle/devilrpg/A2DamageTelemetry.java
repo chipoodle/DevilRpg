@@ -22,7 +22,6 @@ public final class A2DamageTelemetry {
                 source.typeHolder().unwrapKey().map(k -> k.location().toString()).orElse("-"),
                 source.getDirectEntity() == null ? "-" : source.getDirectEntity().getUUID(),
                 source.getEntity() == null ? "-" : source.getEntity().getUUID());
-        mob.reaccionarADanoA2();
     }
 
     public static void onDeath(final LivingDeathEvent event) {

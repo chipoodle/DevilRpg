@@ -122,6 +122,10 @@ public final class NavPlanner {
     /** Owner-held handle: the executor retains the search, with no static entity/session registry. */
     public static final class GlobalSearchHandle {
         private GlobalSearchState state;
+        private long generation;
+
+        /** Monotonically increases whenever this owner starts a new retained A* session. */
+        public long generation() { return generation; }
     }
 
     private static final class GlobalSearchState {
@@ -130,6 +134,7 @@ public final class NavPlanner {
         final BlockPos objective;
         final boolean exactGoal;
         final boolean allowBreak;
+        final boolean exactRecoveryRules;
         final long terrainFingerprint;
         final int maxRadio;
         final int verticalRange;
@@ -141,7 +146,8 @@ public final class NavPlanner {
         final long metricsId;
 
         GlobalSearchState(CollisionGetter level, BlockPos start, BlockPos objective, boolean exactGoal,
-                          boolean allowBreak, long terrainFingerprint, int maxRadio, int verticalRange,
+                          boolean allowBreak, boolean exactRecoveryRules, long terrainFingerprint,
+                          int maxRadio, int verticalRange,
                           int maxExpansions, int[] counters, NavGraphSearch.Session search,
                           String entityUuid, long metricsId) {
             this.level = level;
@@ -149,6 +155,7 @@ public final class NavPlanner {
             this.objective = objective.immutable();
             this.exactGoal = exactGoal;
             this.allowBreak = allowBreak;
+            this.exactRecoveryRules = exactRecoveryRules;
             this.terrainFingerprint = terrainFingerprint;
             this.maxRadio = maxRadio;
             this.verticalRange = verticalRange;
@@ -460,7 +467,7 @@ public final class NavPlanner {
                                           NavDropExclusionPolicy exclusiones,
                                           NavBreakExclusionPolicy exclusionesBreak) {
         return planGlobalInternal(level, mob, start, objetivo, maxRadio, verticalRange, maxExpansions,
-                policies, construidas, exclusiones, exclusionesBreak, false, true, null);
+                policies, construidas, exclusiones, exclusionesBreak, false, true, false, null);
     }
 
     /** Short-range tactical A* that shares the validated graph but never emits BREAK transitions. */
@@ -473,7 +480,7 @@ public final class NavPlanner {
                                                         GlobalSearchHandle handle) {
         if (handle == null) throw new IllegalArgumentException("GlobalSearchHandle is required");
         return planGlobalInternal(level, mob, start, objetivo, maxRadio, verticalRange, maxExpansions,
-                policies, construidas, exclusiones, exclusionesBreak, false, false, handle);
+                policies, construidas, exclusiones, exclusionesBreak, false, false, false, handle);
     }
 
     private static String cancellationCaller() {
@@ -518,7 +525,37 @@ public final class NavPlanner {
                                                        GlobalSearchHandle handle) {
         if (handle == null) throw new IllegalArgumentException("GlobalSearchHandle is required");
         return planGlobalInternal(level, mob, start, objetivo, maxRadio, verticalRange, maxExpansions,
-                policies, construidas, exclusiones, exclusionesBreak, false, true, handle);
+                policies, construidas, exclusiones, exclusionesBreak, false, true, false, handle);
+    }
+
+    /** Advances an exact-cell A* search in bounded per-tick slices. */
+    public static GlobalResult planExactIncremental(CollisionGetter level, Mob mob, BlockPos start,
+                                                     BlockPos objetivo, int maxRadio, int verticalRange,
+                                                     int maxExpansions, NavObstruction.Policies policies,
+                                                     java.util.Set<BlockPos> construidas,
+                                                     NavDropExclusionPolicy exclusiones,
+                                                     NavBreakExclusionPolicy exclusionesBreak,
+                                                     GlobalSearchHandle handle) {
+        if (handle == null) throw new IllegalArgumentException("GlobalSearchHandle is required");
+        return planGlobalInternal(level, mob, start, objetivo, maxRadio, verticalRange, maxExpansions,
+                policies, construidas, exclusiones, exclusionesBreak, true, true, true, handle);
+    }
+
+    /**
+     * Resumable local-route search for siege navigation. The goal is the exact local waypoint,
+     * but unlike physical DROP take-off recovery it retains the full validated action graph:
+     * BREAK, BUILD and BRIDGE transitions remain eligible.
+     */
+    public static GlobalResult planLocalIncremental(CollisionGetter level, Mob mob, BlockPos start,
+                                                     BlockPos objetivo, int maxRadio, int verticalRange,
+                                                     int maxExpansions, NavObstruction.Policies policies,
+                                                     java.util.Set<BlockPos> construidas,
+                                                     NavDropExclusionPolicy exclusiones,
+                                                     NavBreakExclusionPolicy exclusionesBreak,
+                                                     GlobalSearchHandle handle) {
+        if (handle == null) throw new IllegalArgumentException("GlobalSearchHandle is required");
+        return planGlobalInternal(level, mob, start, objetivo, maxRadio, verticalRange, maxExpansions,
+                policies, construidas, exclusiones, exclusionesBreak, true, true, false, handle);
     }
 
     /**
@@ -533,7 +570,7 @@ public final class NavPlanner {
                                          NavDropExclusionPolicy exclusiones,
                                          NavBreakExclusionPolicy exclusionesBreak) {
         return planGlobalInternal(level, mob, start, objetivo, maxRadio, verticalRange, maxExpansions,
-                policies, construidas, exclusiones, exclusionesBreak, true, true, null);
+                policies, construidas, exclusiones, exclusionesBreak, true, true, true, null);
     }
 
     private static long fingerprintSearchTerrain(CollisionGetter level, BlockPos start, BlockPos objective,
@@ -561,12 +598,14 @@ public final class NavPlanner {
                                                     java.util.Set<BlockPos> construidas,
                                                     NavDropExclusionPolicy exclusiones,
                                                     NavBreakExclusionPolicy exclusionesBreak,
-                                                    boolean exactGoal, boolean allowBreak, GlobalSearchHandle handle) {
+                                                    boolean exactGoal, boolean allowBreak,
+                                                    boolean exactRecoveryRules, GlobalSearchHandle handle) {
         long terrainFingerprint = fingerprintSearchTerrain(level, start, objetivo, policies.maxSafeDrop());
         GlobalSearchState retained = handle == null ? null : handle.state;
         if (retained != null && (!retained.start.equals(start) || !retained.objective.equals(objetivo)
                 || retained.level != level || retained.exactGoal != exactGoal
-                || retained.allowBreak != allowBreak || retained.terrainFingerprint != terrainFingerprint
+                || retained.allowBreak != allowBreak || retained.exactRecoveryRules != exactRecoveryRules
+                || retained.terrainFingerprint != terrainFingerprint
                 || retained.maxRadio != maxRadio || retained.verticalRange != verticalRange
                 || retained.maxExpansions != maxExpansions)) {
             traceGlobalSearch("GLOBAL_SEARCH_RESTART", "uuid=" + mob.getUUID()
@@ -574,6 +613,16 @@ public final class NavPlanner {
                     + " oldGoal=" + retained.objective.toShortString()
                     + " newStart=" + start.toShortString()
                     + " newGoal=" + objetivo.toShortString()
+                    + " startChanged=" + !retained.start.equals(start)
+                    + " objectiveChanged=" + !retained.objective.equals(objetivo)
+                    + " levelChanged=" + (retained.level != level)
+                    + " terrainChanged=" + (retained.terrainFingerprint != terrainFingerprint)
+                    + " oldTerrain=" + Long.toUnsignedString(retained.terrainFingerprint, 16)
+                    + " newTerrain=" + Long.toUnsignedString(terrainFingerprint, 16)
+                    + " oldMode=" + retained.exactGoal + "/" + retained.allowBreak + "/" + retained.exactRecoveryRules
+                    + " newMode=" + exactGoal + "/" + allowBreak + "/" + exactRecoveryRules
+                    + " oldLimits=" + retained.maxRadio + "/" + retained.verticalRange + "/" + retained.maxExpansions
+                    + " newLimits=" + maxRadio + "/" + verticalRange + "/" + maxExpansions
                     + " oldExp=" + retained.search.expansions()
                     + " reason=search_parameters_changed");
             NavPlannerMetrics.cancel(retained.metricsId, "search_parameters_changed");
@@ -686,20 +735,13 @@ public final class NavPlanner {
                         // Exact take-off recovery is confined to a bounded vertical envelope around
                         // its grounded source as well as the horizontal radius. Strategic global
                         // navigation retains its existing per-edge vertical semantics.
-                        if (exactGoal) {
+                        if (exactRecoveryRules) {
                             if (Math.abs(arista.piesHasta() - start.getY()) > verticalRange) {
                                 continue;
                             }
-                            NavRoute.Transition transition = arista.transicion();
-                            if (transition != NavRoute.Transition.WALK
-                                    && transition != NavRoute.Transition.STEP_UP
-                                    && transition != NavRoute.Transition.JUMP_UP
-                                    && transition != NavRoute.Transition.DROP) {
-                                continue; // no BREAK, BUILD or BRIDGE in a physical take-off recovery
-                            }
-                            if (transition == NavRoute.Transition.DROP
-                                    && feet - arista.piesHasta() != 1) {
-                                continue; // only a planner-validated one-block recovery descent is eligible
+                            if (!NavExactSearchTransitionPolicy.allows(arista.transicion(), feet,
+                                    arista.piesHasta(), true)) {
+                                continue; // physical take-off recovery allows only its narrow transition contract
                             }
                         }
                         if (exclusiones != null && arista.transicion() == NavRoute.Transition.DROP) {
@@ -774,17 +816,22 @@ public final class NavPlanner {
         NavGraphSearch.Session search = NavGraphSearch.begin(start.asLong(), start.getY(), graph, maxExpansions);
         // A3 · instrumentación: el id se guarda en el estado retenido para medir cada avance y el cierre.
         final long metricsId = NavPlannerMetrics.enabled()
-                ? NavPlannerMetrics.begin(exactGoal ? NavPlannerMetrics.Tipo.GLOBAL_EXACT
-                        : NavPlannerMetrics.Tipo.GLOBAL, mob.getUUID(), tickDeInstrumentacion(level), maxExpansions)
+                ? NavPlannerMetrics.begin(exactRecoveryRules ? NavPlannerMetrics.Tipo.GLOBAL_EXACT
+                        : exactGoal ? NavPlannerMetrics.Tipo.LOCAL : NavPlannerMetrics.Tipo.GLOBAL,
+                        mob.getUUID(), tickDeInstrumentacion(level), maxExpansions)
                 : NavPlannerMetrics.SIN_BUSQUEDA;
         GlobalSearchState created = new GlobalSearchState(level, start, objetivo, exactGoal, allowBreak,
-                terrainFingerprint, maxRadio, verticalRange, maxExpansions, contadores, search,
+                exactRecoveryRules, terrainFingerprint, maxRadio, verticalRange, maxExpansions, contadores, search,
                 mob.getUUID().toString(), metricsId);
         traceGlobalSearch("GLOBAL_SEARCH_START", "uuid=" + created.entityUuid
                 + " start=" + start.toShortString() + " goal=" + objetivo.toShortString()
-                + " exactGoal=" + exactGoal + " maxRadio=" + maxRadio
-                + " verticalRange=" + verticalRange + " maxExpansions=" + maxExpansions);
-        if (handle != null) handle.state = created;
+                + " exactGoal=" + exactGoal + " exactRecoveryRules=" + exactRecoveryRules
+                + " maxRadio=" + maxRadio + " verticalRange=" + verticalRange
+                + " maxExpansions=" + maxExpansions);
+        if (handle != null) {
+            handle.generation++;
+            handle.state = created;
+        }
         return advanceGlobalSearch(mob, created, handle);
     }
 

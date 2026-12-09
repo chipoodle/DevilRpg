@@ -68,6 +68,15 @@ public final class NavArrivalPolicyTest {
                 NavArrivalPolicy.waypointReached(false, false, true, true, true, false));
         comprobar("waypoint WALK normal conserva tolerancia",
                 NavArrivalPolicy.waypointReached(false, false, false, true, false, false));
+        // A one-node route to an adjacent block must not be consumed by center-distance tolerance alone.
+        comprobar("ruta WALK uninodo adyacente exige ocupar la celda destino",
+                !NavArrivalPolicy.singleNodeWaypointReached(true, false, true));
+        comprobar("ruta WALK uninodo se consume al ocupar la celda exacta",
+                NavArrivalPolicy.singleNodeWaypointReached(true, true, false));
+        comprobar("ruta multi-nodo conserva la tolerancia normal",
+                NavArrivalPolicy.singleNodeWaypointReached(false, false, true));
+        comprobar("ruta multi-nodo fuera de tolerancia sigue sin llegar",
+                !NavArrivalPolicy.singleNodeWaypointReached(false, false, false));
         comprobar("waypoint WALK fuera de tolerancia no se alcanza",
                 !NavArrivalPolicy.waypointReached(false, false, false, false, false, false));
         comprobar("DROP cercano sin aterrizaje fisico no se alcanza",

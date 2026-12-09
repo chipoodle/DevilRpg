@@ -515,3 +515,16 @@ cara vertical y destino 4-6 bloques por debajo; verificar (1) ≥2 celdas en `ce
 (2) cada colocación presente en el mundo antes de contarla, (3) `escalonesTravesadosDelPlan()` **no** avanza al
 colocar (sólo al pisar), (4) el escalón siguiente no se autoriza antes de la travesía del anterior,
 (5) sin caída insegura ni daño, (6) presupuestos acotados (`intentos/40`, `total/160`) y motivo terminal explícito.
+
+## Preparación de GameDir desechable en Linux/AegisDesk
+
+Para pruebas runtime que no usan el launcher PowerShell de Windows:
+
+1. Elegir un runId nuevo; no reutilizar directorios existentes.
+2. Ejecutar desde la raíz del repositorio con Java 21:
+   `java tools/a2n/PrepareA2nGameDir.java <runId> --accept-eula`
+3. El helper crea `build/a2n/<runId>/game`, escribe eula.txt y server.properties y rechaza reutilizar un runId existente. La opción `--accept-eula` representa aceptación explícita de la EULA de Minecraft; usarla sólo cuando ya haya sido aceptada.
+4. Ejecutar el servidor con `-Pa2nGameDirectory=build/a2n/<runId>/game`, `-Pa2nMode=raid`, `-Pa2nDiagnostics=true`, `-Pa2nPopulationQueryHarness=true` y `-Pa2nMaintenanceHook=true`. Añadir propiedades de fase, runId y trazas según el objetivo.
+5. Este procedimiento prepara un diagnóstico aislado; no reemplaza el launcher A2N oficial ni su guard de rama/árbol limpio. No usar mundos persistentes.
+
+

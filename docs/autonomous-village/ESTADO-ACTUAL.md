@@ -421,3 +421,15 @@ multi-paso: **ya fue autorizado** (Stage 6A) y está implementado.
 Rama `feature/autonomous-village`, HEAD `97220be5453b57387002b9bc91935807cc665274`, staged 0. El fix de identidad A* esta verificado por
 `policyTest` y por el DROP aislado `drop11-20261025-0020`. A2 completo no se ejecuto: sigue bloqueado por el
 centro del harness protegido. Ver `CONTINUAR.md` para el handoff y los comandos.
+
+## J · Estado de A2 — auditoría de continuidad A* (09-dic-2026)
+
+La rama activa es `fix/nav-planner-resumable-zombies` y el workspace conserva cambios autorizados previos, más la corrección de continuidad de esta sesión. No limpiar ni revertir modificaciones ajenas a este bloque.
+
+- Recuento de `nav-siege-regression-20261209t/nav-trace.log`: 144 reinicios globales; 118 cambiaron start, 36 goal, 16 ambos y 6 ninguno. Informe: `2026-12-09-A2-SEARCH-RESTART-ROOT-CAUSE.md`.
+- Se implementó anclaje global/local con tolerancia máxima de 8 bloques, rebase exacto a nodo de ruta, preservación de transición de acción y rechazo de rutas desconectadas.
+- `terrainChanged()` invalida ahora ambas fronteras A*. Instrumentación detalla por qué se reinicia una sesión; generación de handle separa contadores de expansiones.
+- Pruebas de rebase añadidas a `NavPlannerStateTest`; 5 aserciones PASS. Build `compileJava compileTestJava policyTest` PASS (job `4ca60f3b-027a-473a-ac63-2a1c5790b960`) y suite completa `gradle test` PASS (job `fa4d48ce-7b07-4cba-8600-566c7562ed4a`, 8m28s).
+- Qwen 4 asumirá la dirección después de cerrar los pendientes actuales; el usuario aclaró que todavía no hará el relevo. AegisDesk chat/análisis devuelve HTTP 400 y no tiene herramientas de workspace; no se ha enviado handoff ni se atribuyen hallazgos a Qwen.
+- **A2 OPEN.** Build y suite completa PASS. Lint estricto equivalente: 12 reglas/17 archivos sin infracciones, pero el script Python no pudo ejecutarse porque falta `python3`; staged diff whitespace scan sin problemas, `git diff --check` exacto pendiente. Runtime diagnóstico `nav-siege-postpatch-diag-20261209y`: 8/8 spawn, 4/8 entraron al perímetro a t=3600, global restarts 7 vs 144 anteriores; C4 PASS (12/12 trabajadores reanudados, 0 bajas, 0 huérfanos/duplicados). Falta la aceptación completa A2 (12.000 ticks). Ver `2026-12-09-A2-POSTPATCH-DIAGNOSTIC-RUNTIME.md`; la campaña previa FAIL permanece como evidencia.
+

@@ -1,5 +1,22 @@
 # CHECKPOINT VIGENTE — NAVEGACIÓN TÁCTICA REANUDABLE (08-dic-2026)
 
+## Addendum de continuidad — instrumentación A2N y colaboración Qwen (08-dic-2026)
+
+- Rama observada: `fix/nav-planner-resumable-zombies`; HEAD base de referencia `253a0839355035347661a5baa54083e3ef2ddae0`. Estado Git al último chequeo: cambios locales preservados en `build.gradle`, este checkpoint, informe de reconciliación, `A2NavHarness.java`, `AggressiveZombieEntity.java`, `NavExecutor.java`, `NavPlanner.java`, `NavPlannerStateTest.java`; untracked `NavRouteDuplicatePolicy.java` y sondas bajo `tools/nav/`. No cambiar rama, no limpiar, no stash/reset ni descartar archivos.
+- La relectura de `nav-siege-metrics-20261208i/nav-trace.log` confirmó que los ocho atacantes se mueven al principio y quedan inmóviles después de raid tick 280–293 (907–920 muestras sin movimiento). La traza antigua no permite separar entity ticking detenido de un ejecutor/path navigation estancado. Ver el informe fechado `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
+- Instrumentación propuesta: `ai-health.tsv` incluye `entityTickCount`, `aiStepCallsDiagA2()`, `effectiveAi`, `noAi`, `meleeHold`, UUID/distancia del target, goals activos, `PathNavigation` y `NavExecutor.diag()`. Se corrigieron escapes duplicados del TSV y se verificaron 18 columnas por lectura. Validación `gradle test --console=plain`: PASS, job `a9d6495b-ad7d-4d09-9e49-64159c473474`, exit code 0, Gradle Wrapper 8.8/Java 21, 10m15s; 16 tareas (9 ejecutadas, 7 up-to-date). **El build normal excluye `debug/**`, así que este PASS no compiló `A2NavHarness.java` ni validó el escritor TSV.** Las clases de producción y los contadores en `AggressiveZombieEntity` sí compilaron. Siguiente paso: build/runtime aislado con `-Pa2nDiagnostics=true`.
+- Revisión y corrección del TSV completadas por lectura estática: header y filas usan escapes Java válidos (`\\t`, `\\n` en strings; `'\\t'` en char), con 18 columnas/campos. Se añadió `meleeHold` y `targetDistanceSqr`; el contador directo de `aiStep()` evita inferir IA solo desde `tickCount`. El escritor aún requiere compilación del source set diagnóstico (`-Pa2nDiagnostics=true`) y runtime.
+- Política permanente de trabajo paralelo en `AGENTS.md` y `CHATGPT-COLLABORATION-POLICY.md`: delegar tareas concretas a Qwen 4 por AegisDesk, preferentemente auditoría independiente de solo lectura, y contrastar/documentar. Conectividad confirmada: modelo `unsloth/Qwen4-35B-A3B-GGUF`; Qwen recibió fragmentos reales y entregó revisión del latch de melee y del esquema TSV. Informe parcial: `QWEN-4-A2-NAV-STALL-REVIEW.md`; encargo original: `QWEN-4-A2-NAV-STALL-AUDIT.md`. Qwen no accede directamente al workspace: ChatGPT le suministra fragmentos. Hallazgo prioritario: `NavExecutor.tick()` conserva `TRAVERSING` y no incrementa `tickCalls` mientras `meleeHoldDiagnostico` está activo. Es una pausa válida si el target sigue en melee; no está demostrado que explique los ocho atacantes. La siguiente corrida debe correlacionar `meleeHold`, `targetDistanceSqr`, `aiStepCalls` y `navDiag`.
+- No se ejecutó campaña A2N completa. El gate runtime de asedio sigue abierto; el launcher oficial no debe saltarse y requiere sus precondiciones de rama/árbol limpio.
+- Run exploratorio `nav-siege-liveness-20261208j` ejecutado con `-Pa2nDiagnostics=true`: `compileJava` compiló A2NavHarness y el escritor TSV correctamente (solo aviso de API deprecada); Minecraft 1.21.1/NeoForge 21.1.249 arrancó, creó el GameDir aislado, generó el terreno y la aldea, y se apagó normalmente. `gradle runServer` terminó exit 0, pero **el veredicto del arnés fue INVALIDO**, no PASS: faltó `-Pa2nMaintenanceHook=true`; log `C4 MAINTENANCE ERROR: IllegalStateException: A2 maintenance hook disabled`; `fin.txt` confirma `INVALIDO (raid) - RAID FIXTURE INVALIDO - Edit 4 | fallosDeInstrumento=1`. El fixture se detuvo antes del spawn de atacantes/`traceInit`; no produjo `ai-health.tsv` ni midió movimiento. No fue bug de navegación ni fallo de compilación. JNA/OSHI produjo warnings por `failed to map segment from shared object`, pero el servidor arrancó; no fue la causa de INVALIDO. El GameDir `...20261208j/game` ya está usado y NO debe reutilizarse.
+- Runs posteriores completados: `nav-siege-liveness-20261208k` identificó que sin un jugador conectado los chunks forzados por el mecanismo anterior no garantizaban entity ticking; la pausa observada cerca del tick 295 no fue meleeHold. Se implementó `A2HarnessTicketController` con NeoForge `TicketController.forceChunk(..., ticking=true)`, registrado en el mod event bus y usado solo por el harness diagnóstico. Build diagnóstico `compileJava` PASS.
+- Run `nav-siege-liveness-20261208m`: 289/289 tickets aceptados y liberados, cero jugadores, 8/8 atacantes recibieron entity ticks y `aiStep()` hasta 1199. Aun así C4_FAIL: guardas 0/4, trabajadores 11/12 reanudados y atacantes 0/8 dentro del muro.
+- Run extendido `nav-siege-liveness-20261208n`, job `51e8f0e0-94c3-462e-b1b6-41743981364c`, fases A=600/B=6000/recuperación=100: **C4_PASS**. Log y `fin.txt` confirman guardas 4/4 combatieron, trabajadores 12/12 reanudaron, 0 bajas y 0 trabajadores no resueltos; tickets 289/289 liberados. Gradle exit 0. Sin embargo, navegación A2 sigue sin aceptación: 5/8 atacantes entraron alguna vez al perímetro, 0/8 dentro de la muralla, 3 muertos; pared 978/992 con 7 columnas no sólidas. Umbrales A2 no definidos; no declarar A2 PASS.
+- Evidencia detallada y limitaciones en `docs/autonomous-village/2026-12-08-A2-HEADLESS-LIVENESS-AND-TICKING-TICKETS.md`. Los archivos separados `ai-health.tsv` y `nav-trace.log` del run n quedaron vacíos; la evidencia runtime viene de `game/logs/latest.log` (1,578 líneas, 132,664 registros de traza informados por el logger).
+- Siguiente foco: navegación vertical/descenso y travesía real (IDX2/3/6/7/8), sin reabrir el arreglo de ticking ni relajar los criterios C4. Launcher A2N oficial sigue sujeto a las precondiciones originales de rama/árbol limpio; no saltar el guard.
+
+
+
 - **Repositorio:** `chipoodle/DevilRpg`, workspace `/workspace`.
 - **Rama activa:** `fix/nav-planner-resumable-zombies`. `origin` sincronizado al cierre (`git_fetch` + `git_compare`: `relation=identical`, `localOnly=0`, `remoteOnly=0`). Commits relevantes: `dca91126`, `9cb25bf6`, `240ae96d`, `5fad90cf`, `19de47ec` (fixture runtime), `4e31ea48` y `9fbc3e4f` (checkpoint 3/3); consultar `git log` para el HEAD exacto.
 - **Cambios locales de la tarea:** `NavPlanner.java`, `NavPlanningTickBudget.java`, `NavPlanningTickBudgetTest.java` y `2026-12-06-RESUMABLE-ZOMBIE-PURSUIT.md`. Preservados juntos en la rama.
@@ -2763,3 +2780,134 @@ Estado: diagnóstico source-level solamente. No se modificó producción, no se 
 - **Commits:** `1ed90cd4` (pasivos), `6d16497c` (adopción), `d97afef4` (documentación).
 - **HEAD publicado:** `d97afef413f6ac6309c5ed35feeca616e726ac6d`.
 - **Pendiente:** Harness sincroniza y ejecuta solo `compileJava compileTestJava`; después prueba funcional en Minecraft. No declarar runtime PASS hasta probar carga de chunk y reingreso.
+
+# CHECKPOINT 08–09 DIC 2026 — LIVENESS A2N HEADLESS
+
+- Informe completo: `docs/autonomous-village/2026-12-08-A2-HEADLESS-LIVENESS-AND-TICKING-TICKETS.md`.
+- Run `nav-siege-liveness-20261208k` probó que, con cero jugadores, las entidades dejaban de recibir `aiStep()` cerca del tick 300 pese a que el callback de snapshots seguía activo. 9,600 muestras: `noAi=false`, `effectiveAi=true`, `meleeHold=false`; queda falsificada la hipótesis de pausa melee para ese run.
+- Corrección: `A2HarnessTicketController` registrado en el mod event bus; el harness usa `TicketController.forceChunk(..., ticking=true)` para 289 chunks y libera todos los tickets al cerrar. El TSV ahora registra `entityTicking` y `serverPlayers` (20 columnas).
+- Build diagnóstico `gradle -Pa2nDiagnostics=true compileJava --console=plain` PASS (job `33d9bec9-de8b-4f96-8d6b-4818a395b927`, Java 21, exit 0, BUILD SUCCESSFUL).
+- Run `nav-siege-liveness-20261208m` confirmó liveness hasta raid tick 1200: 9,600 filas, 8/8 atacantes con `entityTickCount=1199`, `aiStepCalls=1199`, `entityTicking=true`, `serverPlayers=0`; 289/289 tickets liberados.
+- El resultado de m fue `C4_FAIL`, no por liveness: 0/4 guardias combatieron, 0 atacantes entraron al interior de la muralla, 3/8 entraron alguna vez al perímetro y 11/12 profesionales reanudaron. El clérigo UUID `4be38bd6-6afb-4e8d-8f15-0e02c8bd9c21` quedó con `JOB_SITE=none` y ningún goal activo; debe investigarse.
+- Movimiento en m: IDX1 15.20 bloques, IDX2 29.86, IDX3 24.35, IDX4 1.71, IDX5 34.60, IDX6 29.81, IDX7 9.03, IDX8 7.45. IDX4 sigue en planificación global (1,606/8,000 expansiones al tick 1182); IDX7 agota búsqueda de 900 expansiones cerca de un obstáculo. Son pendientes de navegación, no de entity ticking.
+- Run extendido `nav-siege-liveness-20261208n` en curso (job `51e8f0e0-94c3-462e-b1b6-41743981364c`), fases A=600/B=6000/recuperación=100, GameDir nuevo, controller `ticking=true`. Último snapshot visto: tick 600, 8 vivos, 2 entraron al perímetro, 0 dentro de muralla. Leer `fin.txt` y analizar TSV al concluir.
+- No se ha ejecutado la campaña A2N oficial ni se ha saltado su guard de rama/árbol limpio. No modificar mundos persistentes.
+
+## ADDENDUM DE CONTINUIDAD — PLANIFICACIÓN LOCAL INCREMENTAL (08-dic-2026)
+
+- Revisión y corrección documentadas en 2026-12-08-A2-INCREMENTAL-LOCAL-PLANNER-REVIEW.md.
+- Se detectó que la primera llamada de asedio a planExactIncremental heredaba el contrato restringido de recuperación DROP y excluía DOOR/BREAK/BRIDGE/BUILD. Se separó exactGoal de exactRecoveryRules y se creó planLocalIncremental para el waypoint local exacto con el grafo completo.
+- Se restauró HORIZONTAL_RANGE=48 (el planificador local previo usaba 48; no 44). Se añadieron pruebas de transiciones para el modo local completo y para la recuperación DROP restringida.
+- Job combinado de validación en curso: 0aa6de53-aa5a-439a-bc5c-1ad2b4f570d4, gradle -Pa2nDiagnostics=true compileJava compileTestJava test --console=plain, Java 21. Consultar estado terminal antes de declarar PASS.
+- Qwen 4 conectado y ping mínimo exitoso; las solicitudes de auditoría técnica devolvieron respuesta vacía. No atribuirle hallazgos. Se conserva la revisión independiente previa, pero no cubre este cambio nuevo.
+- Tras PASS, siguiente paso: un runtime de asedio corto en GameDir desechable nuevo con ticking tickets y trazas; no tocar mundos persistentes ni saltar guard del launcher oficial. A2 sigue abierto hasta evidencia de entrada al interior de la muralla.
+
+## ADDENDUM DE CONTINUIDAD — RESULTADO RUNTIME Q (09-dic-2026)
+
+- El runtime extendido `nav-siege-liveness-20261208q` terminó: job `bb068d96-a5b5-4d19-86ed-449e5b34a244`, Gradle Wrapper 8.8 / Java 21, exitCode=0.
+- Resultado formal: C4_PASS; 4/4 guardias combatieron, 12/12 trabajadores reanudaron, 0 bajas, 0 fallos de instrumento.
+- A2 no aprobado: 5 atacantes vivos, 3 muertos, 4/8 entraron al perímetro alguna vez, 1/8 dentro de la muralla al final; 20 bloques de pared faltantes y 10 columnas no sólidas. El arnés indica que no hay umbral A2 contratado; no declarar PASS/FAIL.
+- Traza: 76.511 líneas, 440 búsquedas locales pendientes, 81 completadas, 253 inicios globales, 137 reinicios y 82 cierres globales. Persisten casos IDX3 (BUILD/feet), IDX4 (descenso desde altura), IDX7 (post-BREAK) e IDX8 (ascenso).
+- Qwen 4 recibió una auditoría independiente con esta evidencia; el endpoint agotó timeout y luego devolvió respuestas vacías. No se atribuyen conclusiones a Qwen; reintentar cuando el endpoint responda.
+- Informe consolidado: `2026-12-08-A2-INCREMENTAL-LOCAL-PLANNER-REVIEW.md`. Siguiente paso: resolver por separado IDX3/4/7/8 con evidencia por transición; no aumentar presupuestos a ciegas y no ejecutar campaña oficial hasta fijar el criterio A2.
+
+## CORRECCIÓN DE ESTADO A2 Y RECONCILIACIÓN DE RAMA (09-dic-2026)
+
+- La nota anterior que decía que A2 no tenía criterios contractuales era incorrecta/incompleta. Existe `A2-ACCEPTANCE-CRITERIA.md` (aprobado por el usuario el 14-nov) y existe cierre posterior `2026-11-22-A2-FINAL-ACCEPTANCE-AND-CLOSURE.md`; `01-navigation-architecture.md` también registra A2 CLOSED — ACCEPTED con 8/8 entradas estrictas en tres corridas completas de 12.000 ticks y C4_PASS.
+- Hay una discrepancia que debe preservarse explícitamente: el contrato inicial también exigía al menos un atacante vivo dentro al tick 12.000, mientras que el informe de cierre lista `vivos=0` y `dentroParedAhora=0` en los resúmenes de fase B. No reescribir el histórico ni afirmar que ese requisito final se cumplió; la aceptación posterior documentada se basó en 8/8 entradas estrictas y C4.
+- El runtime q de 3.600 ticks es solo una prueba diagnóstica de la rama de trabajo; no es comparable como campaña oficial ni revoca el cierre histórico. La rama actual incorpora cambios posteriores a A2 y requiere una regresión completa de 12.000 ticks si se quiere validar que la nueva navegación conserva la aceptación.
+- `git fetch origin` se completó. `fix/nav-planner-resumable-zombies` está divergida de `origin/feature/autonomous-village`: 12 commits solo locales y 5 solo remotos. No se hizo merge/rebase/pull; el árbol sigue sucio y debe preservarse.
+- Fallos de herramientas en esta continuación: dos errores `ReferenceError` provinieron de nombres de variables incorrectos en la orquestación JS de ChatGPT; algunas llamadas AegisDesk devolvieron temporalmente error interno y luego se recuperaron (diagnóstico READY, Git y lectura de archivos OK). No se atribuye toda la interrupción al servicio AegisDesk.
+- Qwen 4: conexión y listado de modelo OK, pero auditoría devolvió timeout y `LOCAL_LLM_EMPTY_RESPONSE`; no se obtuvo revisión independiente.
+
+## RUN ACTUAL — REGRESIÓN DE NAVEGACIÓN A2 (09-dic-2026)
+
+- Job completado con exitCode=0: `e0754e42-8862-40d3-b2d3-d52390829a6b`; RunId `nav-siege-regression-20261209t`.
+- Ejecución con fase A=3.000, fase B=12.000, recuperación=1.200, GameDir desechable `build/a2n/nav-siege-regression-20261209t/game`.
+- Flags de diagnóstico válidos: traceNav=true y traceGlobalSearch=true; servidor NeoForge arrancó, fixture producción OK, 8/8 atacantes spawn y asedio registrado.
+- En el corte inicial de 641 ticks: 91 búsquedas locales pendientes, 31 completas, 70 inicios globales, 13 reinicios, 32 cierres globales, 3.116 eventos BREAK_, 430 DROP_, 0 BUILD_. No inferir resultado final.
+- Consultar job hasta terminal y leer `build/a2n/nav-siege-regression-20261209t/fin.txt`, `estado.txt` y `nav-trace.log`. El intento `...s` fue INVALIDO por desactivar traceGlobalSearch; no usarlo. El intento `...r` fue detenido durante carga inicial y no tocó el mundo persistente.
+- Corte actualizado: tick 3.881; 70.553 líneas de traza, 422 local pending / 77 complete, 192 global starts / 86 restarts / 78 complete, 19 BUILD_, 3.633 BREAK_, 1.276 DROP_. IDX3 local 696/900; IDX4 global 4.619/8.000; IDX8 global 5.393/8.000. Los tres siguen progresando o esperando ruta; el resultado final está pendiente.
+
+- Resultado terminal t: 8/8 spawn; 5/8 entraron al radio exterior 71; 4/8 alcanzaron alguna vez el radio interior 62; al tick 12.000 quedaban 3 vivos, 5 muertos y 0 vivos dentro del radio interior. Pared 972/992, 20 faltantes, 10 columnas no sólidas. A2 FALLA bajo el cierre posterior 8/8 estricto y bajo el criterio inicial 6/8 + 1 vivo dentro; el harness aún reporta SIN UMBRAL CONTRATADO. C4_PASS, 12/12 profesionales reanudados, 0 bajas de trabajadores, 3 retirados para recuperación, 0 fallos de instrumentación.
+- Causas confirmadas: IDX8 consume un waypoint WALK/STEP_UP adyacente por tolerancia de distancia sin ocupar su celda; IDX7 acepta una ruta nueva y la guarda POST_SNAP la aborta al tick siguiente por historial A→B→A heredado de la ruta anterior.
+- Fixes añadidos en el árbol sucio: NavArrivalPolicy.singleNodeWaypointReached exige ocupación física del último nodo adyacente WALK/STEP_UP; NavOscillationPolicy extrae evaluación de la ventana y siembra historial nuevo al aceptar rutas; NavExecutor reinicia historial al aceptar rutas principales/tácticas/DROP. NavArrivalPolicyTest añade 4 assertions; NavOscillationPolicyTest añade 5 assertions y está en policyTest.
+- Revalidar ahora: el job 4c1bd0ce-1731-4b48-b2cf-051ba3933b0d fue lanzado antes de completar los últimos cambios y no sirve como prueba final. Ejecutar de nuevo compileJava compileTestJava policyTest, luego runtime de asedio corto en GameDir nuevo con traceNav=true y traceGlobalSearch=true. Después, si IDX7/IDX8 progresan, ejecutar campaña completa 12.000 ticks.
+
+## CONTINUACIÓN — COBERTURA COMPLETA DEL RESET DE OSCILACIÓN (09-dic-2026)
+
+- Auditoría de asignaciones de `route` encontró que `intentarRutaGlobalValidada()` era un punto de aceptación adicional: aceptaba `global.route()` y reiniciaba `routeIndex`, pero no el historial de oscilación. Se añadió `resetOscillationHistoryForAcceptedRoute(now, "global_route_accepted")` allí también.
+- No se atribuye este caso a un fallo runtime observado; es una omisión de cobertura descubierta al inspeccionar todos los puntos de asignación.
+- El build anterior (job `d456006b-0757-4f58-904b-346d0b6dc6a9`) terminó exitCode=0 en 4m30s: `compileJava` y `compileTestJava` UP-TO-DATE; `policyTest` BUILD SUCCESSFUL. Pasaron `NAV_ARRIVAL_TEST`, `NAV_OSCILLATION_POLICY_TEST`, `NAV_PLANNER_STATE_TEST` y las suites restantes. Ese build precede al reset global y no lo valida.
+- Build posterior en curso: `ef24e4c8-c5f3-4c51-916e-0ba1571b9801`, `compileJava compileTestJava policyTest`, Java 21 / Wrapper 8.8.
+- GameDir nuevo preparado: `build/a2n/nav-siege-fixcheck-20261208r/game`; no iniciar runtime hasta conocer el resultado del build posterior.
+- AegisDesk recuperó estado READY; se separan los errores internos transitorios de herramientas de los dos `ReferenceError` causados por variables mal nombradas en la orquestación. Qwen 4 respondió un saludo, pero las peticiones de análisis técnico continúan devolviendo `LOCAL_LLM_EMPTY_RESPONSE`; sin hallazgos atribuibles a Qwen.
+
+## CONTINUACIÓN — RUNTIME FIXCHECK R (09-dic-2026)
+
+- Build posterior al reset global: job `ef24e4c8-c5f3-4c51-916e-0ba1571b9801`, `compileJava compileTestJava policyTest`, Java 21 / Gradle Wrapper 8.8, PASS.
+- Runtime `nav-siege-fixcheck-20261208r` completó 3.600 ticks, exitCode=0. C4_PASS: 12/12 trabajadores reanudados, 0 bajas, 0 trabajadores sin resolver, 5 retirados para recuperación, 0 fallos de instrumentación.
+- A2 sigue abierto: 5 atacantes vivos, 3 muertos, 4/8 entraron al perímetro, 1/8 dentro de la muralla al final. Diagnóstico corto, no campaña de aceptación.
+- IDX7 mostró `ROUTE_OSCILLATION_RESET` tick 2235 y no volvió a registrar el aborto inmediato `POST_SNAP_GUARD`; el bloqueo posterior es una búsqueda agotada (900 expansiones, frontera 65, routeNodes=1). Reset probablemente corrige la causa anterior, no la navegación completa.
+- IDX8 ejecutó ruta local inicial de 8 nodos (X=756 a X=749), luego reinició búsqueda estratégica hacia 725,71,533 y no concluyó dentro del corte. El evento de llegada de waypoint único no se ejercitó.
+- IDX3 registró `A2_LOCAL_STAIR_WAIT CADENCE_WAIT` con contador local 0/64. `NavStairTrace` estaba apagada, por lo que la causa interna de la espera no se puede afirmar.
+- Se añadió a `build.gradle` soporte para `-Pa2nTraceStair=true` y `-Pa2nTraceStairCandidates=true` (candidatos de alto volumen deben permanecer false salvo diagnóstico dirigido).
+- Siguiente: GameDir desechable nuevo, 1.200–1.800 ticks, `a2nTraceNav=true`, `a2nTraceGlobalSearch=true`, `a2nTraceStair=true`, candidatos false; extraer `STAIR_BUILDER_ENTER/COOLDOWN/RETURN/GATE_FALSE` por UUID de IDX3/IDX4. Después decidir la corrección de escalera con evidencia; no aumentar budgets por intuición.
+- Las notas anteriores que indicaban que el runtime r no había iniciado o que el build posterior seguía en curso quedan supersedidas por este addendum.
+
+## CONTINUACIÓN — ASCENSO DESDE SUPERFICIE PLANA (09-dic-2026)
+
+- Run `nav-stair-diagnostic-20261208s` completó 1.800 ticks con traza de escalera habilitada; C4_PASS, 12/12 trabajadores reanudados, cero bajas, cero no resueltos y cero fallos de instrumentación.
+- Causa confirmada de IDX8: `NavExecutor.intentarAscenso()` rechazaba celdas adyacentes de aire con `sin_cara`, aunque `NavClimbStepPolicy.clearable(false,false,false)` y `placeable(faceAir,headAir,topAir,support,...)` permiten colocar un escalón sobre soporte desde una superficie plana. IDX8 estaba en Y=63 sobre hielo, con misión Y=71; las cuatro celdas adyacentes eran aire y había soporte bajo ellas. El ascenso artificial no podía comenzar.
+- Se corrigió el filtro: cara vacía aceptada como celda de colocación; cara sólida solo si BREAKABLE y autorizada para romper. Se mantienen comprobaciones de soporte, protección, AABB y despeje de cabeza/techo, además de aterrizaje verificado.
+- La traza de escalera confirmó que el `CADENCE_WAIT` de IDX3 se agota y después coloca escaleras; no cambiar el cooldown. A 1.500 ticks IDX3 llevaba 15/24 pasos y avanzaba físicamente. El bloqueo de IDX3 es de terreno/candidatos, no un cooldown perpetuo.
+- Build posterior al fix de ascenso en curso: `6324514c-b226-46dc-9b2f-23cfbd1cb2c4`, `compileJava compileTestJava policyTest`, Java 21 / Wrapper 8.8.
+- Siguiente: esperar PASS; crear GameDir nuevo y ejecutar 1.200–1.800 ticks con `-Pa2nTraceStair=true`, `-Pa2nTraceStairCandidates=false`, traza nav/global activada. Para IDX8 exigir `CLIMB_STEP_START`, `CLIMB_STEP_PLACED`, `CLIMB_STEP_DONE` y ocupación grounded/support/AABB exacta en Y=64. No declarar A2 PASS por un run corto.
+
+## RESULTADO — FIX DE ASCENSO PLANO VALIDADO (09-dic-2026)
+
+- Build `6324514c-b226-46dc-9b2f-23cfbd1cb2c4`: PASS, `compileJava compileTestJava policyTest`, Java 21 / Wrapper 8.8. `NAV_CLIMB_STEP_POLICY_TEST`: 19 assertions PASS; arrival/oscillation también PASS.
+- Runtime `nav-climb-flat-step-20261208t`: 1.800 ticks, exitCode=0, C4_PASS. 12/12 trabajadores reanudados, 0 bajas, 0 no resueltos, 0 fallos de instrumentación.
+- IDX8 inició ascenso desde cara vacía en tick1, colocó en tick2, saltó y confirmó el primer paso en tick16. Después completó siete ascensos consecutivos verificados, desde Y=63 hasta Y=69, sin caída.
+- En tick1782 quedó en 737,69,533 hacia 727,71,533, con búsqueda local 857/900; el corte terminó antes de observar la continuación. No afirmar misión completa.
+- A2 sin umbral contratado y sin aprobar: 3/8 entraron al perímetro, 0/8 dentro al final, 6 vivos y 2 muertos. Diagnóstico corto.
+- Qwen 4 sigue conectado; las solicitudes técnicas retornan `LOCAL_LLM_EMPTY_RESPONSE`, no se atribuyen hallazgos.
+- Próximo: runtime nuevo de 3.600 ticks con mismo seed/configuración y trazas nav/global/stair, candidatos false. Observar si IDX8 termina la búsqueda tras Y=69 y alcanza el interior; no cambiar el fix hasta tener esa evidencia.
+- Los puntos de continuidad que indicaban build pendiente o que solo se había probado un paso quedan supersedidos por este addendum.
+
+## CORRECCIÓN DE CONTINUIDAD — CONTRATO A2 Y FALLOS DE AEGISDESK (09-dic-2026)
+
+- No es correcto afirmar que A2 carece de umbrales. El contrato aprobado está en `A2-ACCEPTANCE-CRITERIA.md`: 8 spawns, al menos 6/8 dentro del recinto antes de tick 12.000, al menos 1 atacante vivo dentro al tick 12.000, ningún superviviente en FAILED ni sin progreso medible en los últimos 1.200 ticks y C4 PASS.
+- El cierre formal `2026-11-22-A2-FINAL-ACCEPTANCE-AND-CLOSURE.md` documenta tres corridas consecutivas más estrictas con 8/8 DENTRO-PARED y C4_PASS a 12.000 ticks. Para regresiones del código posterior al cierre, conservar la barra estricta 8/8; no rebajarla.
+- El mensaje del arnés `SIN UMBRAL CONTRATADO` no elimina el contrato documental. El runtime q de 3.600 ticks es solo diagnóstico.
+- AegisDesk ya se recuperó: `get_diagnostics=READY`, permisos READ/WRITE/EXECUTE válidos y `git_status` exitoso. Los errores internos fueron transitorios. `write_file` reportó error interno, pero `ExtractA2NavTraceEntity.java` quedó creado; comprobar el efecto antes de repetir escrituras.
+- Qwen 4 anuncia el modelo por `/v1/models`, pero chat/análisis devuelve `LOCAL_LLM_EMPTY_RESPONSE`; `ollama/qwen3.5:9b` da HTTP 404. No fingir revisión independiente; mantener el encargo y reintentar cuando entregue texto.
+- Build completo en curso en esta sesión: job `7f5944d9-5141-4bc8-9793-bea4c10c1f07`, Java 21, Wrapper 8.8, `compileJava compileTestJava test --console=plain -Pa2nDiagnostics=true`. Consultar estado terminal.
+- Tras PASS, ejecutar un runtime diagnóstico nuevo de 3.600 ticks con `traceNav=true`, `traceGlobalSearch=true`, `traceStair=true`, candidatos false y GameDir desechable nuevo. No lanzar la campaña oficial mientras la rama esté WIP/dirty; no saltar su guard.
+
+## AUDITORÍA DE REINICIOS A* — 09-dic-2026
+
+- Informe detallado: `2026-12-09-A2-SEARCH-RESTART-ROOT-CAUSE.md`.
+- `git fetch origin` completó; `fix/nav-planner-resumable-zombies` coincide con `origin/fix/nav-planner-resumable-zombies` (0/0 commits exclusivos). El bloqueo de runtime es el árbol dirty, no divergencia remota; no se hizo stash/reset/commit ni se saltó la guarda.
+- Recuento reproducible del `nav-trace.log` de `nav-siege-regression-20261209t`: 144 `GLOBAL_SEARCH_RESTART` (el checkpoint anterior decía 137); 118 cambiaron el start, 36 el objetivo, 16 ambos y 6 mantuvieron ambos extremos. Las categorías se solapan.
+- IDX4: 17 reinicios, 15 con start distinto; IDX8: un reinicio con start 756,63,533 → 749,63,533 y 6 expansiones perdidas. IDX3 no registró `GLOBAL_SEARCH_RESTART`, pero sí cancelaciones explícitas por `terrainChanged` y `intentarPlanDeTunel`.
+- Se encontró que `terrainChanged()` cancelaba la búsqueda estratégica, pero no `siegeLocalSearchHandle`; se añadió `cancelSiegeLocalSearch()` para invalidar también la frontera local ante cualquier cambio de terreno verificado.
+- `GLOBAL_SEARCH_RESTART` ahora incluirá fingerprints, modos y límites anteriores/nuevos para separar causas cuando start y objetivo no cambien.
+- Build de instrumentación/cancelación: job `ca504b18-3a7b-45dd-9e68-e8353f23d0ac`, PASS, pero anterior a la integración completa del anclaje/rebase.
+- Build final posterior a la integración: job `c18c2634-79f6-4d62-956c-7271e0c798eb`, `compileJava compileTestJava policyTest`, Java 21 / Wrapper 8.8, exitCode=0, BUILD SUCCESSFUL (6m47s). Las cinco aserciones de `NavRouteRebasePolicy` pasaron dentro de `NAV_PLANNER_STATE_TEST`.
+- Corrección de continuidad implementada en el árbol de trabajo: global/local conservan un origen anclado con deriva máxima de 8 bloques y reconectan solo en un nodo exacto de ruta; si no hay coincidencia, descartan y replanifican desde la posición física. `terrainChanged()` cancela ambas sesiones. Se añadió `NavRouteRebasePolicy` con cinco aserciones y generación de sesión para no subcontar expansiones tras reinicios internos. Build PASS; runtime posterior pendiente porque el árbol sigue dirty y la política del arnés impide lanzar la campaña oficial sin rama/árbol limpios. No saltar la guarda ni ejecutar rutas desconectadas.
+- Build de integración final `c18c2634-79f6-4d62-956c-7271e0c798eb`: compileJava compileTestJava policyTest PASS (6m47s), con cinco aserciones de rebase verificadas. Compilación de los últimos ajustes de traza `7cb10655-0f89-4c5e-9e89-dd2cf37d25b4`: compileJava compileTestJava PASS (1m27s). `NAV_GLOBAL_SEARCH_PENDING` ahora registra ancla y posición actual.
+- Qwen 4 aparece en `/v1/models`, pero chat/análisis responde HTTP 400; no se obtuvo auditoría independiente.
+
+## ADDENDUM VIGENTE — RESULTADO BUILD Y RELEVO DE DIRECCIÓN A QWEN 4 (09-dic-2026)
+
+- Directiva del usuario: Qwen 4 asumirá la dirección técnica **después de que ChatGPT cierre los pendientes actuales**. El usuario aclaró que todavía no hará el relevo; ChatGPT continúa ejecutando este bloque de cierre y no debe enviar aún el handoff. Política actualizada en `AGENTS.md` y `CHATGPT-COLLABORATION-POLICY.md`.
+- Transferencia efectiva BLOQUEADA: AegisDesk expone solo `local_llm_chat` y `local_llm_analyze_code`, acciones de texto sin herramientas de workspace/Git/ejecución. Análisis de extractos reales de `NavExecutor.java`/`NavPlanner.java` devolvió HTTP 400. No atribuir hallazgos a Qwen ni afirmar acceso directo.
+- Requisito para completar relevo: implementar agente AegisDesk con ciclo de herramientas restringido a `/workspace`, lectura/escritura, Git y ejecución Gradle/Java, estado de jobs y trazabilidad. Ver `2026-12-09-QWEN4-LEADERSHIP-HANDOFF-AND-BUILD-RESULT.md`.
+- Build incremental posterior al parche: job `4ca60f3b-027a-473a-ac63-2a1c5790b960`, `compileJava compileTestJava policyTest`, Java 21 / Wrapper 8.8, exitCode=0, BUILD SUCCESSFUL (5m27s); `policyTest` ejecutado y PASS.
+- Suite completa posterior al parche: job `fa4d48ce-7b07-4cba-8600-566c7562ed4a`, `gradle test --console=plain -Pa2nDiagnostics=true`, Java 21 / Wrapper 8.8, exitCode=0, BUILD SUCCESSFUL (8m28s). Food integration/NBT, policyTest, 416 aserciones Skills, 648 aserciones Village persistence y 15 casos POI PASS. En VillagePersistenceIntegrationTest hubo warnings de JNA/OSHI por no poder mapear una librería nativa, pero la suite terminó con `VILLAGE_PERSISTENCE_INTEGRATION_TEST: OK (648 assertions)`.
+- Lint original `python tools/lint_aldea.py --strict` no pudo arrancar: el contenedor no contiene `python3`. Se ejecutaron las 12 reglas equivalentes sobre los 17 archivos vigilados: 0 infracciones; `VillageGenerator.java` no está modificado, por lo que I9 no aplica. Revisión del diff staged por archivo: 0 trailing whitespace/conflict markers después de convertir los hard breaks Markdown de dos documentos Qwen a backslash.
+- Runtime diagnóstico posterior al parche: run `nav-siege-postpatch-diag-20261209y`, servidor dedicado real, GameDir aislado, 3.600 ticks + 1.200 de recuperación. 8/8 spawn; 4/8 entraron al perímetro; 4 murieron tras entrar; 0 dentro al final. La traza tiene 7 `GLOBAL_SEARCH_RESTART` frente a 144 en el run anterior; IDX3/4/7/8 seguían con búsquedas pendientes al tick 3.600. No es la aceptación de 12.000 ticks.
+- C4 PASS en ese mismo run: 4/4 guardias combatieron, 12/12 trabajadores reanudados, 0 bajas, 0 no resueltos, 11 job-site assignments sin huérfanos/duplicados. Informe `2026-12-09-A2-POSTPATCH-DIAGNOSTIC-RUNTIME.md`.
+- A2 permanece OPEN hasta campaña de aceptación completa de 12.000 ticks posterior al parche.
+

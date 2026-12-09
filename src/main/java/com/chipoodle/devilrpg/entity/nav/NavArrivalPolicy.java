@@ -51,6 +51,18 @@ public final class NavArrivalPolicy {
     }
 
     /**
+     * A one-node WALK/STEP_UP route is commonly produced for an adjacent cell. Vanilla's generic
+     * arrival tolerance can be satisfied while the entity is still in the source block, causing
+     * the executor to consume the only node and replan the same adjacent step forever.
+     * Such a route is complete only when the entity occupies the target block cell.
+     */
+    public static boolean singleNodeWaypointReached(boolean singleNodeMovementRoute,
+                                                    boolean exactCellOccupied,
+                                                    boolean normalWaypointReached) {
+        return singleNodeMovementRoute ? exactCellOccupied : normalWaypointReached;
+    }
+
+    /**
      * Route-node arrival gate. A pending constructed stair is not reached by proximity:
      * the entity must physically occupy the verified cell above that stair.
      */

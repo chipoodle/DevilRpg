@@ -17,9 +17,25 @@ public final class AttackerRetreatPolicyTest {
                 !AttackerRetreatPolicy.shouldRetreat(4.0F, 10.0F, 5.0D, 0, 1000, 900));
         comprobar("no indefinite critical evasion",
                 !AttackerRetreatPolicy.shouldRemainEvasive(2.0F, 10.0F, 1.0D));
+        comprobar("recovery requires a prior retreat",
+                AttackerRetreatPolicy.recoveryAmount(8.0F, 10.0F, 0, 1020L, 1000L) == 0.0F);
+        comprobar("recovery waits for damage-free grace",
+                AttackerRetreatPolicy.recoveryAmount(8.0F, 10.0F, 1, 1019L, 1000L) == 0.0F);
+        comprobar("recovery starts after damage-free grace",
+                Math.abs(AttackerRetreatPolicy.recoveryAmount(8.0F, 10.0F, 1, 1020L, 1000L)
+                        - AttackerRetreatPolicy.RECOVERY_PER_TICK) < 0.0001F);
+        comprobar("recovery is capped at retreat threshold",
+                Math.abs(AttackerRetreatPolicy.recoveryAmount(8.49F, 10.0F, 1, 1020L, 1000L)
+                        - 0.01F) < 0.0001F);
+        comprobar("no recovery above cap",
+                AttackerRetreatPolicy.recoveryAmount(8.6F, 10.0F, 1, 1020L, 1000L) == 0.0F);
+        comprobar("dead attacker cannot recover",
+                AttackerRetreatPolicy.recoveryAmount(0.0F, 10.0F, 1, 1020L, 1000L) == 0.0F);
+        comprobar("invalid maximum health cannot recover",
+                AttackerRetreatPolicy.recoveryAmount(1.0F, 0.0F, 1, 1020L, 1000L) == 0.0F);
         comprobar("bounded maneuver duration", AttackerRetreatPolicy.RETREAT_TICKS <= 60);
         comprobar("local destination radius", AttackerRetreatPolicy.MAX_DISTANCE <= 7.0D);
-        System.out.println("ATTACKER_RETREAT_POLICY_TEST: OK (10 assertions)");
+        System.out.println("ATTACKER_RETREAT_POLICY_TEST: OK (17 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
