@@ -239,6 +239,8 @@ public final class NavExecutor {
     private long inicioEsperaFuenteDropSinCandidato = -1L;
     /** Backoff for a failed bounded exact take-off search; the suspended strategic route stays intact. */
     private long nextDropRecoveryPlanAt;
+    /** First tick of a stable, ungrounded DROP recovery state; throttles physical landing nudges. */
+    private long dropRecoveryUngroundedSince = -1L;
     /** A2 · rechazos consecutivos del mismo take-off de DROP: al tercero se abandona la arista, no se reintenta. */
     private int dropTakeoffRechazos;
     private BlockPos dropTakeoffRechazoClave;
@@ -1276,6 +1278,7 @@ public final class NavExecutor {
     private boolean tacticalNoBreakPhase;
     private int globalSearchLastExpansions;
     private long globalSearchGeneration = Long.MIN_VALUE;
+    private long lastGlobalPriorityTraceTick = Long.MIN_VALUE;
     private BlockPos globalSearchStart;
     private long lastGlobalPendingTraceTick = Long.MIN_VALUE;
     private BlockPos globalMision;
@@ -5122,6 +5125,24 @@ public final class NavExecutor {
         if (intentarPlanTacticoReanudable(now)) {
             return;
         }
+        boolean siegeAttacker = mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity attacker
+                && attacker.getWorldSiegeIndex() >= 0;
+        boolean strategicSearchPending = globalCache != null && globalCache.pending();
+        if (NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(
+                siegeAttacker, strategicSearchPending)) {
+            if (NavTrace.on() && (lastGlobalPriorityTraceTick == Long.MIN_VALUE
+                    || now - lastGlobalPriorityTraceTick >= 20L)) {
+                NavTrace.ev("SIEGE_GLOBAL_SEARCH_PRIORITY", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " start="
+                        + (globalSearchStart == null ? "NONE" : globalSearchStart.toShortString())
+                        + " mission=" + (globalMision == null ? "NONE" : globalMision.toShortString())
+                        + " objective=" + (objective == null ? "NONE" : objective.toShortString()));
+                lastGlobalPriorityTraceTick = now;
+            }
+            if (intentarRutaGlobalValidada(now)) {
+                return; // advance the retained strategic frontier before retrying the local 900-expansion search
+            }
+        }
         NavPlanner.Result result;
         if (mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity attacker
                 && attacker.getWorldSiegeIndex() >= 0) {
@@ -5949,6 +5970,14 @@ public final class NavExecutor {
 
         BlockPos start = mob.blockPosition();
         boolean grounded = mob.onGround();
+        boolean sourceFeetValid = esPieValido(start);
+        boolean sourceSupported = NavObstruction.hasSupport(mob.level(), start);
+        boolean sourceFits = NavObstruction.fitsActualAabb(mob.level(), mob);
+        if (grounded) {
+            dropRecoveryUngroundedSince = -1L;
+        } else if (dropRecoveryUngroundedSince < 0L) {
+            dropRecoveryUngroundedSince = now;
+        }
 
         // A previously selected candidate remains authoritative until the mob physically reaches
         // its center. Do not admit A* merely because blockPosition crossed the cell boundary.
@@ -5959,6 +5988,8 @@ public final class NavExecutor {
                     && NavObstruction.fitsAtCellCenter(mob.level(), mob, candidate);
             if (!grounded) {
                 mob.getNavigation().stop();
+                aplicarNudgeFisicoAterrizajeDrop(now, start, grounded,
+                        sourceFeetValid, sourceSupported, sourceFits);
                 return false;
             }
             if (!candidateStillValid) {
@@ -6049,9 +6080,6 @@ public final class NavExecutor {
             }
         }
 
-        boolean sourceFeetValid = esPieValido(start);
-        boolean sourceSupported = NavObstruction.hasSupport(mob.level(), start);
-        boolean sourceFits = NavObstruction.fitsActualAabb(mob.level(), mob);
         if (!NavStepUpRecoveryPolicy.canStartFrom(grounded, sourceFeetValid, sourceSupported, sourceFits)) {
             mob.getNavigation().stop();
 
@@ -6111,6 +6139,8 @@ public final class NavExecutor {
                 mob.getMoveControl().setWantedPosition(start.getX() + 0.5D, mob.getY(),
                         start.getZ() + 0.5D, 0.35D);
             }
+            aplicarNudgeFisicoAterrizajeDrop(now, start, grounded,
+                    sourceFeetValid, sourceSupported, sourceFits);
             if (NavTrace.on() && now % 10L == 0L) {
                 NavTrace.ev("DROP_TAKEOFF_RECOVERY_WAIT_GROUNDED", "uuid=" + mob.getUUID()
                         + " live=" + start.toShortString()
@@ -6120,6 +6150,10 @@ public final class NavExecutor {
                                 mob.getDeltaMovement().x, mob.getDeltaMovement().y, mob.getDeltaMovement().z)
                         + " onGround=" + grounded + " feetValid=" + sourceFeetValid
                         + " support=" + sourceSupported + " fits=" + sourceFits
+                        + " inWaterOrBubble=" + mob.isInWaterOrBubble()
+                        + " inLava=" + mob.isInLava() + " noGravity=" + mob.isNoGravity()
+                        + " ungroundedTicks=" + Math.max(0L, now - dropRecoveryUngroundedSince)
+                        + " blockBelow=" + mob.level().getBlockState(start.below())
                         + " landingAnchor=" + (landingAnchor ? start.toShortString() : "NONE")
                         + " takeoff=" + takeoff.toShortString());
             }
@@ -6218,6 +6252,73 @@ public final class NavExecutor {
                     + " summary={" + result.summary() + "}");
         }
         return true;
+    }
+
+    /**
+     * A DROP recovery can observe a valid supported feet cell while vanilla onGround remains false.
+     * After 20 stable ticks, probe the short downward corridor; if a solid landing is immediately
+     * below, apply a small downward impulse so collision resolution can establish onGround.
+     * Never nudge through fluids, unsupported cells, or an obstructed current AABB.
+     */
+    private void aplicarNudgeFisicoAterrizajeDrop(long now, BlockPos start, boolean grounded,
+                                                   boolean feetValid, boolean supported, boolean fits) {
+        if (grounded) {
+            dropRecoveryUngroundedSince = -1L;
+            return;
+        }
+        if (dropRecoveryUngroundedSince < 0L) {
+            dropRecoveryUngroundedSince = now;
+        }
+        long stableTicks = Math.max(0L, now - dropRecoveryUngroundedSince);
+        if (stableTicks < NavDropGroundingPolicy.STABLE_TICKS_REQUIRED || now % 20L != 0L) {
+            return;
+        }
+
+        boolean inWater = mob.isInWaterOrBubble();
+        boolean inLava = mob.isInLava();
+        boolean inFluid = inWater || inLava;
+        double verticalVelocity = mob.getDeltaMovement().y;
+        boolean verticalVelocityStable = Math.abs(verticalVelocity)
+                <= NavDropGroundingPolicy.MAX_VERTICAL_SPEED;
+        boolean downwardCollision = false;
+        if (feetValid && supported && fits && !inFluid && verticalVelocityStable) {
+            net.minecraft.world.phys.AABB downwardProbe = mob.getBoundingBox().move(
+                    0.0D, -NavDropGroundingPolicy.PROBE_DISTANCE, 0.0D);
+            downwardCollision = mob.level().getBlockCollisions(mob, downwardProbe).iterator().hasNext();
+        }
+
+        boolean shouldNudge = NavDropGroundingPolicy.shouldNudge(grounded, feetValid, supported, fits,
+                inFluid, downwardCollision, verticalVelocityStable, stableTicks);
+        if (NavTrace.on()) {
+            NavTrace.ev("DROP_TAKEOFF_GROUNDING_PROBE", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " live=" + start.toShortString()
+                    + " stableTicks=" + stableTicks
+                    + " velocityY=" + String.format(java.util.Locale.ROOT, "%.4f", verticalVelocity)
+                    + " feetValid=" + feetValid + " support=" + supported + " fits=" + fits
+                    + " downwardCollision=" + downwardCollision
+                    + " inWater=" + inWater + " inLava=" + inLava
+                    + " noGravity=" + mob.isNoGravity()
+                    + " blockBelow=" + mob.level().getBlockState(start.below())
+                    + " nudge=" + shouldNudge);
+        }
+        if (!shouldNudge) {
+            return;
+        }
+
+        net.minecraft.world.phys.Vec3 velocity = mob.getDeltaMovement();
+        mob.setDeltaMovement(velocity.x, Math.min(velocity.y, NavDropGroundingPolicy.NUDGE_VELOCITY),
+                velocity.z);
+        dropRecoveryUngroundedSince = now;
+        if (NavTrace.on()) {
+            NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " live=" + start.toShortString()
+                    + " exact=" + String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f",
+                            mob.getX(), mob.getY(), mob.getZ())
+                    + " velocityY=" + String.format(java.util.Locale.ROOT, "%.4f",
+                            mob.getDeltaMovement().y)
+                    + " probeDistance=" + NavDropGroundingPolicy.PROBE_DISTANCE
+                    + " reason=stable_supported_cell_without_on_ground");
+        }
     }
 
     /** Snap a grounded invalid feet cell to its unique AABB-overlapping support, then replan. */

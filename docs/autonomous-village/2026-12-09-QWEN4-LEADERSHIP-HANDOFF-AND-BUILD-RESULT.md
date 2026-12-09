@@ -42,10 +42,35 @@ Hasta que esta capacidad esté implementada y Qwen responda correctamente, el re
 - `compileJava` y `compileTestJava` aparecieron UP-TO-DATE; `policyTest` se ejecutó y terminó correctamente. La salida incluye PASS de `NAV_PLANNER_STATE_TEST`, `NAV_OSCILLATION_POLICY_TEST`, `NAV_ARRIVAL_TEST`, `NAV_SEARCH_BASELINE_TEST`, `NAV_TERRAIN_MATRIX_TEST` y el resto de suites de políticas registradas.
 - Este resultado valida el gate de compilación incremental/políticas en el árbol observado; **no es prueba de runtime Minecraft**.
 
+## Estado del paquete de relevo al 09-dic-2026 17:02 (Tlaxcala)
+
+El usuario indicó que, al terminar el bloque actual, entregará la dirección a Qwen 4. Este documento es el punto de entrada para ese relevo. ChatGPT debe dejar el workspace y la rama íntegros, documentar con precisión los gates y no iniciar una sesión Qwen ni afirmar que Qwen ha aceptado el control hasta que el usuario lo haga.
+
+### Último trabajo de ChatGPT antes del relevo
+
+- Run `nav-siege-full-20261209z` detenido deliberadamente en tick 7.018 por bloqueos observados. No alcanzó 12.000 ticks ni constituye un veredicto A2. Evidencia y causas: `2026-12-09-A2-DROP-GROUNDING-AND-LOCAL-SEARCH-FORENSICS.md`.
+- Añadido `NavDropGroundingPolicy`: nudge descendente -0.08 solo tras 20 ticks estables, pies/soporte/AABB válidos, fuera de fluidos, velocidad vertical estable y colisión en sonda de 0.40 bloques. Nueve aserciones añadidas.
+- Añadido `NavSiegeSearchPriorityPolicy`: si un atacante de asedio tiene una búsqueda global pendiente, `tryPlan` debe avanzar esa frontera antes de iniciar/reintentar la búsqueda local de 900 expansiones. Cuatro aserciones añadidas. Instrumentación `SIEGE_GLOBAL_SEARCH_PRIORITY` con cadencia limitada.
+- Validación estática de ambos cambios: job `94060d7a-cd99-4745-8f24-678ab1876f95` (`compileJava compileTestJava policyTest`, Java 21, Gradle Wrapper 8.8) terminó exitCode 0, `BUILD SUCCESSFUL in 5m06s`; `compileJava`/`compileTestJava` UP-TO-DATE y `policyTest` ejecutado. Las nueve aserciones de grounding y cuatro de prioridad aparecen PASS en `NAV_PLANNER_STATE_TEST`. No es evidencia runtime.
+- Full `gradle test` job `11a57ba0-eb3f-4f86-8744-789500a37cf3`: resultado no recuperable porque expiró el registro del job. No marcar PASS.
+- Runtime post-fix no ejecutado todavía. Pendiente un diagnóstico corto, verificar eventos `DROP_TAKEOFF_GROUNDING_PROBE/NUDGE` y `SIEGE_GLOBAL_SEARCH_PRIORITY`, movimiento real de todos los atacantes, C4 repeat y finalmente A2 de 12.000 ticks.
+
+### Orden de lectura obligatorio para Qwen
+
+1. `AGENTS.md` y `docs/autonomous-village/CHATGPT-COLLABORATION-POLICY.md`.
+2. Este documento y `docs/autonomous-village/NEXT-SESSION.md`.
+3. `docs/autonomous-village/2026-12-09-A2-DROP-GROUNDING-AND-LOCAL-SEARCH-FORENSICS.md`.
+4. `docs/autonomous-village/TEST-MATRIX.md`, `ESTADO-ACTUAL.md`, `docs/CONTINUAR.md` y `docs/PENDIENTE.md`.
+5. Revisar `git status`, HEAD y diff de la rama antes de editar. No asumir que los resultados documentados son todos posteriores al último parche.
+
+### Mandato de Qwen como siguiente responsable
+
+Asumir la dirección técnica del cierre, no limitarse a revisar el código ni producir recomendaciones. Verificar primero acceso real a `/workspace` mediante herramientas AegisDesk; luego inspeccionar los cambios y el resultado de build. Resolver los defectos pendientes con cambios pequeños y pruebas reproducibles, ejecutar runtime real con GameDir aislado, repetir C4 y completar A2 según sus criterios originales. Mantener la documentación y la matriz sincronizadas. No declarar PASS sin logs/runtime, no borrar evidencia, no usar Desktop Commander, no hacer reset/clean/stash/force-push ni trabajar en la rama predeterminada. La rama de trabajo actual es `fix/nav-planner-resumable-zombies`.
+
 ## Estado funcional y gates pendientes
 
 - La corrección de continuidad A* implementa anclaje global/local, deriva máxima de 8 bloques, rebase solo a nodos exactos de la ruta y cancelación de ambas búsquedas al cambiar el terreno.
-- A2 no queda cerrado por este build. La última regresión de 12.000 ticks documentada falló los criterios estrictos; no se ha ejecutado un runtime posterior a este parche.
-- C4 tampoco ha sido revalidado después de este parche.
-- Pendientes: revisión independiente de Qwen cuando la integración funcione; lint estricto y diff-check; runtime diagnóstico en GameDir desechable; regresión C4; campaña A2 completa de 12.000 ticks según el contrato vigente.
-- No se ha hecho push, merge ni limpieza del workspace en esta sesión.
+- A2 no queda cerrado por los builds estáticos. La campaña `nav-siege-full-20261209z` sí se ejecutó en servidor dedicado real después de la corrección de continuidad, pero fue interrumpida en tick 7.018 por los bloqueos descritos; no llegó a 12.000 ticks ni satisface los criterios estrictos.
+- C4 baseline PASS en `nav-siege-postpatch-diag-20261209y`, pero todavía no se ha repetido después de los cambios DROP/local-priority.
+- Pendientes: validar estáticamente los últimos dos fixes, lint/diff-check, runtime diagnóstico en GameDir desechable, regresión C4 y campaña A2 completa de 12.000 ticks según el contrato vigente.
+- El commit/push de este paquete se realizará al cerrar la validación estática actual; registrar debajo los SHA exactos y el resultado remoto.

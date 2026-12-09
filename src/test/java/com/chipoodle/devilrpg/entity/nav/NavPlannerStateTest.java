@@ -40,6 +40,34 @@ public final class NavPlannerStateTest {
                 NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor,
                         new net.minecraft.core.BlockPos(11, 64, 11)) == null);
 
+        comprobar("DROP grounding nudge recovers a stable supported near-floor cell",
+                NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, true, true, 20));
+        comprobar("DROP grounding nudge waits for 20 stable ticks",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, true, true, 19));
+        comprobar("DROP grounding nudge never applies when already grounded",
+                !NavDropGroundingPolicy.shouldNudge(true, true, true, true, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects invalid feet",
+                !NavDropGroundingPolicy.shouldNudge(false, false, true, true, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects unsupported cells",
+                !NavDropGroundingPolicy.shouldNudge(false, true, false, true, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects an obstructed current AABB",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, false, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects fluid cells",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, true, true, true, 40));
+        comprobar("DROP grounding nudge requires a downward collision probe",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, false, true, 40));
+        comprobar("DROP grounding nudge requires stable vertical velocity",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, true, false, 40));
+
+        comprobar("pending strategic siege search advances before local retries",
+                NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(true, true));
+        comprobar("siege local planning remains eligible without a pending global search",
+                !NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(true, false));
+        comprobar("non-siege entities do not use strategic siege priority",
+                !NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(false, true));
+        comprobar("ordinary planning is unchanged without a pending global search",
+                !NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(false, false));
+
         comprobar("local exact search keeps every terrain action transition",
                 java.util.Arrays.stream(NavRoute.Transition.values()).allMatch(t ->
                         NavExactSearchTransitionPolicy.allows(t, 64, 63, false)));
