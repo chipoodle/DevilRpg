@@ -171,7 +171,7 @@ Por tanto, el incremento 6→12 sí resuelve el agotamiento prematuro del presup
 
 1. **IDX4:** global A* agotó 8.000 expansiones en tick 11.919, `found=false`, `hitBudget=true`, `routeNodes=60`. No se movió desde tick 6.988; acabó PLANNING en (587,83,524), fuera del perímetro.
 2. **IDX7:** consumió el tope de ascenso `12/12`; última posición (708,71,487), radio 65,49. No se movió desde tick 10.772 y terminó fuera del anillo.
-3. **IDX8:** consumió los 12 pasos de túnel y completó seis ascensos; el siguiente escalón en la cara (731,68,533) expiró cuatro veces con `timeout`, alcanzando `fallos=4/4`. Tras cambiar la misión, un plan nuevo se descartó por `actuador_sin_presupuesto_o_cadencia`; la búsqueda global seguía pendiente en tick 11.982 con 3.850/8.000 expansiones. No se movió desde tick 9.978.
+3. **IDX8:** consumió los 12 pasos de túnel y completó seis ascensos; el siguiente escalón en la cara (731,68,533) expiró cuatro veces con `timeout`, alcanzando `fallos=4/4`. En el primer intervalo de 329 ticks no apareció ningún `CLIMB_STEP_PLACED` ni comando `CLIMB_STEP_MOVE`; sí se repitió `CORE_APPROACH_SELECTED` cada 2 ticks. Esto prueba que el ascenso no llegó a la fase de colocación/movimiento, pero no identifica por sí solo qué guarda lo retuvo; candidatos a instrumentar en un run focalizado: centrado de celda, `tunelListo()` y `tryAcquireExplicit()`/lease. Tras cambiar la misión, un plan nuevo se descartó por `actuador_sin_presupuesto_o_cadencia`; la búsqueda global seguía pendiente en tick 11.982 con 3.850/8.000 expansiones. No se movió desde tick 9.978.
 
 ### Ejecución redundante cancelada
 
