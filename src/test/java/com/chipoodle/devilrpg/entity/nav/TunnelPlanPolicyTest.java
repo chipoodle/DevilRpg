@@ -19,6 +19,17 @@ public final class TunnelPlanPolicyTest {
                 TunnelPlanPolicy.MAX_STEPS_PER_PLAN > 0 && TunnelPlanPolicy.MAX_PLANS_PER_MISSION > 0
                         && TunnelPlanPolicy.MAX_STEPS_PER_MISSION >= TunnelPlanPolicy.MAX_STEPS_PER_PLAN
                         && TunnelPlanPolicy.PLAN_COOLDOWN_TICKS > 0);
+        check("per-mission step cap matches all bounded plan activations",
+                TunnelPlanPolicy.MAX_STEPS_PER_MISSION
+                        == TunnelPlanPolicy.MAX_STEPS_PER_PLAN * TunnelPlanPolicy.MAX_PLANS_PER_MISSION);
+        check("two completed activations leave the third plan available",
+                TunnelPlanPolicy.canRequest(1_000L, 1_000L, 2, 6)
+                        && TunnelPlanPolicy.stepsAvailable(6) == 3);
+        check("third completed activation leaves the fourth plan available",
+                TunnelPlanPolicy.canRequest(1_000L, 1_000L, 3, 9)
+                        && TunnelPlanPolicy.stepsAvailable(9) == 3);
+        check("final activation clamps to the remaining single step",
+                TunnelPlanPolicy.stepsAvailable(11) == 1);
 
         // Pasos disponibles por activación sin agotar el tope por misión.
         check("fresh mission offers a full activation",

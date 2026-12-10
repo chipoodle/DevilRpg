@@ -84,10 +84,13 @@ public final class NavTerrainMatrixTest {
                 !TunnelPlanPolicy.canRequest(10L, 60L, 0, 0));
         check("TUNEL: tope de planes bloquea",
                 !TunnelPlanPolicy.canRequest(1000L, 0L, 4, 0));
-        check("TUNEL: tope de pasos bloquea",
-                !TunnelPlanPolicy.canRequest(1000L, 0L, 0, 6));
-        check("TUNEL: pasos disponibles decrecen",
-                TunnelPlanPolicy.stepsAvailable(0) > TunnelPlanPolicy.stepsAvailable(5));
+        check("TUNEL: el presupuesto agotado de 12 pasos bloquea",
+                !TunnelPlanPolicy.canRequest(1000L, 0L, 0, TunnelPlanPolicy.MAX_STEPS_PER_MISSION));
+        check("TUNEL: seis pasos permiten solicitar el tercer plan",
+                TunnelPlanPolicy.canRequest(1000L, 0L, 2, 6)
+                        && TunnelPlanPolicy.stepsAvailable(6) == 3);
+        check("TUNEL: pasos disponibles decrecen hasta el último paso",
+                TunnelPlanPolicy.stepsAvailable(0) > TunnelPlanPolicy.stepsAvailable(11));
 
         System.out.println("NAV_TERRAIN_MATRIX_TEST: OK (" + assertions + " assertions, "
                 + "escenarios RUNTIME: DROP entre columnas reales, BREAK con linea de vision, "
