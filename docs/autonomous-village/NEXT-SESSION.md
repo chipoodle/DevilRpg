@@ -2,15 +2,15 @@
 
 ## Estado vigente; prevalece sobre los addenda históricos inferiores
 
-- Rama: `fix/nav-planner-resumable-zombies`; HEAD base `55287dae59bd43b81e126667c90527aed7f54ba3`.
-- Cambios locales no publicados: `TunnelPlanPolicy.java` eleva el presupuesto de pasos por misión de 6 a 12 (3 pasos × 4 planes), tres pruebas ajustan los límites y dos documentos registran checkpoint/evidencia; informe actualizado `2026-12-10-A2-TRACE-RECOUNT-AND-TUNNEL-BUDGET-FIX.md`.
+- Rama: `fix/nav-planner-resumable-zombies`; commit publicado `4c9c82c5` (`Fix per-mission tunnel budget and record A2 runtime findings`).
+- Corrección publicada: `TunnelPlanPolicy.java` eleva el presupuesto de pasos por misión de 6 a 12 (3 pasos × 4 planes), con tres pruebas actualizadas y documentación de checkpoint/evidencia en `2026-12-10-A2-TRACE-RECOUNT-AND-TUNNEL-BUDGET-FIX.md`.
 - Gate completo: `gradle test -x createMinecraftArtifacts --console=plain -Pa2nDiagnostics=true`, Java 21, BUILD SUCCESSFUL; detalles/assertions en el informe del 10-dic.
 - Runtime post-parche ya retenido en `build/a2n/nav-siege-tunnelbudget-20261210-01/`: traza 69,383,181 bytes, 192,225 eventos, 0 malformados; C4_PASS. A2 **FAIL**, no cerrar como PASS: 6/8 entraron al perímetro (umbral cumplido), 0 atacantes vivos dentro del anillo al tick 12.000 y los tres supervivientes carecieron de movimiento durante los últimos 1.200 ticks.
 - Corrección del presupuesto de túnel probada en runtime: IDX8 completó 4/4 planes y 12/12 pasos verificados (soporte y AABB verdaderos). Esto cierra el defecto concreto 6→12, no la aceptación A2 completa.
 - Causas residuales: IDX4 agotó 8.000 expansiones globales sin ruta; IDX7 agotó 12/12 ascensos; IDX8 agotó 4/4 intentos de ascenso con timeout en cara 731,68,533 y quedó con A* global pendiente 3.850/8.000. No ampliar presupuestos/reintentos sin tratar la causa física y medir impacto.
 - Qwen 4 no respondió a la auditoría: endpoint local HTTP 400 en analyze y chat. No atribuirle revisión.
 - Job runtime redundante `6807541c-3c4d-4e70-9df3-cc9153bdf484` fue cancelado tras regeneración NeoForm prolongada sin crear un GameDir nuevo; no cuenta como prueba ni alteró el run `-01`.
-- No se ha hecho commit/push todavía. Conservar los cinco cambios locales y completar el commit/push de esta corrección acotada tras la revisión final del diff. No hacer reset, clean, stash ni cambiar de rama.
+- Commit `4c9c82c5` creado y enviado a `origin/fix/nav-planner-resumable-zombies`; el cambio acotado está publicado. Mantener la rama y no hacer reset, clean, stash ni cambiar de rama.
 - Siguiente trabajo A2: (1) resolver búsqueda global de IDX4 sin disparar CPU/tick; (2) corregir timeout físico del ascenso IDX8 revisando centrado/lease/actuador antes de ampliar reintentos; (3) permitir continuación segura de IDX7 solo con cara válida y progreso. Luego ejecutar de nuevo campaña 12.000 + C4 y exigir todos los criterios del contrato `A2-ACCEPTANCE-CRITERIA.md`.
 - Referencia completa y evidencia por tick: `docs/autonomous-village/2026-12-10-A2-TRACE-RECOUNT-AND-TUNNEL-BUDGET-FIX.md`.
 
