@@ -11,8 +11,11 @@ public final class TunnelPlanPolicy {
     /** Pasos por activación: cada paso abre 2 bloques y avanza 1 celda. */
     public static final int MAX_STEPS_PER_PLAN = 3;
     /** Planes por misión (tope duro; no se reinicia con reenvíos idempotentes del mismo objetivo). */
-    public static final int MAX_PLANS_PER_MISSION = 4;
-    /** Pasos verificados por misión: permite consumir los 4 planes acotados de hasta 3 pasos. */
+    public static final int MAX_PLANS_PER_MISSION = 6;
+    /**
+     * Pasos verificados por misión: seis activaciones de tres pasos (36 bloques como máximo).
+     * Sigue por debajo del presupuesto compartido de 40 bloques del actuador; no crea presupuesto nuevo.
+     */
     public static final int MAX_STEPS_PER_MISSION = MAX_STEPS_PER_PLAN * MAX_PLANS_PER_MISSION;
     /** Enfriamiento entre planes: evita encadenar túneles sin replanificar. */
     public static final int PLAN_COOLDOWN_TICKS = 60;

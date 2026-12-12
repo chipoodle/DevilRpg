@@ -1,4 +1,10 @@
-# CHECKPOINT VIGENTE — DevilRpg (04-dic-2026)
+# CONTINUIDAD OPERATIVA — DevilRpg (10-dic-2026)
+
+> **Fuente de verdad actual:** [autonomous-village/NEXT-SESSION.md](autonomous-village/NEXT-SESSION.md), primer bloque `CHECKPOINT VIGENTE`. Rama activa `fix/nav-planner-resumable-zombies`; A2 y C4 siguen abiertos tras la campaña completa `nav-siege-a2-gates-20261210-01`. El resultado real fue A2 FAIL (8/8 atacantes muertos antes del tick 8400) y C4 FAIL (15 supervivientes adultos, 0 atacantes retirados; los 12 profesionales sí se recuperaron). Hay una remediación local de retiradas (2→4 maniobras y corrección del umbral grupal) aún sin validar. La suite Gradle completa ya terminó `BUILD SUCCESSFUL` (Java 21, exit 0, 7m33s); el gate focalizado actualizado también terminó PASS (exit 0, 26s; incluye las políticas de retirada 18/8). No declarar cierre ni PASS hasta la siguiente campaña con ambos gates estrictos.
+
+---
+
+# CHECKPOINT HISTÓRICO — DevilRpg (04-dic-2026)
 
 > **Nota permanente EULA (08-dic-2026):** el usuario confirma que aceptó la Minecraft EULA hace tiempo. No volver a solicitar confirmación en sesiones futuras. Para servidores desechables, verificar `eula.txt` en el GameDir; si falta, crearla con `eula=true` según la autorización ya otorgada. No tocar mundos originales. El checkpoint operativo más reciente está en `docs/autonomous-village/NEXT-SESSION.md` y `2026-12-08-RESUMABLE-ZOMBIE-PURSUIT-RECONCILIATION.md`.
 

@@ -1,15 +1,10 @@
-# CHECKPOINT VIGENTE — DevilRpg (03-dic-2026)
+# CONTINUIDAD OPERATIVA — DevilRpg (10-dic-2026)
 
-- HEAD local y ref local origin: `15cdbd61b0f2ed4c8e1e8a38dd733480172a417a`; GitHub reporta mismo HEAD remoto.
-- `git status` y estado untracked: **NO VERIFICADOS**.
-- AegisDesk es la herramienta de acceso, no el proyecto. Harness no participa en el flujo actual salvo petición expresa.
-- Política: [CHATGPT-COLLABORATION-POLICY.md](CHATGPT-COLLABORATION-POLICY.md).
-- Persecución de zombis del mundo: 60 bloques + LOS + memoria 120 ticks. Los informes de 48 bloques son históricos.
-- Water escape: controlador compartido ya posee el episodio; el informe arquitectónico anterior quedó supersedido por la migración `ed4bf203`, el fix de orilla `f626b62d` y la repetición runtime documentada en `ae479783`.
-- Minions: preservación del déficit de salud está implementada y tiene tests registrados; falta ejecutar validación sobre el checkout actual.
-- Guardia «Asaltando la guarida»: causa estática localizada (marcha marcada efectiva sin equipo aunque el destino era el puesto del pueblo); corregida con `GuardMarchPolicy`. Runtime real pendiente.
-- Latencia melee: el cambio de objetivo reinicia `attackTicks` en el código actual; la latencia global sigue pendiente de medición.
-- No limpiar `build/`, no ejecutar `gradlew clean`, no tocar mundos de `run/`.
+- Fuente de verdad: [NEXT-SESSION.md](NEXT-SESSION.md), primer bloque vigente.
+- Rama activa: `fix/nav-planner-resumable-zombies`; A2 y C4 abiertos.
+- Última campaña completa: `nav-siege-a2-gates-20261210-01`: 8/8 spawns válidos, 8/8 entradas al perímetro, 8/8 atacantes muertos antes del tick 8400; C4 FAIL por 15/16 supervivientes y 0/4 atacantes retirados.
+- Remediación local sin validar: cuatro retiradas finitas y gate de grupo/cooldown coherente. No tocar guardias ni balance defensivo.
+- No limpiar `build/`, no ejecutar `gradlew clean`, no tocar mundos de `run/`. No usar Desktop Commander.
 
 ---
 

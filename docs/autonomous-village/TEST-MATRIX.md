@@ -1,3 +1,23 @@
+# MATRIZ DE PRUEBAS — AUTONOMOUS VILLAGE (actualizada 2026-12-10)
+
+## 0. Gates A2/C4 vigentes — 10-dic-2026
+
+- `NavPlanningTickBudgetTest`: 19 assertions; cuota por propietario y presupuesto global.
+- `NavStairRetryPolicyTest`: 10 assertions; backoff de 20 ticks tras `NO_PROGRESS`, con invalidación por cambio de posición/objetivo.
+- `A2C4AcceptancePolicyTest`: 25 assertions; mínimos C4, roster profesional exacto 12/12 sin bajas/no resueltos y radio euclidiano horizontal (el AABB no cuenta esquinas).
+- `AttackerRetreatPolicyTest`: 18 assertions; presupuesto de cuatro maniobras finitas, cooldown, recuperación limitada.
+- `AttackerThreatPolicyTest`: 8 assertions; trigger grupal al 95%, límite exacto del umbral, presupuesto y cooldown.
+- `StairBuildResultTest`: 12 assertions.
+- `TunnelPlanPolicyTest`: 31 assertions; hasta 6 planes × 3 pasos por misión, sin exceder 18 pasos.
+- `NavDropColumnPolicyTest`: todas las aserciones verdes; valida columna y aterrizaje natural.
+- `NavTerrainMatrixTest`: 37 assertions.
+- `NavScenarioContractTest`: 253 comprobaciones de contrato declarado; **no equivale a evidencia runtime**.
+- La campaña runtime actual se registra en el primer bloque de `NEXT-SESSION.md`; no marcar filas RUNTIME como demostradas antes de inspeccionar `fin.txt` y las trazas.
+
+> Validación local del 10-dic-2026: suite completa `gradle test` BUILD SUCCESSFUL (Java 21, exit 0, 7m33s); gate `a2nFocusedPolicyTest` BUILD SUCCESSFUL (exit 0, 26s), con ambas políticas de retirada incluidas. Estos resultados validan código/políticas, no el comportamiento de Minecraft. La última campaña A2/C4 sigue FAIL; se necesita la siguiente campaña runtime para medir la remediación.
+
+---
+
 # MATRIZ DE PRUEBAS — AUTONOMOUS VILLAGE (actualizada 2026-11-24)
 
 > Esta matriz clasifica **qué se prueba, con qué mecanismo, en qué gate y qué invariante protege**. No sustituye a

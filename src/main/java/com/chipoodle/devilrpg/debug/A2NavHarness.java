@@ -308,7 +308,7 @@ public final class A2NavHarness {
                                 com.chipoodle.devilrpg.world.VillageGenerator.FENCE_RADIUS + 20.0D));
                 int alive = 0;
                 for (var villager : villagers) {
-                    if (villager.isAlive() && !villager.isBaby()) alive++;
+                    if (dentroRadioAuditoriaC4(villager)) alive++;
                 }
                 int expectedProfessionals = com.chipoodle.devilrpg.world.VillageGenerator.puestosDelPueblo();
                 int professionals = 0;
@@ -351,14 +351,15 @@ public final class A2NavHarness {
                     }
                 }
                 boolean defenseObserved = rGuardiasQueCombatieron.size() == 4;
-                boolean workersAccounted = professionals + workerDeaths == expectedProfessionals && workerUnknown == 0;
-                boolean professionsRestored = workersAccounted
-                        && workersResumedAlive == professionals
-                        && professionalGoals == professionals;
+                boolean professionsRestored = A2C4AcceptancePolicy.workersRestored(
+                        expectedProfessionals, professionals, workersResumedAlive,
+                        workerDeaths, workerUnknown, professionalGoals);
                 boolean assignmentsClean = assignments[0] > 0 && assignments[1] == 0 && assignments[2] == 0;
-                boolean villageOutcomeObserved = alive > 0;
-                boolean accepted = rFixtureOk && fallosDeInstrumento == 0 && defenseObserved
-                        && professionsRestored && assignmentsClean && villageOutcomeObserved;
+                boolean survivorsMinimumMet = alive >= A2C4AcceptancePolicy.MIN_ADULT_VILLAGERS_ALIVE;
+                boolean recoveryMinimumMet = rRetiradosPorArnes
+                        >= A2C4AcceptancePolicy.MIN_ATTACKERS_REMOVED_FOR_RECOVERY;
+                boolean accepted = A2C4AcceptancePolicy.accepted(rFixtureOk, fallosDeInstrumento,
+                        defenseObserved, professionsRestored, assignmentsClean, alive, rRetiradosPorArnes);
                 log("C4 DEFENSE guardasQueCombatieron=" + rGuardiasQueCombatieron.size() + "/4"
                         + " trabajadoresEsperados=" + expectedProfessionals
                         + " trabajadoresVivos=" + professionals
@@ -366,6 +367,11 @@ public final class A2NavHarness {
                         + " bajasTrabajadores=" + workerDeaths
                         + " trabajadoresNoResueltos=" + workerUnknown
                         + " villageVillagersAlive=" + alive
+                        + " survivorsMinimumMet=" + survivorsMinimumMet + "/"
+                        + A2C4AcceptancePolicy.MIN_ADULT_VILLAGERS_ALIVE
+                        + " attackersRemovedForRecovery=" + rRetiradosPorArnes
+                        + " recoveryMinimumMet=" + recoveryMinimumMet + "/"
+                        + A2C4AcceptancePolicy.MIN_ATTACKERS_REMOVED_FOR_RECOVERY
                         + " professionGoals=" + professionalGoals + "/" + professionals);
                 log("C4 JOB_SITE assignments=" + assignments[0] + " orphaned=" + assignments[1]
                         + " duplicateOwners=" + assignments[2]);
@@ -379,7 +385,9 @@ public final class A2NavHarness {
                                 + " supervivientes=" + alive + " trabajadoresEsperados=" + expectedProfessionals
                                 + " trabajadoresVivos=" + professionals + " trabajadoresReanudados=" + workersResumedAlive
                                 + " bajasTrabajadores=" + workerDeaths + " trabajadoresNoResueltos=" + workerUnknown
+                                + " supervivientesMinimosCumplidos=" + survivorsMinimumMet
                                 + " retiradosParaRecuperacion=" + rRetiradosPorArnes
+                                + " retiradosMinimosCumplidos=" + recoveryMinimumMet
                                 + " jobSite=" + java.util.Arrays.toString(assignments)
                                 + " fallosDeInstrumento=" + fallosDeInstrumento, evento.getServer());
             }
@@ -2138,6 +2146,46 @@ public final class A2NavHarness {
     private static int rRegistroAsedioIntentos;
     private static String rNavConfig = "-";
 
+    /**
+     * El spawn debe tener al menos una arista inicial real hacia una celda vecina soportada.
+     * No exigimos un corredor recto de dos bloques: en terreno montañoso eso descarta superficies
+     * válidas aunque el A* pueda rodear el relieve desde el primer vecino.
+     */
+    private static boolean tieneSalidaNavegable(ServerLevel level, BlockPos origen) {
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] dir : dirs) {
+            for (int dy = -1; dy <= 1; dy++) {
+                BlockPos vecino = origen.offset(dir[0], dy, dir[1]);
+                if (superficieSpawnTransitable(level, vecino)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean superficieSpawnTransitable(ServerLevel level, BlockPos pies) {
+        BlockPos cabeza = pies.above();
+        BlockPos soportePos = pies.below();
+        if (!level.hasChunkAt(pies) || !level.hasChunkAt(cabeza)
+                || !level.hasChunkAt(soportePos)) {
+            return false;
+        }
+        var estadoPies = level.getBlockState(pies);
+        var estadoCabeza = level.getBlockState(cabeza);
+        var estadoSoporte = level.getBlockState(soportePos);
+        // SpawnPlacements.ON_GROUND exige una superficie de apoyo estable. Una forma de colision
+        // no basta: hojas (p. ej. cherry_leaves) permiten caminar, pero no son suelo valido de spawn.
+        boolean sueloDeSpawn = !estadoSoporte.is(net.minecraft.tags.BlockTags.LEAVES)
+                && estadoSoporte.isFaceSturdy(level, soportePos, net.minecraft.core.Direction.UP);
+        return estadoPies.getCollisionShape(level, pies).isEmpty()
+                && estadoCabeza.getCollisionShape(level, cabeza).isEmpty()
+                && estadoPies.getFluidState().isEmpty()
+                && estadoCabeza.getFluidState().isEmpty()
+                && sueloDeSpawn
+                && NavObstruction.hasSupport(level, pies);
+    }
+
     private static void prepararRaidAsaltantes(final MinecraftServer server) {
         var nivelR = server.overworld();
         // Single-authority navigation: there is no fallback flag anymore.
@@ -2155,11 +2203,13 @@ public final class A2NavHarness {
             int nomZ = rAncla.getZ() + (int) Math.round(Math.sin(ang) * R_RADIO_ASALTO);
             // Edit 29 · SPAWN ADAPTATIVO: si la columna nominal no es colocable, se prueba en la MISMA
             // direccion radial un radio vecino (offsets 0,+-4,+-8,+-12,+-16), determinista y acotado.
-            // Se reutiliza el MISMO test (suelo con colision + 2 bloques de holgura): no se relaja nada.
+            // El test exige suelo estable ON_GROUND (no hojas), 2 bloques de holgura y salida vecina; no se relaja nada.
             int sx = nomX;
             int sz = nomZ;
             int sy = -1;
             int conSuelo = 0;
+            int candidatosSinSoporte = 0;
+            int candidatosSinSalida = 0;
             int offElegido = 0;
             final int[] offsSpawn = {0, 4, -4, 8, -8, 12, -12, 16, -16};
             for (int off : offsSpawn) {
@@ -2173,8 +2223,17 @@ public final class A2NavHarness {
                         continue;
                     }
                     cConSuelo++;
-                    if (nivelR.getBlockState(new BlockPos(csx, prueba, csz)).isAir()
-                            && nivelR.getBlockState(new BlockPos(csx, prueba + 1, csz)).isAir()) {
+                    BlockPos candidato = new BlockPos(csx, prueba, csz);
+                    if (nivelR.getBlockState(candidato).isAir()
+                            && nivelR.getBlockState(candidato.above()).isAir()) {
+                        if (!superficieSpawnTransitable(nivelR, candidato)) {
+                            candidatosSinSoporte++;
+                            continue;
+                        }
+                        if (!tieneSalidaNavegable(nivelR, candidato)) {
+                            candidatosSinSalida++;
+                            continue; // origen soportado, pero sin ninguna arista vecina transitable
+                        }
                         csy = prueba;
                         break;
                     }
@@ -2208,8 +2267,17 @@ public final class A2NavHarness {
                         if (nivelR.getBlockState(new BlockPos(csx, prueba - 1, csz)).isAir()) {
                             continue;
                         }
-                        if (nivelR.getBlockState(new BlockPos(csx, prueba, csz)).isAir()
-                                && nivelR.getBlockState(new BlockPos(csx, prueba + 1, csz)).isAir()) {
+                        BlockPos candidato = new BlockPos(csx, prueba, csz);
+                        if (nivelR.getBlockState(candidato).isAir()
+                                && nivelR.getBlockState(candidato.above()).isAir()) {
+                            if (!superficieSpawnTransitable(nivelR, candidato)) {
+                                candidatosSinSoporte++;
+                                continue;
+                            }
+                            if (!tieneSalidaNavegable(nivelR, candidato)) {
+                                candidatosSinSalida++;
+                                continue; // origen soportado, pero sin ninguna arista vecina transitable
+                            }
                             csy = prueba;
                             break;
                         }
@@ -2234,8 +2302,10 @@ public final class A2NavHarness {
             // No fabricar una plataforma de una sola columna si no se encontro superficie real.
             // Ese fallback anterior podia colocar al atacante dentro de roca maciza y falsear A2.
             if (sy < 0) {
-                log("SPAWN idx=" + i + " sin columna de superficie transitable; no se fabrica plataforma"
-                        + " nominal=" + nomX + "," + nomZ + " ventanaY=" + spawnYMin + ".." + spawnYMax);
+                log("SPAWN idx=" + i + " sin superficie con salida navegable; no se fabrica plataforma"
+                        + " nominal=" + nomX + "," + nomZ + " ventanaY=" + spawnYMin + ".." + spawnYMax
+                        + " candidatosSinSoporte=" + candidatosSinSoporte
+                        + " candidatosSinVecino=" + candidatosSinSalida);
             }
             if (sy >= 0 && usadas.contains(((long) sx << 32) ^ (sz & 0xffffffffL))) {
                 // Edit 30: columna duplicada -> no se acepta (8 posiciones distintas).
@@ -2249,9 +2319,13 @@ public final class A2NavHarness {
             }
             if (sy < 0) {
                 rFallosSpawn++;
-                String motivo = conSuelo == 0 ? "NO_SUITABLE_GROUND" : "INSUFFICIENT_CLEARANCE";
+                String motivo = candidatosSinSalida > 0 ? "NO_NAVIGABLE_EXIT"
+                        : candidatosSinSoporte > 0 ? "NO_SUPPORT"
+                        : conSuelo == 0 ? "NO_SUITABLE_GROUND" : "INSUFFICIENT_CLEARANCE";
                 log("SPAWN idx=" + i + " pos=" + sx + ",?," + sz + " ok=false motivo=" + motivo
                         + " columnasConSuelo=" + conSuelo
+                        + " candidatosSinSoporte=" + candidatosSinSoporte
+                        + " candidatosSinVecino=" + candidatosSinSalida
                         + " ventanaY=" + spawnYMin + ".." + spawnYMax);
                 continue;
             }
@@ -2261,6 +2335,16 @@ public final class A2NavHarness {
             boolean ok = false;
             if (asaltante != null) {
                 asaltante.moveTo(sx + 0.5D, sy, sz + 0.5D, 0.0F, 0.0F);
+                BlockPos soporteSpawn = pos.below();
+                var estadoSoporteSpawn = nivelR.getBlockState(soporteSpawn);
+                log("SPAWN NAV idx=" + i + " pos=" + pos.toShortString()
+                        + " support=" + NavObstruction.hasSupport(nivelR, pos)
+                        + " spawnSturdy=" + estadoSoporteSpawn.isFaceSturdy(nivelR, soporteSpawn,
+                                net.minecraft.core.Direction.UP)
+                        + " supportBlock=" + net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                                .getKey(estadoSoporteSpawn.getBlock())
+                        + " fits=" + NavObstruction.fits(nivelR, asaltante, pos)
+                        + " fluidFeet=" + !nivelR.getBlockState(pos).getFluidState().isEmpty());
                 // Mismo contrato que VillageManager.spawnWave: el centro habilita MoveToVillageCenterGoal.
                 asaltante.setVillageCenter(rAncla);
                 asaltante.setGoToCenterActive(true);
@@ -3023,13 +3107,24 @@ public final class A2NavHarness {
         }
     }
 
+    private static boolean dentroRadioAuditoriaC4(
+            net.minecraft.world.entity.npc.Villager villager) {
+        if (villager == null || rCentro == null || !villager.isAlive() || villager.isBaby()) {
+            return false;
+        }
+        double radius = com.chipoodle.devilrpg.world.VillageGenerator.FENCE_RADIUS + 20.0D;
+        return A2C4AcceptancePolicy.insideAuditedRadius(villager.getX(), villager.getZ(),
+                rCentro.getX() + 0.5D, rCentro.getZ() + 0.5D, radius);
+    }
+
     private static int[] auditarAsignacionesJobSite() {
         if (nivel == null || rCentro == null) return new int[] {0, 0, 0};
-        var zona = new net.minecraft.world.phys.AABB(rCentro)
-                .inflate(com.chipoodle.devilrpg.world.VillageGenerator.FENCE_RADIUS + 20.0D);
+        double radius = com.chipoodle.devilrpg.world.VillageGenerator.FENCE_RADIUS + 20.0D;
+        var zona = new net.minecraft.world.phys.AABB(rCentro).inflate(radius);
         java.util.Set<Long> owners = new java.util.HashSet<>();
         int presentes = 0, huerfanas = 0, duplicadas = 0;
         for (var villager : nivel.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, zona)) {
+            if (!dentroRadioAuditoriaC4(villager)) continue;
             var memory = villager.getBrain().getMemory(
                     net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE);
             if (memory.isEmpty()) continue;

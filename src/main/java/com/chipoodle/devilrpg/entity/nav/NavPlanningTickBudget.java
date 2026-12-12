@@ -19,7 +19,8 @@ import java.util.UUID;
  */
 public final class NavPlanningTickBudget {
     public static final long GLOBAL_BUDGET_NANOS = 6_000_000L;
-    public static final long MAX_EXECUTOR_SLICE_NANOS = 350_000L;
+    /** Per-owner ceiling; the actual grant is the fair share of the remaining global budget. */
+    public static final long MAX_EXECUTOR_SLICE_NANOS = 1_500_000L;
     public static final int MAX_EXECUTORS_PER_TICK = 17;
     private static final long ACTIVE_OWNER_TTL_TICKS = 200L;
 
@@ -52,7 +53,13 @@ public final class NavPlanningTickBudget {
                 || servedThisTick.size() >= MAX_EXECUTORS_PER_TICK || remainingNanos <= 0L) {
             return 0L;
         }
-        long granted = Math.min(MAX_EXECUTOR_SLICE_NANOS, remainingNanos);
+        // Share the fixed global budget across the owners still eligible this tick. The old fixed
+        // 350us cap left most of the 6ms unused when fewer than 17 owners had retained searches.
+        // A larger per-owner ceiling lets small raids progress faster without increasing total
+        // navigation CPU: 8 owners receive 750us each; 17 still receive about 353us each.
+        int ownersRemaining = Math.max(1, eligibleThisTick.size() - servedThisTick.size());
+        long fairShare = remainingNanos / ownersRemaining;
+        long granted = Math.min(MAX_EXECUTOR_SLICE_NANOS, fairShare);
         if (granted <= 0L) return 0L;
         servedThisTick.add(owner);
         return granted;

@@ -26,6 +26,17 @@ public final class NavDropColumnPolicyTest {
         comprobar("incluye la primera celda sobre el aterrizaje", incluyePrimerBloqueSobreAterrizaje.isPresent()
                 && incluyePrimerBloqueSobreAterrizaje.getAsInt() == 97);
 
+        OptionalInt bloqueaSoporteActual = NavDropColumnPolicy.primerBloqueoY(119, 122, y -> y == 121);
+        comprobar("no trata como aterrizaje natural la celda inferior si el soporte actual bloquea la caida",
+                bloqueaSoporteActual.isPresent() && bloqueaSoporteActual.getAsInt() == 121);
+
+        OptionalInt shaftVerticalLibre = NavDropColumnPolicy.primerBloqueoY(119, 122, y -> false);
+        comprobar("permite descenso natural por columna solo cuando todo el corredor esta despejado",
+                shaftVerticalLibre.isEmpty());
+
+        comprobar("un aterrizaje vertical de la misma columna es contiguo y aun requiere validar el corredor",
+                NavDropTransitionPolicy.aterrizajeContiguo(568, 533, 568, 533));
+
         comprobar("rechaza puente dentro de la columna del escalon (589,93 -> 589,97)",
                 NavDropColumnPolicy.puenteInvadeColumnaDeEscalon(589, 93, 512, 589, 97, 512, 3));
         comprobar("permite puente en columna X/Z adyacente",

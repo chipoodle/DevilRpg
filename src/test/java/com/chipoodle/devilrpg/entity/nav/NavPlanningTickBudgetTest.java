@@ -58,6 +58,24 @@ public final class NavPlanningTickBudgetTest {
                 "hard cap grants at most 17 distinct owners per tick");
         comprobar(maximum <= NavPlanningTickBudget.GLOBAL_BUDGET_NANOS,
                 "grants never exceed global per-tick budget");
+        // A small raid must use the fixed 6ms global budget instead of leaving it idle
+        // behind the former fixed 350us per-owner ceiling.
+        NavPlanningTickBudget.resetForTests();
+        UUID[] smallRaid = new UUID[8];
+        for (int i = 0; i < smallRaid.length; i++) {
+            smallRaid[i] = new UUID(1L, i);
+            NavPlanningTickBudget.acquire(smallRaid[i], 300L);
+        }
+        long allocated = 0L;
+        long expectedShare = NavPlanningTickBudget.GLOBAL_BUDGET_NANOS / smallRaid.length;
+        for (UUID owner : smallRaid) {
+            long slice = NavPlanningTickBudget.acquire(owner, 301L);
+            comprobar(slice == expectedShare, "8 active owners receive an equal adaptive share");
+            allocated += slice;
+            NavPlanningTickBudget.complete(owner, 301L, slice);
+        }
+        comprobar(allocated == NavPlanningTickBudget.GLOBAL_BUDGET_NANOS,
+                "8-owner raid can consume the complete fixed global budget");
         System.out.println("NAV_PLANNING_TICK_BUDGET_TEST: " + assertions + " assertions");
     }
 

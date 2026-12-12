@@ -13,6 +13,18 @@ public final class NavDropGroundingPolicy {
     private NavDropGroundingPolicy() {
     }
 
+    /** MoveControl must target the support plane, not preserve an airborne fractional Y. */
+    public static double groundingTargetY(final int feetBlockY) {
+        return feetBlockY;
+    }
+
+    /** The impulse is applied after vanilla AI/move control so their tick cannot overwrite it. */
+    public static boolean shouldApplyDeferredNudge(boolean pending, boolean alive,
+                                                   boolean grounded, boolean sameTick,
+                                                   boolean navigationOwnsMovement) {
+        return pending && alive && !grounded && sameTick && navigationOwnsMovement;
+    }
+
     public static boolean shouldNudge(boolean grounded, boolean feetValid, boolean supported,
                                       boolean fits, boolean inFluid, boolean downwardCollision,
                                       boolean verticalVelocityStable, long stableTicks) {

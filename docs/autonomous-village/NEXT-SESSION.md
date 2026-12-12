@@ -1,3 +1,58 @@
+# CHECKPOINT VIGENTE — DEVILRPG A2 (10-dic-2026, cierre de campaña y remediación de supervivencia)
+
+## Estado actual — prevalece sobre los checkpoints históricos
+
+- Rama `fix/nav-planner-resumable-zombies`; HEAD base `0f10836cb6ce321e2468a6b62ea0813c2ae8b342`, sincronizado con `origin` antes de esta tanda local. No cambiar de rama ni descartar cambios.
+- **Correcciones locales de navegación/fixture:** túnel ampliado de 12 a 18 pasos (6 planes × 3) dentro del presupuesto compartido de 40; A* global con cuota adaptativa por propietario (6 ms global/tick, tope 1,5 ms/propietario); retry de escalera con backoff de 20 ticks tras `NO_PROGRESS`; spawn exige cara superior estable, excluye hojas, pies/cabeza libres, soporte y al menos un vecino cardinal transitable (desnivel ±1); descenso natural solo se acepta si el ejecutor valida la columna física. El presupuesto A* local admite `-Pa2nNavBudget`.
+- **Gate C4 corregido:** mínimo 16 aldeanos adultos vivos dentro del radio horizontal auditado, 12/12 profesionales vivos/reanudados/con goal, cero bajas/no resueltos, cuatro guardias que combatieron, asignaciones limpias, cero fallos y al menos cuatro atacantes retirados. Los C4_PASS históricos con 13/15 aldeanos o 2 retirados eran falsos positivos.
+- **Última campaña completa:** `nav-siege-a2-gates-20261210-01`, job `d7b82f1c-4def-44f1-a8e9-9fa802e0df02`, GameDir aislado, seed `9151551203303290336`, Phase A=3000, Phase B=12000, Recovery=1200, budgets global=32000/local=20000. Job terminó `SUCCEEDED`, exit 0.
+  - Spawn: 8/8 válidos; cada atacante tuvo `support=true`, `spawnSturdy=true`, `fits=true`, `fluidFeet=false`.
+  - A2: **FAIL**. Los 8/8 entraron alguna vez al perímetro; 2 estaban dentro en el snapshot de tick 3000; los ocho murieron antes del tick 8400; al tick 12000 había 0 vivos y 0 dentro. El núcleo recibió 49 golpes, pero la presión defensiva terminó eliminando a todos los atacantes.
+  - C4: **FAIL con el gate estricto**, no falso PASS. `fin.txt`: `supervivientes=15` (mínimo 16), `retiradosParaRecuperacion=0` (mínimo 4); 12/12 trabajadores vivos y reanudados, 0 bajas/no resueltos, 11 asignaciones JOB_SITE limpias y 0 fallos de instrumento. Guardias combatieron.
+  - Combate: 157 eventos `A2_DAMAGE` (146 `minecraft:mob_attack`, 3 `minecraft:arrow`, 8 `minecraft:fall`); predominó el daño de guardias. Cinco atacantes recibieron al menos un daño de caída y uno murió directamente por `fall`. Hubo 13 `RETREAT_STARTED`; varios atacantes consumieron el límite de 2 maniobras y aun así murieron. IDX8 llegó a 1,0846 de salud en tick 6314 y murió en tick 6332, después de haber usado 2/2 retiradas.
+- **Remediación de supervivencia recién aplicada, aún sin validar:** `AttackerRetreatPolicy.MAX_RETREATS` 2→4; nuevo `canStartRetreat` centraliza el presupuesto y cooldown; `AttackerThreatPolicy` ahora recibe presupuesto/cooldown y su trigger de grupo al 95% ya no es anulado por la segunda validación del umbral del 85% en `iniciarRetirada`. No se modifican guardias, daño, atributos, armadura ni invulnerabilidad. Pruebas ampliadas a 18 y 8 aserciones (incluye el límite exacto del 95%).
+- **Suite Gradle completa:** job `7c97d562-fe50-40d0-94d0-6d2f2c747522`, `gradle test -x createMinecraftArtifacts --console=plain -Pa2nDiagnostics=true`, Java 21, `BUILD SUCCESSFUL`, exit 0, 7m33s. Incluyó compilación, policyTest y persistencia de aldea (648 assertions). El test nuevo `AttackerThreatPolicyTest` se agregó al build.gradle después de iniciar ese job; se ejecutó aparte en `a2nFocusedPolicyTest`, job `df4d34fe-1e32-4289-8e31-1a8231b3eba5`, `BUILD SUCCESSFUL`, exit 0, 26s: retirada 18, grupo 8, NavPlanningTickBudget 19, NavStairRetry 10, C4 policy 25, StairBuildResult 12, TunnelPlan 31, DropColumn PASS, TerrainMatrix 37 y ScenarioContract 253 (contrato declarado, no runtime).
+- **Qwen 4:** AegisDesk devolvió `LOCAL_LLM_CONNECTION_FAILED`; no se recibió auditoría verificable. No atribuirle conclusiones. No usar Desktop Commander.
+- **Sin commit/push todavía.** El árbol contiene cambios locales de esta tanda en navegación, arnés, C4, políticas de retirada y documentación. Tras suite: revisar diff completo y gates, ejecutar una campaña A2 nueva con la política de 4 maniobras y gates C4 estrictos, actualizar este checkpoint y los informes, `git diff --check`, stage solo archivos de esta tarea, commit y push normal. A2 y C4 permanecen FAIL hasta demostrar lo contrario.
+---
+
+# CHECKPOINT VIGENTE — DEVILRPG A2 (10-dic-2026, posterior al run tunnel18)
+
+## Estado más reciente — prevalece sobre checkpoints históricos inferiores
+
+- Rama: `fix/nav-planner-resumable-zombies`; base remota sincronizada antes de esta iteración. No cambiar de rama ni descartar los cambios locales.
+- Última campaña completa analizada: `nav-siege-tunnel18-seed9151551203303290336-20261210-01`. 8/8 registrados, 7/8 entraron alguna vez, tick 12.000: 6 vivos y 5 dentro. El arnés emitió `C4_PASS`, pero la auditoría del contrato lo invalida: `supervivientes=13` (mínimo 16), aunque `retiradosParaRecuperacion=6` (mínimo 4). A2 FAIL por IDX4, único superviviente exterior sin progreso en los últimos 1.200 ticks.
+- Auditoría del gate C4: también `nav-siege-spawn-validated-20261210-01` emitió C4_PASS con `supervivientes=15` y `retiradosParaRecuperacion=2`; incumple ambos mínimos. Ambos `C4_PASS` históricos son falsos positivos del arnés. Ya se implementó `A2C4AcceptancePolicy`: exige al menos 16 aldeanos adultos vivos y 4 atacantes retirados, además de los gates C4 existentes; `A2C4AcceptancePolicyTest` cubre los límites.
+- IDX4 apareció sobre `minecraft:cherry_leaves`; la traza confirmó que el soporte que aceptó el arnés era follaje. Terminó en `555,98,528`, último movimiento tick 3.136, A* global pendiente 11.890/32.000 y constructor de escaleras sin candidato válido entre 60. El fixture aceptaba una superficie con colisión, pero no un suelo estable de spawn.
+- Corrección local en `A2NavHarness`: exigir cara superior estable y excluir `BlockTags.LEAVES`; registrar bloque de soporte. La búsqueda sigue exigiendo salida vecina, espacio de pies/cabeza y AABB.
+- Corrección local en `AggressiveZombieEntity`: backoff de 20 ticks tras `NO_PROGRESS` sin progreso, invalidado por cambio de posición/objetivo y bypass para escalón pendiente/cadencia. Se distingue el despeje real de acceso con un booleano por llamada; el texto de motivo ya no determina `ACCESS_CLEARED`.
+- Nueva política y test: `NavStairRetryPolicy` / `NavStairRetryPolicyTest`; añadido al gate `policyTest`.
+- Corrección local en `NavPlanningTickBudget`: cuota adaptativa por propietario, techo 1,5 ms, presupuesto global fijo 6 ms, máximo 17 propietarios. Con 8 propietarios la cuota prevista es 750 μs; con 17 no cambia (~353 μs). No aumenta el presupuesto global.
+- El límite de túnel permanece en 18 pasos / 6 planes por misión, dentro del presupuesto compartido de 40 bloques; no elevarlo más sin nueva evidencia.
+- Validación: `policyTest` job `a2539231-e5a0-457c-8210-1debd691a11d` se detuvo tras 8 min sin resultado ni salida terminal; estado CANCELLED (`COMMAND_INTERRUPTED`), no PASS. Pruebas puras aisladas: `NavPlanningTickBudgetTest` 19, `NavStairRetryPolicyTest` 10, `A2C4AcceptancePolicyTest` 11, `TunnelPlanPolicyTest` 31 y `StairBuildResultTest` 12 aserciones, todas OK. `NavDropColumnPolicyTest` no se ejecutó aislada porque necesita tipos Minecraft/NavRoute. Compilación `compileJava compileTestJava -x createMinecraftArtifacts -x processResources` en job `784143f1-a3b1-4810-8c3b-920d379c3ff3`, Java 21, RUNNING al último sondeo.
+- Qwen 4: AegisDesk confirma `connected=false` y `defaultModelAvailable=false`; el servidor local no es accesible. No hay auditoría paralela verificable ni se le atribuyen conclusiones. No usar Desktop Commander.
+- Siguiente secuencia: (1) cerrar/leer el job de compilación; (2) ejecutar un gate enfocado de las políticas modificadas (no repetir la suite de 8 min sin telemetría); (3) probe corto con GameDir nuevo y confirmar 8/8 spawns en suelo estable; (4) campaña A2 completa en GameDir aislado, Phase A=3000, Phase B=12000, RecoveryTicks=1200, budgets global=32000/local=20000; (5) verificar supervivientes >=16 y retirados >=4 en C4, además de cada criterio A2; (6) documentar, diff-check, commit y push. El contrato `A2-ACCEPTANCE-CRITERIA.md` permanece intacto. No declarar PASS si algún superviviente exterior no muestra progreso en la ventana final.
+- El usuario autorizó continuar y tomar decisiones sin pedir nuevas autorizaciones; no volver a detenerse para solicitar permiso.
+
+---
+
+# CHECKPOINT VIGENTE — DEVILRPG A2 (10-dic-2026, post run spawn-validado)
+
+## Estado operativo más reciente — prevalece sobre checkpoints históricos
+
+- Rama: `fix/nav-planner-resumable-zombies`; base publicada: `4c9c82c5`. Hay cambios locales **sin commit** en `TunnelPlanPolicy.java`, `TunnelPlanPolicyTest.java`, `NavTerrainMatrixTest.java`, `NavScenarioContractTest.java`, `build.gradle`, `A2NavHarness.java` y documentación. No cambiar de rama ni descartar cambios.
+- Run completo: `build/a2n/nav-siege-spawn-validated-20261210-01/`, ticks 12.000 + recuperación a 13.200.
+- C4 **PASS**: `fin.txt` confirma 12/12 trabajadores vivos y reanudados, 0 bajas, 0 no resueltos, 2 atacantes retirados para recuperación y 0 fallos de instrumento.
+- A2 **FAIL** por un solo superviviente exterior sin progreso final: 8/8 spawns válidos (`support=true`, `fits=true`, sin líquido); 7/8 entraron al perímetro; tick 12.000 tuvo 2 vivos, 6 muertos y 1 vivo dentro. IDX7, dentro, se movió en tick 11.298. IDX4, fuera en radio 72,48, no se movió desde tick 7.475 y acabó en (588,76,528).
+- IDX4 agotó 4/4 planes y 12/12 pasos de túnel; los 12 pasos tuvieron `soporte=true` y `aabb=true`. Colocó 10 escalones verificados. Se quedó intentando `DROP-EN-CURSO` hacia (585,79,528), sin progreso en la ventana final. El criterio A2 no se ha relajado.
+- Cambio local ya aplicado, aún sin validar: `TunnelPlanPolicy.MAX_PLANS_PER_MISSION=6`, `MAX_STEPS_PER_MISSION=18` (3 pasos × 6 planes). Cada paso abre dos bloques: máximo teórico 36, dentro del presupuesto compartido de 40 bloques; no se amplía ese presupuesto ni la cadencia de 60 ticks. Pruebas actualizadas para quinta/sexta activación y tope 18.
+- Suite completa antes de este último cambio: BUILD SUCCESSFUL (6m13s) con `gradle test -x createMinecraftArtifacts -x processResources --console=plain -Pa2nDiagnostics=true`. Después de cambios, repetirla.
+- `processResources` falló únicamente al forzar `--rerun-tasks` por error del filesystem al asignar modo 777. `compileJava` sí compiló las fuentes diagnósticas. Para builds/tests usar `-x createMinecraftArtifacts -x processResources`; para runtime, `runServer -x createMinecraftArtifacts -x processResources`.
+- Qwen 4 sigue sin aceptar las llamadas de auditoría: endpoint local HTTP 400 en `local_llm_chat` y `local_llm_analyze_code`. No atribuirle revisión.
+- Siguiente: (1) ejecutar suite con el tope 18; (2) crear un GameDir/run nuevo con `-Pa2nGlobalBudget=32000 -Pa2nNavBudget=20000`, Phase A=3000, Phase B=12000, RecoveryTicks=1200; (3) exigir A2 completo al tick 12.000 y C4 en `fin.txt`; (4) actualizar docs, diff-check, commit y push. No declarar PASS si IDX4 u otro superviviente exterior incumple progreso en los últimos 1.200 ticks.
+
+---
+
 # CHECKPOINT VIGENTE — DEVILRPG A2 (10-dic-2026)
 
 ## Estado vigente; prevalece sobre los addenda históricos inferiores

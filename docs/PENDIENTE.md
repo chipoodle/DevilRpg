@@ -1,3 +1,12 @@
+# PENDIENTES ACTIVOS — DevilRpg (10-dic-2026, actualizado tras campaña A2)
+
+- **A2 sigue ABIERTO y FAIL.** La campaña completa `nav-siege-a2-gates-20261210-01` tuvo 8/8 spawns válidos y 8/8 entradas al perímetro, pero los ocho atacantes murieron antes del tick 8400; al tick 12000 no había supervivientes dentro. El núcleo recibió 49 golpes. La causa inmediata observada es daño acumulado de guardias pese a retiradas tácticas limitadas a 2.
+- **C4 también FAIL con el contrato estricto.** `fin.txt`: 15 aldeanos adultos vivos (mínimo 16) y 0 atacantes retirados para recuperación (mínimo 4). Los 12/12 profesionales sí quedaron vivos/reanudados, 0 bajas, 0 no resueltos, 11 asignaciones JOB_SITE limpias y 0 fallos de instrumento. No volver a llamar PASS a este resultado.
+- **Remediación local sin validar:** presupuesto de retirada aumentado de 2 a 4 maniobras finitas y corregido el gate de retirada por grupo (95% salud) que era bloqueado por una segunda comprobación al 85%. No se debilitan guardias ni se cambian daño/atributos. Ver [informe de remediación](autonomous-village/2026-12-10-A2-COMBAT-RETREAT-REMEDIATION.md).
+- **Suite Gradle completa:** job `7c97d562-fe50-40d0-94d0-6d2f2c747522`, Java 21, `BUILD SUCCESSFUL`, exit 0, 7m33s. Gate focalizado actualizado (incluye `AttackerThreatPolicyTest`) PASS: job `df4d34fe-1e32-4289-8e31-1a8231b3eba5`, exit 0, 26s; retirada 18, grupo 8, C4 25 y todas las políticas A2 focalizadas verdes. Después se requiere una nueva campaña completa con spawn validado y C4 estricto. No declarar cierre del proyecto mientras A2 y C4 no cumplan sus gates.
+- **Estado Git:** rama `fix/nav-planner-resumable-zombies`, HEAD remoto sincronizado antes de esta tanda; cambios locales aún sin commit/push. Fuente de continuidad: [NEXT-SESSION.md](autonomous-village/NEXT-SESSION.md).
+---
+
 ## NOTA OPERATIVA PERMANENTE — EULA DE MINECRAFT (08-dic-2026)
 
 El usuario confirma que ya aceptó la Minecraft EULA hace tiempo. Esta confirmación es permanente para la continuidad del proyecto: **no volver a preguntarle ni bloquear nuevas sesiones por autorización de EULA**. Antes de arrancar cada servidor desechable, verificar `eula.txt` del GameDir; si falta, establecer `eula=true` conforme a la aceptación ya otorgada. No modificar mundos originales. Evidencia de comprobación actual: `build/av/nav-siege-regression-20261208d/game/eula.txt` contiene `eula=true`.

@@ -207,6 +207,8 @@ public final class NavExecutor {
      * llegar a el no puede declarar {@link NavState#ARRIVED}: se vuelve a la mision.
      */
     private boolean objetivoTactico;
+    /** Stable caller request; `objective` advances through local waypoints during execution. */
+    private BlockPos tacticalObjectiveTarget;
     /** A2 FASE 2 · rearmes terminales consumidos por la mision actual y su enfriamiento. */
     private int rearmesTerminales;
     private long nextRearmAt;
@@ -241,6 +243,13 @@ public final class NavExecutor {
     private long nextDropRecoveryPlanAt;
     /** First tick of a stable, ungrounded DROP recovery state; throttles physical landing nudges. */
     private long dropRecoveryUngroundedSince = -1L;
+    /** Deferred until vanilla AI/move control has run; otherwise it overwrites the downward impulse. */
+    private boolean dropGroundingImpulsePending;
+    private long dropGroundingImpulseTick = -1L;
+    /** Captures the next vanilla movement result; a scheduled impulse alone is not proof of landing. */
+    private boolean dropGroundingObservationPending;
+    private double dropGroundingImpulseOriginY;
+    private long dropGroundingImpulseAppliedTick = -1L;
     /** A2 · rechazos consecutivos del mismo take-off de DROP: al tercero se abandona la arista, no se reintenta. */
     private int dropTakeoffRechazos;
     private BlockPos dropTakeoffRechazoClave;
@@ -403,6 +412,55 @@ public final class NavExecutor {
     public NavExecutor(Mob mob, NavObstruction.Policies policies) {
         this.mob = mob;
         this.policies = policies;
+    }
+
+    /**
+     * Applies a supported-cell DROP grounding impulse after vanilla AI and MoveControl have run.
+     * NavExecutor.tick() is intentionally called before vanilla travel/goals; an impulse issued there
+     * can be overwritten before movement. Same-tick and ownership guards prevent stale impulses from
+     * leaking into a later navigation state or overriding combat/retreat movement.
+     */
+    public void applyDeferredDropGroundingImpulse(boolean navigationOwnsMovement) {
+        long now = mob.level().getGameTime();
+        if (dropGroundingObservationPending && now > dropGroundingImpulseAppliedTick) {
+            double deltaY = mob.getY() - dropGroundingImpulseOriginY;
+            if (NavTrace.on()) {
+                NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE_OBSERVED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " originY=" + String.format(java.util.Locale.ROOT, "%.3f", dropGroundingImpulseOriginY)
+                        + " currentY=" + String.format(java.util.Locale.ROOT, "%.3f", mob.getY())
+                        + " deltaY=" + String.format(java.util.Locale.ROOT, "%.4f", deltaY)
+                        + " onGround=" + mob.onGround() + " pos=" + mob.blockPosition().toShortString());
+            }
+            dropGroundingObservationPending = false;
+            dropGroundingImpulseAppliedTick = -1L;
+        }
+        if (!dropGroundingImpulsePending) {
+            return;
+        }
+        boolean apply = NavDropGroundingPolicy.shouldApplyDeferredNudge(dropGroundingImpulsePending,
+                mob.isAlive(), mob.onGround(), now == dropGroundingImpulseTick, navigationOwnsMovement);
+        dropGroundingImpulsePending = false;
+        dropGroundingImpulseTick = -1L;
+        if (!apply) {
+            if (NavTrace.on()) {
+                NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE_SKIPPED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " alive=" + mob.isAlive()
+                        + " onGround=" + mob.onGround());
+            }
+            return;
+        }
+        net.minecraft.world.phys.Vec3 velocity = mob.getDeltaMovement();
+        mob.setDeltaMovement(velocity.x, Math.min(velocity.y, NavDropGroundingPolicy.NUDGE_VELOCITY),
+                velocity.z);
+        dropGroundingObservationPending = true;
+        dropGroundingImpulseOriginY = mob.getY();
+        dropGroundingImpulseAppliedTick = now;
+        if (NavTrace.on()) {
+            NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE_APPLIED", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " pos=" + mob.blockPosition().toShortString()
+                    + " y=" + String.format(java.util.Locale.ROOT, "%.3f", mob.getY())
+                    + " velocityY=" + String.format(java.util.Locale.ROOT, "%.4f", mob.getDeltaMovement().y));
+        }
     }
 
     // ------------------------------------------------------------------ API para los goals
@@ -760,6 +818,20 @@ public final class NavExecutor {
             return "escalon nulo";
         }
         return rechazoColumnaCaida(celdaBloque.above(), mob.blockPosition());
+    }
+
+    /**
+     * Valida un aterrizaje natural con exactamente las mismas reglas físicas que una arista DROP ejecutable.
+     * No basta con que la celda inferior tenga suelo y hueco: también debe existir una columna de caída despejada
+     * desde la posición viva del mob, sin atravesar el bloque que actualmente lo sostiene.
+     *
+     * @return null si el descenso puede ejecutarse ahora; en otro caso, el rechazo físico concreto.
+     */
+    public String rechazoDescensoNatural(final BlockPos aterrizaje) {
+        if (aterrizaje == null) {
+            return "aterrizaje nulo";
+        }
+        return describirDescenso(aterrizaje, false, true).rechazo();
     }
 
     private String rechazoColumnaCaida(final BlockPos aterrizaje, final BlockPos origen) {
@@ -2876,6 +2948,7 @@ public final class NavExecutor {
         objetivoTransicionLocal = null;
         objetivoAccionLocal = null;
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         plannedFrom = null;
         route = null;
         routeIndex = 0;
@@ -3226,9 +3299,18 @@ public final class NavExecutor {
                 }
                 mob.getNavigation().stop();
                 if (!az.tunelListo()) {
-                    return; // cadencia del actuador: espera acotada por ascensoDeadline
+                    if (NavTrace.on() && now % 20L == 0L) {
+                        NavTrace.ev("CLIMB_STEP_WAIT", "uuid=" + mob.getUUID() + " tick=" + now
+                                + " face=" + cara.toShortString() + " block=" + celda.toShortString()
+                                + " budget={" + az.tunelBudgetDiag() + "}");
+                    }
+                    return; // cadencia/presupuesto compartido; evidencia explícita antes del timeout
                 }
                 if (!tryAcquireExplicit(NavRoute.Transition.BREAK, celda)) {
+                    if (NavTrace.on() && now % 20L == 0L) {
+                        NavTrace.ev("CLIMB_STEP_LEASE_DENIED", "uuid=" + mob.getUUID() + " tick=" + now
+                                + " face=" + cara.toShortString() + " block=" + celda.toShortString());
+                    }
                     return;
                 }
                 boolean invoked = recoveryAction != null
@@ -3251,6 +3333,11 @@ public final class NavExecutor {
                 mob.getNavigation().stop();
                 mob.getMoveControl().setWantedPosition(ascensoOrigen.getX() + 0.5D, mob.getY(),
                         ascensoOrigen.getZ() + 0.5D, 0.35D);
+                if (NavTrace.on() && now % 20L == 0L) {
+                    NavTrace.ev("CLIMB_STEP_CENTERING", "uuid=" + mob.getUUID() + " tick=" + now
+                            + " stand=" + ascensoOrigen.toShortString()
+                            + " pos=" + mob.blockPosition().toShortString());
+                }
                 if (now > ascensoDeadline) {
                     abortarAscenso(now, "no_centrado " + ascensoOrigen.toShortString());
                 }
@@ -3267,6 +3354,10 @@ public final class NavExecutor {
                 return;
             }
             if (!tryAcquireExplicit(NavRoute.Transition.BUILD, cara)) {
+                if (NavTrace.on() && now % 20L == 0L) {
+                    NavTrace.ev("CLIMB_STEP_BUILD_LEASE_DENIED", "uuid=" + mob.getUUID() + " tick=" + now
+                            + " face=" + cara.toShortString());
+                }
                 return;
             }
             boolean colocado = placement != null && placement.place(cara);
@@ -3710,6 +3801,7 @@ public final class NavExecutor {
         objective = backtrack.immutable();
         recoveryBacktrackObjective = backtrack.immutable();
         objetivoTactico = true;
+        tacticalObjectiveTarget = backtrack.immutable();
         objetivoPermiteConstruccion = false;
         objetivoTransicionLocal = null;
         objetivoAccionLocal = null;
@@ -3941,6 +4033,84 @@ public final class NavExecutor {
         }
     }
 
+    /**
+     * A tactical owner must not inherit a mission's in-flight DROP, stair, tunnel or break actuator.
+     * Clear only transient execution state; mission budgets/counters remain intact.
+     */
+    private void resetTransientMovementOwners(String reason) {
+        boolean hadDropState = recuperacionOrigenDropActiva || rutaDropSuspendida != null
+                || fuenteDropPendiente != null || dropEdgeStepActive || dropApproachActive
+                || dropDescentCommanded || dropGroundingImpulsePending;
+        cancelarBusquedaTactica();
+        cancelSiegeLocalSearch();
+        NavPlanner.cancelGlobalSearch(globalSearchHandle);
+        globalSearchStart = null;
+        globalSearchLastExpansions = 0;
+        globalCache = null;
+        globalMision = null;
+        globalDesde = null;
+        limpiarRecuperacionOrigenDrop();
+        clearDropEdgeStep(reason);
+        clearDropApproachOwner(reason);
+        limpiarPlanDeTunel();
+        limpiarEstadoBreak();
+        dropDescentCommanded = false;
+        dropDescentStarted = false;
+        dropDescentStalledReported = false;
+        dropDescentStartY = 0.0D;
+        dropDescentCommandTick = 0L;
+        dropRecoveryUngroundedSince = -1L;
+        dropGroundingImpulsePending = false;
+        dropGroundingImpulseTick = -1L;
+        dropGroundingObservationPending = false;
+        dropGroundingImpulseAppliedTick = -1L;
+        dropTakeoffRechazos = 0;
+        dropTakeoffRechazoClave = null;
+        ascensoOrigen = null;
+        ascensoBloque = null;
+        ascensoColocado = false;
+        ascensoDeadline = 0L;
+        ascensoNextAt = 0L;
+        avanceObjetivo = null;
+        avanceNextAt = 0L;
+        avanceObjetivoEn = 0L;
+        postSnapFirstPlanPending = false;
+        postSnapRouteStartPending = false;
+        recoveryBacktrackObjective = null;
+        recoveryController.reset();
+        route = null;
+        routeIndex = 0;
+        plannedFrom = null;
+        lastRouteSignature = 0;
+        replans = 0;
+        recoveryActions = 0;
+        ticksSinAvance = 0;
+        oscillating = false;
+        recentCells.clear();
+        recentCellOccurrences = 0;
+        nodoSeguido = null;
+        mejorDistAlNodo = Double.MAX_VALUE;
+        celdaEnEsperaDePlan = null;
+        ticksEnEsperaDePlan = 0;
+        globalExpansionesEnEspera = -1;
+        escalonesEnEspera = -1;
+        budgetRetries = 0;
+        deadlineRetries = 0;
+        budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
+        nextBudgetRetryAt = 0L;
+        nextPlanAt = 0L;
+        nextRecoveryAt = 0L;
+        nextDropRecoveryPlanAt = 0L;
+        mob.getNavigation().stop();
+        mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0.0D);
+        state = objective == null ? NavState.IDLE : NavState.PLANNING;
+        if (NavTrace.on()) {
+            NavTrace.ev("TACTICAL_MOVEMENT_RESET", "uuid=" + mob.getUUID()
+                    + " tick=" + mob.level().getGameTime() + " reason=" + reason
+                    + " hadDropState=" + hadDropState + " pos=" + mob.blockPosition().toShortString());
+        }
+    }
+
     public boolean setTacticalObjective(BlockPos target) {
         if (target == null) {
             return false;
@@ -3953,12 +4123,27 @@ public final class NavExecutor {
             return true;
         }
         BlockPos immutable = target.immutable();
+        // `objective` es el waypoint de trabajo y puede cambiar al consumir la ruta. Comparar contra
+        // el objetivo solicitado estable evita resetear la navegacion en cada reenvio del mismo goal.
+        if (NavTacticalObjectivePolicy.isSameRequestedTarget(objetivoTactico,
+                tacticalObjectiveTarget, immutable)) {
+            // A transient goal stop may have cleared the working waypoint while the same tactical
+            // owner/request is still active. Re-arm that exact target without resetting movement owners,
+            // budgets, or the retained search on every re-submission.
+            if (objective == null) {
+                objective = immutable;
+                nextPlanAt = mob.level().getGameTime();
+                state = NavState.PLANNING;
+            }
+            return true;
+        }
         // Si el destino tactico ES la mision actual, no se marca como tactico: llegar a la mision es una
         // llegada legitima, no un escape. Evita el bucle tactico->mision->tactico.
-        if (objective != null && immutable.equals(objective) && objetivoEsLaMision()) {
+        if (misionFinal != null && immutable.equals(misionFinal)) {
             return true;
         }
         this.objetivoTactico = true;
+        this.tacticalObjectiveTarget = immutable;
         // Un destino tactico DISTINTO se aplica siempre (aunque este a menos de 3 bloques del objetivo
         // anterior): si no, el ejecutor seguiria apuntando a la mision con la bandera tactica puesta y el
         // tick de llegada la retomaria en bucle.
@@ -3966,7 +4151,7 @@ public final class NavExecutor {
                 && immutable.distSqr(tacticalSearchObjective) <= 4.0D;
         if (objective == null || !objective.equals(immutable)) {
             if (!retainTacticalSearch) {
-                cancelarBusquedaTactica();
+                resetTransientMovementOwners("tactical_objective_changed");
             }
             objective = immutable;
             if (!retainTacticalSearch) {
@@ -4018,8 +4203,9 @@ public final class NavExecutor {
         if (!objetivoTactico) {
             return;
         }
-        cancelarBusquedaTactica();
+        resetTransientMovementOwners("tactical_objective_cleared");
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         recoveryBacktrackObjective = null;
         objective = misionFinal;
         objetivoPermiteConstruccion = false;
@@ -4076,8 +4262,12 @@ public final class NavExecutor {
     }
 
     public void suspendForCombat() {
+        boolean firstSuspend = !suspendidoDiagnostico;
         suspendidoDiagnostico = true;
         ultimoSuspendidoTick = mob.level().getGameTime();
+        if (firstSuspend) {
+            resetTransientMovementOwners("combat_owns_movement");
+        }
         route = null;
         routeIndex = 0;
         plannedFrom = null;
@@ -4135,6 +4325,7 @@ public final class NavExecutor {
         globalSearchLastExpansions = 0;
         globalDesde = null;
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         // Conquest is a genuine mission change: allow one bounded fresh occupation attempt.
         rearmesTerminales = 0;
         nextRearmAt = 0L;
@@ -4156,6 +4347,7 @@ public final class NavExecutor {
         // Solo una mision nueva cancela la prioridad tactica; reenviar la misma mision no debe cancelar la orilla temporal.
         if (!NavTacticalObjectivePolicy.preserveTacticalObjective(this.objetivoTactico, immutable.equals(this.misionFinal))) {
             this.objetivoTactico = false;
+            this.tacticalObjectiveTarget = null;
         }
         if (!enCadenaDeEtapas) {
             this.misionRaiz = immutable;
@@ -4243,8 +4435,9 @@ public final class NavExecutor {
         if (recoveryBacktrackObjective != null && !immutable.equals(misionFinal)) {
             recoveryBacktrackObjective = null;
         }
-        if (recoveryBacktrackObjective != null && objetivoTactico && immutable.equals(misionFinal)) {
-            return; // repeated goal refresh must not overwrite the one-shot backtrack target
+        if (NavTacticalObjectivePolicy.preserveTacticalObjective(this.objetivoTactico,
+                immutable.equals(this.misionFinal))) {
+            return; // same-mission refresh must not overwrite an active tactical destination/waypoint
         }
         if (objective == null) {
             objective = immutable;
@@ -4289,6 +4482,7 @@ public final class NavExecutor {
         objective = null;
         objetivoPermiteConstruccion = false;
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         recoveryBacktrackObjective = null;
         rearmesTerminales = 0;
         nextRearmAt = 0L;
@@ -4551,6 +4745,7 @@ public final class NavExecutor {
                         + objective.toShortString()
                         + " -> se recalcula hacia " + (misionFinal == null ? "-" : misionFinal.toShortString());
                 objetivoTactico = false;
+                tacticalObjectiveTarget = null;
                 recoveryBacktrackObjective = null;
                 objective = NavArrivalPolicy.objetivoTrasLlegada(llegada, objective, misionFinal);
                 objetivoPermiteConstruccion = false;
@@ -6136,7 +6331,9 @@ public final class NavExecutor {
             boolean landingAnchor = NavStepUpRecoveryPolicy.shouldStabilizeLanding(
                     grounded, sourceFeetValid, sourceSupported, sourceFits);
             if (landingAnchor) {
-                mob.getMoveControl().setWantedPosition(start.getX() + 0.5D, mob.getY(),
+                // Target the support plane; preserving the airborne fractional Y can keep MoveControl hovering.
+                mob.getMoveControl().setWantedPosition(start.getX() + 0.5D,
+                        NavDropGroundingPolicy.groundingTargetY(start.getY()),
                         start.getZ() + 0.5D, 0.35D);
             }
             aplicarNudgeFisicoAterrizajeDrop(now, start, grounded,
@@ -6305,18 +6502,18 @@ public final class NavExecutor {
             return;
         }
 
-        net.minecraft.world.phys.Vec3 velocity = mob.getDeltaMovement();
-        mob.setDeltaMovement(velocity.x, Math.min(velocity.y, NavDropGroundingPolicy.NUDGE_VELOCITY),
-                velocity.z);
+        // NavExecutor.tick() runs before Mob.aiStep(); vanilla travel/MoveControl can overwrite an
+        // impulse issued here. Defer it and apply after super.aiStep() has finished its controllers.
+        dropGroundingImpulsePending = true;
+        dropGroundingImpulseTick = now;
         dropRecoveryUngroundedSince = now;
         if (NavTrace.on()) {
             NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE", "uuid=" + mob.getUUID()
                     + " tick=" + now + " live=" + start.toShortString()
                     + " exact=" + String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f",
                             mob.getX(), mob.getY(), mob.getZ())
-                    + " velocityY=" + String.format(java.util.Locale.ROOT, "%.4f",
-                            mob.getDeltaMovement().y)
                     + " probeDistance=" + NavDropGroundingPolicy.PROBE_DISTANCE
+                    + " phase=scheduled_after_vanilla_ai"
                     + " reason=stable_supported_cell_without_on_ground");
         }
     }

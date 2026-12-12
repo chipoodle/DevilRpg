@@ -28,8 +28,14 @@ public final class TunnelPlanPolicyTest {
         check("third completed activation leaves the fourth plan available",
                 TunnelPlanPolicy.canRequest(1_000L, 1_000L, 3, 9)
                         && TunnelPlanPolicy.stepsAvailable(9) == 3);
+        check("fourth completed activation leaves the fifth plan available",
+                TunnelPlanPolicy.canRequest(1_000L, 1_000L, 4, 12)
+                        && TunnelPlanPolicy.stepsAvailable(12) == 3);
+        check("fifth completed activation leaves the sixth plan available",
+                TunnelPlanPolicy.canRequest(1_000L, 1_000L, 5, 15)
+                        && TunnelPlanPolicy.stepsAvailable(15) == 3);
         check("final activation clamps to the remaining single step",
-                TunnelPlanPolicy.stepsAvailable(11) == 1);
+                TunnelPlanPolicy.stepsAvailable(17) == 1);
 
         // Pasos disponibles por activación sin agotar el tope por misión.
         check("fresh mission offers a full activation",

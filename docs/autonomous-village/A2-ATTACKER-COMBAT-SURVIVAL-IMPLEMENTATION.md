@@ -41,8 +41,7 @@ git diff --check               PASS
 
 ## Next
 
-Implement bounded tactical retreat/re-engagement in the attacker brain/goals, with tests for
-bounded retries, threat recognition, mission resumption and unchanged guard behavior.
+The bounded tactical retreat/re-engagement was implemented in later dated sections. Current follow-up and runtime evidence are maintained in [2026-12-10-A2-COMBAT-RETREAT-REMEDIATION.md](2026-12-10-A2-COMBAT-RETREAT-REMEDIATION.md); do not treat the older historical notes below as current policy.
 
 ## 2026-11-14 02:40 — Bounded retreat implemented; survival still fails because no healing
 
