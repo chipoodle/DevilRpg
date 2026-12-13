@@ -504,6 +504,7 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.MinionHealthPreservationPolicyTest',
                 'com.chipoodle.devilrpg.entity.AttackerThreatPolicyTest',
                 'com.chipoodle.devilrpg.entity.AttackerRetreatPolicyTest',
+                'com.chipoodle.devilrpg.entity.AttackerRetreatTelemetryTest',
                 'com.chipoodle.devilrpg.entity.nav.NavTacticalObjectiveRequestPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.MissionDestinationTest',
                     'com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicyTest',
@@ -630,6 +631,7 @@ tasks.register('a2nFocusedPolicyTest') {
     doLast {
         [
                 'com.chipoodle.devilrpg.entity.AttackerRetreatPolicyTest',
+                'com.chipoodle.devilrpg.entity.AttackerRetreatTelemetryTest',
                 'com.chipoodle.devilrpg.entity.AttackerThreatPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavTacticalObjectiveRequestPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavDropGroundingPolicyTest',

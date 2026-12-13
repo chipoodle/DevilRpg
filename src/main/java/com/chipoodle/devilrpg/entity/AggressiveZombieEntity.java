@@ -67,6 +67,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 public class AggressiveZombieEntity extends Zombie {
 
@@ -2984,7 +2985,7 @@ public class AggressiveZombieEntity extends Zombie {
     private BlockPos retiradaUltimaPos;
     private int retiradaTicksSinAvance;
     private int retiradaTicksSinDestino;
-    private LivingEntity retiradaAmenaza;
+    private final AttackerRetreatTelemetry retiradaTelemetriaAmenaza = new AttackerRetreatTelemetry();
     private boolean retiradaFalloRegistrado;
     private double retiradaDistanciaInicial;
     private BlockPos retiradaPosicionInicial;
@@ -3224,8 +3225,8 @@ public class AggressiveZombieEntity extends Zombie {
 
         if (retiradaTicks > 0) {
             setTarget(null);
+            retiradaTelemetriaAmenaza.updateTacticalThreat(threat == null ? null : threat.getUUID());
             if (threat != null) {
-                retiradaAmenaza = threat;
                 repositionarseSeguro(threat);
             } else if (retiradaDestino == null) {
                 terminarRetirada("SIN_AMENAZA");
@@ -3253,6 +3254,8 @@ public class AggressiveZombieEntity extends Zombie {
             if (retiradaTicks % 20 == 0 && NavTrace.on()) {
                 NavTrace.ev("RETREAT_PROGRESS", "uuid=" + getUUID() + " tick=" + now
                         + " pos=" + blockPosition().toShortString() + " target=" + retiradaDestino
+                        + " initialThreatUuid=" + uuidTelemetry(retiradaTelemetriaAmenaza.initialThreatUuid())
+                        + " tacticalThreatUuid=" + uuidTelemetry(retiradaTelemetriaAmenaza.tacticalThreatUuid())
                         + " threatType=" + (threat == null ? "-" : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
                         .getKey(threat.getType()))
                         + " threat=" + (threat == null ? "-" : threat.blockPosition().toShortString())
@@ -3316,7 +3319,7 @@ public class AggressiveZombieEntity extends Zombie {
         retiradaTicks = AttackerRetreatPolicy.RETREAT_TICKS;
 
         ultimaRetirada = now;
-        retiradaAmenaza = threat;
+        retiradaTelemetriaAmenaza.begin(threat.getUUID());
         retiradaPosicionInicial = blockPosition();
         retiradaDistanciaInicial = distanceTo(threat);
         retiradaDestino = null;
@@ -3333,6 +3336,8 @@ public class AggressiveZombieEntity extends Zombie {
                 threat.blockPosition().toShortString(), threatType, causa);
         NavTrace.ev("RETREAT_STARTED", "uuid=" + getUUID() + " tick=" + now
                 + " health=" + getHealth() + " threatType=" + threatType
+                + " initialThreatUuid=" + uuidTelemetry(retiradaTelemetriaAmenaza.initialThreatUuid())
+                + " tacticalThreatUuid=" + uuidTelemetry(retiradaTelemetriaAmenaza.tacticalThreatUuid())
                 + " threat=" + threat.blockPosition().toShortString()
                 + " start=" + retiradaPosicionInicial.toShortString()
                 + " distance=" + String.format(java.util.Locale.ROOT, "%.2f", retiradaDistanciaInicial));
@@ -3342,24 +3347,53 @@ public class AggressiveZombieEntity extends Zombie {
 
         retiradaTicks = 0;
         ultimaRetirada = level().getGameTime();
-        if (NavTrace.on() && retiradaDestino == null) {
-            NavTrace.ev("RETREAT_ENDED_WITHOUT_DESTINATION", "uuid=" + getUUID()
-                    + " reason=" + motivo + " waitTicks=" + retiradaTicksSinDestino
-                    + " pos=" + blockPosition().toShortString());
-        } else if (retiradaDestino != null && retiradaAmenaza != null && NavTrace.on()) {
-            double d = distanceTo(retiradaAmenaza);
-            NavTrace.ev("RETREAT_FAILED_OR_SUCCESS", "uuid=" + getUUID() + " reason=" + motivo
-                    + " start=" + (retiradaPosicionInicial == null ? "-" : retiradaPosicionInicial.toShortString())
-                    + " end=" + blockPosition().toShortString() + " startDistance="
-                    + String.format(java.util.Locale.ROOT, "%.2f", retiradaDistanciaInicial)
-                    + " endDistance=" + String.format(java.util.Locale.ROOT, "%.2f", d));
+        if (NavTrace.on()) {
+            if (retiradaDestino == null) {
+                NavTrace.ev("RETREAT_ENDED_WITHOUT_DESTINATION", "uuid=" + getUUID()
+                        + " reason=" + motivo + " waitTicks=" + retiradaTicksSinDestino
+                        + " initialThreatUuid=" + uuidTelemetry(retiradaTelemetriaAmenaza.initialThreatUuid())
+                        + " tacticalThreatUuid=" + uuidTelemetry(retiradaTelemetriaAmenaza.tacticalThreatUuid())
+                        + " pos=" + blockPosition().toShortString());
+            }
+
+            UUID initialThreatUuid = retiradaTelemetriaAmenaza.initialThreatUuid();
+            Entity resolved = initialThreatUuid == null || !(level() instanceof ServerLevel serverLevel)
+                    ? null : serverLevel.getEntity(initialThreatUuid);
+            LivingEntity initialThreat = resolved instanceof LivingEntity living && living.isAlive()
+                    ? living : null;
+            UUID resolvedThreatUuid = initialThreat == null ? null : initialThreat.getUUID();
+            double endDistance = initialThreat == null ? Double.NaN : distanceTo(initialThreat);
+            AttackerRetreatTelemetry.Comparison comparison = retiradaTelemetriaAmenaza
+                    .compare(resolvedThreatUuid, endDistance);
+            if (!comparison.comparable()) {
+                NavTrace.ev("RETREAT_COMPARISON_UNAVAILABLE", "uuid=" + getUUID()
+                        + " reason=" + comparison.reason() + " retreatReason=" + motivo
+                        + " initialThreatUuid=" + uuidTelemetry(comparison.initialThreatUuid())
+                        + " tacticalThreatUuid=" + uuidTelemetry(comparison.tacticalThreatUuid())
+                        + " end=" + blockPosition().toShortString());
+            } else {
+                NavTrace.ev("RETREAT_FAILED_OR_SUCCESS", "uuid=" + getUUID() + " reason=" + motivo
+                        + " start=" + (retiradaPosicionInicial == null ? "-" : retiradaPosicionInicial.toShortString())
+                        + " end=" + blockPosition().toShortString() + " startDistance="
+                        + String.format(java.util.Locale.ROOT, "%.2f", retiradaDistanciaInicial)
+                        + " endDistance=" + String.format(java.util.Locale.ROOT, "%.2f", comparison.endDistance())
+                        + " destination=" + (retiradaDestino == null ? "-" : retiradaDestino.toShortString())
+                        + " initialThreatUuid=" + uuidTelemetry(comparison.initialThreatUuid())
+                        + " tacticalThreatUuid=" + uuidTelemetry(comparison.tacticalThreatUuid())
+                        + " comparedThreatUuid=" + uuidTelemetry(resolvedThreatUuid));
+            }
         }
+        retiradaTelemetriaAmenaza.clear();
         retiradaDestino = null;
         retiradaUltimaPos = null;
         retiradaTicksSinAvance = 0;
         retiradaTicksSinDestino = 0;
         retiradaFalloRegistrado = false;
         navExecutor.clearTacticalObjective();
+    }
+
+    private static String uuidTelemetry(final UUID uuid) {
+        return uuid == null ? "-" : uuid.toString();
     }
 
     private void reemitirRetirada() {
