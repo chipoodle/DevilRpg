@@ -179,6 +179,30 @@ if (providers.gradleProperty('isolatedSkillHarness').getOrElse('false') == 'true
     sourceSets.main.output.classesDirs.setFrom(isolatedSkillClasses)
 }
 
+// A2 diagnostic builds must never write into the normal IDE/client class output.
+// Otherwise a later normal run (which excludes debug/**) can still load stale
+// A2NavHarness.class left behind by an earlier opt-in diagnostic compilation.
+if (providers.gradleProperty('a2nDiagnostics').getOrElse('false') == 'true') {
+    if (providers.gradleProperty('isolatedSkillHarness').getOrElse('false') == 'true') {
+        throw new GradleException('a2nDiagnostics and isolatedSkillHarness cannot share one compile output')
+    }
+    def isolatedA2Classes = layout.buildDirectory.dir('a2n-diagnostics/classes/java/main')
+    tasks.named('compileJava', JavaCompile).configure {
+        destinationDirectory = isolatedA2Classes
+    }
+    sourceSets.main.output.classesDirs.setFrom(isolatedA2Classes)
+}
+
+// Normal builds exclude debug/**; remove only its stale compiled output from the normal
+// classes directory so an old opt-in harness cannot remain visible to IDE/NeoForge runs.
+tasks.named('compileJava', JavaCompile).configure {
+    doLast {
+        if (providers.gradleProperty('a2nDiagnostics').getOrElse('false') != 'true' && providers.gradleProperty('isolatedSkillHarness').getOrElse('false') != 'true') {
+            delete(layout.buildDirectory.dir('classes/java/main/com/chipoodle/devilrpg/debug'))
+        }
+    }
+}
+
 // Test policy classes may use Minecraft value types (BlockPos); give the test source set the same
 // compile/runtime classpath as main. Pure policy tests remain unaffected.
 sourceSets.test {

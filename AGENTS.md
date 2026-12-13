@@ -1,5 +1,21 @@
 # AGENTS.md — reglas permanentes para este repositorio
 
+## Autorización operativa permanente del usuario — 13-dic-2026
+
+El usuario autoriza expresamente, sin pedir confirmación adicional en cada paso, las operaciones necesarias para completar tareas DevilRpg:
+- ejecutar compilaciones y pruebas acotadas; corregir defectos y documentar evidencia;
+- crear/cambiar ramas temáticas, stagear rutas exactas, commit, push, actualizar la rama predeterminada y fusionar cambios validados;
+- mantener las ramas locales/remotas sincronizadas y eliminar ramas temáticas locales únicamente después de verificar que ya están integradas;
+- retirar archivos generados obsoletos y artefactos inequívocamente no usados, siempre que no sean mundos, datos de usuario, evidencia histórica retenida ni dependencias activas.
+
+Reglas de higiene obligatorias:
+- No dejar cambios de tarea sin commit al cerrar un bloque; no dejar ramas temáticas ya integradas ni ramas divergentes innecesarias.
+- No crear archivos temporales en el repositorio salvo que sean necesarios; preferir temporales fuera del árbol Git. Si se crean dentro de build/, retirarlos al finalizar solo tras verificar que no forman parte de evidencia retenida.
+- No ejecutar clean, reset destructivo, force-push ni borrar carpetas completas de build/, run/ o logs/.
+- Antes de borrar cualquier archivo versionado, comprobar referencias, dependencias, historial y reemplazo; borrar solo si está probado que no se usa. Preservar mundos y campañas A2/C4 aprobadas.
+- Cada cierre debe dejar commit publicado, rama predeterminada actualizada por fast-forward/merge validado, árbol limpio y checkpoint/documentación actualizado. Si una operación falla, registrar exactamente el bloqueo y no fingir sincronización.
+- La autorización es permanente para este flujo y no debe volver a solicitarse. Solo detenerse ante una acción irreversible que afecte datos personales/mundos/evidencia preservada o ante una ambigüedad real de alcance.
+
 ## Dirección técnica por Qwen 4 — directiva del usuario (09-dic-2026)
 
 - Qwen 4 queda designado para asumir la dirección técnica de DevilRpg **después de que ChatGPT cierre los pendientes actuales**. El usuario aclaró el 09-dic-2026 que todavía no hará el relevo; hasta entonces ChatGPT continúa ejecutando y cerrando este bloque de trabajo bajo la autorización ya concedida. No enviar aún el handoff ni atribuir tareas a Qwen.

@@ -111,7 +111,28 @@ public final class A2NavHarness {
     @SubscribeEvent
     public static void alArrancar(final ServerStartedEvent evento) {
         nivel = evento.getServer().overworld();
+        if (!modoReconocido(MODE)) {
+            // A stale diagnostic class can remain in build/classes after an opt-in A2 build.
+            // A normal IDE run must never interpret the default/unknown mode as a failed test
+            // and halt the integrated server while the player is entering a world.
+            hecho = true;
+            DevilRpg.LOGGER.warn("[A2N] DESACTIVADO modo={} no reconocido; servidor normal continúa sin arnés", MODE);
+            return;
+        }
         DevilRpg.LOGGER.info("[A2N] ARRANCADO modo={} (arnes RECONSTRUIDO Stage 7K)", MODE);
+    }
+
+    private static boolean modoReconocido(final String mode) {
+        return "break-runtime".equals(mode)
+                || "break-edge-excluded".equals(mode)
+                || "nav-backtrack".equals(mode)
+                || "raid".equals(mode)
+                || "longrange".equals(mode)
+                || "construction".equals(mode)
+                || "stairs".equals(mode)
+                || "stage6f".equals(mode)
+                || "stage6e".equals(mode)
+                || "edges".equals(mode);
     }
 
     @SubscribeEvent

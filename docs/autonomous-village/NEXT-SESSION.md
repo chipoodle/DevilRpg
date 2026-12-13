@@ -1,3 +1,21 @@
+# CHECKPOINT VIGENTE — DEVILRPG (13-dic-2026, corrección arranque normal cliente)
+
+## Incidente de carga de mundo al 100% — 13-dic-2026
+
+- Síntoma reportado: cliente Minecraft NeoForge 1.21.1 se queda en pantalla de carga al 100% al entrar a una partida.
+- Evidencia inicial del log revisado en esta sesión: el servidor integrado termina de preparar la región y A2N registra modo `none`; acto seguido registra finalización sin ejecutar el modo y comienza `Stopping server`. La ejecución no demuestra por sí sola un bloqueo de generación de chunks; apunta a que el harness diagnóstico está interviniendo en un arranque normal.
+- Rama de corrección: `fix/a2n-harness-normal-client-startup`, creada desde `feature/autonomous-village` sincronizada con `origin` en `8ea2b9ae8e21ed7ac25e9291dd9f947876cbf41f`.
+- Cambio aplicado en `src/main/java/com/chipoodle/devilrpg/debug/A2NavHarness.java`: al iniciar el servidor, un `MODE` no reconocido (incluido `none`) marca el harness como finalizado/inactivo, emite WARN y retorna; no debe ejecutar la ruta de fallo que detiene el servidor integrado. Los modos diagnósticos explícitos conocidos permanecen habilitados.
+- Primer job `0913081c-0030-4287-8d51-7bd69c0059e6`: cancelado deliberadamente al detectar que el diseño actual podía volver a escribir el harness en el output normal; no cuenta como validación.
+- Aislamiento añadido en `build.gradle`: `-Pa2nDiagnostics=true` compila a `build/a2n-diagnostics/classes/java/main`; los builds normales eliminan únicamente `build/classes/java/main/com/chipoodle/devilrpg/debug` después de compilar, evitando bytecode residual de harnesses excluidos. No se usa `clean`.
+- Compilación corregida lanzada: `gradle compileJava -Pa2nDiagnostics=true --no-daemon --console=plain`, Java 21, `/workspace`, job `949cb8a7-e400-4db8-bea8-b5dae4c5bc24`. Estado pendiente de salida final.
+- La clase compilada residual `build/classes/java/main/com/chipoodle/devilrpg/debug/A2NavHarness.class` existía al inspeccionar el directorio de clases. No se ha borrado manualmente; la compilación debe reemplazarla con el bytecode actualizado. No ejecutar `gradle clean`.
+- Qwen 4 no estaba disponible (`LOCAL_LLM_CONNECTION_FAILED`, modelo `unsloth/Qwen4-35B-A3B-GGUF`). No se atribuye revisión paralela.
+- Pendiente inmediato: obtener resultado del job; si compila, comprobar el bytecode y validar que modo `none` no invoque `server.halt(false)`, documentar; después commit, push, merge a `feature/autonomous-village`, actualizar rama local/remota y limpiar solo la rama temática integrada. La validación final en el cliente debe distinguirse de compile PASS.
+- Autorización permanente: el usuario ordenó mantener el repositorio y ramas sincronizados, no dejar basura, ejecutar commit/push/merge y retirar lo obsoleto sin volver a pedir permiso. Ver reglas ampliadas en `AGENTS.md`. Preservar mundos y campañas A2/C4 aprobadas; no borrar evidencia histórica.
+
+---
+
 # CHECKPOINT VIGENTE — DEVILRPG (12-dic-2026, cierre Phase55 y reconciliación final)
 
 ## Cierre del bloque — 12-dic-2026, telemetría de retirada zombi
