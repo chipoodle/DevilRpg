@@ -33,14 +33,18 @@ public final class AttackerRetreatTelemetryTest {
                         && "INITIAL_THREAT_UUID_MISMATCH".equals(switchedEntity.reason())
                         && switchedEntity.endDistance() == null);
 
-        telemetry.updateTacticalThreat(null);
         AttackerRetreatTelemetry.Comparison missing = telemetry.compare(null, Double.NaN);
         comprobar("unresolved original threat is explicitly uncomparable",
                 !missing.comparable()
                         && "INITIAL_THREAT_UNAVAILABLE".equals(missing.reason())
                         && original.equals(missing.initialThreatUuid())
+                        && third.equals(missing.tacticalThreatUuid())
                         && missing.endDistance() == null);
-        comprobar("original identity survives tactical disappearance",
+        comprobar("original identity survives while another tactical target remains",
+                original.equals(telemetry.initialThreatUuid())
+                        && third.equals(telemetry.tacticalThreatUuid()));
+        telemetry.updateTacticalThreat(null);
+        comprobar("original identity survives tactical target disappearance",
                 original.equals(telemetry.initialThreatUuid())
                         && telemetry.tacticalThreatUuid() == null);
 
@@ -56,7 +60,7 @@ public final class AttackerRetreatTelemetryTest {
                         && "INVALID_END_DISTANCE".equals(invalidDistance.reason())
                         && invalidDistance.endDistance() == null);
 
-        System.out.println("ATTACKER_RETREAT_TELEMETRY_TEST: OK (8 assertions)");
+        System.out.println("ATTACKER_RETREAT_TELEMETRY_TEST: OK (9 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
