@@ -4,9 +4,9 @@
 
 - Soul Lichen ya está publicado e integrado en `origin/feature/autonomous-village` (`ee8aff2f`). Su evidencia está en `2026-12-12-SOUL-LICHEN-PERSISTENCE.md`.
 - SoulWolf: arnés real de servidor dedicado aprobado en `build/a2n/soul-wolf-adoption-20261212-04/`: prepare **PASS 11/11**, reload en otra JVM **PASS 23/23**. Se verifican el snapshot NBT herido, dueño/UUID, adopción, habilidades, atributos/pasivos y déficit absoluto de salud.
-- Commit de implementación `eae7014f` en `codex/soul-wolf-adoption-reload`, basado en `ee8aff2f`. Código validado con `compileJava -PskillHarness=true -PisolatedSkillHarness=true`; la rama aún debe publicarse e integrarse. Informe: `2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md`.
+- Commit de implementación `eae7014f7fe37e9ddf9a7dcf732c4854168c515b` y commit de informe/checkpoint `1bf30429acc78b4664c509edd83b1b38b5059a31`, publicados en `origin/codex/soul-wolf-adoption-reload` e integrados por fast-forward en `feature/autonomous-village`; `origin/feature/autonomous-village` quedó en `1bf30429` antes de este addendum documental. Código validado con `compileJava -PskillHarness=true -PisolatedSkillHarness=true`. Informe: `2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md`.
 - Qwen 4 no hizo una auditoría nueva: AegisDesk informó `LOCAL_LLM_CONNECTION_FAILED`; no atribuirle hallazgos.
-- Siguiente paso: terminar el informe/checkpoint de SoulWolf, publicar e integrar la rama temática; luego corregir y validar la telemetría de retirada zombi contra el UUID de amenaza inicial. Ejecutar `compileJava compileTestJava policyTest` al cerrar los tres bloques.
+- Siguiente paso: partir del default sincronizado `1bf30429` en la rama temática `codex/aggressive-zombie-retreat-telemetry`; corregir y validar la telemetría de retirada zombi contra el UUID de amenaza inicial. Ejecutar `compileJava compileTestJava policyTest` al cerrar los tres bloques.
 - Preservar los cuatro laboratorios SoulWolf en `build/a2n/`; no ejecutar `gradlew clean` ni alterar Phase55 canónico.
 
 ## Reanudación tras interrupción — evidencia persistida
