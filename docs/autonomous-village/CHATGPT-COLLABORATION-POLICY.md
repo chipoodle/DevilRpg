@@ -16,9 +16,28 @@
 
 **Harness deja de ser un participante obligatorio.** Los documentos y resultados antiguos que lo mencionan se conservan como historial, pero no se deben emitir nuevos handoffs ni esperar su intervención salvo que el usuario lo solicite expresamente.
 
+## Trabajo paralelo obligatorio con Qwen 4
+
+Cuando la integración Qwen 4 esté disponible mediante las acciones MCP de AegisDesk, ChatGPT debe usarla de forma proactiva en tareas DevilRpg que se beneficien de revisión independiente. El usuario no debe tener que volver a solicitar ni recordar esta colaboración.
+
+### Reparto de responsabilidades
+- **Directiva del usuario (09-dic-2026): Qwen 4 asumirá la dirección técnica después de que ChatGPT cierre los pendientes actuales.** El usuario aclaró que todavía no hará el relevo. Hasta completar este bloque de cierre, ChatGPT continúa como responsable de ejecución y validación; no enviar aún el handoff ni presentar a Qwen como director activo.
+- Esta transferencia solo se considera efectiva cuando Qwen dispone de un agente AegisDesk con acceso controlado a lectura/escritura, Git y ejecución de comandos. La integración actualmente expuesta es solo texto/análisis sin herramientas; además devolvió HTTP 400 en esta sesión. Hasta que se habilite, el relevo está BLOQUEADO y no se debe fingir que Qwen inspeccionó o dirigió el repositorio. Ver `2026-12-09-QWEN4-LEADERSHIP-HANDOFF-AND-BUILD-RESULT.md`.
+- Cuando la integración esté operativa, Qwen será el responsable de dirección técnica y ChatGPT ejecutará sus tareas concretas, informará resultados y señalará límites/contradicciones. El usuario conserva la autoridad final.
+- Priorizar trabajo paralelo sin conflicto de archivos: análisis de causa raíz, auditoría de invariantes, revisión de diff, diseño de pruebas de regresión, revisión de instrumentación, evaluación de riesgos y contraste independiente de resultados.
+- No asignar simultáneamente a ChatGPT y Qwen edición de los mismos archivos. Por defecto, Qwen realiza auditoría de solo lectura y entrega un informe; si se autoriza edición paralela, asignar rutas exclusivas y exigir que indique exactamente qué modificó.
+- Toda tarea delegada debe incluir: objetivo, contexto técnico, archivos/rutas relevantes, evidencia y SHA base, restricciones, entregables verificables, pruebas que debe ejecutar (si están autorizadas) y criterios de finalización.
+- Pedir a Qwen que separe hechos comprobados, inferencias e hipótesis; que cite archivos/métodos/líneas y no declare PASS sin salida de una ejecución real.
+- ChatGPT debe leer críticamente el resultado de Qwen, contrastarlo contra el código y las pruebas, resolver discrepancias y documentar qué recomendaciones se aceptaron o rechazaron y por qué.
+- Registrar en el informe de la tarea: modelo/agente, tarea exacta enviada, fecha, archivos examinados/modificados, hallazgos, artefactos y decisión de integración.
+- Si la acción Qwen no está disponible en la sesión, no fingir delegación. Registrar el bloqueo de integración, preparar el encargo completo en un archivo de handoff y continuar el trabajo independiente que sí esté disponible. Reintentar la delegación cuando la acción aparezca, sin pedir al usuario que vuelva a recordarlo.
+
+### Tarea paralela activa: atasco de asaltantes A2N
+Encargo preparado en `QWEN-4-A2-NAV-STALL-AUDIT.md`. Debe ejecutarse como auditoría independiente de solo lectura mientras ChatGPT implementa/verifica la instrumentación `ai-health.tsv`. No editar los mismos archivos ni alterar el árbol de trabajo.
+
 ## Responsabilidad y herramientas
 
-- ChatGPT dirige de extremo a extremo inspección, diseño, implementación, correcciones, pruebas, auditoría, documentación y checkpoint. Puede tomar decisiones técnicas rutinarias dentro del alcance autorizado; solo escala riesgos reales, ambigüedades destructivas o bloqueos que requieran intervención.
+- Qwen 4 dirige las decisiones técnicas de extremo a extremo cuando la integración de agente esté operativa. ChatGPT actúa como operador: inspecciona, implementa, prueba, audita y documenta las tareas concretas asignadas por Qwen, sin sustituir su criterio. Mientras el acceso de Qwen a herramientas siga bloqueado, no fingir dirección delegada; conservar evidencia, preparar handoffs y limitarse a acciones expresamente solicitadas por el usuario.
 - Harness no es participante obligatorio; se usa excepcionalmente cuando haga falta una capacidad de runtime/GUI/automatización no disponible directamente. AegisDesk es solo el mecanismo de acceso a `/workspace`, no un agente que decida cambios.
 - ChatGPT debe verificar el código real antes de aceptar como cierta una afirmación de un informe.
 - Las operaciones de ejecución disponibles por AegisDesk están limitadas a `gradle`, `java` y `javac`. Antes de ejecutar se debe pedir aprobación del comando, argumentos, versión Java y directorio exactos cuando la herramienta lo requiera. No ejecutar tareas de limpieza destructiva.

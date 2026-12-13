@@ -76,6 +76,19 @@ neoForge {
             if (providers.gradleProperty('a2nRecoveryTicks').isPresent()) {
                 systemProperty 'a2n.recuperacionTicks', providers.gradleProperty('a2nRecoveryTicks').get()
             }
+            // A2 diagnóstico: slice global por tick configurable y acotado (8-64; default 32),
+            // además del límite acumulado de la búsqueda. El presupuesto local permanece independiente.
+            if (providers.gradleProperty('a2nGlobalBudget').isPresent()) {
+                systemProperty 'devilrpg.nav.globalBudget', providers.gradleProperty('a2nGlobalBudget').get()
+            }
+            if (providers.gradleProperty('a2nGlobalSlice').isPresent()) {
+                systemProperty 'devilrpg.nav.globalSlice', providers.gradleProperty('a2nGlobalSlice').get()
+            }
+            // A2: el presupuesto del A* local/por plan es independiente del estratégico global
+            // y de su slice compartido por tick.
+            if (providers.gradleProperty('a2nNavBudget').isPresent()) {
+                systemProperty 'devilrpg.nav.budget', providers.gradleProperty('a2nNavBudget').get()
+            }
             if (providers.gradleProperty('a2nRunId').isPresent()) {
                 systemProperty 'a2n.raiz', project.projectDir.absolutePath
                 systemProperty 'a2n.run', providers.gradleProperty('a2nRunId').get()
@@ -86,6 +99,13 @@ neoForge {
             if (providers.gradleProperty('a2nTraceGlobalSearch').isPresent()) {
                 systemProperty 'devilrpg.a2n.traceGlobalSearch',
                         providers.gradleProperty('a2nTraceGlobalSearch').get()
+            }
+            if (providers.gradleProperty('a2nTraceStair').isPresent()) {
+                systemProperty 'devilrpg.a2n.traceStair', providers.gradleProperty('a2nTraceStair').get()
+            }
+            if (providers.gradleProperty('a2nTraceStairCandidates').isPresent()) {
+                systemProperty 'devilrpg.a2n.traceStairCandidates',
+                        providers.gradleProperty('a2nTraceStairCandidates').get()
             }
             if (providers.gradleProperty('a2nGuardDiag').isPresent()) {
                 systemProperty 'devilrpg.guarddiag', providers.gradleProperty('a2nGuardDiag').get()
@@ -210,8 +230,9 @@ sourceSets.main {
             exclude 'com/chipoodle/devilrpg/debug/N4GoalLab.java'
             exclude 'com/chipoodle/devilrpg/debug/R3TerrainLab.java'
         } else {
-            // The C4 server run loads only the selected A2NavHarness; other debug subscribers
+            // The A2 diagnostic server loads only A2NavHarness; C4 and other debug subscribers
             // must not compete for startup, ticks, worlds, or shutdown.
+            exclude 'com/chipoodle/devilrpg/debug/C4StandaloneHarness.java'
             exclude 'com/chipoodle/devilrpg/debug/A2EntryProbe.java'
             exclude 'com/chipoodle/devilrpg/debug/A2FoundationBootstrap.java'
             exclude 'com/chipoodle/devilrpg/debug/A2ProdNavProbe.java'
@@ -464,13 +485,18 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.GuardSwingAnimPolicyTest',
                 'com.chipoodle.devilrpg.entity.SoulWolfHealthPolicyTest',
                 'com.chipoodle.devilrpg.entity.MinionHealthPreservationPolicyTest',
+                'com.chipoodle.devilrpg.entity.AttackerThreatPolicyTest',
+                'com.chipoodle.devilrpg.entity.AttackerRetreatPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavTacticalObjectiveRequestPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.MissionDestinationTest',
                     'com.chipoodle.devilrpg.entity.nav.NavWaypointCellPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.AdvanceUnderFirePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavRecoveryPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavArrivalPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavOscillationPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavRouteNodePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavDropTakeoffPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavDropGroundingPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavSourceCellPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavSnapOwnershipPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavSnapPostResetPolicyTest',
@@ -480,6 +506,8 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.nav.NavDropEdgeStepPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavStairAnchorPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.StairBuildResultTest',
+                'com.chipoodle.devilrpg.entity.nav.NavStairRetryPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2C4AcceptancePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavObjectivePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavLocalObjectiveStepPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicyTest',
@@ -516,7 +544,13 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.nav.NavRouteInvalidationPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavVerticalBuildPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavBuildObjectivePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavBuildTransitionPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavGlobalSearchSlicePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavLeapPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2C4AcceptancePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlannerStateTest',
+                'com.chipoodle.devilrpg.entity.nav.NavPlanningTickBudgetTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlannerMetricsTest',
                 'com.chipoodle.devilrpg.entity.nav.NavSearchBaselineTest',
                 'com.chipoodle.devilrpg.entity.nav.NavGoalMetricTest',
@@ -542,9 +576,61 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.world.VillageObeliskLayoutTest',
                 'com.chipoodle.devilrpg.entity.nav.NavCoreObjectivePolicyTest',
                 'com.chipoodle.devilrpg.world.VillageGuardLoadoutPolicyTest',
+                'com.chipoodle.devilrpg.world.VillageGuardCombatStatsPolicyTest',
+                'com.chipoodle.devilrpg.world.VillageFishSpawnPolicyTest',
+                'com.chipoodle.devilrpg.entity.goal.GuardArcherRangePolicyTest',
                 'com.chipoodle.devilrpg.entity.goal.VillagerReturnPolicyTest',
                 'com.chipoodle.devilrpg.world.VillageKioskPlanTest'
         ].each { clase ->
+            javaexec {
+                classpath = sourceSets.test.runtimeClasspath
+                mainClass = clase
+                def launcher = javaToolchains.launcherFor {
+                    languageVersion = JavaLanguageVersion.of(21)
+                }.get()
+                executable = launcher.executablePath.asFile.absolutePath
+            }
+        }
+    }
+}
+
+tasks.register('a2nTacticalObjectivePolicyTest') {
+    dependsOn tasks.named('testClasses')
+    doLast {
+        javaexec {
+            classpath = sourceSets.test.runtimeClasspath
+            mainClass = 'com.chipoodle.devilrpg.entity.nav.NavTacticalObjectiveRequestPolicyTest'
+            def launcher = javaToolchains.launcherFor {
+                languageVersion = JavaLanguageVersion.of(21)
+            }.get()
+            executable = launcher.executablePath.asFile.absolutePath
+        }
+    }
+}
+
+tasks.register('a2nFocusedPolicyTest') {
+    dependsOn tasks.named('testClasses')
+    doLast {
+        [
+                'com.chipoodle.devilrpg.entity.AttackerRetreatPolicyTest',
+                'com.chipoodle.devilrpg.entity.AttackerThreatPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavTacticalObjectiveRequestPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavDropGroundingPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavPlanningTickBudgetTest',
+                'com.chipoodle.devilrpg.entity.nav.NavStairRetryPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavBuildTransitionPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavVerticalBuildPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavGlobalSearchSlicePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavLeapPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2C4AcceptancePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.StairBuildResultTest',
+                'com.chipoodle.devilrpg.entity.nav.TunnelPlanPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavDropColumnPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavTerrainMatrixTest',
+                'com.chipoodle.devilrpg.entity.nav.NavScenarioContractTest'
+        ].each { clase ->
+            logger.lifecycle("A2 focused policy test: ${clase}")
             javaexec {
                 classpath = sourceSets.test.runtimeClasspath
                 mainClass = clase

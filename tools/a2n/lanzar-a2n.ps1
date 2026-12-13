@@ -92,9 +92,11 @@ try {
     $jdk = $jdk -replace '(?<!\S)-Ddevilrpg\.a2n\.traceNav=\S+',''
     $jdk = $jdk -replace '(?<!\S)-Ddevilrpg\.a2n\.traceGlobalSearch=\S+',''
     $jdk = $jdk -replace '(?<!\S)-Ddevilrpg\.nav\.budget=\S+',''
+    $jdk = $jdk -replace '(?<!\S)-Ddevilrpg\.nav\.globalSlice=\S+',''
     $opts = @()
     if (-not [string]::IsNullOrWhiteSpace($jdk.Trim())) { $opts += $jdk.Trim() }
-    $opts += @("-Da2n.run=$runId",'-Ddevilrpg.a2n.traceNav=true','-Ddevilrpg.a2n.traceGlobalSearch=true',"-Ddevilrpg.nav.budget=$Presupuesto")
+    # Fuerza el slice validado de 32; no heredar un 8 obsoleto del entorno del operador.
+    $opts += @("-Da2n.run=$runId",'-Ddevilrpg.a2n.traceNav=true','-Ddevilrpg.a2n.traceGlobalSearch=true',"-Ddevilrpg.nav.budget=$Presupuesto",'-Ddevilrpg.nav.globalSlice=32')
     $env:JDK_JAVA_OPTIONS = $opts -join ' '
     $env:ORG_GRADLE_PROJECT_a2nDiagnostics = 'true'
     $env:ORG_GRADLE_PROJECT_a2nPopulationQueryHarness = 'true'

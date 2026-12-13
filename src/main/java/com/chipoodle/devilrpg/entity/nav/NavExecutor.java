@@ -207,6 +207,8 @@ public final class NavExecutor {
      * llegar a el no puede declarar {@link NavState#ARRIVED}: se vuelve a la mision.
      */
     private boolean objetivoTactico;
+    /** Stable caller request; `objective` advances through local waypoints during execution. */
+    private BlockPos tacticalObjectiveTarget;
     /** A2 FASE 2 · rearmes terminales consumidos por la mision actual y su enfriamiento. */
     private int rearmesTerminales;
     private long nextRearmAt;
@@ -239,6 +241,15 @@ public final class NavExecutor {
     private long inicioEsperaFuenteDropSinCandidato = -1L;
     /** Backoff for a failed bounded exact take-off search; the suspended strategic route stays intact. */
     private long nextDropRecoveryPlanAt;
+    /** First tick of a stable, ungrounded DROP recovery state; throttles physical landing nudges. */
+    private long dropRecoveryUngroundedSince = -1L;
+    /** Deferred until vanilla AI/move control has run; otherwise it overwrites the downward impulse. */
+    private boolean dropGroundingImpulsePending;
+    private long dropGroundingImpulseTick = -1L;
+    /** Captures the next vanilla movement result; a scheduled impulse alone is not proof of landing. */
+    private boolean dropGroundingObservationPending;
+    private double dropGroundingImpulseOriginY;
+    private long dropGroundingImpulseAppliedTick = -1L;
     /** A2 · rechazos consecutivos del mismo take-off de DROP: al tercero se abandona la arista, no se reintenta. */
     private int dropTakeoffRechazos;
     private BlockPos dropTakeoffRechazoClave;
@@ -401,6 +412,84 @@ public final class NavExecutor {
     public NavExecutor(Mob mob, NavObstruction.Policies policies) {
         this.mob = mob;
         this.policies = policies;
+    }
+
+    /**
+     * Applies the emergency leap after vanilla AI/MoveControl, mirroring the deferred impulse ownership used by
+     * DROP grounding recovery. This prevents vanilla movement from overwriting the goat-like launch.
+     */
+    public void applyDeferredEmergencyLeapImpulse(boolean navigationOwnsMovement) {
+        if (!saltoEmergenciaImpulsePending) {
+            return;
+        }
+        saltoEmergenciaImpulsePending = false;
+        if (!navigationOwnsMovement || !saltoEmergenciaActivo || !mob.isAlive() || !mob.onGround()) {
+            saltoEmergenciaActivo = false;
+            saltosAbortados++;
+            estadoSalto = "abortado: perdió propiedad de movimiento o apoyo antes del impulso";
+            state = NavState.PLANNING;
+            nextPlanAt = mob.level().getGameTime() + REPLAN_COOLDOWN_TICKS;
+            return;
+        }
+        mob.setDeltaMovement(saltoEmergenciaVelocidadX,
+                NavLeapPolicy.VERTICAL_SPEED, saltoEmergenciaVelocidadZ);
+        mob.hasImpulse = true;
+        if (NavTrace.on()) {
+            NavTrace.ev("EMERGENCY_LEAP_IMPULSE", "uuid=" + mob.getUUID()
+                    + " tick=" + mob.level().getGameTime()
+                    + " velocity=" + String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f",
+                            saltoEmergenciaVelocidadX, NavLeapPolicy.VERTICAL_SPEED, saltoEmergenciaVelocidadZ)
+                    + " landing=" + saltoEmergenciaDestino);
+        }
+    }
+
+    /**
+     * Applies a supported-cell DROP grounding impulse after vanilla AI and MoveControl have run.
+     * NavExecutor.tick() is intentionally called before vanilla travel/goals; an impulse issued there
+     * can be overwritten before movement. Same-tick and ownership guards prevent stale impulses from
+     * leaking into a later navigation state or overriding combat/retreat movement.
+     */
+    public void applyDeferredDropGroundingImpulse(boolean navigationOwnsMovement) {
+        long now = mob.level().getGameTime();
+        if (dropGroundingObservationPending && now > dropGroundingImpulseAppliedTick) {
+            double deltaY = mob.getY() - dropGroundingImpulseOriginY;
+            if (NavTrace.on()) {
+                NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE_OBSERVED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " originY=" + String.format(java.util.Locale.ROOT, "%.3f", dropGroundingImpulseOriginY)
+                        + " currentY=" + String.format(java.util.Locale.ROOT, "%.3f", mob.getY())
+                        + " deltaY=" + String.format(java.util.Locale.ROOT, "%.4f", deltaY)
+                        + " onGround=" + mob.onGround() + " pos=" + mob.blockPosition().toShortString());
+            }
+            dropGroundingObservationPending = false;
+            dropGroundingImpulseAppliedTick = -1L;
+        }
+        if (!dropGroundingImpulsePending) {
+            return;
+        }
+        boolean apply = NavDropGroundingPolicy.shouldApplyDeferredNudge(dropGroundingImpulsePending,
+                mob.isAlive(), mob.onGround(), now == dropGroundingImpulseTick, navigationOwnsMovement);
+        dropGroundingImpulsePending = false;
+        dropGroundingImpulseTick = -1L;
+        if (!apply) {
+            if (NavTrace.on()) {
+                NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE_SKIPPED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " alive=" + mob.isAlive()
+                        + " onGround=" + mob.onGround());
+            }
+            return;
+        }
+        net.minecraft.world.phys.Vec3 velocity = mob.getDeltaMovement();
+        mob.setDeltaMovement(velocity.x, Math.min(velocity.y, NavDropGroundingPolicy.NUDGE_VELOCITY),
+                velocity.z);
+        dropGroundingObservationPending = true;
+        dropGroundingImpulseOriginY = mob.getY();
+        dropGroundingImpulseAppliedTick = now;
+        if (NavTrace.on()) {
+            NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE_APPLIED", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " pos=" + mob.blockPosition().toShortString()
+                    + " y=" + String.format(java.util.Locale.ROOT, "%.3f", mob.getY())
+                    + " velocityY=" + String.format(java.util.Locale.ROOT, "%.4f", mob.getDeltaMovement().y));
+        }
     }
 
     // ------------------------------------------------------------------ API para los goals
@@ -758,6 +847,20 @@ public final class NavExecutor {
             return "escalon nulo";
         }
         return rechazoColumnaCaida(celdaBloque.above(), mob.blockPosition());
+    }
+
+    /**
+     * Valida un aterrizaje natural con exactamente las mismas reglas físicas que una arista DROP ejecutable.
+     * No basta con que la celda inferior tenga suelo y hueco: también debe existir una columna de caída despejada
+     * desde la posición viva del mob, sin atravesar el bloque que actualmente lo sostiene.
+     *
+     * @return null si el descenso puede ejecutarse ahora; en otro caso, el rechazo físico concreto.
+     */
+    public String rechazoDescensoNatural(final BlockPos aterrizaje) {
+        if (aterrizaje == null) {
+            return "aterrizaje nulo";
+        }
+        return describirDescenso(aterrizaje, false, true).rechazo();
     }
 
     private String rechazoColumnaCaida(final BlockPos aterrizaje, final BlockPos origen) {
@@ -1259,7 +1362,24 @@ public final class NavExecutor {
     /** True while the retained strategic A* frontier is being advanced across server ticks. */
     private boolean globalSearchPending;
     private final NavPlanner.GlobalSearchHandle globalSearchHandle = new NavPlanner.GlobalSearchHandle();
+    /** Per-executor tactical pursuit search; never creates a second MOVE owner. */
+    private final NavPlanner.GlobalSearchHandle tacticalSearchHandle = new NavPlanner.GlobalSearchHandle();
+    /** Siege mission segments use resumable A*: the legacy synchronous local planner hit wall-clock deadlines under raid load. */
+    private final NavPlanner.GlobalSearchHandle siegeLocalSearchHandle = new NavPlanner.GlobalSearchHandle();
+    private long lastSiegeLocalPendingTraceTick = Long.MIN_VALUE;
+    /** Stable origin and objective retained while the siege-local A* frontier advances across ticks. */
+    private BlockPos siegeLocalSearchStart;
+    private BlockPos siegeLocalSearchObjective;
+    private BlockPos tacticalSearchStart;
+    private BlockPos tacticalSearchObjective;
+    private java.util.UUID tacticalSearchTarget;
+    private int tacticalSearchSlices;
+    private int tacticalSearchLastExpansions;
+    private boolean tacticalNoBreakAttempted;
+    private boolean tacticalNoBreakPhase;
     private int globalSearchLastExpansions;
+    private long globalSearchGeneration = Long.MIN_VALUE;
+    private long lastGlobalPriorityTraceTick = Long.MIN_VALUE;
     private BlockPos globalSearchStart;
     private long lastGlobalPendingTraceTick = Long.MIN_VALUE;
     private BlockPos globalMision;
@@ -1361,6 +1481,13 @@ public final class NavExecutor {
         }
     }
 
+    private void cancelSiegeLocalSearch() {
+        NavPlanner.cancelGlobalSearch(siegeLocalSearchHandle);
+        siegeLocalSearchStart = null;
+        siegeLocalSearchObjective = null;
+        lastSiegeLocalPendingTraceTick = Long.MIN_VALUE;
+    }
+
     private static int firmaDeCadena(java.util.List<BlockPos> cadena) {
         int h = 1;
         for (BlockPos p : cadena) {
@@ -1387,6 +1514,7 @@ public final class NavExecutor {
             return false;
         }
         BlockPos anterior = objective;
+        cancelSiegeLocalSearch();
         BlockPos siguiente = etapas.pollFirst();
         objective = siguiente;
         objetivoPermiteConstruccion = false;
@@ -1571,39 +1699,84 @@ public final class NavExecutor {
     }
 
     /**
-     * A2 Stage 7C · RUTA GLOBAL hacia la mision, memorizada por tramo. Se calcula con la A* correcta y acotada de
-     * {@link NavPlanner#planGlobal} (heuristica admisible, reapertura, radio y presupuesto duros). Si el ente se
-     * aleja mas de 8 bloques del punto donde se calculo, se recalcula: nunca se reutiliza una ruta que ya no
-     * describe la situacion.
+     * A2 Stage 7C · RUTA GLOBAL hacia la mision, memorizada por tramo. La búsqueda incremental conserva un
+     * origen anclado mientras la deriva no supere 8 bloques. Al terminar, la ruta solo se reutiliza desde el
+     * ancla o desde una celda de nodo ocupada exactamente; si no, se descarta y se replanifica desde la posición
+     * física actual. Las transiciones de acción permanecen para que el executor las vuelva a validar.
      */
     private NavPlanner.GlobalResult rutaGlobalHacia(final BlockPos mision) {
         BlockPos yo = mob.blockPosition();
-        if (globalCache != null && !globalCache.pending() && mision.equals(globalMision) && globalDesde != null
-                && globalDesde.distSqr(yo) <= CACHE_GLOBAL_SQR) {
-            return globalCache;
+
+        // A completed route can be reused only from its anchor or an exactly occupied route node.
+        // Keep the matching node so BREAK/BUILD/DROP is revalidated by the executor.
+        if (globalCache != null && !globalCache.pending() && mision.equals(globalMision) && globalDesde != null) {
+            NavRoute rebased = NavRouteRebasePolicy.rebase(globalCache.route(), globalDesde, yo);
+            if (rebased != null) {
+                if (rebased != globalCache.route()) {
+                    globalCache = new NavPlanner.GlobalResult(rebased, globalCache.frente(),
+                            globalCache.alcanzoMision(), globalCache.expansions(), globalCache.hitBudget(),
+                            globalCache.reason(), globalCache.summary(), false);
+                    globalDesde = yo.immutable();
+                }
+                return globalCache;
+            }
+            globalCache = null;
+            globalDesde = null;
         }
+
         boolean continuing = globalCache != null && globalCache.pending()
                 && mision.equals(globalMision) && globalSearchStart != null
-                && globalSearchStart.equals(yo);
+                && globalSearchStart.distSqr(yo) <= CACHE_GLOBAL_SQR;
         if (!continuing) {
+            if (globalCache != null && globalCache.pending()) {
+                NavPlanner.cancelGlobalSearch(globalSearchHandle);
+            }
             globalSearchLastExpansions = 0;
             globalSearchStart = yo.immutable();
         }
-        NavPlanner.GlobalResult r = NavPlanner.planGlobalIncremental(mob.level(), mob, yo, mision,
+
+        BlockPos anchor = globalSearchStart;
+        NavPlanner.GlobalResult r = NavPlanner.planGlobalIncremental(mob.level(), mob, anchor, mision,
                 RADIO_GLOBAL_DE_BUSQUEDA, VENTANA_VERTICAL_GLOBAL, MAX_EXPANSIONES_GLOBALES, policies, construidas,
                 exclusionesDescenso, exclusionesBreak, globalSearchHandle);
+        long generation = globalSearchHandle.generation();
+        if (generation != globalSearchGeneration) {
+            globalSearchGeneration = generation;
+            globalSearchLastExpansions = 0;
+        }
         globalExpansionesTotal += Math.max(0, r.expansions() - globalSearchLastExpansions);
         globalSearchLastExpansions = r.pending() ? r.expansions() : 0;
-        if (!r.pending()) globalSearchStart = null;
-        globalCache = r;
         globalMision = mision;
-        globalDesde = yo.immutable();
-        ultimoGlobalDiag = r.summary();
-        if (!r.pending()) {
-            com.chipoodle.devilrpg.DevilRpg.LOGGER.debug("[Siege] asaltante #{} RUTA GLOBAL: {}", mob.getId(),
-                    r.summary());
+
+        if (r.pending()) {
+            globalCache = r;
+            globalDesde = anchor.immutable();
+            ultimoGlobalDiag = r.summary();
+            return r;
         }
-        return r;
+
+        NavRoute rebased = NavRouteRebasePolicy.rebase(r.route(), anchor, yo);
+        globalSearchStart = null;
+        globalSearchLastExpansions = 0;
+        if (rebased == null) {
+            NavPlanner.cancelGlobalSearch(globalSearchHandle);
+            globalCache = null;
+            globalDesde = null;
+            ultimoGlobalDiag = "anchor_rebase_required";
+            return new NavPlanner.GlobalResult(new NavRoute(java.util.List.of(), yo), yo, false,
+                    r.expansions(), false, "anchor_rebase_required",
+                    "global route anchor=" + anchor.toShortString() + " current=" + yo.toShortString()
+                            + " no coincide con nodo de ruta; replanificar desde posición actual", true);
+        }
+
+        NavPlanner.GlobalResult adjusted = new NavPlanner.GlobalResult(rebased, r.frente(),
+                r.alcanzoMision(), r.expansions(), r.hitBudget(), r.reason(), r.summary(), false);
+        globalCache = adjusted;
+        globalDesde = yo.immutable();
+        ultimoGlobalDiag = adjusted.summary();
+        com.chipoodle.devilrpg.DevilRpg.LOGGER.debug("[Siege] asaltante #{} RUTA GLOBAL: {}", mob.getId(),
+                adjusted.summary());
+        return adjusted;
     }
 
     /** Distancia horizontal al cuadrado entre dos celdas (para comprobar que un tramo ACERCA de verdad). */
@@ -1663,6 +1836,7 @@ public final class NavExecutor {
         }
         route = global.route();
         routeIndex = 0;
+        resetOscillationHistoryForAcceptedRoute(now, "global_route_accepted");
         plannedFrom = yo;
         mejorDistEnPresupuesto = Double.MAX_VALUE;
         budgetRetries = 0;
@@ -1795,7 +1969,10 @@ public final class NavExecutor {
                     || traceTick - lastGlobalPendingTraceTick >= 20L)) {
                 lastGlobalPendingTraceTick = traceTick;
                 NavTrace.ev("NAV_GLOBAL_SEARCH_PENDING", "uuid=" + mob.getUUID()
-                        + " tick=" + traceTick + " " + global.summary());
+                        + " tick=" + traceTick
+                        + " anchor=" + (globalSearchStart == null ? "-" : globalSearchStart.toShortString())
+                        + " current=" + mob.blockPosition().toShortString()
+                        + " " + global.summary());
             }
             return null;
         }
@@ -2800,6 +2977,7 @@ public final class NavExecutor {
         objetivoTransicionLocal = null;
         objetivoAccionLocal = null;
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         plannedFrom = null;
         route = null;
         routeIndex = 0;
@@ -3034,20 +3212,18 @@ public final class NavExecutor {
                 if (primerRechazo.equals("-")) primerRechazo = "carga_o_protegida " + cara.toShortString();
                 continue;
             }
-            if (mob.level().getBlockState(cara).getCollisionShape(mob.level(), cara).isEmpty()) {
-                if (primerRechazo.equals("-")) primerRechazo = "sin_cara " + cara.toShortString();
-                continue; // no es una cara: ahí no hay nada que escalar
-            }
-            // Solo muros de 2+ bloques. Un escalón de 1 se sube andando (STEP_UP): picarlo y reconstruirlo
-            // sería un desperdicio de presupuesto y de terreno.
-            if (NavObstruction.classify(mob.level(), mob, cara, policies) != NavObstruction.Kind.BREAKABLE) {
+            boolean caraSolida = !mob.level().getBlockState(cara).getCollisionShape(mob.level(), cara).isEmpty();
+            boolean caraRompible = caraSolida
+                    && NavObstruction.classify(mob.level(), mob, cara, policies) == NavObstruction.Kind.BREAKABLE
+                    && az.puedeRomperNodoDeNavegacion(cara);
+            // Una celda de cara VACÍA también puede recibir el escalón si tiene soporte debajo.
+            // El contrato de NavClimbStepPolicy ya permite PLACE en una cara despejada; rechazarla aquí
+            // impedía ascender desde superficies planas (IDX8: "sin_cara" en las cuatro direcciones).
+            if (!NavClimbStepPolicy.clearable(caraSolida, caraRompible, false)) {
                 if (primerRechazo.equals("-")) {
-                    primerRechazo = "no_muro " + cara.toShortString() + " kind="
-                            + NavObstruction.classify(mob.level(), mob, cara, policies);
+                    primerRechazo = "cara_no_despejable " + cara.toShortString()
+                            + " kind=" + NavObstruction.classify(mob.level(), mob, cara, policies);
                 }
-                continue;
-            }
-            if (!az.puedeRomperNodoDeNavegacion(cara)) {
                 continue;
             }
             BlockPos cabeza = cara.above();
@@ -3152,9 +3328,18 @@ public final class NavExecutor {
                 }
                 mob.getNavigation().stop();
                 if (!az.tunelListo()) {
-                    return; // cadencia del actuador: espera acotada por ascensoDeadline
+                    if (NavTrace.on() && now % 20L == 0L) {
+                        NavTrace.ev("CLIMB_STEP_WAIT", "uuid=" + mob.getUUID() + " tick=" + now
+                                + " face=" + cara.toShortString() + " block=" + celda.toShortString()
+                                + " budget={" + az.tunelBudgetDiag() + "}");
+                    }
+                    return; // cadencia/presupuesto compartido; evidencia explícita antes del timeout
                 }
                 if (!tryAcquireExplicit(NavRoute.Transition.BREAK, celda)) {
+                    if (NavTrace.on() && now % 20L == 0L) {
+                        NavTrace.ev("CLIMB_STEP_LEASE_DENIED", "uuid=" + mob.getUUID() + " tick=" + now
+                                + " face=" + cara.toShortString() + " block=" + celda.toShortString());
+                    }
                     return;
                 }
                 boolean invoked = recoveryAction != null
@@ -3177,6 +3362,11 @@ public final class NavExecutor {
                 mob.getNavigation().stop();
                 mob.getMoveControl().setWantedPosition(ascensoOrigen.getX() + 0.5D, mob.getY(),
                         ascensoOrigen.getZ() + 0.5D, 0.35D);
+                if (NavTrace.on() && now % 20L == 0L) {
+                    NavTrace.ev("CLIMB_STEP_CENTERING", "uuid=" + mob.getUUID() + " tick=" + now
+                            + " stand=" + ascensoOrigen.toShortString()
+                            + " pos=" + mob.blockPosition().toShortString());
+                }
                 if (now > ascensoDeadline) {
                     abortarAscenso(now, "no_centrado " + ascensoOrigen.toShortString());
                 }
@@ -3193,6 +3383,10 @@ public final class NavExecutor {
                 return;
             }
             if (!tryAcquireExplicit(NavRoute.Transition.BUILD, cara)) {
+                if (NavTrace.on() && now % 20L == 0L) {
+                    NavTrace.ev("CLIMB_STEP_BUILD_LEASE_DENIED", "uuid=" + mob.getUUID() + " tick=" + now
+                            + " face=" + cara.toShortString());
+                }
                 return;
             }
             boolean colocado = placement != null && placement.place(cara);
@@ -3636,6 +3830,7 @@ public final class NavExecutor {
         objective = backtrack.immutable();
         recoveryBacktrackObjective = backtrack.immutable();
         objetivoTactico = true;
+        tacticalObjectiveTarget = backtrack.immutable();
         objetivoPermiteConstruccion = false;
         objetivoTransicionLocal = null;
         objetivoAccionLocal = null;
@@ -3867,6 +4062,84 @@ public final class NavExecutor {
         }
     }
 
+    /**
+     * A tactical owner must not inherit a mission's in-flight DROP, stair, tunnel or break actuator.
+     * Clear only transient execution state; mission budgets/counters remain intact.
+     */
+    private void resetTransientMovementOwners(String reason) {
+        boolean hadDropState = recuperacionOrigenDropActiva || rutaDropSuspendida != null
+                || fuenteDropPendiente != null || dropEdgeStepActive || dropApproachActive
+                || dropDescentCommanded || dropGroundingImpulsePending;
+        cancelarBusquedaTactica();
+        cancelSiegeLocalSearch();
+        NavPlanner.cancelGlobalSearch(globalSearchHandle);
+        globalSearchStart = null;
+        globalSearchLastExpansions = 0;
+        globalCache = null;
+        globalMision = null;
+        globalDesde = null;
+        limpiarRecuperacionOrigenDrop();
+        clearDropEdgeStep(reason);
+        clearDropApproachOwner(reason);
+        limpiarPlanDeTunel();
+        limpiarEstadoBreak();
+        dropDescentCommanded = false;
+        dropDescentStarted = false;
+        dropDescentStalledReported = false;
+        dropDescentStartY = 0.0D;
+        dropDescentCommandTick = 0L;
+        dropRecoveryUngroundedSince = -1L;
+        dropGroundingImpulsePending = false;
+        dropGroundingImpulseTick = -1L;
+        dropGroundingObservationPending = false;
+        dropGroundingImpulseAppliedTick = -1L;
+        dropTakeoffRechazos = 0;
+        dropTakeoffRechazoClave = null;
+        ascensoOrigen = null;
+        ascensoBloque = null;
+        ascensoColocado = false;
+        ascensoDeadline = 0L;
+        ascensoNextAt = 0L;
+        avanceObjetivo = null;
+        avanceNextAt = 0L;
+        avanceObjetivoEn = 0L;
+        postSnapFirstPlanPending = false;
+        postSnapRouteStartPending = false;
+        recoveryBacktrackObjective = null;
+        recoveryController.reset();
+        route = null;
+        routeIndex = 0;
+        plannedFrom = null;
+        lastRouteSignature = 0;
+        replans = 0;
+        recoveryActions = 0;
+        ticksSinAvance = 0;
+        oscillating = false;
+        recentCells.clear();
+        recentCellOccurrences = 0;
+        nodoSeguido = null;
+        mejorDistAlNodo = Double.MAX_VALUE;
+        celdaEnEsperaDePlan = null;
+        ticksEnEsperaDePlan = 0;
+        globalExpansionesEnEspera = -1;
+        escalonesEnEspera = -1;
+        budgetRetries = 0;
+        deadlineRetries = 0;
+        budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
+        nextBudgetRetryAt = 0L;
+        nextPlanAt = 0L;
+        nextRecoveryAt = 0L;
+        nextDropRecoveryPlanAt = 0L;
+        mob.getNavigation().stop();
+        mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0.0D);
+        state = objective == null ? NavState.IDLE : NavState.PLANNING;
+        if (NavTrace.on()) {
+            NavTrace.ev("TACTICAL_MOVEMENT_RESET", "uuid=" + mob.getUUID()
+                    + " tick=" + mob.level().getGameTime() + " reason=" + reason
+                    + " hadDropState=" + hadDropState + " pos=" + mob.blockPosition().toShortString());
+        }
+    }
+
     public boolean setTacticalObjective(BlockPos target) {
         if (target == null) {
             return false;
@@ -3879,38 +4152,71 @@ public final class NavExecutor {
             return true;
         }
         BlockPos immutable = target.immutable();
+        // `objective` es el waypoint de trabajo y puede cambiar al consumir la ruta. Comparar contra
+        // el objetivo solicitado estable evita resetear la navegacion en cada reenvio del mismo goal.
+        if (NavTacticalObjectivePolicy.isSameRequestedTarget(objetivoTactico,
+                tacticalObjectiveTarget, immutable)) {
+            // A transient goal stop may have cleared the working waypoint while the same tactical
+            // owner/request is still active. Re-arm that exact target without resetting movement owners,
+            // budgets, or the retained search on every re-submission.
+            if (objective == null) {
+                objective = immutable;
+                nextPlanAt = mob.level().getGameTime();
+                state = NavState.PLANNING;
+            }
+            return true;
+        }
         // Si el destino tactico ES la mision actual, no se marca como tactico: llegar a la mision es una
         // llegada legitima, no un escape. Evita el bucle tactico->mision->tactico.
-        if (objective != null && immutable.equals(objective) && objetivoEsLaMision()) {
+        if (misionFinal != null && immutable.equals(misionFinal)) {
             return true;
         }
         this.objetivoTactico = true;
+        this.tacticalObjectiveTarget = immutable;
         // Un destino tactico DISTINTO se aplica siempre (aunque este a menos de 3 bloques del objetivo
         // anterior): si no, el ejecutor seguiria apuntando a la mision con la bandera tactica puesta y el
         // tick de llegada la retomaria en bucle.
+        boolean retainTacticalSearch = tacticalSearchObjective != null
+                && immutable.distSqr(tacticalSearchObjective) <= 4.0D;
         if (objective == null || !objective.equals(immutable)) {
+            if (!retainTacticalSearch) {
+                resetTransientMovementOwners("tactical_objective_changed");
+            }
             objective = immutable;
-            objetivoPermiteConstruccion = false;
-            plannedFrom = null;
-            route = null;
-            routeIndex = 0;
-            replans = 0;
-            recoveryActions = 0;
-            lastRouteSignature = 0;
-            nextPlanAt = 0L;
-            nextBudgetRetryAt = 0L;
-            budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
-            budgetRetries = 0;
-            deadlineRetries = 0;
-            // A2 REMEDIACIÓN 2 · el nuevo destino tactico NO reinicia el contador DURO de presupuesto ni
-            // finge progreso en el primer hitBudget: la referencia es la distancia ACTUAL al nuevo destino.
-            mejorDistEnPresupuesto = mob.distanceToSqr(immutable.getX() + 0.5D, immutable.getY() + 0.5D,
-                    immutable.getZ() + 0.5D);
-            intentosObjetivoInvalido = 0;
-            mejorDistObjetivoInvalido = Double.MAX_VALUE;
-            state = NavState.PLANNING;
+            if (!retainTacticalSearch) {
+                objetivoPermiteConstruccion = false;
+                plannedFrom = null;
+                route = null;
+                routeIndex = 0;
+                replans = 0;
+                recoveryActions = 0;
+                lastRouteSignature = 0;
+                nextPlanAt = 0L;
+                nextBudgetRetryAt = 0L;
+                budgetBackoff = MIN_BUDGET_BACKOFF_TICKS;
+                budgetRetries = 0;
+                deadlineRetries = 0;
+                // El nuevo destino táctico no reinicia el contador duro de presupuesto.
+                mejorDistEnPresupuesto = mob.distanceToSqr(immutable.getX() + 0.5D, immutable.getY() + 0.5D,
+                        immutable.getZ() + 0.5D);
+                intentosObjetivoInvalido = 0;
+                mejorDistObjetivoInvalido = Double.MAX_VALUE;
+                state = NavState.PLANNING;
+            }
         }
         return true;
+    }
+
+    /** Cancels both retained tactical search phases when their owner/goal is no longer valid. */
+    private void cancelarBusquedaTactica() {
+        NavPlanner.cancelGlobalSearch(tacticalSearchHandle);
+        tacticalSearchStart = null;
+        tacticalSearchObjective = null;
+        tacticalSearchTarget = null;
+        tacticalSearchSlices = 0;
+        tacticalSearchLastExpansions = 0;
+        tacticalNoBreakAttempted = false;
+        tacticalNoBreakPhase = false;
     }
 
     /** A2 FASE 4 · ¿el objetivo activo es tactico (no la mision)? */
@@ -3926,7 +4232,9 @@ public final class NavExecutor {
         if (!objetivoTactico) {
             return;
         }
+        resetTransientMovementOwners("tactical_objective_cleared");
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         recoveryBacktrackObjective = null;
         objective = misionFinal;
         objetivoPermiteConstruccion = false;
@@ -3983,8 +4291,12 @@ public final class NavExecutor {
     }
 
     public void suspendForCombat() {
+        boolean firstSuspend = !suspendidoDiagnostico;
         suspendidoDiagnostico = true;
         ultimoSuspendidoTick = mob.level().getGameTime();
+        if (firstSuspend) {
+            resetTransientMovementOwners("combat_owns_movement");
+        }
         route = null;
         routeIndex = 0;
         plannedFrom = null;
@@ -4042,6 +4354,7 @@ public final class NavExecutor {
         globalSearchLastExpansions = 0;
         globalDesde = null;
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         // Conquest is a genuine mission change: allow one bounded fresh occupation attempt.
         rearmesTerminales = 0;
         nextRearmAt = 0L;
@@ -4063,6 +4376,7 @@ public final class NavExecutor {
         // Solo una mision nueva cancela la prioridad tactica; reenviar la misma mision no debe cancelar la orilla temporal.
         if (!NavTacticalObjectivePolicy.preserveTacticalObjective(this.objetivoTactico, immutable.equals(this.misionFinal))) {
             this.objetivoTactico = false;
+            this.tacticalObjectiveTarget = null;
         }
         if (!enCadenaDeEtapas) {
             this.misionRaiz = immutable;
@@ -4076,6 +4390,7 @@ public final class NavExecutor {
         // A2 Stage 7B · la MISION FINAL es la que fija el llamante y NO cambia con el escalonado. Una mision nueva
         // reinicia los contadores del escalonado (el reenvio del MISMO objetivo no toca el progreso).
         if (!immutable.equals(this.misionFinal)) {
+            cancelSiegeLocalSearch();
             NavPlanner.cancelGlobalSearch(globalSearchHandle);
             globalSearchStart = null;
             globalSearchLastExpansions = 0;
@@ -4149,8 +4464,9 @@ public final class NavExecutor {
         if (recoveryBacktrackObjective != null && !immutable.equals(misionFinal)) {
             recoveryBacktrackObjective = null;
         }
-        if (recoveryBacktrackObjective != null && objetivoTactico && immutable.equals(misionFinal)) {
-            return; // repeated goal refresh must not overwrite the one-shot backtrack target
+        if (NavTacticalObjectivePolicy.preserveTacticalObjective(this.objetivoTactico,
+                immutable.equals(this.misionFinal))) {
+            return; // same-mission refresh must not overwrite an active tactical destination/waypoint
         }
         if (objective == null) {
             objective = immutable;
@@ -4176,6 +4492,7 @@ public final class NavExecutor {
         }
         if (objective.distToCenterSqr(immutable.getX() + 0.5D, immutable.getY() + 0.5D,
                 immutable.getZ() + 0.5D) > OBJECTIVE_MOVE_THRESHOLD_SQR) {
+            cancelSiegeLocalSearch();
             objective = immutable;
             objetivoPermiteConstruccion = false;
             plannedFrom = null;
@@ -4190,9 +4507,11 @@ public final class NavExecutor {
 
     /** Abandona el objetivo y para el movimiento. */
     public void clearObjective() {
+        cancelSiegeLocalSearch();
         objective = null;
         objetivoPermiteConstruccion = false;
         objetivoTactico = false;
+        tacticalObjectiveTarget = null;
         recoveryBacktrackObjective = null;
         rearmesTerminales = 0;
         nextRearmAt = 0L;
@@ -4234,6 +4553,11 @@ public final class NavExecutor {
 
     public NavRoute route() {
         return route;
+    }
+
+    /** Read-only route cursor for final-window acceptance diagnostics. */
+    public int routeIndex() {
+        return routeIndex;
     }
 
     /**
@@ -4323,10 +4647,21 @@ public final class NavExecutor {
         }
     }
 
-    /** El salto recto de 2 solo se acepta si el corredor a la altura del apice y la cabeza esta libre. */
-    
+    /** Emergency goat-inspired ballistic leap, only after local terrain actuators have no viable option. */
+    private boolean saltoEmergenciaActivo;
+    private BlockPos saltoEmergenciaDestino;
+    private BlockPos saltoEmergenciaOrigen;
+    private BlockPos saltoEmergenciaMision;
+    private long saltoEmergenciaInicioTick = Long.MIN_VALUE;
+    private long siguienteSaltoEmergenciaTick = Long.MIN_VALUE;
+    private int saltosEmergenciaMision;
+    private boolean saltoEmergenciaTimeoutRegistrado;
+    private boolean saltoEmergenciaImpulsePending;
+    private double saltoEmergenciaVelocidadX;
+    private double saltoEmergenciaVelocidadZ;
 
-    
+    private record PlanSaltoEmergencia(BlockPos aterrizaje, double velocidadX, double velocidadZ,
+                                       double progresoMision, double danoEstimado) { }
 
     private String estadoSalto = "-";
     private long saltosCompletados;
@@ -4356,16 +4691,330 @@ public final class NavExecutor {
         return ultimoMotivoSalto;
     }
 
-    
+    /**
+     * Goat-inspired ballistic fallback. It uses ordinary entity movement and vanilla fall damage,
+     * but only after the validated BUILD/BREAK/approach actuators have no useful terrain action.
+     */
+    private boolean intentarSaltoEmergencia(long now, String reason) {
+        if (!(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity)
+                || misionFinal == null || !mob.isAlive() || !mob.onGround() || saltoEmergenciaActivo) {
+            return false;
+        }
+        if (saltoEmergenciaMision == null || !saltoEmergenciaMision.equals(misionFinal)) {
+            saltoEmergenciaMision = misionFinal.immutable();
+            saltosEmergenciaMision = 0;
+        }
+        if (saltosEmergenciaMision >= NavLeapPolicy.MAX_ATTEMPTS_PER_MISSION
+                || now < siguienteSaltoEmergenciaTick || !noHayAccionesTerrenoEnRumbo()) {
+            return false;
+        }
+        PlanSaltoEmergencia plan = buscarAterrizajeSaltoEmergencia();
+        if (plan == null) {
+            estadoSalto = "sin aterrizaje seguro";
+            ultimoMotivoSalto = reason + ": " + ultimoMotivoSalto;
+            if (NavTrace.on() && now % 40L == 0L) {
+                NavTrace.ev("EMERGENCY_LEAP_REJECTED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " reason=" + reason
+                        + " pos=" + mob.blockPosition().toShortString()
+                        + " mission=" + misionFinal.toShortString()
+                        + " diagnostic={" + ultimoMotivoSalto + "}");
+            }
+            return false;
+        }
 
-    
-    public void tick() {
+        saltoEmergenciaActivo = true;
+        saltoEmergenciaDestino = plan.aterrizaje();
+        saltoEmergenciaOrigen = mob.blockPosition().immutable();
+        saltoEmergenciaInicioTick = now;
+        saltoEmergenciaTimeoutRegistrado = false;
+        saltosEmergenciaMision++;
+        saltosIniciados++;
+        siguienteSaltoEmergenciaTick = now + NavLeapPolicy.COOLDOWN_TICKS;
+        estadoSalto = "en vuelo hacia " + saltoEmergenciaDestino.toShortString();
+        ultimoMotivoSalto = reason + ": sin opción viable BUILD/BREAK";
+        mob.getNavigation().stop();
+        saltoEmergenciaVelocidadX = plan.velocidadX();
+        saltoEmergenciaVelocidadZ = plan.velocidadZ();
+        saltoEmergenciaImpulsePending = true;
+        state = NavState.RECOVERING;
+        lastMoveTarget = "EMERGENCY_LEAP:" + saltoEmergenciaDestino.toShortString();
+        if (NavTrace.on()) {
+            NavTrace.ev("EMERGENCY_LEAP_START", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " reason=" + reason
+                    + " from=" + saltoEmergenciaOrigen.toShortString()
+                    + " landing=" + saltoEmergenciaDestino.toShortString()
+                    + " progress=" + String.format(java.util.Locale.ROOT, "%.2f", plan.progresoMision())
+                    + " estimatedFallDamage=" + String.format(java.util.Locale.ROOT, "%.2f", plan.danoEstimado())
+                    + " attempt=" + saltosEmergenciaMision + "/" + NavLeapPolicy.MAX_ATTEMPTS_PER_MISSION);
+        }
+        return true;
+    }
+
+    /** A leap is forbidden while a nearby forward cell can still be cleared or used for a supported BUILD. */
+    private boolean noHayAccionesTerrenoEnRumbo() {
+        if (!(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity zombie)
+                || misionFinal == null) {
+            return false;
+        }
+        double dx = misionFinal.getX() + 0.5D - mob.getX();
+        double dz = misionFinal.getZ() + 0.5D - mob.getZ();
+        double length = Math.hypot(dx, dz);
+        if (length < 0.75D) {
+            return false;
+        }
+        dx /= length;
+        dz /= length;
+        int feetY = mob.blockPosition().getY();
+        for (int distance = 1; distance <= 2; distance++) {
+            BlockPos base = BlockPos.containing(mob.getX() + dx * distance, feetY,
+                    mob.getZ() + dz * distance);
+            if (!mob.level().hasChunkAt(base)) {
+                return false;
+            }
+            for (int y = 0; y <= 1; y++) {
+                BlockPos obstruction = base.above(y);
+                var state = mob.level().getBlockState(obstruction);
+                if (!state.getCollisionShape(mob.level(), obstruction).isEmpty()
+                        && zombie.puedeRomperNodoDeNavegacion(obstruction)) {
+                    return false;
+                }
+            }
+            BlockPos placement = new BlockPos(base.getX(), feetY, base.getZ());
+            if (mob.level().getBlockState(placement).isAir()
+                    && mob.level().getBlockState(placement.above()).isAir()
+                    && mob.level().getBlockState(placement.above(2)).isAir()
+                    && policies.canPlace(placement)
+                    && NavObstruction.hasSupportFace(mob.level(), placement)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Simulates a goat-like ballistic arc against loaded collision geometry and chooses the best safe landing. */
+    private PlanSaltoEmergencia buscarAterrizajeSaltoEmergencia() {
+        if (misionFinal == null || !mob.onGround()) {
+            ultimoMotivoSalto = "sin misión o sin apoyo al iniciar";
+            return null;
+        }
+        double toX = misionFinal.getX() + 0.5D - mob.getX();
+        double toZ = misionFinal.getZ() + 0.5D - mob.getZ();
+        double length = Math.hypot(toX, toZ);
+        if (length < 0.75D) {
+            ultimoMotivoSalto = "objetivo sin desplazamiento horizontal";
+            return null;
+        }
+        double directionX = toX / length;
+        double directionZ = toZ / length;
+        double velocityX = directionX * NavLeapPolicy.HORIZONTAL_SPEED;
+        double velocityZ = directionZ * NavLeapPolicy.HORIZONTAL_SPEED;
+        double velocityY = NavLeapPolicy.VERTICAL_SPEED;
+        double offsetX = 0.0D;
+        double offsetY = 0.0D;
+        double offsetZ = 0.0D;
+        double apex = 0.0D;
+        double initialMissionDistance = Math.hypot(toX, toZ);
+        PlanSaltoEmergencia best = null;
+
+        int samples = 0;
+        int unloaded = 0;
+        int blockedArc = 0;
+        int hazardousArc = 0;
+        int landingCandidates = 0;
+        int unsupported = 0;
+        int bodyDoesNotFit = 0;
+        int hazardousLanding = 0;
+        int rangeRejected = 0;
+        int damageRejected = 0;
+        int noProgress = 0;
+
+        for (int tick = 1; tick <= NavLeapPolicy.MAX_FLIGHT_TICKS; tick++) {
+            offsetX += velocityX;
+            offsetY += velocityY;
+            offsetZ += velocityZ;
+            apex = Math.max(apex, offsetY);
+            velocityX *= NavLeapPolicy.AIR_DRAG;
+            velocityZ *= NavLeapPolicy.AIR_DRAG;
+            velocityY = (velocityY - NavLeapPolicy.GRAVITY) * NavLeapPolicy.VERTICAL_DRAG;
+
+            double worldX = mob.getX() + offsetX;
+            double worldY = mob.getY() + offsetY;
+            double worldZ = mob.getZ() + offsetZ;
+            BlockPos sample = BlockPos.containing(worldX, worldY, worldZ);
+            samples++;
+            if (!mob.level().hasChunkAt(sample)) {
+                unloaded++;
+                break;
+            }
+            if (!mob.level().noCollision(mob, mob.getBoundingBox().move(offsetX, offsetY, offsetZ))) {
+                blockedArc++;
+                break;
+            }
+            if (!esAterrizajeSaltoSeguro(sample)) {
+                hazardousArc++;
+                break;
+            }
+            if (tick < 7) {
+                continue;
+            }
+
+            landingCandidates++;
+            BlockPos landing = BlockPos.containing(worldX, worldY, worldZ);
+            int verticalDelta = landing.getY() - mob.blockPosition().getY();
+            double horizontalDistance = Math.hypot(offsetX, offsetZ);
+            boolean supported = NavObstruction.hasSupport(mob.level(), landing);
+            boolean fits = NavObstruction.fits(mob.level(), mob, landing);
+            double damage = NavLeapPolicy.predictedFallDamage(apex, verticalDelta);
+            double remainingMissionDistance = Math.hypot(
+                    misionFinal.getX() + 0.5D - worldX, misionFinal.getZ() + 0.5D - worldZ);
+            double progress = initialMissionDistance - remainingMissionDistance;
+            boolean safeLanding = esAterrizajeSaltoSeguro(landing);
+
+            if (!supported) {
+                unsupported++;
+                continue;
+            }
+            if (!fits) {
+                bodyDoesNotFit++;
+                continue;
+            }
+            if (!safeLanding) {
+                hazardousLanding++;
+                continue;
+            }
+            if (horizontalDistance < NavLeapPolicy.MIN_HORIZONTAL_DISTANCE
+                    || horizontalDistance > NavLeapPolicy.MAX_HORIZONTAL_DISTANCE
+                    || verticalDelta > NavLeapPolicy.MAX_ASCENT
+                    || verticalDelta < -NavLeapPolicy.MAX_DESCENT) {
+                rangeRejected++;
+                continue;
+            }
+            if (damage > NavLeapPolicy.MAX_PREDICTED_FALL_DAMAGE
+                    || mob.getHealth() <= damage + NavLeapPolicy.HEALTH_RESERVE) {
+                damageRejected++;
+                continue;
+            }
+            if (progress < 0.75D) {
+                noProgress++;
+                continue;
+            }
+
+            PlanSaltoEmergencia candidate = new PlanSaltoEmergencia(landing.immutable(),
+                    directionX * NavLeapPolicy.HORIZONTAL_SPEED,
+                    directionZ * NavLeapPolicy.HORIZONTAL_SPEED, progress, damage);
+            if (best == null || candidate.progresoMision() > best.progresoMision()) {
+                best = candidate;
+            }
+        }
+        if (best == null) {
+            ultimoMotivoSalto = "sin aterrizaje: samples=" + samples
+                    + " blockedArc=" + blockedArc + " unloaded=" + unloaded + " hazardousArc=" + hazardousArc
+                    + " candidates=" + landingCandidates + " unsupported=" + unsupported
+                    + " fitRejected=" + bodyDoesNotFit + " hazardousLanding=" + hazardousLanding
+                    + " rangeRejected=" + rangeRejected + " damageRejected=" + damageRejected
+                    + " noProgress=" + noProgress + " apex="
+                    + String.format(java.util.Locale.ROOT, "%.2f", apex);
+        }
+        return best;
+    }
+
+    private boolean esAterrizajeSaltoSeguro(BlockPos feet) {
+        var feetState = mob.level().getBlockState(feet);
+        var floorState = mob.level().getBlockState(feet.below());
+        return !feetState.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+                && !floorState.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+                && !esSuperficieSaltoDanina(feetState)
+                && !esSuperficieSaltoDanina(floorState);
+    }
+
+    private boolean esSuperficieSaltoDanina(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.CACTUS)
+                || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
+                || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)
+                || state.is(Blocks.SWEET_BERRY_BUSH);
+    }
+
+    /** Owns movement until physical landing; fall damage remains vanilla and is never suppressed. */
+    private void tickSaltoEmergencia(long now) {
+        if (!mob.isAlive()) {
+            saltoEmergenciaActivo = false;
+            saltosAbortados++;
+            estadoSalto = "abortado: entidad muerta";
+            return;
+        }
+        mob.getNavigation().stop();
+        long elapsed = now - saltoEmergenciaInicioTick;
+        if (elapsed > NavLeapPolicy.MAX_AIRBORNE_TICKS && !saltoEmergenciaTimeoutRegistrado) {
+            saltoEmergenciaTimeoutRegistrado = true;
+            saltosTimeout++;
+            estadoSalto = "vuelo prolongado; esperando aterrizaje físico";
+            if (NavTrace.on()) {
+                NavTrace.ev("EMERGENCY_LEAP_TIMEOUT", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " elapsed=" + elapsed
+                        + " pos=" + mob.blockPosition().toShortString()
+                        + " target=" + saltoEmergenciaDestino);
+            }
+        }
+        if (!mob.onGround() || elapsed < 2L) {
+            return;
+        }
+
+        BlockPos landed = mob.blockPosition();
+        double before = distanciaHorizontalMision(saltoEmergenciaOrigen);
+        double after = distanciaHorizontalMision(landed);
+        boolean supported = NavObstruction.hasSupport(mob.level(), landed);
+        boolean fits = NavObstruction.fits(mob.level(), mob, landed);
+        boolean safe = esAterrizajeSaltoSeguro(landed);
+        boolean madeProgress = before - after >= 0.75D;
+        saltoEmergenciaActivo = false;
+        if (supported && fits && safe && madeProgress) {
+            saltosCompletados++;
+            estadoSalto = "completado en " + landed.toShortString();
+            if (NavTrace.on()) {
+                NavTrace.ev("EMERGENCY_LEAP_LANDED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " from=" + saltoEmergenciaOrigen.toShortString()
+                        + " planned=" + saltoEmergenciaDestino.toShortString()
+                        + " actual=" + landed.toShortString()
+                        + " missionProgress=" + String.format(java.util.Locale.ROOT, "%.2f", before - after)
+                        + " health=" + String.format(java.util.Locale.ROOT, "%.1f", mob.getHealth()));
+            }
+            terrainChanged();
+            state = NavState.PLANNING;
+            nextPlanAt = now;
+        } else {
+            saltosAbortados++;
+            estadoSalto = "aterrizaje sin progreso en " + landed.toShortString();
+            ultimoMotivoSalto = "emergency leap landing invalid or no mission progress";
+            state = NavState.PLANNING;
+            nextPlanAt = now + REPLAN_COOLDOWN_TICKS;
+            if (NavTrace.on()) {
+                NavTrace.ev("EMERGENCY_LEAP_ABORTED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " landing=" + landed.toShortString()
+                        + " supported=" + supported + " fits=" + fits + " safe=" + safe
+                        + " progress=" + String.format(java.util.Locale.ROOT, "%.2f", before - after));
+            }
+        }
+    }
+
+    private double distanciaHorizontalMision(BlockPos pos) {
+        if (pos == null || misionFinal == null) {
+            return Double.MAX_VALUE;
+        }
+        return Math.hypot(misionFinal.getX() + 0.5D - (pos.getX() + 0.5D),
+                misionFinal.getZ() + 0.5D - (pos.getZ() + 0.5D));
+    }
+
+public void tick() {
         if (meleeHoldDiagnostico) {
             mob.getNavigation().stop();
             return;
         }
         suspendidoDiagnostico = false;
         long now = mob.level().getGameTime();
+        if (saltoEmergenciaActivo) {
+            tickSaltoEmergencia(now);
+            return;
+        }
         tickCalls++;
         lastTickAt = now;
         // A2 Stage 4Q · TRAVESIA VERIFICADA de lo construido: la entidad ocupa la celda SUPERIOR de un bloque que
@@ -4455,6 +5104,7 @@ public final class NavExecutor {
                         + objective.toShortString()
                         + " -> se recalcula hacia " + (misionFinal == null ? "-" : misionFinal.toShortString());
                 objetivoTactico = false;
+                tacticalObjectiveTarget = null;
                 recoveryBacktrackObjective = null;
                 objective = NavArrivalPolicy.objetivoTrasLlegada(llegada, objective, misionFinal);
                 objetivoPermiteConstruccion = false;
@@ -4659,6 +5309,217 @@ public final class NavExecutor {
                 mob.getId(), mob.blockPosition().toShortString(), motivo);
     }
 
+    /**
+     * Combat pursuit must not invoke the synchronous 30 ms local planner on a dense first plan.
+     * The primary bounded A* retains its frontier across ticks. If it is still pending after four
+     * slices, one short-range no-BREAK fallback is tried through the same executor and MOVE owner.
+     */
+    private boolean intentarPlanTacticoReanudable(long now) {
+        if (!objetivoTactico || !(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity zombie)
+                || zombie.enContextoDeAsedio()) {
+            return false;
+        }
+        net.minecraft.world.entity.LivingEntity target = zombie.getTarget();
+        if (target == null || !target.isAlive()
+                || zombie.distanceToSqr(target) > 32.0D * 32.0D || objective == null) {
+            cancelarBusquedaTactica();
+            return false;
+        }
+        // LOS is required only for the cheap no-BREAK fallback. The primary incremental A*
+        // must still handle nearby targets behind walls; otherwise those cases fall through
+        // to the legacy synchronous planner and can freeze the server tick again.
+        boolean lineOfSight = zombie.getSensing().hasLineOfSight(target);
+        if (mob.distanceToSqr(objective.getX() + 0.5D, objective.getY() + 0.5D,
+                objective.getZ() + 0.5D) > 34.0D * 34.0D) {
+            cancelarBusquedaTactica();
+            return false;
+        }
+
+        java.util.UUID targetId = target.getUUID();
+        BlockPos start = mob.blockPosition();
+        boolean invalidated = (tacticalSearchTarget != null && !tacticalSearchTarget.equals(targetId))
+                || (tacticalSearchStart != null && !tacticalSearchStart.equals(start))
+                || (tacticalSearchObjective != null && objective.distSqr(tacticalSearchObjective) > 4.0D);
+        if (invalidated) {
+            cancelarBusquedaTactica();
+        }
+        if (tacticalSearchStart == null) {
+            tacticalSearchStart = start.immutable();
+            tacticalSearchObjective = objective.immutable();
+            tacticalSearchTarget = targetId;
+        }
+
+        NavPlanner.GlobalResult result;
+        if (tacticalNoBreakPhase) {
+            result = NavPlanner.planTacticalIncremental(mob.level(), mob, tacticalSearchStart,
+                    tacticalSearchObjective, 24, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN, policies,
+                    construidas, exclusionesDescenso, exclusionesBreak, tacticalSearchHandle);
+        } else {
+            result = NavPlanner.planGlobalIncremental(mob.level(), mob, tacticalSearchStart,
+                    tacticalSearchObjective, 24, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN, policies,
+                    construidas, exclusionesDescenso, exclusionesBreak, tacticalSearchHandle);
+        }
+        if (result.expansions() > tacticalSearchLastExpansions) {
+            tacticalSearchSlices++;
+            tacticalSearchLastExpansions = result.expansions();
+        }
+
+        if (result.pending()) {
+            if (!tacticalNoBreakPhase && lineOfSight
+                    && tacticalSearchSlices >= 4 && !tacticalNoBreakAttempted) {
+                tacticalNoBreakAttempted = true;
+                tacticalNoBreakPhase = true;
+                NavPlanner.cancelGlobalSearch(tacticalSearchHandle);
+                tacticalSearchSlices = 0;
+                tacticalSearchLastExpansions = 0;
+                nextPlanAt = now + 1L;
+                noPlanifica("persecucion incremental pendiente; iniciar fallback local sin BREAK");
+                if (NavTrace.on()) {
+                    NavTrace.ev("TACTICAL_NAV_FALLBACK_START", "uuid=" + mob.getUUID()
+                            + " tick=" + now + " target=" + targetId
+                            + " objective=" + tacticalSearchObjective.toShortString()
+                            + " slicesGlobal=4 budget=6ms");
+                }
+                return true;
+            }
+            nextPlanAt = now + 1L;
+            noPlanifica("persecucion incremental pendiente exp=" + result.expansions()
+                    + " noBreak=" + tacticalNoBreakPhase);
+            return true;
+        }
+
+        BlockPos destination = result.route().isEmpty() ? null : result.route().destination();
+        boolean advances = destination != null && !destination.equals(start)
+                && destination.distSqr(tacticalSearchObjective) < start.distSqr(tacticalSearchObjective) - 1.0D;
+        if (advances) {
+            route = result.route();
+            routeIndex = 0;
+            resetOscillationHistoryForAcceptedRoute(now, "tactical_route_accepted");
+            plannedFrom = start.immutable();
+            lastRouteSignature = route.signature();
+            mejorDistEnPresupuesto = Double.MAX_VALUE;
+            budgetRetries = 0;
+            deadlineRetries = 0;
+            presupuestosSinProgresoTotal = 0;
+            intentosObjetivoInvalido = 0;
+            mejorDistObjetivoInvalido = Double.MAX_VALUE;
+            replans = 0;
+            recoveryActions = 0;
+            state = NavState.TRAVERSING;
+            if (NavTrace.on()) {
+                NavTrace.ev("TACTICAL_INCREMENTAL_ROUTE", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " target=" + targetId
+                        + " start=" + start.toShortString()
+                        + " objective=" + tacticalSearchObjective.toShortString()
+                        + " destination=" + destination.toShortString()
+                        + " nodes=" + route.length() + " expansions=" + result.expansions()
+                        + " found=" + result.alcanzoMision()
+                        + " noBreak=" + tacticalNoBreakPhase);
+            }
+            tacticalSearchStart = null;
+            tacticalSearchObjective = null;
+            tacticalSearchTarget = null;
+            tacticalSearchSlices = 0;
+            tacticalSearchLastExpansions = 0;
+            tacticalNoBreakAttempted = false;
+            tacticalNoBreakPhase = false;
+            return true;
+        }
+
+        if (tacticalNoBreakPhase) {
+            // The local fallback found no supported route; restart the bounded primary graph with BREAK enabled.
+            NavPlanner.cancelGlobalSearch(tacticalSearchHandle);
+            tacticalNoBreakPhase = false;
+            tacticalSearchSlices = 0;
+            tacticalSearchLastExpansions = 0;
+            tacticalSearchStart = start.immutable();
+            tacticalSearchObjective = objective.immutable();
+            tacticalSearchTarget = targetId;
+            nextPlanAt = now + 1L;
+            noPlanifica("fallback local sin BREAK agotado; reanudar A* principal");
+            return true;
+        }
+
+        // The incremental primary search exhausted without a useful frontier. Let the existing
+        // bounded recovery chain decide whether a mission/global route or a terminal failure applies.
+        cancelarBusquedaTactica();
+        return false;
+    }
+
+    /**
+     * Siege attackers must never fall back to the synchronous local A* path. Under an eight-attacker
+     * raid that path repeatedly hit its wall-clock deadline before producing a route. Reuse the same
+     * validated movement graph, but advance its frontier in the shared per-entity tick budget.
+     *
+     * @return a completed local result, or null when the retained search owns this tick
+     */
+    private NavPlanner.Result planSiegeLocalIncremental(long now) {
+        BlockPos start = mob.blockPosition();
+        if (siegeLocalSearchStart == null || siegeLocalSearchObjective == null
+                || !objective.equals(siegeLocalSearchObjective)
+                || siegeLocalSearchStart.distSqr(start) > CACHE_GLOBAL_SQR) {
+            cancelSiegeLocalSearch();
+            siegeLocalSearchStart = start.immutable();
+            siegeLocalSearchObjective = objective.immutable();
+        }
+        BlockPos anchor = siegeLocalSearchStart;
+        NavPlanner.GlobalResult global = NavPlanner.planLocalIncremental(mob.level(), mob, anchor, objective,
+                HORIZONTAL_RANGE, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN,
+                policies, construidas, exclusionesDescenso, exclusionesBreak, siegeLocalSearchHandle);
+        if (global.pending()) {
+            nextPlanAt = now + 1L;
+            noPlanifica("asedio A* local incremental pendiente exp=" + global.expansions());
+            if (NavTrace.on() && (lastSiegeLocalPendingTraceTick == Long.MIN_VALUE
+                    || now - lastSiegeLocalPendingTraceTick >= 20L)) {
+                lastSiegeLocalPendingTraceTick = now;
+                NavTrace.ev("SIEGE_LOCAL_SEARCH_PENDING", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " anchor=" + anchor.toShortString()
+                        + " current=" + start.toShortString()
+                        + " objective=" + objective.toShortString()
+                        + " " + global.summary());
+            }
+            return null;
+        }
+
+        NavRoute candidate = global.route();
+        NavRoute rebased = NavRouteRebasePolicy.rebase(candidate, anchor, start);
+        if (rebased == null) {
+            if (NavTrace.on()) {
+                NavTrace.ev("SIEGE_LOCAL_SEARCH_REBASE_REJECTED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " anchor=" + anchor.toShortString()
+                        + " current=" + start.toShortString()
+                        + " objective=" + objective.toShortString()
+                        + " route=" + candidate.describe());
+            }
+            cancelSiegeLocalSearch();
+            nextPlanAt = now + 1L;
+            noPlanifica("asedio A* local: posición actual fuera de la ruta anclada; replanificar");
+            return null;
+        }
+        candidate = rebased;
+        cancelSiegeLocalSearch();
+        BlockPos destination = candidate.isEmpty() ? null : candidate.destination();
+        boolean advances = destination != null && !destination.equals(start)
+                && destination.distSqr(objective) < start.distSqr(objective) - 4.0D;
+        boolean usable = global.alcanzoMision() || advances;
+        NavRoute accepted = usable ? candidate : new NavRoute(java.util.List.of(), start);
+        if (NavTrace.on()) {
+            NavTrace.ev("SIEGE_LOCAL_SEARCH_COMPLETE", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " start=" + start.toShortString()
+                    + " objective=" + objective.toShortString()
+                    + " destination=" + (destination == null ? "-" : destination.toShortString())
+                    + " reached=" + global.alcanzoMision() + " advances=" + advances
+                    + " hitBudget=" + global.hitBudget() + " accepted=" + usable
+                    + " expansions=" + global.expansions()
+                    + " reason=" + global.reason().replace(' ', '_'));
+        }
+        lastSiegeLocalPendingTraceTick = Long.MIN_VALUE;
+        // A validated partial front is useful progress even if the global expansion ceiling was reached.
+        // A non-advancing partial front follows the existing bounded budget/recovery policy below.
+        boolean hitBudget = !usable && global.hitBudget();
+        return new NavPlanner.Result(accepted, global.expansions(), hitBudget, false, global.summary());
+    }
+
     private void tryPlan(long now) {
         if (NavTrace.on()) {
             NavTrace.ev("A2_TRYPLAN_ENTER", "uuid=" + mob.getUUID() + " tick=" + now
@@ -4746,6 +5607,27 @@ public final class NavExecutor {
             }
             boolean objetivoEscalonado = escalonarObjetivoLocal();
             if (globalSearchPending) {
+                // A2: una búsqueda global pendiente no debe monopolizar el ejecutor cuando la misión
+                // exige movilidad vertical. El A* conserva su frontera, pero el paso local seguro puede
+                // avanzar el terreno y reiniciar la búsqueda mediante terrainChanged().
+                if (mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity) {
+                    if (desnivelReal() && intentarAscenso(now, "global_search_pending_vertical")) {
+                        return;
+                    }
+                    if (desnivelDescenso() >= 3
+                            && intentarDescensoHaciaMision(now, "global_search_pending_vertical")) {
+                        return;
+                    }
+                    if (misionNoDebajo()
+                            && intentarAvanceHaciaMision(now, "global_search_pending_approach")) {
+                        return;
+                    }
+                    // Último recurso: solo después de fallar movilidad vertical/horizontal validada y confirmar
+                    // que no queda una acción inmediata BUILD/BREAK utilizable.
+                    if (intentarSaltoEmergencia(now, "global_search_pending_no_terrain_action")) {
+                        return;
+                    }
+                }
                 nextPlanAt = now + 1L;
                 noPlanifica("búsqueda A* global incremental pendiente");
                 return;
@@ -4768,6 +5650,9 @@ public final class NavExecutor {
                         return;
                     }
                     if (intentarPlanDeTunel(now, "sin_objetivo_local", false)) {
+                        return;
+                    }
+                    if (intentarSaltoEmergencia(now, "sin_objetivo_local_sin_build_break")) {
                         return;
                     }
                     noPlanifica("escalonado sin objetivo valido (" + fallosDeEscalonDeObjetivo + " fallos)");
@@ -4814,9 +5699,40 @@ public final class NavExecutor {
                 return;
             }
         }
-        NavPlanner.Result result = NavPlanner.plan(mob.level(), mob, mob.blockPosition(), objective,
-                HORIZONTAL_RANGE, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN, policies, construidas,
-                exclusionesDescenso, exclusionesBreak);
+        // Close-range visible combat pursuit uses a resumable plan before the synchronous local planner.
+        if (intentarPlanTacticoReanudable(now)) {
+            return;
+        }
+        boolean siegeAttacker = mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity attacker
+                && attacker.getWorldSiegeIndex() >= 0;
+        boolean strategicSearchPending = globalCache != null && globalCache.pending();
+        if (NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(
+                siegeAttacker, strategicSearchPending)) {
+            if (NavTrace.on() && (lastGlobalPriorityTraceTick == Long.MIN_VALUE
+                    || now - lastGlobalPriorityTraceTick >= 20L)) {
+                NavTrace.ev("SIEGE_GLOBAL_SEARCH_PRIORITY", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " start="
+                        + (globalSearchStart == null ? "NONE" : globalSearchStart.toShortString())
+                        + " mission=" + (globalMision == null ? "NONE" : globalMision.toShortString())
+                        + " objective=" + (objective == null ? "NONE" : objective.toShortString()));
+                lastGlobalPriorityTraceTick = now;
+            }
+            if (intentarRutaGlobalValidada(now)) {
+                return; // advance the retained strategic frontier before retrying the local 900-expansion search
+            }
+        }
+        NavPlanner.Result result;
+        if (mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity attacker
+                && attacker.getWorldSiegeIndex() >= 0) {
+            result = planSiegeLocalIncremental(now);
+            if (result == null) {
+                return; // the retained A* frontier owns this planning tick; never fall back synchronously
+            }
+        } else {
+            result = NavPlanner.plan(mob.level(), mob, mob.blockPosition(), objective,
+                    HORIZONTAL_RANGE, VERTICAL_RANGE, MAX_EXPANSIONS_PER_PLAN, policies, construidas,
+                    exclusionesDescenso, exclusionesBreak);
+        }
         plansRun++;
         expansionsLast = result.expansions();
         expansionsTotal += result.expansions();
@@ -5007,7 +5923,9 @@ public final class NavExecutor {
         // ruta, rechazarla indefinidamente es un bloqueo: medido en `a2n-20261122-001314`, IDX3 en `617,72,577`
         // re-planificaba la misma ruta (firma 2102820130) cada ~200 ticks y gastaba los 8 replanteos sin mover
         // un pie. Tras 3 rechazos idénticos se REINTENTA la ruta (máximo 2 reintentos forzados por misión).
-        boolean duplicada = acceptedRoute.signature() == lastRouteSignature;
+        BlockPos currentRouteStart = mob.blockPosition();
+        boolean duplicada = NavRouteDuplicatePolicy.shouldReject(acceptedRoute.signature(), lastRouteSignature,
+                plannedFrom, currentRouteStart);
         if (duplicada && duplicateRechazos >= MAX_DUPLICATE_REJECTIONS
                 && reintentosForzados < MAX_FORCED_ROUTE_RETRIES) {
             reintentosForzados++;
@@ -5025,6 +5943,8 @@ public final class NavExecutor {
                 NavTrace.ev("REPLAN_SIGNATURE_DECISION", "uuid=" + mob.getUUID() + " tick=" + now
                         + " candidateSignature=" + acceptedRoute.signature()
                         + " previousSignature=" + lastRouteSignature
+                        + " previousStart=" + (plannedFrom == null ? "NONE" : plannedFrom.toShortString())
+                        + " currentStart=" + currentRouteStart.toShortString()
                         + " decision=REJECT_DUPLICATE replansBefore=" + replans
                         + " replansAfter=" + (replans + 1)
                         + " duplicadas=" + duplicateRechazos + "/" + MAX_DUPLICATE_REJECTIONS);
@@ -5045,6 +5965,7 @@ public final class NavExecutor {
         }
         route = acceptedRoute;
         routeIndex = 0;
+        resetOscillationHistoryForAcceptedRoute(now, "route_accepted");
         duplicateRechazos = 0;
         if (postSnapFirstPlanPending) {
             if (NavTrace.on()) NavTrace.ev("POST_SNAP_FIRST_PLAN", "uuid=" + mob.getUUID()
@@ -5082,9 +6003,10 @@ public final class NavExecutor {
     }
 
     /**
-     * A2 Stage 6F · ¿está ALCANZADO este nodo de ruta? Para WALK/STEP_UP/JUMP_UP basta la proximidad; para un DROP
-     * NO: la ruta solo avanza cuando el ente está <b>físicamente en el aterrizaje</b> (a su altura o por debajo) y con
-     * suelo firme debajo. Así no se puede "dar por bajado" un escalón por estar cerca de él en el aire.
+     * A2 Stage 6F · ¿está ALCANZADO este nodo de ruta? WALK/STEP_UP/JUMP_UP usan proximidad general, pero el
+     * último nodo adyacente de una ruta WALK/STEP_UP de un solo tramo exige ocupar su celda: de otro modo la
+     * tolerancia de centro puede consumir el único nodo sin que el ente entre físicamente en él. Para DROP, la ruta
+     * solo avanza cuando el ente está <b>físicamente en el aterrizaje</b> (a su altura o por debajo) y con suelo firme.
      */
     private boolean nodoAlcanzado(final NavRoute.Node node) {
         // BUILD is complete only after its exact placement is verified and the mob physically
@@ -5159,8 +6081,28 @@ public final class NavExecutor {
                 && recoveryBacktrackObjective.equals(node.pos());
         boolean backtrackOcupadoFisicamente = backtrackPendiente
                 && mob.blockPosition().equals(recoveryBacktrackObjective);
+        boolean singleNodeMovementRoute = route != null && route.length() - routeIndex == 1
+                && mob.blockPosition().distManhattan(node.pos()) <= 1
+                && (node.transition() == NavRoute.Transition.WALK
+                        || node.transition() == NavRoute.Transition.STEP_UP);
+        boolean nodeCellOccupied = mob.blockPosition().equals(node.pos());
+        boolean llegadaConReglaDeRutaUninodo = NavArrivalPolicy.singleNodeWaypointReached(
+                singleNodeMovementRoute, nodeCellOccupied, alcanzadoPorRuta);
+        if (singleNodeMovementRoute && dentroTolerancia && !nodeCellOccupied
+                && NavTrace.on() && mob.level().getGameTime() % 20L == 0L) {
+            NavTrace.ev("SINGLE_NODE_WAYPOINT_OCCUPANCY_REQUIRED", "uuid=" + mob.getUUID()
+                    + " tick=" + mob.level().getGameTime()
+                    + " target=" + node.pos().toShortString()
+                    + " live=" + mob.blockPosition().toShortString()
+                    + " transition=" + node.transition()
+                    + " routeIndex=" + routeIndex
+                    + " distanceSqr=" + String.format(java.util.Locale.ROOT, "%.3f",
+                            mob.distanceToSqr(node.pos().getX() + 0.5D,
+                                    node.pos().getY() + 0.5D, node.pos().getZ() + 0.5D))
+                    + " navigationDone=" + mob.getNavigation().isDone());
+        }
         boolean alcanzado = NavArrivalPolicy.backtrackWaypointReached(
-                backtrackPendiente, backtrackOcupadoFisicamente, alcanzadoPorRuta);
+                backtrackPendiente, backtrackOcupadoFisicamente, llegadaConReglaDeRutaUninodo);
         if (backtrackPendiente && !backtrackOcupadoFisicamente && dentroTolerancia
                 && NavTrace.on() && mob.level().getGameTime() % 20L == 0L) {
             NavTrace.ev("BACKTRACK_NODE_OCCUPANCY_REQUIRED", "uuid=" + mob.getUUID()
@@ -5606,6 +6548,14 @@ public final class NavExecutor {
 
         BlockPos start = mob.blockPosition();
         boolean grounded = mob.onGround();
+        boolean sourceFeetValid = esPieValido(start);
+        boolean sourceSupported = NavObstruction.hasSupport(mob.level(), start);
+        boolean sourceFits = NavObstruction.fitsActualAabb(mob.level(), mob);
+        if (grounded) {
+            dropRecoveryUngroundedSince = -1L;
+        } else if (dropRecoveryUngroundedSince < 0L) {
+            dropRecoveryUngroundedSince = now;
+        }
 
         // A previously selected candidate remains authoritative until the mob physically reaches
         // its center. Do not admit A* merely because blockPosition crossed the cell boundary.
@@ -5616,6 +6566,8 @@ public final class NavExecutor {
                     && NavObstruction.fitsAtCellCenter(mob.level(), mob, candidate);
             if (!grounded) {
                 mob.getNavigation().stop();
+                aplicarNudgeFisicoAterrizajeDrop(now, start, grounded,
+                        sourceFeetValid, sourceSupported, sourceFits);
                 return false;
             }
             if (!candidateStillValid) {
@@ -5706,9 +6658,6 @@ public final class NavExecutor {
             }
         }
 
-        boolean sourceFeetValid = esPieValido(start);
-        boolean sourceSupported = NavObstruction.hasSupport(mob.level(), start);
-        boolean sourceFits = NavObstruction.fitsActualAabb(mob.level(), mob);
         if (!NavStepUpRecoveryPolicy.canStartFrom(grounded, sourceFeetValid, sourceSupported, sourceFits)) {
             mob.getNavigation().stop();
 
@@ -5765,9 +6714,13 @@ public final class NavExecutor {
             boolean landingAnchor = NavStepUpRecoveryPolicy.shouldStabilizeLanding(
                     grounded, sourceFeetValid, sourceSupported, sourceFits);
             if (landingAnchor) {
-                mob.getMoveControl().setWantedPosition(start.getX() + 0.5D, mob.getY(),
+                // Target the support plane; preserving the airborne fractional Y can keep MoveControl hovering.
+                mob.getMoveControl().setWantedPosition(start.getX() + 0.5D,
+                        NavDropGroundingPolicy.groundingTargetY(start.getY()),
                         start.getZ() + 0.5D, 0.35D);
             }
+            aplicarNudgeFisicoAterrizajeDrop(now, start, grounded,
+                    sourceFeetValid, sourceSupported, sourceFits);
             if (NavTrace.on() && now % 10L == 0L) {
                 NavTrace.ev("DROP_TAKEOFF_RECOVERY_WAIT_GROUNDED", "uuid=" + mob.getUUID()
                         + " live=" + start.toShortString()
@@ -5777,6 +6730,10 @@ public final class NavExecutor {
                                 mob.getDeltaMovement().x, mob.getDeltaMovement().y, mob.getDeltaMovement().z)
                         + " onGround=" + grounded + " feetValid=" + sourceFeetValid
                         + " support=" + sourceSupported + " fits=" + sourceFits
+                        + " inWaterOrBubble=" + mob.isInWaterOrBubble()
+                        + " inLava=" + mob.isInLava() + " noGravity=" + mob.isNoGravity()
+                        + " ungroundedTicks=" + Math.max(0L, now - dropRecoveryUngroundedSince)
+                        + " blockBelow=" + mob.level().getBlockState(start.below())
                         + " landingAnchor=" + (landingAnchor ? start.toShortString() : "NONE")
                         + " takeoff=" + takeoff.toShortString());
             }
@@ -5859,6 +6816,7 @@ public final class NavExecutor {
         nextDropRecoveryPlanAt = 0L;
         route = result.route();
         routeIndex = 0;
+        resetOscillationHistoryForAcceptedRoute(now, "drop_takeoff_recovery_route_accepted");
         recuperacionOrigenDropActiva = true;
         state = NavState.TRAVERSING;
         if (NavTrace.on()) {
@@ -5874,6 +6832,73 @@ public final class NavExecutor {
                     + " summary={" + result.summary() + "}");
         }
         return true;
+    }
+
+    /**
+     * A DROP recovery can observe a valid supported feet cell while vanilla onGround remains false.
+     * After 20 stable ticks, probe the short downward corridor; if a solid landing is immediately
+     * below, apply a small downward impulse so collision resolution can establish onGround.
+     * Never nudge through fluids, unsupported cells, or an obstructed current AABB.
+     */
+    private void aplicarNudgeFisicoAterrizajeDrop(long now, BlockPos start, boolean grounded,
+                                                   boolean feetValid, boolean supported, boolean fits) {
+        if (grounded) {
+            dropRecoveryUngroundedSince = -1L;
+            return;
+        }
+        if (dropRecoveryUngroundedSince < 0L) {
+            dropRecoveryUngroundedSince = now;
+        }
+        long stableTicks = Math.max(0L, now - dropRecoveryUngroundedSince);
+        if (stableTicks < NavDropGroundingPolicy.STABLE_TICKS_REQUIRED || now % 20L != 0L) {
+            return;
+        }
+
+        boolean inWater = mob.isInWaterOrBubble();
+        boolean inLava = mob.isInLava();
+        boolean inFluid = inWater || inLava;
+        double verticalVelocity = mob.getDeltaMovement().y;
+        boolean verticalVelocityStable = Math.abs(verticalVelocity)
+                <= NavDropGroundingPolicy.MAX_VERTICAL_SPEED;
+        boolean downwardCollision = false;
+        if (feetValid && supported && fits && !inFluid && verticalVelocityStable) {
+            net.minecraft.world.phys.AABB downwardProbe = mob.getBoundingBox().move(
+                    0.0D, -NavDropGroundingPolicy.PROBE_DISTANCE, 0.0D);
+            downwardCollision = mob.level().getBlockCollisions(mob, downwardProbe).iterator().hasNext();
+        }
+
+        boolean shouldNudge = NavDropGroundingPolicy.shouldNudge(grounded, feetValid, supported, fits,
+                inFluid, downwardCollision, verticalVelocityStable, stableTicks);
+        if (NavTrace.on()) {
+            NavTrace.ev("DROP_TAKEOFF_GROUNDING_PROBE", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " live=" + start.toShortString()
+                    + " stableTicks=" + stableTicks
+                    + " velocityY=" + String.format(java.util.Locale.ROOT, "%.4f", verticalVelocity)
+                    + " feetValid=" + feetValid + " support=" + supported + " fits=" + fits
+                    + " downwardCollision=" + downwardCollision
+                    + " inWater=" + inWater + " inLava=" + inLava
+                    + " noGravity=" + mob.isNoGravity()
+                    + " blockBelow=" + mob.level().getBlockState(start.below())
+                    + " nudge=" + shouldNudge);
+        }
+        if (!shouldNudge) {
+            return;
+        }
+
+        // NavExecutor.tick() runs before Mob.aiStep(); vanilla travel/MoveControl can overwrite an
+        // impulse issued here. Defer it and apply after super.aiStep() has finished its controllers.
+        dropGroundingImpulsePending = true;
+        dropGroundingImpulseTick = now;
+        dropRecoveryUngroundedSince = now;
+        if (NavTrace.on()) {
+            NavTrace.ev("DROP_TAKEOFF_GROUNDING_NUDGE", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " live=" + start.toShortString()
+                    + " exact=" + String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f",
+                            mob.getX(), mob.getY(), mob.getZ())
+                    + " probeDistance=" + NavDropGroundingPolicy.PROBE_DISTANCE
+                    + " phase=scheduled_after_vanilla_ai"
+                    + " reason=stable_supported_cell_without_on_ground");
+        }
     }
 
     /** Snap a grounded invalid feet cell to its unique AABB-overlapping support, then replan. */
@@ -6784,11 +7809,12 @@ public final class NavExecutor {
                 }
                 mob.getNavigation().moveTo(node.pos().getX() + 0.5D, node.pos().getY(),
                         node.pos().getZ() + 0.5D, 1.0D);
-                int manhattanPies = Math.abs(mob.blockPosition().getX() - node.pos().getX())
-                        + Math.abs(mob.blockPosition().getY() - node.pos().getY())
-                        + Math.abs(mob.blockPosition().getZ() - node.pos().getZ());
+                int deltaX = Math.abs(mob.blockPosition().getX() - node.pos().getX());
+                int deltaY = Math.abs(mob.blockPosition().getY() - node.pos().getY());
+                int deltaZ = Math.abs(mob.blockPosition().getZ() - node.pos().getZ());
+                int manhattanPies = deltaX + deltaY + deltaZ;
                 if (NavBuildTransitionPolicy.shouldNudgeFeet(placementVerified,
-                        mob.getNavigation().isDone(), manhattanPies,
+                        mob.getNavigation().isDone(), deltaX, deltaY, deltaZ,
                         NavObstruction.fits(mob.level(), mob, node.pos()),
                         NavObstruction.hasSupport(mob.level(), node.pos()))) {
                     // La ruta vanilla da el nodo por alcanzado a ~1.0 y el executor exige ocupación EXACTA del
@@ -7525,6 +8551,26 @@ public final class NavExecutor {
 
     // ------------------------------------------------------------------ detección de oscilación
 
+    private void resetOscillationHistoryForAcceptedRoute(long now, String reason) {
+        int previousSize = recentCells.size();
+        boolean previousOscillating = oscillating;
+        int previousOccurrences = recentCellOccurrences;
+        recentCells.clear();
+        recentCells.addAll(NavOscillationPolicy.seedNewRoute(mob.blockPosition()));
+        NavOscillationPolicy.Evaluation evaluation = NavOscillationPolicy.evaluate(recentCells);
+        oscillating = evaluation.oscillating();
+        recentCellOccurrences = evaluation.currentCellOccurrences();
+        if (NavTrace.on() && (previousOscillating || previousSize > 1)) {
+            NavTrace.ev("ROUTE_OSCILLATION_RESET", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " reason=" + reason
+                    + " previousSize=" + previousSize
+                    + " previousOscillating=" + previousOscillating
+                    + " previousOccurrences=" + previousOccurrences
+                    + " current=" + mob.blockPosition().toShortString()
+                    + " currentOccurrences=" + recentCellOccurrences);
+        }
+    }
+
     private void recordCell(BlockPos pos) {
         BlockPos immutable = pos.immutable();
         if (!recentCells.isEmpty() && recentCells.peekLast().equals(immutable)) {
@@ -7534,15 +8580,9 @@ public final class NavExecutor {
         while (recentCells.size() > OSCILLATION_WINDOW) {
             recentCells.removeFirst();
         }
-        // A→B→A: la misma celda reaparece tras haber estado en otra.
-        int occurrences = 0;
-        for (BlockPos p : recentCells) {
-            if (p.equals(immutable)) {
-                occurrences++;
-            }
-        }
-        oscillating = occurrences >= 3 && recentCells.size() >= 8;
-        recentCellOccurrences = occurrences;
+        NavOscillationPolicy.Evaluation evaluation = NavOscillationPolicy.evaluate(recentCells);
+        oscillating = evaluation.oscillating();
+        recentCellOccurrences = evaluation.currentCellOccurrences();
     }
 
     /**
@@ -7590,6 +8630,9 @@ public final class NavExecutor {
         // A2 REMEDIACIÓN 2 · una ruta global cacheada tambien queda obsoleta si el terreno cambio.
         globalCache = null;
         NavPlanner.cancelGlobalSearch(globalSearchHandle);
+        // The retained siege-local A* graph can include terrain beyond the endpoint fingerprint.
+        // Cancel it on every verified world mutation, just like the strategic frontier.
+        cancelSiegeLocalSearch();
         globalSearchStart = null;
         globalSearchLastExpansions = 0;
         globalDesde = null;

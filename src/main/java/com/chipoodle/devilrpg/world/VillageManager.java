@@ -4528,6 +4528,18 @@ public final class VillageManager {
     }
 
     /**
+     * Daño base real de los ataques manuales de la milicia. El aldeano vanilla no tiene ATTACK_DAMAGE, por eso no
+     * basta con escribir ese atributo: espada y flecha consultan este valor calculado desde matanzas/entrenamiento.
+     */
+    public static double danoDeGuardia(Villager guardia) {
+        if (!VillagerGuardGoal.esGuardia(guardia)) {
+            return VillageGuardCombatStatsPolicy.BASE_DAMAGE;
+        }
+        double avance = progresoDeGuardia(guardia) / (double) GUARD_MATANZAS_PARA_EL_TOPE;
+        return VillageGuardCombatStatsPolicy.damage(avance, topeDeDanoDelZombiAgresivo());
+    }
+
+    /**
      * <b>El guardia ha entrenado</b> esos ticks en la diana de la barraca (una sesión de faena): se le apunta y se le
      * recalculan los atributos, igual que al matar. Se llama desde su goal.
      */
@@ -4542,12 +4554,13 @@ public final class VillageManager {
         int ahora = (int) progresoDeGuardia(guardia);
         if (ahora != antes) {
             DevilRpg.LOGGER.info("[Village] {} (guardia) sube al nivel {} entrenando en la barraca: {} de {} matanzas"
-                            + " equivalentes (vida {} y dano {})", guardia.getName().getString(),
+                            + " equivalentes (vida {}, armadura {} y dano {})", guardia.getName().getString(),
                     nivelDeGuardia(guardia), redondear(progresoDeGuardia(guardia)), GUARD_MATANZAS_PARA_EL_TOPE,
                     redondear(guardia.getAttribute(Attributes.MAX_HEALTH) == null ? 0.0D
                             : guardia.getAttribute(Attributes.MAX_HEALTH).getValue()),
-                    redondear(guardia.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0.0D
-                            : guardia.getAttribute(Attributes.ATTACK_DAMAGE).getValue()));
+                    redondear(guardia.getAttribute(Attributes.ARMOR) == null ? 0.0D
+                            : guardia.getAttribute(Attributes.ARMOR).getValue()),
+                    redondear(danoDeGuardia(guardia)));
         }
     }
 
@@ -4562,14 +4575,16 @@ public final class VillageManager {
         datos.putInt(GUARD_KILLS_TAG, ahora);
         aplicarLoAprendido(guardia);
         if (antes / GUARD_MATANZAS_POR_NIVEL != ahora / GUARD_MATANZAS_POR_NIVEL) {
-            DevilRpg.LOGGER.info("[Village] {} (guardia) sube al nivel {}: {} enemigo(s) y sus atributos son vida {}"
-                            + " y dano {} (tope de la milicia: vida {} y dano {})",
+            DevilRpg.LOGGER.info("[Village] {} (guardia) sube al nivel {}: {} enemigo(s) y sus atributos son vida {},"
+                            + " armadura {} y dano {} (tope: vida {}, armadura {} y dano {})",
                     guardia.getName().getString(), nivelDeGuardia(guardia), ahora,
                     redondear(guardia.getAttribute(Attributes.MAX_HEALTH) == null ? 0.0D
                             : guardia.getAttribute(Attributes.MAX_HEALTH).getValue()),
-                    redondear(guardia.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0.0D
-                            : guardia.getAttribute(Attributes.ATTACK_DAMAGE).getValue()),
-                    redondear(topeDeVidaDelZombiAgresivo()), redondear(topeDeDanoDelZombiAgresivo()));
+                    redondear(guardia.getAttribute(Attributes.ARMOR) == null ? 0.0D
+                            : guardia.getAttribute(Attributes.ARMOR).getValue()),
+                    redondear(danoDeGuardia(guardia)),
+                    redondear(topeDeVidaDelZombiAgresivo()), VillageGuardCombatStatsPolicy.MAX_ARMOR,
+                    redondear(topeDeDanoDelZombiAgresivo()));
         }
     }
 
@@ -4578,23 +4593,25 @@ public final class VillageManager {
     }
 
     /**
-     * <b>LO QUE HA APRENDIDO ESE GUARDIA, EN SUS ATRIBUTOS.</b> Idempotente: se <b>recalcula</b> desde su contador de
-     * matanzas (nunca se acumula sobre el valor anterior, que es lo que convertiría el latido en una máquina de
-     * subirle la vida para siempre). La vida va de la de un aldeano (20) al tope del zombie más fuerte (72) y el daño
-     * de 2 a su daño (5,04, que <b>sin contar</b> la espada: con la de hierro el guardia pega ~9).
-     * <p>
-     * Cuando la vida máxima sube, se le suma a la <b>actual</b> lo mismo que ha subido la máxima: el guardia se
-     * fortalece sin curarse del todo (sigue con las heridas de la pelea).
+     * <b>LO QUE HA APRENDIDO ESE GUARDIA, EN SUS ATRIBUTOS.</b> Idempotente: se recalcula desde sus matanzas y
+     * entrenamiento, nunca se acumula sobre el valor anterior.
+     *
+     * <p>El C4 del 12-dic-2026 demostró que 20 de vida y cero armadura adicional no bastaban: los cuatro guardias
+     * fundadores murieron ante la primera horda de ocho atacantes. La base de guardia pasa a 40 de vida y 6 de
+     * armadura adicional; el entrenamiento y las matanzas progresan hasta 72 de vida y 8 de armadura.
+     *
+     * <p>Cuando sube la vida máxima, se conserva la cantidad de heridas: se suma a la vida actual lo mismo que subió
+     * el máximo. No se cura por completo al guardia.
      */
     public static void aplicarLoAprendido(Villager guardia) {
         if (!VillagerGuardGoal.esGuardia(guardia)) {
             return;
         }
-        double avance = Math.min(1.0D, progresoDeGuardia(guardia) / (double) GUARD_MATANZAS_PARA_EL_TOPE);
-        double vidaAldeano = 20.0D;
-        double danoAldeano = 2.0D;
-        double vida = vidaAldeano + (topeDeVidaDelZombiAgresivo() - vidaAldeano) * avance;
-        double dano = danoAldeano + (topeDeDanoDelZombiAgresivo() - danoAldeano) * avance;
+        double avance = progresoDeGuardia(guardia) / (double) GUARD_MATANZAS_PARA_EL_TOPE;
+        double vida = VillageGuardCombatStatsPolicy.health(avance, topeDeVidaDelZombiAgresivo());
+        double dano = VillageGuardCombatStatsPolicy.damage(avance, topeDeDanoDelZombiAgresivo());
+        double armadura = VillageGuardCombatStatsPolicy.armor(avance);
+
         var attrVida = guardia.getAttribute(Attributes.MAX_HEALTH);
         if (attrVida != null && Math.abs(attrVida.getBaseValue() - vida) > 0.01D) {
             double ganado = vida - attrVida.getBaseValue();
@@ -4605,6 +4622,14 @@ public final class VillageManager {
                 guardia.setHealth((float) vida);
             }
         }
+
+        var attrArmadura = guardia.getAttribute(Attributes.ARMOR);
+        if (attrArmadura != null && Math.abs(attrArmadura.getBaseValue() - armadura) > 0.01D) {
+            attrArmadura.setBaseValue(armadura);
+        }
+
+        // Los aldeanos vanilla no exponen ATTACK_DAMAGE. El getter público alimenta los ataques manuales de espada
+        // y flecha de VillagerGuardGoal, de modo que la progresión sí afecta al daño real aunque el atributo sea null.
         var attrDano = guardia.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attrDano != null && Math.abs(attrDano.getBaseValue() - dano) > 0.01D) {
             attrDano.setBaseValue(dano);

@@ -148,9 +148,13 @@ public final class NavScenarioContractTest {
             check("STEP_UP exige celda de pies válida",
                     NavFeetCellPolicy.isValid(true, false, false, false, false, false, true)
                             && !NavFeetCellPolicy.isValid(true, false, false, false, false, false, false));
-            check("TUNNEL respeta tope por misión",
-                    TunnelPlanPolicy.stepsAvailable(0) == 3 && TunnelPlanPolicy.stepsAvailable(4) == 2
-                            && TunnelPlanPolicy.stepsAvailable(6) == 0);
+            check("TUNNEL respeta seis planes y dieciocho pasos por misión",
+                    TunnelPlanPolicy.stepsAvailable(0) == 3 && TunnelPlanPolicy.stepsAvailable(4) == 3
+                            && TunnelPlanPolicy.stepsAvailable(6) == 3
+                            && TunnelPlanPolicy.stepsAvailable(12) == 3
+                            && TunnelPlanPolicy.stepsAvailable(15) == 3
+                            && TunnelPlanPolicy.stepsAvailable(17) == 1
+                            && TunnelPlanPolicy.stepsAvailable(18) == 0);
         } catch (Throwable t) {
             fallos++;
             System.out.println("EXCEPCION NO CONTROLADA: " + t);

@@ -515,3 +515,23 @@ cara vertical y destino 4-6 bloques por debajo; verificar (1) ≥2 celdas en `ce
 (2) cada colocación presente en el mundo antes de contarla, (3) `escalonesTravesadosDelPlan()` **no** avanza al
 colocar (sólo al pisar), (4) el escalón siguiente no se autoriza antes de la travesía del anterior,
 (5) sin caída insegura ni daño, (6) presupuestos acotados (`intentos/40`, `total/160`) y motivo terminal explícito.
+
+## Preparación de GameDir desechable en Linux/AegisDesk
+
+Para pruebas runtime que no usan el launcher PowerShell de Windows:
+
+1. Elegir un runId nuevo; no reutilizar directorios existentes.
+2. Ejecutar desde la raíz del repositorio con Java 21:
+   `java tools/a2n/PrepareA2nGameDir.java <runId> --accept-eula`
+3. El helper crea `build/a2n/<runId>/game`, escribe eula.txt y server.properties y rechaza reutilizar un runId existente. La opción `--accept-eula` representa aceptación explícita de la EULA de Minecraft; usarla sólo cuando ya haya sido aceptada.
+4. Ejecutar el servidor con `-Pa2nGameDirectory=build/a2n/<runId>/game`, `-Pa2nMode=raid`, `-Pa2nDiagnostics=true`, `-Pa2nPopulationQueryHarness=true` y `-Pa2nMaintenanceHook=true`. Añadir propiedades de fase, runId y trazas según el objetivo.
+5. Este procedimiento prepara un diagnóstico aislado; no reemplaza el launcher A2N oficial ni su guard de rama/árbol limpio. No usar mundos persistentes.
+
+## Runtime headless A2/C4: carga no bloqueante de chunks (12-dic-2026)
+
+- El arnés canónico `tools/a2n/A2NavHarness.java` no debe llamar `ServerLevel.setChunkForced` ni forzar `getChunk` desde el hilo principal durante el fixture. La campaña anterior quedó bloqueada en `ServerChunkCache.getChunk` dentro de `prepararRaidFixture`.
+- La preparación actual usa `A2HarnessTicketController.forceEntityTicking` para solicitar los 17×17 chunks del área (289 tickets entity-ticking), sin cargar sincrónicamente. En ticks sucesivos consulta `hasChunkAt`, registra `C4 CHUNKS WAIT/READY` y aplica timeout `a2n.fixtureChunkTimeoutTicks` (600 por defecto). Ante rechazo/timeout aborta con `INVALIDO` y libera los tickets; al cerrar una campaña también los libera.
+- `prepararRaidFixture` sólo se ejecuta después de `C4 CHUNKS READY`; su comprobación de mundo virgen y la generación de la aldea operan sobre chunks ya cargados.
+- La ventana A2 final usa muestreo acumulado por tick: distancia recorrida, cambio de distancia al centro, ruta estructural/destino/índice, objetivo y transición de estado. No comparar rutas por identidad de objeto.
+- `RunA2n.java` es un runner auxiliar: debe ejecutarse con Java 21 (Gradle Wrapper 8.8 no debe lanzarse con Java 25), un worker y heap de 1G. Acepta `A2N_JAVA_HOME` o argumento opcional `javaHome`; por defecto usa `/opt/jdk-21`. Prepara un `jna-tmp` por run y lo pasa como `JDK_JAVA_OPTIONS=-Djna.tmpdir=...`. Requiere que `PrepareA2nGameDir.java` haya creado antes `eula.txt` y `server.properties`.
+- Evidencia descartada para aceptación: `nav-siege-a2n-phase55-20261212-02` quedó bloqueado en carga síncrona del fixture; `nav-siege-a2n-phase55-20261212-03` no llegó a runtime porque su runner usó Java 25 y Gradle falló al resolver `SystemInfo`. No declarar PASS con esos runs.

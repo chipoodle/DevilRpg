@@ -85,6 +85,8 @@ public class AggressiveZombieEntity extends Zombie {
 
     /** Contador de instrumentación: cuántas veces el ejecutor propio pidió una recuperación. */
     private int navRecoveryRequests;
+    /** Runtime probe: número de invocaciones reales a aiStep() de esta entidad. */
+    private long aiStepCallsDiagA2;
 
     private com.chipoodle.devilrpg.entity.nav.NavObstruction.Policies buildNavPolicies() {
         return new com.chipoodle.devilrpg.entity.nav.NavObstruction.Policies() {
@@ -545,6 +547,12 @@ public class AggressiveZombieEntity extends Zombie {
      * {@code true} si el ejecutor propio está al mando (y por tanto el goal NO debe llamar a su planner).
      */
     public boolean navegarConEjecutorPropio(final BlockPos destino) {
+        // A bounded siege retreat owns MOVE until its timer ends. Strategic/home goals may still tick
+        // during the same Mob.aiStep; they must not replace the tactical destination or mission route.
+        if (worldSiegeIndex >= 0
+                && AttackerRetreatPolicy.shouldSuppressOffensiveGoals(retiradaTicks)) {
+            return true;
+        }
         navExecutor.setObjective(destino);
         // A2 Stage 6A · la MISION del plan de construccion es el destino original; el plan solo produce
         // sub-objetivos temporales y al terminar se vuelve a planificar hacia esta misma mision.
@@ -915,6 +923,13 @@ public class AggressiveZombieEntity extends Zombie {
      */
     public boolean tunelListo() {
         return tunelRestante > 0 && tunelEspera <= 0;
+    }
+
+    /** A2 diagnóstico: separa agotamiento del presupuesto y espera de cadencia sin exponer estado mutable. */
+    public String tunelBudgetDiag() {
+        return "restante=" + tunelRestante + "/" + TUNEL_PRESUPUESTO
+                + " espera=" + tunelEspera + "/" + TUNEL_ENTRE_BLOQUES
+                + " listo=" + tunelListo();
     }
 
     /**
@@ -1986,6 +2001,12 @@ public class AggressiveZombieEntity extends Zombie {
     private BlockPos escaleraPrimerBloqueoAcceso;
     /** Bloque de colisión que hizo fallar la última celda del corredor evaluada. */
     private BlockPos escaleraUltimoBloqueoAccesoEvaluado;
+    /** Contexto y deadline del backoff cuando una búsqueda de escalón no encontró progreso. */
+    private BlockPos escaleraUltimoIntentoPos;
+    private BlockPos escaleraUltimoIntentoObjetivo;
+    private long escaleraNextNoProgressRetryAt;
+    /** Resultado explícito de la llamada actual; no inferirlo de un texto diagnóstico persistente. */
+    private boolean escaleraAccesoDespejadoEnUltimaLlamada;
 
     /** Diagnostico de la construccion, para el arnes. */
     public String escaleraDiag() {
@@ -2051,6 +2072,8 @@ public class AggressiveZombieEntity extends Zombie {
             escaleraUltimoRechazo = "presupuesto agotado (" + ESCALERA_MAX_BLOQUES + ")";
             return false;
         }
+        // Reiniciar el motivo solo al comenzar un escaneo real; pending/cadence conservan su diagnóstico.
+        escaleraMotivo = "-";
         // A2 Stage 4O: el ancla se guarda en su PROPIO campo y jamas se asigna a `escaleraUltimoColocado`.
         // El fallo medido en `a2n-20261016-022229` fue exactamente esto: al sembrar `escaleraUltimoColocado` con
         // el suelo que el asaltante ya pisaba, `escaleraPisada()` daba true de inmediato (tick 200) y se registraba
@@ -2161,6 +2184,7 @@ public class AggressiveZombieEntity extends Zombie {
         if (bloqueoAcceso != null && puedeRomperNodoDeNavegacion(bloqueoAcceso)
                 && romperNodoDeRuta(bloqueoAcceso) && level().getBlockState(bloqueoAcceso).isAir()) {
             escaleraMotivo = "obstruccion de acceso removida; replanificar desde el mundo actualizado";
+            escaleraAccesoDespejadoEnUltimaLlamada = true;
             escaleraUltimoRechazo = "acceso despejado en " + bloqueoAcceso.toShortString();
             escaleraPrimerBloqueoAcceso = null;
             escaleraRetraso = ESCALERA_ENTRE_BLOQUES;
@@ -2438,13 +2462,10 @@ public class AggressiveZombieEntity extends Zombie {
      * criterio es lo que distingue un acantilado de una ruta compleja normal.
      */
     public boolean objetivoExigeConstruccion(final BlockPos objetivo) {
-        if (objetivo == null || !descensoExigeConstruir(objetivo)) {
-            return false;
-        }
-        // Hay que construir solo si NO existe aterrizaje soportado a media caida.
-        int miY = blockPosition().getY();
-        BlockPos intermedio = new BlockPos(blockPosition().getX(), miY - CAIDA_SEGURA_MAXIMA, blockPosition().getZ());
-        return !soporteRealYHueco(intermedio);
+        // descensoExigeConstruir ya valida soporte, holgura y corredor físico de caída.
+        // No repetir aquí la antigua guarda "sin soporte": anularía el caso de una repisa
+        // soportada cuya columna de acceso está bloqueada, precisamente cuando hay que construir.
+        return objetivo != null && descensoExigeConstruir(objetivo);
     }
 
     /**
@@ -2463,15 +2484,38 @@ public class AggressiveZombieEntity extends Zombie {
     }
 
     public com.chipoodle.devilrpg.entity.nav.StairBuildResult construirEscalonResultado(final BlockPos objetivo) {
+        long now = level().getGameTime();
+        BlockPos currentPos = blockPosition();
+        boolean contextChanged = escaleraUltimoIntentoPos == null
+                || !escaleraUltimoIntentoPos.equals(currentPos)
+                || (objetivo == null ? escaleraUltimoIntentoObjetivo != null
+                        : !objetivo.equals(escaleraUltimoIntentoObjetivo));
+        boolean pendingStair = escaleraUltimoColocado != null;
+        boolean cadenceActive = escaleraRetraso > 0;
+        if (!com.chipoodle.devilrpg.entity.nav.NavStairRetryPolicy.shouldAttempt(
+                now, escaleraNextNoProgressRetryAt, contextChanged, pendingStair, cadenceActive)) {
+            ultimoResultadoEscalon = com.chipoodle.devilrpg.entity.nav.StairBuildResult.NO_PROGRESS;
+            if (NavStairTrace.on() && now % 20L == 0L) {
+                NavStairTrace.ev("STAIR_BUILDER_BACKOFF", "uuid=" + getUUID()
+                        + " tick=" + now + " retryAt=" + escaleraNextNoProgressRetryAt
+                        + " pos=" + currentPos.toShortString() + " target=" + objetivo
+                        + " reason=NO_PROGRESS_UNCHANGED_CONTEXT");
+            }
+            return ultimoResultadoEscalon;
+        }
+        escaleraUltimoIntentoPos = currentPos.immutable();
+        escaleraUltimoIntentoObjetivo = objetivo == null ? null : objetivo.immutable();
+        escaleraAccesoDespejadoEnUltimaLlamada = false;
         if (NavStairTrace.on()) {
             NavStairTrace.ev("STAIR_BUILDER_ENTER", "uuid=" + getUUID()
-                    + " tick=" + level().getGameTime() + " pos=" + blockPosition().toShortString()
+                    + " tick=" + now + " pos=" + currentPos.toShortString()
                     + " target=" + objetivo + " pending=" + escaleraUltimoColocado
                     + " ancla=" + escaleraAncla + " retraso=" + escaleraRetraso
                     + " colocados=" + escaleraColocados);
         }
         if (!objetivoExigeConstruccion(objetivo)) {
             ultimoResultadoEscalon = com.chipoodle.devilrpg.entity.nav.StairBuildResult.REJECTED;
+            escaleraNextNoProgressRetryAt = 0L;
             if (NavStairTrace.on()) {
                 NavStairTrace.ev("STAIR_BUILDER_GATE_FALSE", "uuid=" + getUUID()
                         + " goal=" + objetivo + " construir={" + motivoDeConstruir + "} noConstruir={"
@@ -2483,13 +2527,15 @@ public class AggressiveZombieEntity extends Zombie {
         boolean result = construirEscalonDescendente(objetivo);
         ultimoResultadoEscalon = com.chipoodle.devilrpg.entity.nav.StairBuildResultPolicy.clasificar(
                 result, escaleraUltimoColocado != null,
-                escaleraMotivo != null && escaleraMotivo.contains("obstruccion de acceso removida"),
-                cooldownBefore, escaleraRetraso);
+                escaleraAccesoDespejadoEnUltimaLlamada, cooldownBefore, escaleraRetraso);
+        escaleraNextNoProgressRetryAt = com.chipoodle.devilrpg.entity.nav.NavStairRetryPolicy.nextRetryAt(
+                now, ultimoResultadoEscalon, escaleraUltimoColocado != null, escaleraRetraso);
         if (NavStairTrace.on()) {
             NavStairTrace.ev("STAIR_BUILDER_RETURN", "uuid=" + getUUID()
-                    + " tick=" + level().getGameTime() + " outcome=" + ultimoResultadoEscalon
+                    + " tick=" + now + " outcome=" + ultimoResultadoEscalon
                     + " pending=" + escaleraUltimoColocado + " anchor=" + escaleraAncla
-                    + " retraso=" + escaleraRetraso + " colocados=" + escaleraColocados
+                    + " retraso=" + escaleraRetraso + " retryAt=" + escaleraNextNoProgressRetryAt
+                    + " colocados=" + escaleraColocados
                     + " motivo={" + escaleraMotivo + "} rechazo={" + escaleraUltimoRechazo + "}");
         }
         return ultimoResultadoEscalon;
@@ -2541,24 +2587,29 @@ public class AggressiveZombieEntity extends Zombie {
                     + " <= caida segura " + CAIDA_SEGURA_MAXIMA + " (miY=" + miY + ")";
             return false;
         }
-        // La primera caida que debe poder hacer AHORA es desde los pies actuales, no desde la cota del
-        // destino. Comprobar objetivoY + maxSafeDrop confundia una repisa cerca del destino con un aterrizaje
-        // intermedio: desde y=96 a una repisa en y=74 seguiria siendo una caida de 22 bloques. El primer
-        // aterrizaje natural alcanzable desde la posicion actual esta en currentY - maxSafeDrop.
+        // El aterrizaje a currentY - maxSafeDrop solo es una posibilidad geometrica. Debe pasar tambien
+        // la validacion fisica de NavExecutor: contigüidad, holgura, soporte y columna de caida despejada.
+        // En particular, el bloque que sostiene al mob no puede contarse como un aterrizaje alcanzable
+        // debajo de la misma columna: si bloquea el corredor, hay que construir o buscar otra ruta.
         BlockPos primerEscalon = new BlockPos(blockPosition().getX(), miY - CAIDA_SEGURA_MAXIMA,
                 blockPosition().getZ());
         boolean haySoporte = soporteRealYHueco(primerEscalon);
         boolean enterrado = !level().getBlockState(primerEscalon).isAir();
-        if (haySoporte && !enterrado) {
+        String rechazoDescenso = !haySoporte ? "aterrizaje sin soporte o hueco"
+                : enterrado ? "celda de aterrizaje ocupada"
+                : navExecutor == null ? "ejecutor de navegacion no disponible"
+                : navExecutor.rechazoDescensoNatural(primerEscalon);
+        if (rechazoDescenso == null) {
             motivoDeNoConstruir = "objetivo " + centro.toShortString() + " desnivel " + desnivel
-                    + ": primer aterrizaje natural soportado desde posicion actual en "
-                    + primerEscalon.toShortString() + " -> descenso natural por etapas, no se construye";
+                    + ": aterrizaje natural fisicamente validado en " + primerEscalon.toShortString()
+                    + " (columna despejada) -> descenso natural por etapas, no se construye";
             return false;
         }
         motivoDeConstruir = "objetivo " + centro.toShortString() + " desnivel " + desnivel
                 + ": primer aterrizaje desde posicion actual " + primerEscalon.toShortString()
                 + (enterrado ? " DENTRO del terreno" : "")
-                + (haySoporte ? "" : " sin soporte") + " -> hay que construir";
+                + (haySoporte ? " descenso natural rechazado={" + rechazoDescenso + "}" : " sin soporte")
+                + " -> hay que construir";
         return true;
     }
 
@@ -2858,6 +2909,7 @@ public class AggressiveZombieEntity extends Zombie {
     @Override
 
     public void aiStep() {
+        aiStepCallsDiagA2++;
         // A2 · el ejecutor propio, si está encendido, es el ÚNICO que mueve. Se le da el tick ANTES de los goals.
         // A2 REMEDIACIÓN 2 · PROPIEDAD ÚNICA: con un objetivo de combate vivo, el movimiento lo lleva el goal
         // de combate (planificador heredado). El ejecutor se suspende para no emitir un segundo `moveTo` ni
@@ -2894,6 +2946,12 @@ public class AggressiveZombieEntity extends Zombie {
                     tunelRestante, TUNEL_PRESUPUESTO);
         }
         super.aiStep();
+        // Apply the goat-inspired launch after vanilla travel/goals/MoveControl so its impulse is not overwritten.
+        // Combat/retreat ownership always wins over the emergency navigation leap.
+        if (!level().isClientSide) {
+            navExecutor.applyDeferredEmergencyLeapImpulse(!retiradaActiva && !persiguiendoActivoA2());
+            navExecutor.applyDeferredDropGroundingImpulse(!retiradaActiva && !persiguiendoActivoA2());
+        }
 
         tickTunel();
 
@@ -2925,10 +2983,15 @@ public class AggressiveZombieEntity extends Zombie {
     private BlockPos retiradaDestino;
     private BlockPos retiradaUltimaPos;
     private int retiradaTicksSinAvance;
-    private Villager retiradaAmenaza;
+    private int retiradaTicksSinDestino;
+    private LivingEntity retiradaAmenaza;
     private boolean retiradaFalloRegistrado;
     private double retiradaDistanciaInicial;
     private BlockPos retiradaPosicionInicial;
+    /** Server-side health observation independent of optional combat telemetry. */
+    private float saludObservadaRetirada = Float.NaN;
+    private long ultimoDanoObservadoRetirada = Long.MIN_VALUE / 2L;
+    private long ultimoAvisoRecuperacionRetirada = Long.MIN_VALUE / 2L;
     // --- OBJETIVO DE ASEDIO: EL NÚCLEO PERSISTIDO DE LA ALDEA (autoridad de derrota, solo servidor) -----------
     /** Posición del núcleo según {@link VillageSavedData#getCorePos(int)}; nunca se escanea el mundo para hallarlo. */
     private BlockPos nucleoObjetivo;
@@ -3118,23 +3181,80 @@ public class AggressiveZombieEntity extends Zombie {
         return best;
     }
 
+    /**
+     * Observes real health changes on the server tick, so retreat recovery works even when NavTrace is disabled.
+     * A short damage-free window is required before the bounded recovery can restore health up to 85%.
+     */
+    private void observarDanoYRecuperarTrasRetirada(final long now) {
+        float health = getHealth();
+        if (Float.isNaN(saludObservadaRetirada)) {
+            saludObservadaRetirada = health;
+            ultimoDanoObservadoRetirada = now;
+            return;
+        }
+        if (health + 1.0E-4F < saludObservadaRetirada) {
+            ultimoDanoObservadoRetirada = now;
+        }
+        float recovery = AttackerRetreatPolicy.recoveryAmount(health, getMaxHealth(),
+                retiradasUsadas, now, ultimoDanoObservadoRetirada);
+        if (recovery > 0.0F) {
+            setHealth(health + recovery);
+            saludObservadaRetirada = getHealth();
+            if (NavTrace.on() && now - ultimoAvisoRecuperacionRetirada >= 20L) {
+                ultimoAvisoRecuperacionRetirada = now;
+                NavTrace.ev("ATTACKER_RECOVERY_HEAL", "uuid=" + getUUID() + " tick=" + now
+                        + " amount=" + String.format(java.util.Locale.ROOT, "%.3f", recovery)
+                        + " health=" + String.format(java.util.Locale.ROOT, "%.3f", getHealth())
+                        + " cap=" + String.format(java.util.Locale.ROOT, "%.3f",
+                        getMaxHealth() * AttackerRetreatPolicy.HEALTH_FRACTION)
+                        + " damageFreeTicks=" + (now - ultimoDanoObservadoRetirada));
+            }
+        } else {
+            saludObservadaRetirada = health;
+        }
+    }
+
     private boolean tickRetiradaTactica() {
         if (!AttackerRetreatPolicy.isValidActivation(getHealth(), isAlive())) {
             return false;
         }
         long now = level().getGameTime();
-        Villager threat = amenazaMasCercana(AttackerRetreatPolicy.THREAT_RANGE);
+        observarDanoYRecuperarTrasRetirada(now);
+        LivingEntity threat = amenazaMasCercana(AttackerRetreatPolicy.THREAT_RANGE);
 
         if (retiradaTicks > 0) {
-            retiradaTicks--;
             setTarget(null);
             if (threat != null) {
                 retiradaAmenaza = threat;
                 repositionarseSeguro(threat);
+            } else if (retiradaDestino == null) {
+                terminarRetirada("SIN_AMENAZA");
+                return false;
             }
+            // Destination search is not movement time. The old timer consumed up to 18/40
+            // ticks before a viable cell appeared, leaving too little time to create distance.
+            if (retiradaDestino == null) {
+                retiradaTicksSinDestino++;
+                if (NavTrace.on() && now % 10L == 0L) {
+                    NavTrace.ev("RETREAT_WAITING_DESTINATION", "uuid=" + getUUID()
+                            + " tick=" + now + " wait=" + retiradaTicksSinDestino
+                            + "/" + AttackerRetreatPolicy.DESTINATION_ACQUIRE_TICKS
+                            + " pos=" + blockPosition().toShortString()
+                            + " threat=" + (threat == null ? "-" : threat.blockPosition().toShortString()));
+                }
+                if (AttackerRetreatPolicy.destinationAcquireExpired(retiradaTicksSinDestino)) {
+                    terminarRetirada("SIN_DESTINO");
+                    return false;
+                }
+                return true;
+            }
+            retiradaTicksSinDestino = 0;
+            retiradaTicks--;
             if (retiradaTicks % 20 == 0 && NavTrace.on()) {
                 NavTrace.ev("RETREAT_PROGRESS", "uuid=" + getUUID() + " tick=" + now
                         + " pos=" + blockPosition().toShortString() + " target=" + retiradaDestino
+                        + " threatType=" + (threat == null ? "-" : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                        .getKey(threat.getType()))
                         + " threat=" + (threat == null ? "-" : threat.blockPosition().toShortString())
                         + " distance=" + (threat == null ? "-" : String.format(java.util.Locale.ROOT,
                         "%.2f", distanceTo(threat))) + " health=" + getHealth());
@@ -3149,8 +3269,15 @@ public class AggressiveZombieEntity extends Zombie {
         }
         int nearbyThreats = contarAmenazas(8.0D);
         if (AttackerThreatPolicy.shouldDisengageFromGroup(getHealth(), getMaxHealth(),
-                nearbyThreats, distanceTo(threat))) {
+                nearbyThreats, distanceTo(threat), retiradasUsadas, now, ultimaRetirada)) {
             iniciarRetirada(threat, now, "GRUPO");
+            return true;
+        }
+        // A single iron golem can remove most of a zombie's health in one hit; do not wait for 85%.
+        if (threat instanceof IronGolem
+                && AttackerThreatPolicy.shouldDisengageFromHeavyThreat(getHealth(), getMaxHealth(), true,
+                        distanceTo(threat), retiradasUsadas, now, ultimaRetirada)) {
+            iniciarRetirada(threat, now, "GOLEM");
             return true;
         }
         if (AttackerRetreatPolicy.shouldRetreat(getHealth(), getMaxHealth(),
@@ -3162,32 +3289,27 @@ public class AggressiveZombieEntity extends Zombie {
     }
 
     private int contarAmenazas(final double range) {
-        int count = 0;
-        for (Villager v : level().getEntitiesOfClass(Villager.class, getBoundingBox().inflate(range))) {
-            if (!v.isBaby() && v.isAlive()) {
-                count++;
+        int adultVillagers = 0;
+        for (Villager villager : level().getEntitiesOfClass(
+                Villager.class, getBoundingBox().inflate(range))) {
+            if (!villager.isBaby() && villager.isAlive()) {
+                adultVillagers++;
             }
         }
-        return count;
+        int ironGolems = 0;
+        if (getVillageCenter() != null) {
+            for (IronGolem golem : level().getEntitiesOfClass(
+                    IronGolem.class, getBoundingBox().inflate(range))) {
+                if (golem.isAlive()) {
+                    ironGolems++;
+                }
+            }
+        }
+        return AttackerThreatPolicy.countNearbyThreats(adultVillagers, ironGolems);
     }
 
-    /** Called by the damage telemetry immediately after a non-fatal hit. */
-    public void reaccionarADanoA2() {
-        if (level().isClientSide || worldSiegeIndex < 0 || retiradaTicks > 0) {
-            return;
-        }
-        if (!AttackerRetreatPolicy.isValidActivation(getHealth(), isAlive())) {
-            return;
-        }
-        Villager threat = amenazaMasCercana(AttackerRetreatPolicy.THREAT_RANGE);
-        if (threat != null) {
-            iniciarRetirada(threat, level().getGameTime(), "DANO");
-        }
-    }
-
-    private void iniciarRetirada(final Villager threat, final long now, final String causa) {
-        if (!AttackerRetreatPolicy.shouldRetreat(getHealth(), getMaxHealth(),
-                distanceTo(threat), retiradasUsadas, now, ultimaRetirada)) {
+    private void iniciarRetirada(final LivingEntity threat, final long now, final String causa) {
+        if (!AttackerRetreatPolicy.canStartRetreat(retiradasUsadas, now, ultimaRetirada)) {
             return;
         }
         retiradasUsadas++;
@@ -3200,13 +3322,18 @@ public class AggressiveZombieEntity extends Zombie {
         retiradaDestino = null;
         retiradaUltimaPos = null;
         retiradaTicksSinAvance = 0;
+        retiradaTicksSinDestino = 0;
+        retiradaFalloRegistrado = false;
         setTarget(null);
         getNavigation().stop();
-        DevilRpg.LOGGER.info("[Siege] asaltante #{} RETREAT_STARTED {}/{} salud={} amenaza={} causa={}",
+        String threatType = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                .getKey(threat.getType()).toString();
+        DevilRpg.LOGGER.info("[Siege] asaltante #{} RETREAT_STARTED {}/{} salud={} amenaza={} tipo={} causa={}",
                 getId(), retiradasUsadas, AttackerRetreatPolicy.MAX_RETREATS, getHealth(),
-                threat.blockPosition().toShortString(), causa);
+                threat.blockPosition().toShortString(), threatType, causa);
         NavTrace.ev("RETREAT_STARTED", "uuid=" + getUUID() + " tick=" + now
-                + " health=" + getHealth() + " threat=" + threat.blockPosition().toShortString()
+                + " health=" + getHealth() + " threatType=" + threatType
+                + " threat=" + threat.blockPosition().toShortString()
                 + " start=" + retiradaPosicionInicial.toShortString()
                 + " distance=" + String.format(java.util.Locale.ROOT, "%.2f", retiradaDistanciaInicial));
     }
@@ -3215,7 +3342,11 @@ public class AggressiveZombieEntity extends Zombie {
 
         retiradaTicks = 0;
         ultimaRetirada = level().getGameTime();
-        if (retiradaDestino != null && retiradaAmenaza != null && NavTrace.on()) {
+        if (NavTrace.on() && retiradaDestino == null) {
+            NavTrace.ev("RETREAT_ENDED_WITHOUT_DESTINATION", "uuid=" + getUUID()
+                    + " reason=" + motivo + " waitTicks=" + retiradaTicksSinDestino
+                    + " pos=" + blockPosition().toShortString());
+        } else if (retiradaDestino != null && retiradaAmenaza != null && NavTrace.on()) {
             double d = distanceTo(retiradaAmenaza);
             NavTrace.ev("RETREAT_FAILED_OR_SUCCESS", "uuid=" + getUUID() + " reason=" + motivo
                     + " start=" + (retiradaPosicionInicial == null ? "-" : retiradaPosicionInicial.toShortString())
@@ -3226,6 +3357,8 @@ public class AggressiveZombieEntity extends Zombie {
         retiradaDestino = null;
         retiradaUltimaPos = null;
         retiradaTicksSinAvance = 0;
+        retiradaTicksSinDestino = 0;
+        retiradaFalloRegistrado = false;
         navExecutor.clearTacticalObjective();
     }
 
@@ -3235,13 +3368,16 @@ public class AggressiveZombieEntity extends Zombie {
         }
     }
 
-    private void repositionarseSeguro(final Villager threat) {
+    private void repositionarseSeguro(final LivingEntity threat) {
         if (retiradaDestino == null) {
             retiradaDestino = posicionSegura(threat);
             if (retiradaDestino == null && !retiradaFalloRegistrado) {
                 retiradaFalloRegistrado = true;
-                NavTrace.ev("RETREAT_FAILED", "uuid=" + getUUID() + " tick=" + level().getGameTime()
+                NavTrace.ev("RETREAT_DESTINATION_PENDING", "uuid=" + getUUID()
+                        + " tick=" + level().getGameTime()
                         + " reason=NO_VIABLE_DESTINATION pos=" + blockPosition().toShortString()
+                        + " threatType=" + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                        .getKey(threat.getType())
                         + " threat=" + threat.blockPosition().toShortString()
                         + " health=" + getHealth());
             }
@@ -3276,7 +3412,7 @@ public class AggressiveZombieEntity extends Zombie {
     }
 
     /** Bounded multi-level scan with full clearance, support, hazard, distance and route checks. */
-    private BlockPos posicionSegura(final Villager threat) {
+    private BlockPos posicionSegura(final LivingEntity threat) {
         BlockPos base = blockPosition();
         int cota = cotaParaElRecinto();
         boolean baseInside = dentroDeLaAldea(base, cota);
@@ -3337,15 +3473,31 @@ public class AggressiveZombieEntity extends Zombie {
         return best;
     }
 
-    private Villager amenazaMasCercana(final double range) {
-        Villager best = null;
+    private LivingEntity amenazaMasCercana(final double range) {
+        LivingEntity best = null;
         double bestD = Double.MAX_VALUE;
-        for (Villager v : level().getEntitiesOfClass(Villager.class, getBoundingBox().inflate(range))) {
-            if (v.isBaby() || !v.isAlive()) continue;
-            double d = distanceToSqr(v);
-            if (d < bestD) {
-                bestD = d;
-                best = v;
+        for (Villager villager : level().getEntitiesOfClass(
+                Villager.class, getBoundingBox().inflate(range))) {
+            if (villager.isBaby() || !villager.isAlive()) {
+                continue;
+            }
+            double distance = distanceToSqr(villager);
+            if (distance < bestD) {
+                bestD = distance;
+                best = villager;
+            }
+        }
+        if (getVillageCenter() != null) {
+            for (IronGolem golem : level().getEntitiesOfClass(
+                    IronGolem.class, getBoundingBox().inflate(range))) {
+                if (!golem.isAlive()) {
+                    continue;
+                }
+                double distance = distanceToSqr(golem);
+                if (distance < bestD) {
+                    bestD = distance;
+                    best = golem;
+                }
             }
         }
         return best;
@@ -3633,14 +3785,19 @@ public class AggressiveZombieEntity extends Zombie {
             // Interrupcion por prioridad superior: se conserva presupuesto/orillas y se devuelve la mision.
             controller.pause();
             lastRequestedShore = null;
-            zombie.navExecutor().clearTacticalObjective();
+            // A higher-priority water goal may stop on the same tick a siege retreat starts.
+            // Do not clear the retreat's tactical objective while that bounded owner is active.
+            if (!AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)) {
+                zombie.navExecutor().clearTacticalObjective();
+            }
         }
 
         @Override
         public void tick() {
             boolean active = tickController();
             if (!active) {
-                if (controller.isExhausted()) {
+                if (controller.isExhausted()
+                        && !AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)) {
                     zombie.navExecutor().clearTacticalObjective();
                 }
                 return;
@@ -4230,6 +4387,21 @@ public class AggressiveZombieEntity extends Zombie {
         return navExecutor.suspendidoDiag();
     }
 
+    /** Read-only runtime probe: distinguishes entity ticking from a stalled navigation executor. */
+    public int entityTickCountDiagA2() {
+        return tickCount;
+    }
+
+    /** Read-only runtime probe: counts actual invocations of this entity's aiStep(). */
+    public long aiStepCallsDiagA2() {
+        return aiStepCallsDiagA2;
+    }
+
+    /** Read-only runtime probe: reports whether vanilla currently considers this mob's AI effective. */
+    public boolean effectiveAiDiagA2() {
+        return isEffectiveAi();
+    }
+
     static class MoveToVillageCenterGoal extends Goal {
         private static final double ARRIVE_DIST = 3.0D * 3.0D;
         private final AggressiveZombieEntity zombie;
@@ -4241,7 +4413,10 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public boolean canUse() {
-            if (!zombie.isGoToCenterActive() || zombie.getHomePos() != null) {
+            // La retirada táctica es dueña exclusiva de MOVE hasta que termine; el goal estratégico
+            // no debe reponer la cadena al centro encima del objetivo táctico en cada tick.
+            if (AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)
+                    || !zombie.isGoToCenterActive() || zombie.getHomePos() != null) {
                 return false;
             }
             BlockPos center = zombie.getVillageCenter();
@@ -4263,6 +4438,9 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public void tick() {
+            if (AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)) {
+                return;
+            }
             BlockPos center = zombie.getVillageCenter();
             if (center == null) {
                 return;
@@ -4313,6 +4491,9 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public boolean canUse() {
+            if (AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)) {
+                return false;
+            }
             LivingEntity target = zombie.getTarget();
             if (target == null || !target.isAlive()) {
                 return false;
@@ -4386,7 +4567,10 @@ public class AggressiveZombieEntity extends Zombie {
             lastTacticalDestination = null;
             inAttackRange = false;
             zombie.navExecutor().releaseMeleeHold();
-            zombie.navExecutor().clearTacticalObjective();
+            // Stopping pursuit during retreat must not clear the retreat's tactical objective.
+            if (!AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)) {
+                zombie.navExecutor().clearTacticalObjective();
+            }
         }
 
         @Override
@@ -4593,6 +4777,9 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public boolean canUse() {
+            if (AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)) {
+                return false;
+            }
             BlockPos home = zombie.getHomePos();
             if (home == null || zombie.getHomeRadius() <= 0) {
                 return false;
@@ -4613,6 +4800,9 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public void tick() {
+            if (AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)) {
+                return;
+            }
             BlockPos home = zombie.getHomePos();
             if (home == null) {
                 return;
@@ -4741,7 +4931,8 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public boolean canUse() {
-            return zombie.getTarget() != null && zombie.getTarget().isAlive();
+            return !AttackerRetreatPolicy.shouldSuppressOffensiveGoals(zombie.retiradaTicks)
+                    && zombie.getTarget() != null && zombie.getTarget().isAlive();
         }
 
         @Override

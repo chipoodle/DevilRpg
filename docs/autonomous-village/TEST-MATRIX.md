@@ -1,3 +1,23 @@
+# MATRIZ DE PRUEBAS — AUTONOMOUS VILLAGE (actualizada 2026-12-10)
+
+## 0. Gates A2/C4 vigentes — 10-dic-2026
+
+- `NavPlanningTickBudgetTest`: 19 assertions; cuota por propietario y presupuesto global.
+- `NavStairRetryPolicyTest`: 10 assertions; backoff de 20 ticks tras `NO_PROGRESS`, con invalidación por cambio de posición/objetivo.
+- `A2C4AcceptancePolicyTest`: 25 assertions; mínimos C4, roster profesional exacto 12/12 sin bajas/no resueltos y radio euclidiano horizontal (el AABB no cuenta esquinas).
+- `AttackerRetreatPolicyTest`: 18 assertions; presupuesto de cuatro maniobras finitas, cooldown, recuperación limitada.
+- `AttackerThreatPolicyTest`: 8 assertions; trigger grupal al 95%, límite exacto del umbral, presupuesto y cooldown.
+- `StairBuildResultTest`: 12 assertions.
+- `TunnelPlanPolicyTest`: 31 assertions; hasta 6 planes × 3 pasos por misión, sin exceder 18 pasos.
+- `NavDropColumnPolicyTest`: todas las aserciones verdes; valida columna y aterrizaje natural.
+- `NavTerrainMatrixTest`: 37 assertions.
+- `NavScenarioContractTest`: 253 comprobaciones de contrato declarado; **no equivale a evidencia runtime**.
+- La campaña runtime actual se registra en el primer bloque de `NEXT-SESSION.md`; no marcar filas RUNTIME como demostradas antes de inspeccionar `fin.txt` y las trazas.
+
+> Validación local del 10-dic-2026: suite completa `gradle test` BUILD SUCCESSFUL (Java 21, exit 0, 7m33s); gate `a2nFocusedPolicyTest` BUILD SUCCESSFUL (exit 0, 26s), con ambas políticas de retirada incluidas. Estos resultados validan código/políticas, no el comportamiento de Minecraft. La última campaña A2/C4 sigue FAIL; se necesita la siguiente campaña runtime para medir la remediación.
+
+---
+
 # MATRIZ DE PRUEBAS — AUTONOMOUS VILLAGE (actualizada 2026-11-24)
 
 > Esta matriz clasifica **qué se prueba, con qué mecanismo, en qué gate y qué invariante protege**. No sustituye a
@@ -126,3 +146,24 @@ Herramientas de evidencia:
   dedicado con jugador ni la UI de cliente (`SkillScreen`/HUD). La doble ejecución cliente/servidor de
   `onKeyInput` sigue sin revisar en cliente real. Ver
   `2026-11-24-SKILLS-RUNTIME-WEREWOLF-MANA.md` y `2026-11-24-P1-SKILLS-SERVER-SAFE-TREE-AND-TESTS.md`.
+
+## A2 — Resumable siege A* continuity (09-dic-2026)
+
+| Gate | Check | Estado |
+|---|---|---|
+| A2-NAV-01 | Reinicios globales contabilizados desde traza original | DONE: 144; 118 cambiaron start |
+| A2-NAV-02 | IDX4/IDX8 correlacionados | DONE: IDX4 17 (15 start cambiado); IDX8 1 (6 expansiones) |
+| A2-NAV-03 | Sesión global conserva start anclado entre slices | IMPLEMENTED; `compileJava` + suite completa PASS |
+| A2-NAV-04 | Sesión local de asedio conserva start anclado entre slices | IMPLEMENTED; `compileJava` + suite completa PASS |
+| A2-NAV-05 | Rebase solo a nodo exacto y conserva transición de acción | IMPLEMENTED; 5 assertions PASS en `NavPlannerStateTest` y suite completa PASS |
+| A2-NAV-06 | Cambios de terreno cancelan global + local | IMPLEMENTED; suite completa PASS |
+| A2-NAV-07 | Instrumentación distingue start/goal/level/fingerprint/mode/limits | IMPLEMENTED; runtime posterior pendiente |
+| A2-NAV-08 | Lint strict + diff check | PARCIAL: 12 reglas equivalentes/17 archivos = 0 infracciones; script Python bloqueado por ausencia de `python3`; staged diff whitespace scan = 0 problemas; `git diff --check` exacto no ejecutado |
+| A2-NAV-09 | Runtime diagnóstico corto: movimiento físico, continuidad y sin churn | DONE diagnóstico, NO PASS A2: `nav-siege-postpatch-diag-20261209y`, 8/8 spawn, 4/8 entraron al perímetro en t=3600, 7 reinicios globales vs 144 previos. Segundo run `nav-siege-full-20261209z` interrumpido deliberadamente en t=7018 por bloqueos; informe `2026-12-09-A2-DROP-GROUNDING-AND-LOCAL-SEARCH-FORENSICS.md`. |
+| A2-NAV-10 | C4 regression | PASS baseline en `nav-siege-postpatch-diag-20261209y`: 4/4 guardias combatieron; 12/12 trabajadores reanudados; 0 bajas; 0 no resueltos; 11 job-site assignments, 0 huérfanas/duplicados. REPEAT pendiente después del nuevo fix de grounding. |
+| A2-NAV-11 | Full A2 acceptance 12,000 ticks, criterios originales | PENDING; required for A2 PASS |
+| A2-NAV-12 | DROP grounding nudge policy | IMPLEMENTED; 9 assertions PASS en `NAV_PLANNER_STATE_TEST`; `compileJava compileTestJava policyTest` PASS (job `94060d7a-cd99-4745-8f24-678ab1876f95`); runtime pendiente |
+| A2-NAV-13 | Local siege search no-progress/budget exhaustion | FIX IMPLEMENTED: pending global search now gets priority over another local 900-expansion retry; 4 policy assertions PASS. `compileJava compileTestJava policyTest` PASS (job `94060d7a-cd99-4745-8f24-678ab1876f95`); runtime validation pending. Ver forensics.
+
+**No declarar A2 PASS** por los gates estáticos ni por los escenarios aislados. La campaña previa `nav-siege-liveness-20261208q` permanece FAIL (5/8 vivos, 1/8 dentro, 20 bloques faltantes). La nueva corrección solo puede cambiar ese estado tras evidencia runtime real. Informes: `2026-12-09-A2-SEARCH-RESTART-ROOT-CAUSE.md`, `2026-12-09-A2-POSTPATCH-DIAGNOSTIC-RUNTIME.md` y `2026-12-09-A2-DROP-GROUNDING-AND-LOCAL-SEARCH-FORENSICS.md`.
+

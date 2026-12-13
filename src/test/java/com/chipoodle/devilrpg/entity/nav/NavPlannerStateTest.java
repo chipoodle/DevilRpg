@@ -3,6 +3,86 @@ package com.chipoodle.devilrpg.entity.nav;
 public final class NavPlannerStateTest {
     private static int fallos;
     public static void main(String[] args) {
+        net.minecraft.core.BlockPos duplicateStart = new net.minecraft.core.BlockPos(574, 7, 533);
+        comprobar("same route signature at unchanged origin is rejected",
+                NavRouteDuplicatePolicy.shouldReject(493027596, 493027596, duplicateStart, duplicateStart));
+        comprobar("same route signature after physical progress is accepted",
+                !NavRouteDuplicatePolicy.shouldReject(493027596, 493027596, duplicateStart,
+                        new net.minecraft.core.BlockPos(575, 7, 533)));
+        comprobar("same route signature with unknown previous origin is accepted",
+                !NavRouteDuplicatePolicy.shouldReject(493027596, 493027596, null, duplicateStart));
+        comprobar("different route signature is accepted at unchanged origin",
+                !NavRouteDuplicatePolicy.shouldReject(493027597, 493027596, duplicateStart, duplicateStart));
+
+        net.minecraft.core.BlockPos rebaseAnchor = new net.minecraft.core.BlockPos(10, 64, 10);
+        net.minecraft.core.BlockPos rebaseFirst = new net.minecraft.core.BlockPos(11, 64, 10);
+        net.minecraft.core.BlockPos rebaseAction = new net.minecraft.core.BlockPos(12, 64, 11);
+        net.minecraft.core.BlockPos rebaseSecond = new net.minecraft.core.BlockPos(12, 64, 10);
+        NavRoute anchoredRoute = new NavRoute(java.util.List.of(
+                new NavRoute.Node(rebaseFirst, NavRoute.Transition.WALK),
+                new NavRoute.Node(rebaseSecond, NavRoute.Transition.BREAK, rebaseAction)),
+                rebaseSecond);
+        comprobar("route rebase at anchor preserves original route",
+                NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor, rebaseAnchor) == anchoredRoute);
+        NavRoute rebasedAtFirst = NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor, rebaseFirst);
+        comprobar("route rebase accepts exact occupied intermediate node",
+                rebasedAtFirst != null && rebasedAtFirst.length() == 2
+                        && rebasedAtFirst.nodes().get(0).pos().equals(rebaseFirst));
+        comprobar("route rebase preserves action transition and action cell",
+                rebasedAtFirst != null
+                        && rebasedAtFirst.nodes().get(1).transition() == NavRoute.Transition.BREAK
+                        && rebaseAction.equals(rebasedAtFirst.nodes().get(1).actionPos()));
+        NavRoute rebasedAtGoal = NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor, rebaseSecond);
+        comprobar("route rebase retains the exact occupied action node for executor validation",
+                rebasedAtGoal != null && rebasedAtGoal.length() == 1
+                        && rebasedAtGoal.nodes().get(0).transition() == NavRoute.Transition.BREAK);
+        comprobar("route rebase rejects a nearby cell not present in the route",
+                NavRouteRebasePolicy.rebase(anchoredRoute, rebaseAnchor,
+                        new net.minecraft.core.BlockPos(11, 64, 11)) == null);
+
+        comprobar("DROP grounding nudge recovers a stable supported near-floor cell",
+                NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, true, true, 20));
+        comprobar("DROP grounding nudge waits for 20 stable ticks",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, true, true, 19));
+        comprobar("DROP grounding nudge never applies when already grounded",
+                !NavDropGroundingPolicy.shouldNudge(true, true, true, true, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects invalid feet",
+                !NavDropGroundingPolicy.shouldNudge(false, false, true, true, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects unsupported cells",
+                !NavDropGroundingPolicy.shouldNudge(false, true, false, true, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects an obstructed current AABB",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, false, false, true, true, 40));
+        comprobar("DROP grounding nudge rejects fluid cells",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, true, true, true, 40));
+        comprobar("DROP grounding nudge requires a downward collision probe",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, false, true, 40));
+        comprobar("DROP grounding nudge requires stable vertical velocity",
+                !NavDropGroundingPolicy.shouldNudge(false, true, true, true, false, true, false, 40));
+
+        comprobar("pending strategic siege search advances before local retries",
+                NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(true, true));
+        comprobar("siege local planning remains eligible without a pending global search",
+                !NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(true, false));
+        comprobar("non-siege entities do not use strategic siege priority",
+                !NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(false, true));
+        comprobar("ordinary planning is unchanged without a pending global search",
+                !NavSiegeSearchPriorityPolicy.shouldAdvanceGlobalBeforeLocal(false, false));
+
+        comprobar("local exact search keeps every terrain action transition",
+                java.util.Arrays.stream(NavRoute.Transition.values()).allMatch(t ->
+                        NavExactSearchTransitionPolicy.allows(t, 64, 63, false)));
+        comprobar("exact recovery permits WALK, STEP_UP and JUMP_UP",
+                NavExactSearchTransitionPolicy.allows(NavRoute.Transition.WALK, 64, 64, true)
+                        && NavExactSearchTransitionPolicy.allows(NavRoute.Transition.STEP_UP, 64, 65, true)
+                        && NavExactSearchTransitionPolicy.allows(NavRoute.Transition.JUMP_UP, 64, 66, true));
+        comprobar("exact recovery permits only one-block DROP",
+                NavExactSearchTransitionPolicy.allows(NavRoute.Transition.DROP, 64, 63, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.DROP, 64, 62, true));
+        comprobar("exact recovery rejects DOOR and terrain actions",
+                !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.DOOR, 64, 64, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.BREAK, 64, 64, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.BRIDGE, 64, 65, true)
+                        && !NavExactSearchTransitionPolicy.allows(NavRoute.Transition.BUILD, 64, 65, true));
         comprobar("deadline retry permits first transient retry",
                 NavPlanningDeadlinePolicy.shouldRetry(0));
         comprobar("deadline retry permits second transient retry",
@@ -283,6 +363,25 @@ public final class NavPlannerStateTest {
         while (!bounded.advance(2)) { /* resume with a strict per-slice ceiling */ }
         comprobar("A* incremental conserva el presupuesto total duro",
                 bounded.expansions() == 9 && bounded.result().hitBudget());
+
+        NavGraphSearch.Session timeSliced = NavGraphSearch.begin(0L, 64, new NavGraphSearch.Graph() {
+            public void expand(long s, int f, java.util.function.Consumer<NavGraphSearch.Edge> out) {
+                if (s < 3L) out.accept(new NavGraphSearch.Edge(s + 1L, 1.0D, NavRoute.Transition.WALK, f));
+            }
+            public boolean goal(long s, int f) { return s == 3L; }
+            public double heuristic(long s) { return 3.0D - s; }
+            public double distance(long s) { return 3.0D - s; }
+        }, 10);
+        boolean tinySliceComplete = timeSliced.advance(10, 1L);
+        comprobar("time slice leaves an unfinished search resumable",
+                !tinySliceComplete && !timeSliced.complete() && timeSliced.expansions() <= 1);
+        comprobar("time slice never publishes a partial route",
+                throwsIllegalState(timeSliced));
+        while (!timeSliced.advance(10, Long.MAX_VALUE)) { /* continue retained frontier */ }
+        NavGraphSearch.Result resumed = timeSliced.result();
+        comprobar("time-sliced search resumes to the same complete route",
+                resumed.found() && resumed.route().size() == 3
+                        && resumed.route().get(2).state() == 3L);
         if (fallos > 0) { System.out.println("NAV_PLANNER_STATE_TEST: FAIL (" + fallos + ")"); System.exit(1); }
         System.out.println("NAV_PLANNER_STATE_TEST: OK");
     }

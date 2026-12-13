@@ -46,8 +46,8 @@ import java.util.function.Supplier;
  *       el <b>espadachín</b> levanta el <b>escudo</b> y pega con la espada; el <b>arquero</b> dispara flechas
  *       (que saca de su mochila). El <b>bloqueo del escudo lo hace el propio juego</b>: {@code LivingEntity.hurt}
  *       comprueba {@code isDamageSourceBlocked} en cualquier entidad que tenga el escudo levantado, así que basta
- *       con {@code startUsingItem(OFF_HAND)}. Un guardia no huye: {@code VillageManager.quitarPanico} le vacía la
- *       actividad PANIC del cerebro.</li>
+ *       con {@code startUsingItem(OFF_HAND)}. Un guardia no entra en pánico: {@code VillageManager.quitarPanico} le vacía la
+ *       actividad PANIC del cerebro; el arquero sí hace un repliegue táctico corto para conservar distancia.</li>
  *   <li><b>EQUIPARSE DEL ALMACÉN</b> (lo pidió el jugador): espada y escudo (espadachín) o arco y flechas
  *       (arquero), y además la <b>armadura</b> que el pueblo tenga fabricada, pieza a pieza. Lo que coge sale del
  *       almacén de verdad (es la producción de los herreros).</li>
@@ -56,6 +56,11 @@ import java.util.function.Supplier;
  *       puesto sale del reloj de juego y de su número de guardia).</li>
  * </ol>
  * Se mueve <b>por el cerebro</b> ({@link VillageManager#caminarHacia}), como el resto de goals de la aldea.
+ * <p>
+ * La milicia empieza con 40 de vida y 6 de armadura adicional; matanzas y entrenamiento la llevan gradualmente
+ * hasta 72 de vida, 8 de armadura y 5.04 de daño. Los ataques manuales de espada y flecha consultan
+ * {@link VillageManager#danoDeGuardia(Villager)} para que esa progresión afecte al daño real. El arquero avanza
+ * por encima de 15 bloques, mantiene la posición entre 8 y 15 y se repliega por debajo de 8, siempre dentro del muro.
  * <p>
  * <b>Y SE LE VE EL EQUIPO</b>: el aldeano de vanilla no puede enseñar armadura ni lo que lleva en la mano
  * ({@code VillagerRenderer} solo pone cabeza, profesión y brazos cruzados), así que los guardias se dibujan con
@@ -908,6 +913,7 @@ public class VillagerGuardGoal extends Goal {
 
     /** Espadachín: escudo levantado y espadazos. */
     private void pelearConEspada(ServerLevel level, Monster objetivo) {
+        orientarCuerpoHacia(objetivo);
         subirEscudo();
         // El rumbo se le da SIEMPRE (también pegado al enemigo): el aldeano de vanilla, cuando le pegan, escribe en su
         // cerebro un destino "huir de aquí" (actividad PANIC); si al estar a tiro se le quitara el destino, el pánico
@@ -944,7 +950,8 @@ public class VillagerGuardGoal extends Goal {
         ItemStack arma = villager.getMainHandItem();
         DamageSource fuente = level.damageSources().mobAttack(villager);
         // El filo (y demás encantamientos del arma) se aplican con la API del juego, que es la que usa `doHurtTarget`.
-        float dano = EnchantmentHelper.modifyDamage(level, arma, objetivo, fuente, DANO_BASE_ESPADA);
+        float danoBase = (float) Math.max(DANO_BASE_ESPADA, VillageManager.danoDeGuardia(villager));
+        float dano = EnchantmentHelper.modifyDamage(level, arma, objetivo, fuente, danoBase);
         boolean acerto = objetivo.hurt(fuente, dano);
         // Antes solo sonaba un `PLAYER_ATTACK_SWEEP` flojo y sin distinguir si el golpe entró. Vanilla usa
         // STRONG/WEAK según el resultado (`Player.attack`), así que el jugador puede oír si conectó.
@@ -963,18 +970,27 @@ public class VillagerGuardGoal extends Goal {
         if (flechas() <= 0) {
             return; // sin flechas no puede disparar: el tick lo lleva al almacén a por más
         }
-        // Aquí el que aguanta la posición es él. OJO: se le PARA la navegación, no se le manda caminar a su propia
-        // celda: escribir un destino en el sitio donde ya está hacia el que el aldeano gira sin avanzar (y con el
-        // pánico del aldeano reescribiendo el rumbo) es lo que le hacía dar vueltas sobre sí mismo de manera errática
-        // (lo reportó el jugador: "Bibiana está dando vueltas sobre sí misma"). Parar también le gana al pánico,
-        // porque este goal tiene las banderas de movimiento.
+
+        GuardArcherRangePolicy.Action accion =
+                GuardArcherRangePolicy.actionForDistance(distanciaHorizontal(objetivo));
         VillageManager.parar(villager);
-        if (distanciaHorizontal(objetivo) > RADIO_COMBATE - 1.0D) {
+
+        if (accion == GuardArcherRangePolicy.Action.RETREAT) {
+            bajarArco();
+            BlockPos retirada = puntoDeRetiradaDelArquero(level, objetivo);
+            VillageManager.caminarHacia(villager, retirada, VELOCIDAD);
+            VillageManager.ponerActividad(villager, "Replegando");
+            return;
+        }
+        if (accion == GuardArcherRangePolicy.Action.APPROACH) {
             bajarArco();
             VillageManager.caminarHacia(villager, objetivo.blockPosition(), VELOCIDAD);
             VillageManager.ponerActividad(villager, "Buscando distancia");
             return;
         }
+
+        // Dentro de la banda 8..15 bloques conserva la posición y dispara. Si el enemigo se acerca,
+        // la siguiente evaluación cambia a RETREAT en vez de dejar al arquero quieto a quemarropa.
         VillageManager.ponerActividad(villager, "Disparando");
         if (cadencia > 0) {
             cadencia--;
@@ -997,8 +1013,8 @@ public class VillagerGuardGoal extends Goal {
         if (villager.isUsingItem()) {
             villager.stopUsingItem();
         }
-        cadencia = CADENCIA_ARCO - ARCO_CARGA_TICKS;
         dispararFlecha(level, objetivo);
+        cadencia = CADENCIA_ARCO - ARCO_CARGA_TICKS;
     }
 
     /** Stops a bow draw without touching a swordsman's shield use. */
@@ -1039,7 +1055,7 @@ public class VillagerGuardGoal extends Goal {
         double dz = objetivo.getZ() - villager.getZ();
         double plano = Math.sqrt(dx * dx + dz * dz);
         flecha.shoot(dx, dy + plano * 0.2D, dz, VELOCIDAD_FLECHA, DISPERSION_FLECHA);
-        flecha.setBaseDamage(DANO_FLECHA);
+        flecha.setBaseDamage(Math.max(DANO_FLECHA, VillageManager.danoDeGuardia(villager)));
         level.addFreshEntity(flecha);
         level.playSound(null, villager.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.HOSTILE, 0.8F, 1.0F);
         VillageManager.ponerSuceso(villager, "Disparo una flecha");
@@ -1071,6 +1087,54 @@ public class VillagerGuardGoal extends Goal {
         double dx = otro.getX() - villager.getX();
         double dz = otro.getZ() - villager.getZ();
         return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    /**
+     * El escudo bloquea según el vector frontal del cuerpo, no solo según la mirada de la cabeza.
+     * Alineamos cuerpo y cabeza antes de levantarlo para que el espadachín no reciba golpes de frente
+     * mientras su LookControl mira al objetivo con el cuerpo todavía girado.
+     */
+    private void orientarCuerpoHacia(net.minecraft.world.entity.Entity objetivo) {
+        double dx = objetivo.getX() - villager.getX();
+        double dz = objetivo.getZ() - villager.getZ();
+        if (dx * dx + dz * dz < 0.0001D) {
+            return;
+        }
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
+        villager.setYRot(yaw);
+        villager.setYBodyRot(yaw);
+        villager.setYHeadRot(yaw);
+    }
+
+    /**
+     * Repliegue corto del arquero. Primero intenta alejarse del enemigo sin cruzar la muralla;
+     * si el vector apunta fuera, vuelve a su puesto de guardia y, como último recurso, al centro.
+     */
+    private BlockPos puntoDeRetiradaDelArquero(ServerLevel level, Monster objetivo) {
+        double dx = villager.getX() - objetivo.getX();
+        double dz = villager.getZ() - objetivo.getZ();
+        double distancia = Math.sqrt(dx * dx + dz * dz);
+        if (distancia < 0.001D) {
+            double yaw = Math.toRadians(villager.getYRot());
+            dx = Math.sin(yaw);
+            dz = -Math.cos(yaw);
+            distancia = 1.0D;
+        }
+        double paso = GuardArcherRangePolicy.RETREAT_STEP;
+        BlockPos candidato = BlockPos.containing(
+                villager.getX() + dx / distancia * paso,
+                villager.getY(),
+                villager.getZ() + dz / distancia * paso);
+        if (!candidato.equals(villager.blockPosition())
+                && VillageManager.esDeDentroDelMuro(center, candidato)) {
+            return candidato;
+        }
+        BlockPos puesto = puntoDeGuardia(level);
+        if (puesto != null && !puesto.equals(villager.blockPosition())
+                && VillageManager.esDeDentroDelMuro(center, puesto)) {
+            return puesto;
+        }
+        return new BlockPos(center.getX(), villager.blockPosition().getY(), center.getZ());
     }
 
     // --- el equipo ----------------------------------------------------------------------------------
