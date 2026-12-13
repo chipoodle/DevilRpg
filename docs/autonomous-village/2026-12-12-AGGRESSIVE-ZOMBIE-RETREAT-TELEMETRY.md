@@ -37,6 +37,6 @@ El 12-dic-2026 se consultaron el estado del endpoint y la lista de modelos de Ae
 
 ## Publicación y continuidad
 
-La implementación quedó en `961e3bcca3e83169a3b38738141dde1a328ba099` y la ampliación final de la prueba en `88142cfa3b3c3ef8335f0bcb03e53df423949c54`, sobre la rama temática. El informe y los checkpoints se registran en un commit documental separado; después se publica la rama y se integra por fast-forward en `origin/feature/autonomous-village`. El estado final y los hashes de publicación se reflejan en `NEXT-SESSION.md`.
+La implementación quedó en `961e3bcca3e83169a3b38738141dde1a328ba099`, la cobertura final en `88142cfa3b3c3ef8335f0bcb03e53df423949c54` y el informe/checkpoint inicial en `b9aba26bea86188f4ec15e56bb124085380a47a5`. Los tres commits se publicaron en `origin/codex/aggressive-zombie-retreat-telemetry`; `feature/autonomous-village` avanzó por fast-forward desde `5f8b6d97` hasta `b9aba26b` y ese resultado se publicó. Este addendum deja el estado de publicación anotado después de la verificación.
 
 El bloque autorizado de tres pendientes queda cubierto: Soul Lichen, adopción/reload de SoulWolf y comparación de retirada por UUID inicial. Para esta telemetría, el siguiente nivel de evidencia posible es una campaña dedicada que emita tanto un resultado comparable como el evento de comparación no disponible.

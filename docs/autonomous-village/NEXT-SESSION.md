@@ -8,7 +8,8 @@
 - **Gate conjunto PASS:** `gradlew.bat compileJava compileTestJava policyTest --no-daemon --console=plain`, `BUILD SUCCESSFUL`, exit 0, 1m47s. La prueba UUID reportó 9 aserciones dentro de `policyTest`; `a2nFocusedPolicyTest` también había pasado en una ejecución anterior de la versión de 8 aserciones.
 - **Límite:** no se hizo una campaña de servidor para observar estos nuevos eventos; esa evidencia runtime queda NOT RUN. No se alteraron los artefactos `build/a2n/` existentes ni Phase55.
 - AegisDesk confirmó `LOCAL_LLM_CONNECTION_FAILED` para el modelo configurado `unsloth/Qwen4-35B-A3B-GGUF`; no se atribuye auditoría a Qwen.
-- Siguiente paso de publicación de este bloque: revisar y registrar los hashes de commit documental, push de la rama temática, fast-forward local desde `origin/feature/autonomous-village`, push del default y comprobación del árbol limpio/remoto sincronizado. No ejecutar `gradlew clean`.
+- **Publicación confirmada:** `codex/aggressive-zombie-retreat-telemetry` está en `origin`; `feature/autonomous-village` se avanzó por fast-forward de `5f8b6d97` a `b9aba26bea86188f4ec15e56bb124085380a47a5` y se publicó. Código `961e3bcca3e83169a3b38738141dde1a328ba099`, prueba final `88142cfa3b3c3ef8335f0bcb03e53df423949c54`, informe/checkpoint `b9aba26bea86188f4ec15e56bb124085380a47a5`. El árbol quedó limpio en esa verificación; este addendum posterior actualiza el registro del cierre.
+- Los tres pendientes solicitados están implementados y documentados. No hay siguiente paso funcional dentro de este bloque; conservar la evidencia y continuar solo con la próxima tarea activa del handoff o instrucción del usuario. No ejecutar `gradlew clean` ni modificar Phase55.
 
 ## Reanudación tras interrupción — evidencia persistida
 

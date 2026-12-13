@@ -6,7 +6,7 @@
 - SoulWolf pasó servidor dedicado en dos JVM: prepare 11/11 y reload/adopción 23/23, GameDir `build/a2n/soul-wolf-adoption-20261212-04`. Implementación `eae7014f`, checkpoint documental integrado en el cierre previo `5f8b6d97`. Informe: [cierre](autonomous-village/2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md).
 - Telemetría zombi: UUID inicial y UUID táctico separados; prueba 9/9. Commits `961e3bcca3e83169a3b38738141dde1a328ba099` (implementación) y `88142cfa3b3c3ef8335f0bcb03e53df423949c54` (cobertura final); informe: [cierre](autonomous-village/2026-12-12-AGGRESSIVE-ZOMBIE-RETREAT-TELEMETRY.md). **No hay prueba runtime de los eventos nuevos.**
 - **Gate conjunto final PASS:** `compileJava compileTestJava policyTest`, `BUILD SUCCESSFUL`, exit 0. AegisDesk no pudo conectar con Qwen 4 (`LOCAL_LLM_CONNECTION_FAILED`); no se le atribuye revisión.
-- Cierre de implementación terminado; queda publicar e integrar por fast-forward la rama temática de telemetría, verificar sincronía y dejar el árbol limpio. Preservar Phase55 y no ejecutar `gradlew clean`.
+- Publicación de telemetría confirmada: `codex/aggressive-zombie-retreat-telemetry` está en `origin`; `feature/autonomous-village` avanzó por fast-forward de `5f8b6d97` a `b9aba26bea86188f4ec15e56bb124085380a47a5` y se publicó. Código `961e3bcca3e83169a3b38738141dde1a328ba099`, prueba final `88142cfa3b3c3ef8335f0bcb03e53df423949c54`, checkpoint inicial `b9aba26bea86188f4ec15e56bb124085380a47a5`. El bloque queda cerrado; conservar Phase55 y no ejecutar `gradlew clean`.
 
 ---
 
