@@ -21,6 +21,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -44,6 +45,7 @@ public final class SkillsServerHarness {
     private static final Path OUT = Path.of(System.getProperty("skills.out", "build/skill-harness"));
     private static final List<String> FAILS = new ArrayList<>();
     private static int checks = 0;
+    private static int soulWolfReloadTicks = -1;
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
@@ -51,6 +53,28 @@ public final class SkillsServerHarness {
         if (System.getProperty("skills.scenario", "").startsWith("soul-lichen-")) {
             try {
                 SoulLichenPersistenceHarness.run(server, OUT);
+            } catch (Throwable t) {
+                t.printStackTrace();
+            } finally {
+                server.halt(false);
+            }
+            return;
+        }
+        if (System.getProperty("skills.scenario", "").startsWith("soul-wolf-")) {
+            if ("soul-wolf-reload".equals(System.getProperty("skills.scenario", ""))) {
+                try {
+                    SoulWolfAdoptionHarness.beginReload(server, OUT);
+                    // The world entity storage is asynchronous. Let the server tick the loaded spawn chunk
+                    // before checking/adopting the entity from disk.
+                    soulWolfReloadTicks = 10;
+                } catch (Throwable t) {
+                    t.printStackTrace();
+                    server.halt(false);
+                }
+                return;
+            }
+            try {
+                SoulWolfAdoptionHarness.run(server, OUT);
             } catch (Throwable t) {
                 t.printStackTrace();
             } finally {
@@ -77,6 +101,25 @@ public final class SkillsServerHarness {
             } catch (Exception e) {
                 DevilRpg.LOGGER.error("[SkillsHarness] no se pudo escribir el reporte", e);
             }
+            server.halt(false);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (soulWolfReloadTicks < 0) {
+            return;
+        }
+        if (soulWolfReloadTicks-- > 0) {
+            return;
+        }
+        soulWolfReloadTicks = -1;
+        MinecraftServer server = event.getServer();
+        try {
+            SoulWolfAdoptionHarness.finishReload(server);
+        } catch (Throwable t) {
+            t.printStackTrace();
+        } finally {
             server.halt(false);
         }
     }

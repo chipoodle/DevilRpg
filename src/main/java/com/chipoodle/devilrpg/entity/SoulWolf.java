@@ -354,9 +354,17 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
 
     }
 
+    public int getFrostbiteLevel() {
+        return frostbite;
+    }
+
     public void setIceArmor(Integer iceArmor) {
         this.iceArmor = iceArmor;
 
+    }
+
+    public int getIceArmorLevel() {
+        return iceArmor;
     }
 
 
