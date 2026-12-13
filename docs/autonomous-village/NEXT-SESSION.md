@@ -1,13 +1,14 @@
 # CHECKPOINT VIGENTE — DEVILRPG (12-dic-2026, cierre Phase55 y reconciliación final)
 
-## Estado activo — 12-dic-2026, SoulWolf
+## Cierre del bloque — 12-dic-2026, telemetría de retirada zombi
 
-- Soul Lichen ya está publicado e integrado en `origin/feature/autonomous-village` (`ee8aff2f`). Su evidencia está en `2026-12-12-SOUL-LICHEN-PERSISTENCE.md`.
-- SoulWolf: arnés real de servidor dedicado aprobado en `build/a2n/soul-wolf-adoption-20261212-04/`: prepare **PASS 11/11**, reload en otra JVM **PASS 23/23**. Se verifican el snapshot NBT herido, dueño/UUID, adopción, habilidades, atributos/pasivos y déficit absoluto de salud.
-- Commit de implementación `eae7014f7fe37e9ddf9a7dcf732c4854168c515b` y commit de informe/checkpoint `1bf30429acc78b4664c509edd83b1b38b5059a31`, publicados en `origin/codex/soul-wolf-adoption-reload` e integrados por fast-forward en `feature/autonomous-village`; `origin/feature/autonomous-village` quedó en `1bf30429` antes de este addendum documental. Código validado con `compileJava -PskillHarness=true -PisolatedSkillHarness=true`. Informe: `2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md`.
-- Qwen 4 no hizo una auditoría nueva: AegisDesk informó `LOCAL_LLM_CONNECTION_FAILED`; no atribuirle hallazgos.
-- Siguiente paso: partir del default sincronizado tras este cierre en la rama temática `codex/aggressive-zombie-retreat-telemetry`; corregir y validar la telemetría de retirada zombi contra el UUID de amenaza inicial. Ejecutar `compileJava compileTestJava policyTest` al cerrar los tres bloques.
-- Preservar los cuatro laboratorios SoulWolf en `build/a2n/`; no ejecutar `gradlew clean` ni alterar Phase55 canónico.
+- Soul Lichen permanece integrado en `origin/feature/autonomous-village` (`ee8aff2f`); informe: `2026-12-12-SOUL-LICHEN-PERSISTENCE.md`.
+- SoulWolf: servidor dedicado en dos JVM, prepare **PASS 11/11**, reload/adopción **PASS 23/23**, GameDir `build/a2n/soul-wolf-adoption-20261212-04`; commits `eae7014f` y checkpoint `5f8b6d97`, integrados por fast-forward. Informe: `2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md`.
+- Retirada zombi: `AggressiveZombieEntity` ahora distingue UUID inicial y UUID táctico; calcula el final contra la entidad original, o emite `RETREAT_COMPARISON_UNAVAILABLE` si no está disponible. Prueba UUID: **PASS 9/9**. Commits `961e3bcca3e83169a3b38738141dde1a328ba099` (implementación) y `88142cfa3b3c3ef8335f0bcb03e53df423949c54` (cobertura final); informe: `2026-12-12-AGGRESSIVE-ZOMBIE-RETREAT-TELEMETRY.md`.
+- **Gate conjunto PASS:** `gradlew.bat compileJava compileTestJava policyTest --no-daemon --console=plain`, `BUILD SUCCESSFUL`, exit 0, 1m47s. La prueba UUID reportó 9 aserciones dentro de `policyTest`; `a2nFocusedPolicyTest` también había pasado en una ejecución anterior de la versión de 8 aserciones.
+- **Límite:** no se hizo una campaña de servidor para observar estos nuevos eventos; esa evidencia runtime queda NOT RUN. No se alteraron los artefactos `build/a2n/` existentes ni Phase55.
+- AegisDesk confirmó `LOCAL_LLM_CONNECTION_FAILED` para el modelo configurado `unsloth/Qwen4-35B-A3B-GGUF`; no se atribuye auditoría a Qwen.
+- Siguiente paso de publicación de este bloque: revisar y registrar los hashes de commit documental, push de la rama temática, fast-forward local desde `origin/feature/autonomous-village`, push del default y comprobación del árbol limpio/remoto sincronizado. No ejecutar `gradlew clean`.
 
 ## Reanudación tras interrupción — evidencia persistida
 

@@ -3,9 +3,10 @@
 > La nota fechada del 10-dic que sigue debajo quedó supersedida. Fuente operativa: [autonomous-village/NEXT-SESSION.md](autonomous-village/NEXT-SESSION.md).
 
 - Soul Lichen quedó publicado/integrado en `ee8aff2f`; informe: [cierre](autonomous-village/2026-12-12-SOUL-LICHEN-PERSISTENCE.md).
-- SoulWolf pasó servidor dedicado en dos JVM: prepare 11/11 y reload/adopción 23/23, GameDir `build/a2n/soul-wolf-adoption-20261212-04`. Commits `eae7014f` (implementación) y `1bf30429` (informe/checkpoint) publicados en rama temática e integrados por fast-forward en `feature/autonomous-village` (`origin` quedó en `1bf30429` antes de este addendum). Informe: [cierre](autonomous-village/2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md).
-- Siguiente: crear `codex/aggressive-zombie-retreat-telemetry` desde el default sincronizado después de este cierre y cerrar la telemetría de retirada zombi por UUID de amenaza inicial. La suite conjunta `compileJava compileTestJava policyTest` queda para el cierre de esos tres bloques.
-- Qwen 4 no estuvo disponible (`LOCAL_LLM_CONNECTION_FAILED`); no se le atribuye revisión.
+- SoulWolf pasó servidor dedicado en dos JVM: prepare 11/11 y reload/adopción 23/23, GameDir `build/a2n/soul-wolf-adoption-20261212-04`. Implementación `eae7014f`, checkpoint documental integrado en el cierre previo `5f8b6d97`. Informe: [cierre](autonomous-village/2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md).
+- Telemetría zombi: UUID inicial y UUID táctico separados; prueba 9/9. Commits `961e3bcca3e83169a3b38738141dde1a328ba099` (implementación) y `88142cfa3b3c3ef8335f0bcb03e53df423949c54` (cobertura final); informe: [cierre](autonomous-village/2026-12-12-AGGRESSIVE-ZOMBIE-RETREAT-TELEMETRY.md). **No hay prueba runtime de los eventos nuevos.**
+- **Gate conjunto final PASS:** `compileJava compileTestJava policyTest`, `BUILD SUCCESSFUL`, exit 0. AegisDesk no pudo conectar con Qwen 4 (`LOCAL_LLM_CONNECTION_FAILED`); no se le atribuye revisión.
+- Cierre de implementación terminado; queda publicar e integrar por fast-forward la rama temática de telemetría, verificar sincronía y dejar el árbol limpio. Preservar Phase55 y no ejecutar `gradlew clean`.
 
 ---
 
