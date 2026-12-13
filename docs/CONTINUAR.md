@@ -4,7 +4,7 @@
 
 - Soul Lichen quedó publicado/integrado en `ee8aff2f`; informe: [cierre](autonomous-village/2026-12-12-SOUL-LICHEN-PERSISTENCE.md).
 - SoulWolf pasó servidor dedicado en dos JVM: prepare 11/11 y reload/adopción 23/23, GameDir `build/a2n/soul-wolf-adoption-20261212-04`. Commits `eae7014f` (implementación) y `1bf30429` (informe/checkpoint) publicados en rama temática e integrados por fast-forward en `feature/autonomous-village` (`origin` quedó en `1bf30429` antes de este addendum). Informe: [cierre](autonomous-village/2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md).
-- Siguiente: crear `codex/aggressive-zombie-retreat-telemetry` desde el default sincronizado `1bf30429` y cerrar la telemetría de retirada zombi por UUID de amenaza inicial. La suite conjunta `compileJava compileTestJava policyTest` queda para el cierre de esos tres bloques.
+- Siguiente: crear `codex/aggressive-zombie-retreat-telemetry` desde el default sincronizado después de este cierre y cerrar la telemetría de retirada zombi por UUID de amenaza inicial. La suite conjunta `compileJava compileTestJava policyTest` queda para el cierre de esos tres bloques.
 - Qwen 4 no estuvo disponible (`LOCAL_LLM_CONNECTION_FAILED`); no se le atribuye revisión.
 
 ---
