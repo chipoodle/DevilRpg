@@ -24,7 +24,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -50,8 +49,6 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
 
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final IntegerProperty SKILL_LEVEL = IntegerProperty.create("soullichen_level", 0, 30);
-    public static final DirectionProperty FACE = DirectionProperty.create("soullichen_face");
-    public static final DirectionProperty DIRECTION = DirectionProperty.create("soullichen_direction");
     //public static final IntegerProperty CURRENT_AGE = IntegerProperty.create("soullichen_age", 0, 30);
     private final MultifaceSpreader spreader = new MultifaceSpreader(this);
     private final MultifaceSpreader.DefaultSpreaderConfig config = new MultifaceSpreader.DefaultSpreaderConfig(this);
@@ -61,12 +58,9 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
     public SoulLichenBlock(Properties properties) {
         super(properties);
         this.registerDefaultState(this
-                        .defaultBlockState()
-                        .setValue(WATERLOGGED, Boolean.FALSE)
-                        .setValue(SKILL_LEVEL, 0)
-                        .setValue(FACE, Direction.DOWN)
-                        .setValue(DIRECTION, Direction.DOWN)
-                //.trySetValue(CURRENT_AGE, 0)
+                .defaultBlockState()
+                .setValue(WATERLOGGED, Boolean.FALSE)
+                .setValue(SKILL_LEVEL, 0)
         );
     }
 
@@ -122,9 +116,8 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
     }
 
     protected void createBlockStateDefinition(StateDefinition.@NotNull Builder<Block, BlockState> stateDefinition) {
-        stateDefinition.add(WATERLOGGED).add(SKILL_LEVEL).add(FACE).add(DIRECTION)
-        //.add(CURRENT_AGE)
-        ;
+        // MultifaceBlock registers its own face properties in super; this block adds only its water and skill data.
+        stateDefinition.add(WATERLOGGED).add(SKILL_LEVEL);
         super.createBlockStateDefinition(stateDefinition);
     }
 
@@ -261,13 +254,7 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
 
 
             //DevilRpg.LOGGER.debug("------- getStateForPlacement -> blockStateResult  ");
-            return blockstate
-                    .setValue(getFaceProperty(face), Boolean.TRUE)
-                    .setValue(SKILL_LEVEL, skillPoints)
-                    .setValue(FACE, face)
-                    .setValue(DIRECTION, direction)
-                    //.setValue(CURRENT_AGE,age)
-                    ;
+            return blockstate.setValue(getFaceProperty(face), Boolean.TRUE).setValue(SKILL_LEVEL, skillPoints);
         }
     }
 
@@ -288,7 +275,15 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
                 p_221702_.getChunk(p_221703_.pos()).markPosForPostprocessing(p_221703_.pos());
             }
             //DevilRpg.LOGGER.debug("------> setBlock");
-            return p_221702_.setBlock(p_221703_.pos(), blockstate, 2);
+            boolean placed = p_221702_.setBlock(p_221703_.pos(), blockstate, 2);
+            if (placed) {
+                BlockEntity blockEntity = p_221702_.getBlockEntity(p_221703_.pos());
+                if (blockEntity instanceof SoulLichenBlockEntity lichenBlockEntity) {
+                    // Skill level is persisted in the blockstate; the block entity owns only the spread face.
+                    lichenBlockEntity.setSpreadFace(p_221703_.face());
+                }
+            }
+            return placed;
         } else {
             return false;
         }

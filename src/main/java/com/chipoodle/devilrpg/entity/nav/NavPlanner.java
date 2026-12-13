@@ -118,7 +118,9 @@ public final class NavPlanner {
                                boolean hitBudget, String reason, String summary, boolean pending) {
     }
 
-    private static final int GLOBAL_EXPANSIONS_PER_TICK = 8;
+    private static final int GLOBAL_EXPANSIONS_PER_TICK = NavGlobalSearchSlicePolicy.clamp(
+            Integer.getInteger("devilrpg.nav.globalSlice",
+                    NavGlobalSearchSlicePolicy.DEFAULT_EXPANSIONS_PER_TICK));
     /** Owner-held handle: the executor retains the search, with no static entity/session registry. */
     public static final class GlobalSearchHandle {
         private GlobalSearchState state;

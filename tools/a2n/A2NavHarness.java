@@ -3,6 +3,7 @@ package com.chipoodle.devilrpg.debug;
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.entity.AggressiveZombieEntity;
 import com.chipoodle.devilrpg.entity.nav.NavObstruction;
+import com.chipoodle.devilrpg.entity.nav.NavExecutor;
 import com.chipoodle.devilrpg.entity.nav.NavPlanner;
 import com.chipoodle.devilrpg.entity.nav.NavRoute;
 import net.minecraft.core.BlockPos;
@@ -116,8 +117,17 @@ public final class A2NavHarness {
                         + Boolean.getBoolean("devilrpg.a2n.traceGlobalSearch"), evento.getServer());
                 return;
             }
-            // Edit 4: fixture -> spawn -> muestreo por tick + fases A/B. Sin totales ni veredictos.
+            // La preparacion de chunks es no bloqueante: tickets entity-ticking y polling por tick.
+            // Nunca llamar setChunkForced/getChunk en bloque desde el hilo principal del servidor.
             if (!rPreparado) {
+                if (!prepararCargaChunksRaid(evento.getServer())) {
+                    if (rChunkLoadFailed) {
+                        hecho = true;
+                        cerrar("INVALIDO", "RAID FIXTURE INVALIDO - chunk load timeout/failure | fallosDeInstrumento="
+                                + fallosDeInstrumento, evento.getServer());
+                    }
+                    return;
+                }
                 rPreparado = true;
                 prepararRaidFixture(evento.getServer());
                 if (rFixtureOk) {
@@ -143,6 +153,13 @@ public final class A2NavHarness {
             muestrearDefensa();
             traceInit();
             traceTick(evento.getServer());
+            int inicioVentanaFinal = Math.max(0, R_FASE_B - R_VENTANA_FINAL_TICKS);
+            if (!rVentanaFinalCapturada && rTicks >= inicioVentanaFinal) {
+                capturarVentanaFinal();
+            }
+            if (rVentanaFinalCapturada && rTicks > inicioVentanaFinal) {
+                actualizarProgresoVentanaFinal();
+            }
             if (rTicks == R_FASE_A) {
                 informeRaid("A", evento.getServer());
             }
@@ -150,6 +167,10 @@ public final class A2NavHarness {
                 log("FASE B inicio t=" + rTicks + " " + resumenRaid());
             }
             if (rTicks >= R_FASE_B && !rPostRaidIniciado) {
+                if (!rA2NavigationEvaluated) {
+                    evaluarNavegacionA2();
+                    rA2NavigationEvaluated = true;
+                }
                 informeRaid("B", evento.getServer());
                 rTrabajadoresQueReanudaron.clear();
                 boolean diagSnapshot = Boolean.getBoolean("a2n.diagSnapshot");
@@ -217,6 +238,7 @@ public final class A2NavHarness {
                 int workerDeaths = 0;
                 int workerUnknown = 0;
                 int workersResumedAlive = 0;
+                int workersSafeRest = 0;
                 for (java.util.UUID workerId : rTrabajadoresEsperados) {
                     var entity = nivel.getEntity(workerId);
                     if (!(entity instanceof net.minecraft.world.entity.npc.Villager)) {
@@ -226,8 +248,22 @@ public final class A2NavHarness {
                             && worker.isAlive() && !worker.isRemoved()) {
                         professionals++;
                         if (tieneGoalProfesional(worker)) professionalGoals++;
-                        if (rTrabajadoresQueReanudaron.contains(workerId)) {
+                        boolean activeProfessional = rTrabajadoresQueReanudaron.contains(workerId);
+                        boolean safeRest = !activeProfessional && descansoSeguroProfesional(worker);
+                        if (activeProfessional || safeRest) {
                             workersResumedAlive++;
+                            if (safeRest) {
+                                workersSafeRest++;
+                                String safeJobSite = worker.getBrain().getMemory(
+                                        net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)
+                                        .map(memory -> memory.pos().toShortString()).orElse("none");
+                                log("C4 WORKER SAFE REST uuid=" + workerId
+                                        + " profession=" + worker.getVillagerData().getProfession()
+                                        + " expectedGoal=" + goalProfesionalEsperado(worker)
+                                        + " pos=" + worker.blockPosition().toShortString()
+                                        + " jobSite=" + safeJobSite
+                                        + " reason=resting_no_attack_no_monsters_inside_audit_radius");
+                            }
                         } else {
                             java.util.List<String> runningGoals = new java.util.ArrayList<>();
                             for (var wrapped : worker.goalSelector.getAvailableGoals()) {
@@ -268,6 +304,7 @@ public final class A2NavHarness {
                         + " trabajadoresEsperados=" + expectedProfessionals
                         + " trabajadoresVivos=" + professionals
                         + " trabajadoresReanudados=" + workersResumedAlive
+                        + " trabajadoresDescansoSeguro=" + workersSafeRest
                         + " bajasTrabajadores=" + workerDeaths
                         + " trabajadoresNoResueltos=" + workerUnknown
                         + " villageVillagersAlive=" + alive
@@ -1305,6 +1342,14 @@ public final class A2NavHarness {
     // ================================================================================================
     private static boolean rPreparado;
     private static boolean rFixtureOk;
+    private static boolean rChunkTicketsRequested;
+    private static boolean rChunkLoadFailed;
+    private static long rChunkDeadline;
+    private static int rChunkLastLoaded = -1;
+    private static final java.util.List<net.minecraft.world.level.ChunkPos> rChunkPositions =
+            new java.util.ArrayList<>();
+    private static final int rChunkTimeoutTicks =
+            Integer.getInteger("a2n.fixtureChunkTimeoutTicks", 600);
     private static int rCeldasAnillo;
     private static BlockPos rCentro;
     private static BlockPos rAncla;
@@ -1318,6 +1363,10 @@ public final class A2NavHarness {
     private static String rNavConfig = "-";
 
     private static void prepararRaidAsaltantes(final MinecraftServer server) {
+        rVentanaFinal.clear();
+        rVentanaFinalCapturada = false;
+        rA2NavigationEvaluated = false;
+        rA2NavigationResult = null;
         var nivelR = server.overworld();
         // La migracion NavExecutor single-authority elimino NavFeature y su fallback por bandera.
         // AggressiveZombieEntity construye NavExecutor en su constructor y lo tickea en cada tick servidor.
@@ -1604,6 +1653,168 @@ public final class A2NavHarness {
     private static int rMuertos;
     private static int rDesaparecidos;
     private static int rDentro;
+    private static final int R_VENTANA_FINAL_TICKS = Math.min(1200, R_FASE_B);
+    private static boolean rVentanaFinalCapturada;
+    private static boolean rA2NavigationEvaluated;
+    private static A2AcceptancePolicy.NavigationResult rA2NavigationResult;
+    private record FinalWindowSnapshot(net.minecraft.world.phys.Vec3 position, double distance,
+                                       String state, BlockPos objective, NavRoute route,
+                                       int routeIndex) { }
+    private static final java.util.Map<java.util.UUID, FinalWindowSnapshot> rVentanaFinal =
+            new java.util.HashMap<>();
+    private static final java.util.Map<java.util.UUID, FinalWindowSnapshot> rVentanaFinalUltimo =
+            new java.util.HashMap<>();
+    private static final java.util.Map<java.util.UUID, Double> rVentanaFinalRecorrido =
+            new java.util.HashMap<>();
+    private static final java.util.Set<java.util.UUID> rVentanaFinalProgress =
+            new java.util.HashSet<>();
+
+    private static FinalWindowSnapshot snapshotVentanaFinal(AggressiveZombieEntity attacker) {
+        NavExecutor nav = attacker.navExecutor();
+        double dx = attacker.getX() - rAncla.getX();
+        double dz = attacker.getZ() - rAncla.getZ();
+        return new FinalWindowSnapshot(attacker.position(), Math.sqrt(dx * dx + dz * dz),
+                nav.state().name(), nav.objective(), nav.route(), nav.routeIndex());
+    }
+
+    private static void capturarVentanaFinal() {
+        rVentanaFinal.clear();
+        rVentanaFinalUltimo.clear();
+        rVentanaFinalRecorrido.clear();
+        rVentanaFinalProgress.clear();
+        for (AggressiveZombieEntity attacker : rAsaltantes) {
+            if (attacker == null || attacker.isRemoved() || !attacker.isAlive()) {
+                continue;
+            }
+            FinalWindowSnapshot snapshot = snapshotVentanaFinal(attacker);
+            java.util.UUID uuid = attacker.getUUID();
+            rVentanaFinal.put(uuid, snapshot);
+            rVentanaFinalUltimo.put(uuid, snapshot);
+            rVentanaFinalRecorrido.put(uuid, 0.0D);
+        }
+        rVentanaFinalCapturada = true;
+        log("A2 FINAL_WINDOW_START tick=" + rTicks + " observed=" + rVentanaFinal.size()
+                + "/" + R_ASALTANTES + " progressTracking=cumulative_per_tick");
+    }
+
+    /** Acumula movimiento y transiciones reales durante toda la ventana, no solo entre sus extremos. */
+    private static void actualizarProgresoVentanaFinal() {
+        for (int k = 0; k < rAsaltantes.size(); k++) {
+            AggressiveZombieEntity attacker = rAsaltantes.get(k);
+            if (attacker == null || attacker.isRemoved() || !attacker.isAlive()) {
+                continue;
+            }
+            java.util.UUID uuid = attacker.getUUID();
+            FinalWindowSnapshot previous = rVentanaFinalUltimo.get(uuid);
+            FinalWindowSnapshot current = snapshotVentanaFinal(attacker);
+            if (previous != null) {
+                double movement = Math.sqrt(current.position().distanceToSqr(previous.position()));
+                double travelled = rVentanaFinalRecorrido.getOrDefault(uuid, 0.0D) + movement;
+                rVentanaFinalRecorrido.put(uuid, travelled);
+                boolean distanceChanged = Math.abs(current.distance() - previous.distance()) >= 0.5D;
+                NavRoute currentRoute = current.route();
+                boolean routeChanged = currentRoute != null
+                        && (previous.route() == null
+                            || !currentRoute.nodes().equals(previous.route().nodes())
+                            || !java.util.Objects.equals(currentRoute.destination(),
+                                    previous.route().destination())
+                            || current.routeIndex() != previous.routeIndex());
+                boolean objectiveChanged = current.objective() != null
+                        && !java.util.Objects.equals(current.objective(), previous.objective());
+                boolean stateAdvanced = !java.util.Objects.equals(current.state(), previous.state())
+                        && ("TRAVERSING".equals(current.state()) || "ARRIVED".equals(current.state())
+                        || "RECOVERING".equals(current.state()));
+                boolean measurableProgress = travelled >= 1.0D || distanceChanged
+                        || routeChanged || objectiveChanged || stateAdvanced;
+                if (measurableProgress && rVentanaFinalProgress.add(uuid)) {
+                    log("A2 FINAL_WINDOW_PROGRESS idx=" + (k + 1) + " tick=" + rTicks
+                            + " travelled=" + dos(travelled)
+                            + " distanceChanged=" + distanceChanged
+                            + " routeChanged=" + routeChanged
+                            + " objectiveChanged=" + objectiveChanged
+                            + " stateAdvanced=" + stateAdvanced);
+                }
+            }
+            rVentanaFinalUltimo.put(uuid, current);
+        }
+    }
+
+    private static A2AcceptancePolicy.NavigationResult evaluarNavegacionA2() {
+        java.util.List<A2AcceptancePolicy.AttackerProgress> observations =
+                new java.util.ArrayList<>(R_ASALTANTES);
+        java.util.Set<java.util.UUID> unique = new java.util.HashSet<>();
+
+        for (int k = 0; k < R_ASALTANTES; k++) {
+            AggressiveZombieEntity attacker = k < rAsaltantes.size() ? rAsaltantes.get(k) : null;
+            if (attacker != null) unique.add(attacker.getUUID());
+            boolean alive = attacker != null && !attacker.isRemoved()
+                    && attacker.isAlive() && attacker.getHealth() > 0.0F;
+            boolean inside = k < rDentroParedAhora.length && rDentroParedAhora[k];
+            boolean terminalFailed = false;
+            boolean progress = false;
+
+            if (alive) {
+                NavExecutor nav = attacker.navExecutor();
+                String state = nav.state().name();
+                terminalFailed = "FAILED".equals(state);
+                FinalWindowSnapshot start = rVentanaFinal.get(attacker.getUUID());
+                if (start != null) {
+                    net.minecraft.world.phys.Vec3 currentPosition = attacker.position();
+                    double dx = attacker.getX() - rAncla.getX();
+                    double dz = attacker.getZ() - rAncla.getZ();
+                    double currentDistance = Math.sqrt(dx * dx + dz * dz);
+                    boolean positionChanged = currentPosition.distanceToSqr(start.position()) >= 0.25D;
+                    boolean distanceChanged = Math.abs(currentDistance - start.distance()) >= 0.5D;
+                    NavRoute currentRoute = nav.route();
+                    boolean routeChanged = currentRoute != null
+                            && (start.route() == null
+                                || !currentRoute.nodes().equals(start.route().nodes())
+                                || !java.util.Objects.equals(currentRoute.destination(),
+                                        start.route().destination())
+                                || nav.routeIndex() != start.routeIndex());
+                    boolean objectiveChanged = nav.objective() != null
+                            && !java.util.Objects.equals(nav.objective(), start.objective());
+                    boolean stateAdvanced = !java.util.Objects.equals(state, start.state())
+                            && ("TRAVERSING".equals(state) || "ARRIVED".equals(state)
+                            || "RECOVERING".equals(state));
+                    boolean windowProgressObserved = rVentanaFinalProgress.contains(attacker.getUUID());
+                    double distanceTravelled = rVentanaFinalRecorrido.getOrDefault(attacker.getUUID(), 0.0D);
+                    progress = windowProgressObserved || positionChanged || distanceChanged
+                            || routeChanged || objectiveChanged || stateAdvanced;
+                    log("A2 FINAL_WINDOW_ATTACKER idx=" + (k + 1)
+                            + " inside=" + inside
+                            + " startPos=" + start.position()
+                            + " endPos=" + currentPosition
+                            + " startDistance=" + dos(start.distance())
+                            + " endDistance=" + dos(currentDistance)
+                            + " distanceTravelled=" + dos(distanceTravelled)
+                            + " windowProgressObserved=" + windowProgressObserved
+                            + " positionChanged=" + positionChanged
+                            + " distanceChanged=" + distanceChanged
+                            + " routeChanged=" + routeChanged
+                            + " objectiveChanged=" + objectiveChanged
+                            + " state=" + start.state() + "->" + state
+                            + " routeIndex=" + start.routeIndex() + "->" + nav.routeIndex()
+                            + " progress=" + progress
+                            + " terminalFailed=" + terminalFailed);
+                } else {
+                    log("A2 FINAL_WINDOW_ATTACKER idx=" + (k + 1)
+                            + " missingStartSnapshot=true inside=" + inside + " state=" + state);
+                }
+            }
+            observations.add(new A2AcceptancePolicy.AttackerProgress(
+                    alive, inside, terminalFailed, progress));
+        }
+
+        int registered = rRegistroAsedioPendiente ? 0 : unique.size();
+        if (rSpawneados != R_ASALTANTES || rFallosSpawn != 0) {
+            registered = Math.min(registered, R_ASALTANTES - 1);
+        }
+        rA2NavigationResult = A2AcceptancePolicy.evaluateNavigation(
+                registered, cuentaEntraronPerimetro(), rDentro, observations);
+        log("A2 NAV ACCEPTANCE " + rA2NavigationResult.summary());
+        return rA2NavigationResult;
+    }
 
     private static int cuentaEntraronPerimetro() {
         int n = 0;
@@ -1938,8 +2149,9 @@ public final class A2NavHarness {
         // IMPORTANTE: esto es una observacion RADIAL (distPrevia -> dist). NO prueba cruce de una celda
         // concreta del muro, ni un hueco del perimetro digital, ni el muro: solo acota el intervalo.
         if (rTicks % 20 == 0) {
-            for (int k = 0; k < n; k++) {
-                AggressiveZombieEntity a = rAsaltantes.get(k);
+            if (Boolean.getBoolean("devilrpg.a2n.traceNav")) {
+                for (int k = 0; k < n; k++) {
+                    AggressiveZombieEntity a = rAsaltantes.get(k);
                 if (a == null || a.isRemoved()) {
                     continue;
                 }
@@ -1956,7 +2168,8 @@ public final class A2NavHarness {
                         + " estado=" + a.navExecutor().state()
                         + " ruta={" + a.navExecutor().rutaAccionDiag() + "}"
                         + " descenso={" + a.navExecutor().descensoDiag() + "}");
-                rDistPrevia[k] = pdist;
+                    rDistPrevia[k] = pdist;
+                }
             }
         }
         if (rTicks % 300 == 0) {
@@ -2076,6 +2289,18 @@ public final class A2NavHarness {
                 }
                 String expectedGoal = goalProfesionalEsperado(villager);
                 if (expectedGoal.isEmpty()) continue;
+                if (descansoSeguroProfesional(villager)) {
+                    if (rTrabajadoresQueReanudaron.add(workerId)) {
+                        var jobSite = villager.getBrain().getMemory(
+                                net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)
+                                .map(memory -> memory.pos().toShortString()).orElse("none");
+                        log("C4 WORKER SAFE REST uuid=" + workerId
+                                + " profession=" + villager.getVillagerData().getProfession()
+                                + " expectedGoal=" + expectedGoal + " jobSite=" + jobSite
+                                + " pos=" + villager.blockPosition().toShortString());
+                    }
+                    continue;
+                }
                 for (var wrapped : villager.goalSelector.getAvailableGoals()) {
                     if (!wrapped.isRunning()) {
                         continue;
@@ -2194,21 +2419,112 @@ public final class A2NavHarness {
     }
 
 
+    /**
+     * Carga no bloqueante de los chunks del fixture A2/C4. Los tickets entity-ticking
+     * solicitan la carga; el hilo del servidor solo consulta hasChunkAt hasta que estén listos.
+     * El timeout evita un bloqueo indefinido si algún ticket no puede satisfacerse.
+     */
+    private static boolean prepararCargaChunksRaid(final MinecraftServer server) {
+        final BlockPos requestedCenter = new BlockPos(661, 71, 533);
+        final var level = server.overworld();
+        if (!rChunkTicketsRequested) {
+            rChunkTicketsRequested = true;
+            rChunkPositions.clear();
+            for (int dx = -8; dx <= 8; dx++) {
+                for (int dz = -8; dz <= 8; dz++) {
+                    rChunkPositions.add(new net.minecraft.world.level.ChunkPos(
+                            (requestedCenter.getX() >> 4) + dx,
+                            (requestedCenter.getZ() >> 4) + dz));
+                }
+            }
+            int accepted = 0;
+            for (net.minecraft.world.level.ChunkPos pos : rChunkPositions) {
+                if (!com.chipoodle.devilrpg.world.A2HarnessTicketController
+                        .forceEntityTicking(level, requestedCenter, pos, true)) {
+                    liberarTicketsRaid(level);
+                    fallosDeInstrumento++;
+                    rChunkLoadFailed = true;
+                    log("C4 CHUNKS TICKET REJECTED pos=" + pos
+                            + " controller=a2n_harness ticking=true");
+                    return false;
+                }
+                accepted++;
+            }
+            rChunkDeadline = level.getGameTime() + rChunkTimeoutTicks;
+            log("C4 CHUNKS TICKETS requested=" + rChunkPositions.size()
+                    + " accepted=" + accepted + " controller=a2n_harness ticking=true"
+                    + " playerCount=" + level.players().size()
+                    + " timeoutTicks=" + rChunkTimeoutTicks
+                    + " center=" + requestedCenter.toShortString());
+            return false;
+        }
+
+        int loaded = 0;
+        for (net.minecraft.world.level.ChunkPos pos : rChunkPositions) {
+            if (level.hasChunkAt(new BlockPos(pos.getMinBlockX(),
+                    requestedCenter.getY(), pos.getMinBlockZ()))) {
+                loaded++;
+            }
+        }
+        long now = level.getGameTime();
+        if (loaded != rChunkLastLoaded || now % 20L == 0L) {
+            rChunkLastLoaded = loaded;
+            log("C4 CHUNKS WAIT loaded=" + loaded + "/" + rChunkPositions.size()
+                    + " pending=" + (rChunkPositions.size() - loaded)
+                    + " entityTickingCenter=" + level.isPositionEntityTicking(requestedCenter)
+                    + " elapsed=" + (now - (rChunkDeadline - rChunkTimeoutTicks))
+                    + " remaining=" + Math.max(0L, rChunkDeadline - now));
+        }
+        if (now >= rChunkDeadline) {
+            liberarTicketsRaid(level);
+            fallosDeInstrumento++;
+            rChunkLoadFailed = true;
+            log("C4 CHUNKS TIMEOUT loaded=" + loaded + "/" + rChunkPositions.size()
+                    + " pending=" + (rChunkPositions.size() - loaded)
+                    + " timeoutTicks=" + rChunkTimeoutTicks + " tickingTicketsReleased=true");
+            return false;
+        }
+        if (loaded == rChunkPositions.size()) {
+            log("C4 CHUNKS READY loaded=" + loaded + "/" + rChunkPositions.size()
+                    + " entityTickingCenter=" + level.isPositionEntityTicking(requestedCenter)
+                    + " playerCount=" + level.players().size()
+                    + " center=" + requestedCenter.toShortString()
+                    + " elapsed=" + (now - (rChunkDeadline - rChunkTimeoutTicks)));
+            return true;
+        }
+        return false;
+    }
+
+    private static void liberarTicketsRaid(final ServerLevel level) {
+        if (!rChunkTicketsRequested || level == null) {
+            return;
+        }
+        final BlockPos owner = new BlockPos(661, 71, 533);
+        int released = 0;
+        for (net.minecraft.world.level.ChunkPos pos : rChunkPositions) {
+            if (com.chipoodle.devilrpg.world.A2HarnessTicketController
+                    .forceEntityTicking(level, owner, pos, false)) {
+                released++;
+            }
+        }
+        rChunkTicketsRequested = false;
+        log("C4 CHUNKS TICKING TICKETS RELEASED=" + released + "/" + rChunkPositions.size());
+    }
+
     private static void prepararRaidFixture(final MinecraftServer server) {
         final int objectiveIndex = 0;
         final BlockPos requestedCenter = new BlockPos(661, 71, 533);
         final var level = server.overworld();
+        rVentanaFinal.clear();
+        rVentanaFinalUltimo.clear();
+        rVentanaFinalRecorrido.clear();
+        rVentanaFinalProgress.clear();
+        rVentanaFinalCapturada = false;
+        rA2NavigationEvaluated = false;
+        rA2NavigationResult = null;
         final var saved = com.chipoodle.devilrpg.world.VillageSavedData.get(level);
-        int forced = 0;
-        for (int dx = -8; dx <= 8; dx++) {
-            for (int dz = -8; dz <= 8; dz++) {
-                level.setChunkForced((requestedCenter.getX() >> 4) + dx,
-                        (requestedCenter.getZ() >> 4) + dz, true);
-                forced++;
-            }
-        }
-        log("C4 CHUNKS forced=" + forced + " center=" + requestedCenter.toShortString()
-                + " loaded=" + level.hasChunkAt(requestedCenter));
+        log("C4 CHUNKS loaded=" + level.hasChunkAt(requestedCenter)
+                + " center=" + requestedCenter.toShortString() + " ticketOnly=true");
         if (!level.hasChunkAt(requestedCenter) || saved.isGenerated(objectiveIndex)
                 || !level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
                         new net.minecraft.world.phys.AABB(requestedCenter).inflate(100.0D)).isEmpty()) {
@@ -2415,6 +2731,35 @@ public final class A2NavHarness {
                             com.chipoodle.devilrpg.world.VillageGenerator.pesqueraConstruida(nivel, rCentro));
         }
         return out.toString();
+    }
+
+    private static boolean descansoSeguroProfesional(
+            net.minecraft.world.entity.npc.Villager villager) {
+        if (villager == null || nivel == null || !villager.isAlive()
+                || !tieneGoalProfesional(villager)
+                || !dentroRadioAuditoriaC4(villager)
+                || !com.chipoodle.devilrpg.world.VillageManager.estaDescansando(villager)
+                || com.chipoodle.devilrpg.world.VillageManager.isVillageUnderAttack(nivel, 0)
+                || !villager.getBrain().hasMemoryValue(
+                        net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)) {
+            return false;
+        }
+        int nearbyMonsters = nivel.getEntitiesOfClass(
+                net.minecraft.world.entity.monster.Monster.class,
+                new net.minecraft.world.phys.AABB(villager.blockPosition()).inflate(22.0D)).size();
+        return A2C4AcceptancePolicy.safeRestCountsAsResumed(
+                true, true, false, nearbyMonsters, true, true);
+    }
+
+    private static boolean dentroRadioAuditoriaC4(
+            net.minecraft.world.entity.npc.Villager villager) {
+        if (villager == null || rCentro == null || !villager.isAlive() || villager.isBaby()) {
+            return false;
+        }
+        double dx = villager.getX() - rCentro.getX();
+        double dz = villager.getZ() - rCentro.getZ();
+        double radius = com.chipoodle.devilrpg.world.VillageGenerator.FENCE_RADIUS + 20.0D;
+        return dx * dx + dz * dz <= radius * radius;
     }
 
     private static String goalProfesionalEsperado(net.minecraft.world.entity.npc.Villager villager) {
@@ -2693,6 +3038,9 @@ public final class A2NavHarness {
     }
 
     private static void cerrar(final String veredicto, final String detalle, final MinecraftServer server) {
+        if ("raid".equals(MODE) && server != null) {
+            liberarTicketsRaid(server.overworld());
+        }
         traceClose();   // Edit 11(a): cierra y resume el artefacto de traza si estaba activo
         int ok = casosOk;
         int total = casosTotal;
@@ -2703,6 +3051,12 @@ public final class A2NavHarness {
             String run = System.getProperty("a2n.run", "sin-run");
             Path base = raiz.resolve("build").resolve("a2n").resolve(run);
             Files.createDirectories(base);
+            if (rA2NavigationResult != null) {
+                A2AcceptancePolicy.Result a2Result = A2AcceptancePolicy.evaluateOverall(
+                        rA2NavigationResult, "C4_PASS".equals(veredicto));
+                log("A2 FINAL " + a2Result.summary());
+                Files.writeString(base.resolve("a2-verdict.txt"), a2Result.report(), StandardCharsets.UTF_8);
+            }
             Files.writeString(base.resolve("fin.txt"), veredicto + " (" + MODE + ") - " + detalle,
                     StandardCharsets.UTF_8);
             Files.writeString(base.resolve("estado.txt"), DETALLE.toString(), StandardCharsets.UTF_8);

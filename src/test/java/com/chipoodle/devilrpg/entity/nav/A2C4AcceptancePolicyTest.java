@@ -38,6 +38,21 @@ public final class A2C4AcceptancePolicyTest {
         comprobar(!A2C4AcceptancePolicy.workersRestored(0, 0, 0, 0, 0, 0),
                 "an empty expected roster cannot pass");
 
+        comprobar(A2C4AcceptancePolicy.safeRestCountsAsResumed(true, true, false, 0, true, true),
+                "a worker with an installed professional goal may count during safe rest");
+        comprobar(!A2C4AcceptancePolicy.safeRestCountsAsResumed(false, true, false, 0, true, true),
+                "safe rest cannot replace a missing professional goal");
+        comprobar(!A2C4AcceptancePolicy.safeRestCountsAsResumed(true, false, false, 0, true, true),
+                "an active worker cannot use the safe-rest exception");
+        comprobar(!A2C4AcceptancePolicy.safeRestCountsAsResumed(true, true, true, 0, true, true),
+                "rest during a village attack is not accepted");
+        comprobar(!A2C4AcceptancePolicy.safeRestCountsAsResumed(true, true, false, 1, true, true),
+                "rest near a monster is not accepted");
+        comprobar(!A2C4AcceptancePolicy.safeRestCountsAsResumed(true, true, false, 0, false, true),
+                "rest outside the audit radius is not accepted");
+        comprobar(!A2C4AcceptancePolicy.safeRestCountsAsResumed(true, true, false, 0, true, false),
+                "rest without a job site is not accepted");
+
         comprobar(A2C4AcceptancePolicy.insideAuditedRadius(10.5D, 0.5D, 0.5D, 0.5D, 10.0D),
                 "point exactly on the horizontal audit radius is inside");
         comprobar(!A2C4AcceptancePolicy.insideAuditedRadius(10.51D, 0.5D, 0.5D, 0.5D, 10.0D),

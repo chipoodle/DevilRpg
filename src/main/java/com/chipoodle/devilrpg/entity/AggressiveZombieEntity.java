@@ -2946,9 +2946,10 @@ public class AggressiveZombieEntity extends Zombie {
                     tunelRestante, TUNEL_PRESUPUESTO);
         }
         super.aiStep();
-        // Apply after vanilla travel/goals/MoveControl, but before an explicit retreat re-issues
-        // its own movement. Never let a DROP recovery impulse override combat or retreat ownership.
+        // Apply the goat-inspired launch after vanilla travel/goals/MoveControl so its impulse is not overwritten.
+        // Combat/retreat ownership always wins over the emergency navigation leap.
         if (!level().isClientSide) {
+            navExecutor.applyDeferredEmergencyLeapImpulse(!retiradaActiva && !persiguiendoActivoA2());
             navExecutor.applyDeferredDropGroundingImpulse(!retiradaActiva && !persiguiendoActivoA2());
         }
 

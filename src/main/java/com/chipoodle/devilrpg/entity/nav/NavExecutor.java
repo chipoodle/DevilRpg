@@ -415,6 +415,35 @@ public final class NavExecutor {
     }
 
     /**
+     * Applies the emergency leap after vanilla AI/MoveControl, mirroring the deferred impulse ownership used by
+     * DROP grounding recovery. This prevents vanilla movement from overwriting the goat-like launch.
+     */
+    public void applyDeferredEmergencyLeapImpulse(boolean navigationOwnsMovement) {
+        if (!saltoEmergenciaImpulsePending) {
+            return;
+        }
+        saltoEmergenciaImpulsePending = false;
+        if (!navigationOwnsMovement || !saltoEmergenciaActivo || !mob.isAlive() || !mob.onGround()) {
+            saltoEmergenciaActivo = false;
+            saltosAbortados++;
+            estadoSalto = "abortado: perdió propiedad de movimiento o apoyo antes del impulso";
+            state = NavState.PLANNING;
+            nextPlanAt = mob.level().getGameTime() + REPLAN_COOLDOWN_TICKS;
+            return;
+        }
+        mob.setDeltaMovement(saltoEmergenciaVelocidadX,
+                NavLeapPolicy.VERTICAL_SPEED, saltoEmergenciaVelocidadZ);
+        mob.hasImpulse = true;
+        if (NavTrace.on()) {
+            NavTrace.ev("EMERGENCY_LEAP_IMPULSE", "uuid=" + mob.getUUID()
+                    + " tick=" + mob.level().getGameTime()
+                    + " velocity=" + String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f",
+                            saltoEmergenciaVelocidadX, NavLeapPolicy.VERTICAL_SPEED, saltoEmergenciaVelocidadZ)
+                    + " landing=" + saltoEmergenciaDestino);
+        }
+    }
+
+    /**
      * Applies a supported-cell DROP grounding impulse after vanilla AI and MoveControl have run.
      * NavExecutor.tick() is intentionally called before vanilla travel/goals; an impulse issued there
      * can be overwritten before movement. Same-tick and ownership guards prevent stale impulses from
@@ -4526,6 +4555,11 @@ public final class NavExecutor {
         return route;
     }
 
+    /** Read-only route cursor for final-window acceptance diagnostics. */
+    public int routeIndex() {
+        return routeIndex;
+    }
+
     /**
      * A2 Stage 6D · Volcado de la RUTA COMPLETA (todos los nodos en orden, con su transicion). Necesario para
      * identificar la PRIMERA transicion que falla: `describe()` solo muestra los ultimos cuatro nodos.
@@ -4613,10 +4647,21 @@ public final class NavExecutor {
         }
     }
 
-    /** El salto recto de 2 solo se acepta si el corredor a la altura del apice y la cabeza esta libre. */
-    
+    /** Emergency goat-inspired ballistic leap, only after local terrain actuators have no viable option. */
+    private boolean saltoEmergenciaActivo;
+    private BlockPos saltoEmergenciaDestino;
+    private BlockPos saltoEmergenciaOrigen;
+    private BlockPos saltoEmergenciaMision;
+    private long saltoEmergenciaInicioTick = Long.MIN_VALUE;
+    private long siguienteSaltoEmergenciaTick = Long.MIN_VALUE;
+    private int saltosEmergenciaMision;
+    private boolean saltoEmergenciaTimeoutRegistrado;
+    private boolean saltoEmergenciaImpulsePending;
+    private double saltoEmergenciaVelocidadX;
+    private double saltoEmergenciaVelocidadZ;
 
-    
+    private record PlanSaltoEmergencia(BlockPos aterrizaje, double velocidadX, double velocidadZ,
+                                       double progresoMision, double danoEstimado) { }
 
     private String estadoSalto = "-";
     private long saltosCompletados;
@@ -4646,16 +4691,330 @@ public final class NavExecutor {
         return ultimoMotivoSalto;
     }
 
-    
+    /**
+     * Goat-inspired ballistic fallback. It uses ordinary entity movement and vanilla fall damage,
+     * but only after the validated BUILD/BREAK/approach actuators have no useful terrain action.
+     */
+    private boolean intentarSaltoEmergencia(long now, String reason) {
+        if (!(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity)
+                || misionFinal == null || !mob.isAlive() || !mob.onGround() || saltoEmergenciaActivo) {
+            return false;
+        }
+        if (saltoEmergenciaMision == null || !saltoEmergenciaMision.equals(misionFinal)) {
+            saltoEmergenciaMision = misionFinal.immutable();
+            saltosEmergenciaMision = 0;
+        }
+        if (saltosEmergenciaMision >= NavLeapPolicy.MAX_ATTEMPTS_PER_MISSION
+                || now < siguienteSaltoEmergenciaTick || !noHayAccionesTerrenoEnRumbo()) {
+            return false;
+        }
+        PlanSaltoEmergencia plan = buscarAterrizajeSaltoEmergencia();
+        if (plan == null) {
+            estadoSalto = "sin aterrizaje seguro";
+            ultimoMotivoSalto = reason + ": " + ultimoMotivoSalto;
+            if (NavTrace.on() && now % 40L == 0L) {
+                NavTrace.ev("EMERGENCY_LEAP_REJECTED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " reason=" + reason
+                        + " pos=" + mob.blockPosition().toShortString()
+                        + " mission=" + misionFinal.toShortString()
+                        + " diagnostic={" + ultimoMotivoSalto + "}");
+            }
+            return false;
+        }
 
-    
-    public void tick() {
+        saltoEmergenciaActivo = true;
+        saltoEmergenciaDestino = plan.aterrizaje();
+        saltoEmergenciaOrigen = mob.blockPosition().immutable();
+        saltoEmergenciaInicioTick = now;
+        saltoEmergenciaTimeoutRegistrado = false;
+        saltosEmergenciaMision++;
+        saltosIniciados++;
+        siguienteSaltoEmergenciaTick = now + NavLeapPolicy.COOLDOWN_TICKS;
+        estadoSalto = "en vuelo hacia " + saltoEmergenciaDestino.toShortString();
+        ultimoMotivoSalto = reason + ": sin opción viable BUILD/BREAK";
+        mob.getNavigation().stop();
+        saltoEmergenciaVelocidadX = plan.velocidadX();
+        saltoEmergenciaVelocidadZ = plan.velocidadZ();
+        saltoEmergenciaImpulsePending = true;
+        state = NavState.RECOVERING;
+        lastMoveTarget = "EMERGENCY_LEAP:" + saltoEmergenciaDestino.toShortString();
+        if (NavTrace.on()) {
+            NavTrace.ev("EMERGENCY_LEAP_START", "uuid=" + mob.getUUID()
+                    + " tick=" + now + " reason=" + reason
+                    + " from=" + saltoEmergenciaOrigen.toShortString()
+                    + " landing=" + saltoEmergenciaDestino.toShortString()
+                    + " progress=" + String.format(java.util.Locale.ROOT, "%.2f", plan.progresoMision())
+                    + " estimatedFallDamage=" + String.format(java.util.Locale.ROOT, "%.2f", plan.danoEstimado())
+                    + " attempt=" + saltosEmergenciaMision + "/" + NavLeapPolicy.MAX_ATTEMPTS_PER_MISSION);
+        }
+        return true;
+    }
+
+    /** A leap is forbidden while a nearby forward cell can still be cleared or used for a supported BUILD. */
+    private boolean noHayAccionesTerrenoEnRumbo() {
+        if (!(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity zombie)
+                || misionFinal == null) {
+            return false;
+        }
+        double dx = misionFinal.getX() + 0.5D - mob.getX();
+        double dz = misionFinal.getZ() + 0.5D - mob.getZ();
+        double length = Math.hypot(dx, dz);
+        if (length < 0.75D) {
+            return false;
+        }
+        dx /= length;
+        dz /= length;
+        int feetY = mob.blockPosition().getY();
+        for (int distance = 1; distance <= 2; distance++) {
+            BlockPos base = BlockPos.containing(mob.getX() + dx * distance, feetY,
+                    mob.getZ() + dz * distance);
+            if (!mob.level().hasChunkAt(base)) {
+                return false;
+            }
+            for (int y = 0; y <= 1; y++) {
+                BlockPos obstruction = base.above(y);
+                var state = mob.level().getBlockState(obstruction);
+                if (!state.getCollisionShape(mob.level(), obstruction).isEmpty()
+                        && zombie.puedeRomperNodoDeNavegacion(obstruction)) {
+                    return false;
+                }
+            }
+            BlockPos placement = new BlockPos(base.getX(), feetY, base.getZ());
+            if (mob.level().getBlockState(placement).isAir()
+                    && mob.level().getBlockState(placement.above()).isAir()
+                    && mob.level().getBlockState(placement.above(2)).isAir()
+                    && policies.canPlace(placement)
+                    && NavObstruction.hasSupportFace(mob.level(), placement)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Simulates a goat-like ballistic arc against loaded collision geometry and chooses the best safe landing. */
+    private PlanSaltoEmergencia buscarAterrizajeSaltoEmergencia() {
+        if (misionFinal == null || !mob.onGround()) {
+            ultimoMotivoSalto = "sin misión o sin apoyo al iniciar";
+            return null;
+        }
+        double toX = misionFinal.getX() + 0.5D - mob.getX();
+        double toZ = misionFinal.getZ() + 0.5D - mob.getZ();
+        double length = Math.hypot(toX, toZ);
+        if (length < 0.75D) {
+            ultimoMotivoSalto = "objetivo sin desplazamiento horizontal";
+            return null;
+        }
+        double directionX = toX / length;
+        double directionZ = toZ / length;
+        double velocityX = directionX * NavLeapPolicy.HORIZONTAL_SPEED;
+        double velocityZ = directionZ * NavLeapPolicy.HORIZONTAL_SPEED;
+        double velocityY = NavLeapPolicy.VERTICAL_SPEED;
+        double offsetX = 0.0D;
+        double offsetY = 0.0D;
+        double offsetZ = 0.0D;
+        double apex = 0.0D;
+        double initialMissionDistance = Math.hypot(toX, toZ);
+        PlanSaltoEmergencia best = null;
+
+        int samples = 0;
+        int unloaded = 0;
+        int blockedArc = 0;
+        int hazardousArc = 0;
+        int landingCandidates = 0;
+        int unsupported = 0;
+        int bodyDoesNotFit = 0;
+        int hazardousLanding = 0;
+        int rangeRejected = 0;
+        int damageRejected = 0;
+        int noProgress = 0;
+
+        for (int tick = 1; tick <= NavLeapPolicy.MAX_FLIGHT_TICKS; tick++) {
+            offsetX += velocityX;
+            offsetY += velocityY;
+            offsetZ += velocityZ;
+            apex = Math.max(apex, offsetY);
+            velocityX *= NavLeapPolicy.AIR_DRAG;
+            velocityZ *= NavLeapPolicy.AIR_DRAG;
+            velocityY = (velocityY - NavLeapPolicy.GRAVITY) * NavLeapPolicy.VERTICAL_DRAG;
+
+            double worldX = mob.getX() + offsetX;
+            double worldY = mob.getY() + offsetY;
+            double worldZ = mob.getZ() + offsetZ;
+            BlockPos sample = BlockPos.containing(worldX, worldY, worldZ);
+            samples++;
+            if (!mob.level().hasChunkAt(sample)) {
+                unloaded++;
+                break;
+            }
+            if (!mob.level().noCollision(mob, mob.getBoundingBox().move(offsetX, offsetY, offsetZ))) {
+                blockedArc++;
+                break;
+            }
+            if (!esAterrizajeSaltoSeguro(sample)) {
+                hazardousArc++;
+                break;
+            }
+            if (tick < 7) {
+                continue;
+            }
+
+            landingCandidates++;
+            BlockPos landing = BlockPos.containing(worldX, worldY, worldZ);
+            int verticalDelta = landing.getY() - mob.blockPosition().getY();
+            double horizontalDistance = Math.hypot(offsetX, offsetZ);
+            boolean supported = NavObstruction.hasSupport(mob.level(), landing);
+            boolean fits = NavObstruction.fits(mob.level(), mob, landing);
+            double damage = NavLeapPolicy.predictedFallDamage(apex, verticalDelta);
+            double remainingMissionDistance = Math.hypot(
+                    misionFinal.getX() + 0.5D - worldX, misionFinal.getZ() + 0.5D - worldZ);
+            double progress = initialMissionDistance - remainingMissionDistance;
+            boolean safeLanding = esAterrizajeSaltoSeguro(landing);
+
+            if (!supported) {
+                unsupported++;
+                continue;
+            }
+            if (!fits) {
+                bodyDoesNotFit++;
+                continue;
+            }
+            if (!safeLanding) {
+                hazardousLanding++;
+                continue;
+            }
+            if (horizontalDistance < NavLeapPolicy.MIN_HORIZONTAL_DISTANCE
+                    || horizontalDistance > NavLeapPolicy.MAX_HORIZONTAL_DISTANCE
+                    || verticalDelta > NavLeapPolicy.MAX_ASCENT
+                    || verticalDelta < -NavLeapPolicy.MAX_DESCENT) {
+                rangeRejected++;
+                continue;
+            }
+            if (damage > NavLeapPolicy.MAX_PREDICTED_FALL_DAMAGE
+                    || mob.getHealth() <= damage + NavLeapPolicy.HEALTH_RESERVE) {
+                damageRejected++;
+                continue;
+            }
+            if (progress < 0.75D) {
+                noProgress++;
+                continue;
+            }
+
+            PlanSaltoEmergencia candidate = new PlanSaltoEmergencia(landing.immutable(),
+                    directionX * NavLeapPolicy.HORIZONTAL_SPEED,
+                    directionZ * NavLeapPolicy.HORIZONTAL_SPEED, progress, damage);
+            if (best == null || candidate.progresoMision() > best.progresoMision()) {
+                best = candidate;
+            }
+        }
+        if (best == null) {
+            ultimoMotivoSalto = "sin aterrizaje: samples=" + samples
+                    + " blockedArc=" + blockedArc + " unloaded=" + unloaded + " hazardousArc=" + hazardousArc
+                    + " candidates=" + landingCandidates + " unsupported=" + unsupported
+                    + " fitRejected=" + bodyDoesNotFit + " hazardousLanding=" + hazardousLanding
+                    + " rangeRejected=" + rangeRejected + " damageRejected=" + damageRejected
+                    + " noProgress=" + noProgress + " apex="
+                    + String.format(java.util.Locale.ROOT, "%.2f", apex);
+        }
+        return best;
+    }
+
+    private boolean esAterrizajeSaltoSeguro(BlockPos feet) {
+        var feetState = mob.level().getBlockState(feet);
+        var floorState = mob.level().getBlockState(feet.below());
+        return !feetState.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+                && !floorState.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+                && !esSuperficieSaltoDanina(feetState)
+                && !esSuperficieSaltoDanina(floorState);
+    }
+
+    private boolean esSuperficieSaltoDanina(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.CACTUS)
+                || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
+                || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)
+                || state.is(Blocks.SWEET_BERRY_BUSH);
+    }
+
+    /** Owns movement until physical landing; fall damage remains vanilla and is never suppressed. */
+    private void tickSaltoEmergencia(long now) {
+        if (!mob.isAlive()) {
+            saltoEmergenciaActivo = false;
+            saltosAbortados++;
+            estadoSalto = "abortado: entidad muerta";
+            return;
+        }
+        mob.getNavigation().stop();
+        long elapsed = now - saltoEmergenciaInicioTick;
+        if (elapsed > NavLeapPolicy.MAX_AIRBORNE_TICKS && !saltoEmergenciaTimeoutRegistrado) {
+            saltoEmergenciaTimeoutRegistrado = true;
+            saltosTimeout++;
+            estadoSalto = "vuelo prolongado; esperando aterrizaje físico";
+            if (NavTrace.on()) {
+                NavTrace.ev("EMERGENCY_LEAP_TIMEOUT", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " elapsed=" + elapsed
+                        + " pos=" + mob.blockPosition().toShortString()
+                        + " target=" + saltoEmergenciaDestino);
+            }
+        }
+        if (!mob.onGround() || elapsed < 2L) {
+            return;
+        }
+
+        BlockPos landed = mob.blockPosition();
+        double before = distanciaHorizontalMision(saltoEmergenciaOrigen);
+        double after = distanciaHorizontalMision(landed);
+        boolean supported = NavObstruction.hasSupport(mob.level(), landed);
+        boolean fits = NavObstruction.fits(mob.level(), mob, landed);
+        boolean safe = esAterrizajeSaltoSeguro(landed);
+        boolean madeProgress = before - after >= 0.75D;
+        saltoEmergenciaActivo = false;
+        if (supported && fits && safe && madeProgress) {
+            saltosCompletados++;
+            estadoSalto = "completado en " + landed.toShortString();
+            if (NavTrace.on()) {
+                NavTrace.ev("EMERGENCY_LEAP_LANDED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " from=" + saltoEmergenciaOrigen.toShortString()
+                        + " planned=" + saltoEmergenciaDestino.toShortString()
+                        + " actual=" + landed.toShortString()
+                        + " missionProgress=" + String.format(java.util.Locale.ROOT, "%.2f", before - after)
+                        + " health=" + String.format(java.util.Locale.ROOT, "%.1f", mob.getHealth()));
+            }
+            terrainChanged();
+            state = NavState.PLANNING;
+            nextPlanAt = now;
+        } else {
+            saltosAbortados++;
+            estadoSalto = "aterrizaje sin progreso en " + landed.toShortString();
+            ultimoMotivoSalto = "emergency leap landing invalid or no mission progress";
+            state = NavState.PLANNING;
+            nextPlanAt = now + REPLAN_COOLDOWN_TICKS;
+            if (NavTrace.on()) {
+                NavTrace.ev("EMERGENCY_LEAP_ABORTED", "uuid=" + mob.getUUID()
+                        + " tick=" + now + " landing=" + landed.toShortString()
+                        + " supported=" + supported + " fits=" + fits + " safe=" + safe
+                        + " progress=" + String.format(java.util.Locale.ROOT, "%.2f", before - after));
+            }
+        }
+    }
+
+    private double distanciaHorizontalMision(BlockPos pos) {
+        if (pos == null || misionFinal == null) {
+            return Double.MAX_VALUE;
+        }
+        return Math.hypot(misionFinal.getX() + 0.5D - (pos.getX() + 0.5D),
+                misionFinal.getZ() + 0.5D - (pos.getZ() + 0.5D));
+    }
+
+public void tick() {
         if (meleeHoldDiagnostico) {
             mob.getNavigation().stop();
             return;
         }
         suspendidoDiagnostico = false;
         long now = mob.level().getGameTime();
+        if (saltoEmergenciaActivo) {
+            tickSaltoEmergencia(now);
+            return;
+        }
         tickCalls++;
         lastTickAt = now;
         // A2 Stage 4Q · TRAVESIA VERIFICADA de lo construido: la entidad ocupa la celda SUPERIOR de un bloque que
@@ -5248,6 +5607,27 @@ public final class NavExecutor {
             }
             boolean objetivoEscalonado = escalonarObjetivoLocal();
             if (globalSearchPending) {
+                // A2: una búsqueda global pendiente no debe monopolizar el ejecutor cuando la misión
+                // exige movilidad vertical. El A* conserva su frontera, pero el paso local seguro puede
+                // avanzar el terreno y reiniciar la búsqueda mediante terrainChanged().
+                if (mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity) {
+                    if (desnivelReal() && intentarAscenso(now, "global_search_pending_vertical")) {
+                        return;
+                    }
+                    if (desnivelDescenso() >= 3
+                            && intentarDescensoHaciaMision(now, "global_search_pending_vertical")) {
+                        return;
+                    }
+                    if (misionNoDebajo()
+                            && intentarAvanceHaciaMision(now, "global_search_pending_approach")) {
+                        return;
+                    }
+                    // Último recurso: solo después de fallar movilidad vertical/horizontal validada y confirmar
+                    // que no queda una acción inmediata BUILD/BREAK utilizable.
+                    if (intentarSaltoEmergencia(now, "global_search_pending_no_terrain_action")) {
+                        return;
+                    }
+                }
                 nextPlanAt = now + 1L;
                 noPlanifica("búsqueda A* global incremental pendiente");
                 return;
@@ -5270,6 +5650,9 @@ public final class NavExecutor {
                         return;
                     }
                     if (intentarPlanDeTunel(now, "sin_objetivo_local", false)) {
+                        return;
+                    }
+                    if (intentarSaltoEmergencia(now, "sin_objetivo_local_sin_build_break")) {
                         return;
                     }
                     noPlanifica("escalonado sin objetivo valido (" + fallosDeEscalonDeObjetivo + " fallos)");
@@ -7426,11 +7809,12 @@ public final class NavExecutor {
                 }
                 mob.getNavigation().moveTo(node.pos().getX() + 0.5D, node.pos().getY(),
                         node.pos().getZ() + 0.5D, 1.0D);
-                int manhattanPies = Math.abs(mob.blockPosition().getX() - node.pos().getX())
-                        + Math.abs(mob.blockPosition().getY() - node.pos().getY())
-                        + Math.abs(mob.blockPosition().getZ() - node.pos().getZ());
+                int deltaX = Math.abs(mob.blockPosition().getX() - node.pos().getX());
+                int deltaY = Math.abs(mob.blockPosition().getY() - node.pos().getY());
+                int deltaZ = Math.abs(mob.blockPosition().getZ() - node.pos().getZ());
+                int manhattanPies = deltaX + deltaY + deltaZ;
                 if (NavBuildTransitionPolicy.shouldNudgeFeet(placementVerified,
-                        mob.getNavigation().isDone(), manhattanPies,
+                        mob.getNavigation().isDone(), deltaX, deltaY, deltaZ,
                         NavObstruction.fits(mob.level(), mob, node.pos()),
                         NavObstruction.hasSupport(mob.level(), node.pos()))) {
                     // La ruta vanilla da el nodo por alcanzado a ~1.0 y el executor exige ocupación EXACTA del

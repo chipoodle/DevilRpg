@@ -46,3 +46,8 @@ src/main/java/com/chipoodle/devilrpg/debug/
 .archify/
 
 src/main/java/com/chipoodle/devilrpg/debug/
+
+# Versionar la politica de aceptacion A2 usada por el arnes; los demas archivos debug siguen locales.
+!src/main/java/com/chipoodle/devilrpg/debug/
+src/main/java/com/chipoodle/devilrpg/debug/*
+!src/main/java/com/chipoodle/devilrpg/debug/A2AcceptancePolicy.java

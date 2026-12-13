@@ -96,8 +96,6 @@ public class MobEffectEntangling extends MobEffect {
     private void setLichen(Level levelIn, Player player, BlockPos entityBlockPos, PlayerSkillCapabilityInterface skillCap) {
         SoulLichenBlock createdLichenBlock = ModBlocks.SOUL_LICHEN_BLOCK.get();
         //BlockState blockState = levelIn.getBlockState(entityBlockPos);
-        Vec3 playerLookVector = player.getLookAngle();
-        Direction nearestHorizontalDirection = Direction.getNearest(playerLookVector.x, 0, playerLookVector.z);
         // BlockHitResult playerBlockRayResult = TargetUtils.getPlayerBlockRayResult();
         //BlockPos playerLookPos = playerBlockRayResult.getBlockPos();
         //Direction playerLookDirection = playerBlockRayResult.getDirection();
@@ -120,13 +118,14 @@ public class MobEffectEntangling extends MobEffect {
 
                         BlockState blockState = createdLichenBlock.defaultBlockState()
                                 .setValue(SKILL_LEVEL, skillPoints + SoulLichenBlockEntity.LICHEN_BLOCK_LEVEL_OFFSET)
-                                .setValue(FACE, Direction.DOWN)
-                                .setValue(DIRECTION, nearestHorizontalDirection)
                                 .setValue(faceProperty, Boolean.TRUE);
-                        createdLichenBlock.setPlacedBy(levelIn, entityBlockPos, blockState, player, ItemStack.EMPTY);
-                        //DevilRpg.LOGGER.info("--------> SkillSoulLichen.setLichen Face: {} Direction: {}", Direction.DOWN, nearestHorizontalDirection);
-                        levelIn.setBlockAndUpdate(airBlockPos, blockState);
-                        return; // No es necesario seguir buscando
+                        if (levelIn.setBlockAndUpdate(airBlockPos, blockState)) {
+                            createdLichenBlock.setPlacedBy(levelIn, airBlockPos, blockState, player, ItemStack.EMPTY);
+                            if (levelIn.getBlockEntity(airBlockPos) instanceof SoulLichenBlockEntity lichenBlockEntity) {
+                                lichenBlockEntity.setSpreadFace(Direction.DOWN);
+                            }
+                            return; // No es necesario seguir buscando
+                        }
                     }
                 }
             }

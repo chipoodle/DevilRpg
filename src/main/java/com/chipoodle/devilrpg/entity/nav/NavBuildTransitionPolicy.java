@@ -34,14 +34,28 @@ public final class NavBuildTransitionPolicy {
     }
 
     /**
-     * BUILD_FEET_APPROACH puede quedarse a una celda del pie resultante: la navegación vanilla da el nodo por
-     * alcanzado a ~1.0 y no vuelve a emitir movimiento. Cuando la colocación ya está verificada, la navegación
-     * terminó y la celda de pie es adyacente, se permite el mismo nudge acotado que ya usan los nodos de
-     * movimiento normales ({@link NavAdjacentApproachPolicy}). No mueve a una celda sin soporte ni sin hueco.
+     * Conserva el límite general de acercamiento adyacente: distancia Manhattan máxima 2.
+     * La excepción geométrica de esquina 3D se gestiona en la sobrecarga con deltas por eje.
      */
     public static boolean shouldNudgeFeet(boolean placementVerified, boolean navigationDone,
                                            int manhattanDistance, boolean targetFits, boolean hasSupport) {
         return placementVerified && NavAdjacentApproachPolicy.shouldNudge(
                 navigationDone, true, manhattanDistance, 2, targetFits, hasSupport);
+    }
+
+    /**
+     * Permite la esquina 3D exacta (1,1,1) necesaria para subir una diagonal construida.
+     * No amplía el límite para separaciones horizontales de tres bloques ni para otras geometrías.
+     */
+    public static boolean shouldNudgeFeet(boolean placementVerified, boolean navigationDone,
+                                           int deltaX, int deltaY, int deltaZ,
+                                           boolean targetFits, boolean hasSupport) {
+        int dx = Math.abs(deltaX);
+        int dy = Math.abs(deltaY);
+        int dz = Math.abs(deltaZ);
+        int manhattanDistance = dx + dy + dz;
+        int maxDistance = dx == 1 && dy == 1 && dz == 1 ? 3 : 2;
+        return placementVerified && NavAdjacentApproachPolicy.shouldNudge(
+                navigationDone, true, manhattanDistance, maxDistance, targetFits, hasSupport);
     }
 }

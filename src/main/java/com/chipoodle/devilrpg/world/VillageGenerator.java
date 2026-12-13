@@ -2806,7 +2806,7 @@ public final class VillageGenerator {
 
     /**
      * Suelta {@code cuantos} peces en el lago (dos de cada tres son <b>cods</b> y el tercero un <b>salmón</b>), en
-     * celdas de agua con agua encima, que es donde el pez nada. Son <b>peces de verdad</b>: el pescador saca uno y el
+     * celdas de agua líquida con agua o hielo encima: en bioma frío el pez nace bajo la capa congelada. Son <b>peces de verdad</b>: el pescador saca uno y el
      * lago se queda con uno menos, así que la comida del pueblo sale del lago, no de un contador.
      */
     private static int sueltaPeces(ServerLevel level, BlockPos base, int nivel, int cuantos) {
@@ -2815,7 +2815,9 @@ public final class VillageGenerator {
             int dx = level.random.nextInt(2 * LAGO_RADIO - 1) - (LAGO_RADIO - 1);
             int dz = level.random.nextInt(2 * LAGO_RADIO - 1) - (LAGO_RADIO - 1);
             BlockPos agua = new BlockPos(base.getX() + dx, nivel - 2, base.getZ() + dz);
-            if (!level.getBlockState(agua).is(Blocks.WATER) || !level.getBlockState(agua.above()).is(Blocks.WATER)) {
+            boolean aguaLiquida = level.getBlockState(agua).is(Blocks.WATER);
+            boolean cubiertaAguaOHielo = esAguaOHielo(level.getBlockState(agua.above()));
+            if (!VillageFishSpawnPolicy.puedeSoltarPezEnCelda(aguaLiquida, cubiertaAguaOHielo)) {
                 continue;
             }
             net.minecraft.world.entity.Entity creado = (i % 3 == 2 ? EntityType.SALMON : EntityType.COD).create(level);

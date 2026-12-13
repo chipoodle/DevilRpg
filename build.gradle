@@ -76,13 +76,16 @@ neoForge {
             if (providers.gradleProperty('a2nRecoveryTicks').isPresent()) {
                 systemProperty 'a2n.recuperacionTicks', providers.gradleProperty('a2nRecoveryTicks').get()
             }
-            // A2 diagnóstico: el presupuesto sigue limitado por NavExecutor a 8 expansiones por tick;
-            // permite extender solo el total de la búsqueda (hasta 32k) sin aumentar el coste por tick.
+            // A2 diagnóstico: slice global por tick configurable y acotado (8-64; default 32),
+            // además del límite acumulado de la búsqueda. El presupuesto local permanece independiente.
             if (providers.gradleProperty('a2nGlobalBudget').isPresent()) {
                 systemProperty 'devilrpg.nav.globalBudget', providers.gradleProperty('a2nGlobalBudget').get()
             }
-            // A2: el presupuesto del A* local/por plan es independiente del estratégico global.
-            // El slice compartido por tick no cambia; solo se amplía el límite acumulado de la búsqueda.
+            if (providers.gradleProperty('a2nGlobalSlice').isPresent()) {
+                systemProperty 'devilrpg.nav.globalSlice', providers.gradleProperty('a2nGlobalSlice').get()
+            }
+            // A2: el presupuesto del A* local/por plan es independiente del estratégico global
+            // y de su slice compartido por tick.
             if (providers.gradleProperty('a2nNavBudget').isPresent()) {
                 systemProperty 'devilrpg.nav.budget', providers.gradleProperty('a2nNavBudget').get()
             }
@@ -541,6 +544,11 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.nav.NavRouteInvalidationPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavVerticalBuildPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavBuildObjectivePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavBuildTransitionPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavGlobalSearchSlicePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavLeapPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2C4AcceptancePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlannerStateTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlanningTickBudgetTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlannerMetricsTest',
@@ -568,6 +576,9 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.world.VillageObeliskLayoutTest',
                 'com.chipoodle.devilrpg.entity.nav.NavCoreObjectivePolicyTest',
                 'com.chipoodle.devilrpg.world.VillageGuardLoadoutPolicyTest',
+                'com.chipoodle.devilrpg.world.VillageGuardCombatStatsPolicyTest',
+                'com.chipoodle.devilrpg.world.VillageFishSpawnPolicyTest',
+                'com.chipoodle.devilrpg.entity.goal.GuardArcherRangePolicyTest',
                 'com.chipoodle.devilrpg.entity.goal.VillagerReturnPolicyTest',
                 'com.chipoodle.devilrpg.world.VillageKioskPlanTest'
         ].each { clase ->
@@ -607,7 +618,12 @@ tasks.register('a2nFocusedPolicyTest') {
                 'com.chipoodle.devilrpg.entity.nav.NavDropGroundingPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavPlanningTickBudgetTest',
                 'com.chipoodle.devilrpg.entity.nav.NavStairRetryPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavBuildTransitionPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavVerticalBuildPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavGlobalSearchSlicePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.NavLeapPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.A2C4AcceptancePolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.StairBuildResultTest',
                 'com.chipoodle.devilrpg.entity.nav.TunnelPlanPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavDropColumnPolicyTest',
