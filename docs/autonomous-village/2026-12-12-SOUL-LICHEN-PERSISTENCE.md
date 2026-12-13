@@ -4,6 +4,7 @@
 
 **Rama:** `codex/soul-lichen-persistence`
 **Base:** `origin/feature/autonomous-village` en `39cb567e831532137888d7d8b4827edad2cb4078`
+**Commit de implementación:** `d3cd749f4127be756753007a6c2c4354341f262e`
 
 ## Defecto y cambio
 
@@ -26,4 +27,4 @@ La revisión paralela de Qwen 4 no estuvo disponible: la integración local de A
 
 ## Estado
 
-Implementación y evidencia runtime cerradas en esta rama. El SHA del commit y la integración a `feature/autonomous-village` se anotarán al completar la publicación.
+Implementación y evidencia runtime cerradas. El commit `d3cd749f` se publicó en `origin/codex/soul-lichen-persistence` y se integró por fast-forward a `origin/feature/autonomous-village`; ambas referencias quedaron en ese SHA antes del siguiente tema.
