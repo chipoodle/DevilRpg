@@ -1,3 +1,14 @@
+# ESTADO VIGENTE — DevilRpg (12-dic-2026)
+
+> La nota fechada del 10-dic que sigue debajo quedó supersedida. Fuente operativa: [autonomous-village/NEXT-SESSION.md](autonomous-village/NEXT-SESSION.md).
+
+- Soul Lichen quedó publicado/integrado en `ee8aff2f`; informe: [cierre](autonomous-village/2026-12-12-SOUL-LICHEN-PERSISTENCE.md).
+- SoulWolf pasó servidor dedicado en dos JVM: prepare 11/11 y reload/adopción 23/23, GameDir `build/a2n/soul-wolf-adoption-20261212-04`. Commit de implementación `eae7014f` en rama `codex/soul-wolf-adoption-reload`; pendiente publicar e integrar. Informe: [cierre](autonomous-village/2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md).
+- Siguiente: publicar/integrar SoulWolf y después cerrar la telemetría de retirada zombi por UUID de amenaza inicial. La suite conjunta `compileJava compileTestJava policyTest` queda para el cierre de esos tres bloques.
+- Qwen 4 no estuvo disponible (`LOCAL_LLM_CONNECTION_FAILED`); no se le atribuye revisión.
+
+---
+
 # CONTINUIDAD OPERATIVA — DevilRpg (10-dic-2026)
 
 > **Fuente de verdad actual:** [autonomous-village/NEXT-SESSION.md](autonomous-village/NEXT-SESSION.md), primer bloque `CHECKPOINT VIGENTE`. Rama activa `fix/nav-planner-resumable-zombies`; A2 y C4 siguen abiertos tras la campaña completa `nav-siege-a2-gates-20261210-01`. El resultado real fue A2 FAIL (8/8 atacantes muertos antes del tick 8400) y C4 FAIL (15 supervivientes adultos, 0 atacantes retirados; los 12 profesionales sí se recuperaron). Hay una remediación local de retiradas (2→4 maniobras y corrección del umbral grupal) aún sin validar. La suite Gradle completa ya terminó `BUILD SUCCESSFUL` (Java 21, exit 0, 7m33s); el gate focalizado actualizado también terminó PASS (exit 0, 26s; incluye las políticas de retirada 18/8). No declarar cierre ni PASS hasta la siguiente campaña con ambos gates estrictos.

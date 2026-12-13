@@ -1,5 +1,14 @@
 # CHECKPOINT VIGENTE — DEVILRPG (12-dic-2026, cierre Phase55 y reconciliación final)
 
+## Estado activo — 12-dic-2026, SoulWolf
+
+- Soul Lichen ya está publicado e integrado en `origin/feature/autonomous-village` (`ee8aff2f`). Su evidencia está en `2026-12-12-SOUL-LICHEN-PERSISTENCE.md`.
+- SoulWolf: arnés real de servidor dedicado aprobado en `build/a2n/soul-wolf-adoption-20261212-04/`: prepare **PASS 11/11**, reload en otra JVM **PASS 23/23**. Se verifican el snapshot NBT herido, dueño/UUID, adopción, habilidades, atributos/pasivos y déficit absoluto de salud.
+- Commit de implementación `eae7014f` en `codex/soul-wolf-adoption-reload`, basado en `ee8aff2f`. Código validado con `compileJava -PskillHarness=true -PisolatedSkillHarness=true`; la rama aún debe publicarse e integrarse. Informe: `2026-12-12-SOUL-WOLF-ADOPTION-RELOAD.md`.
+- Qwen 4 no hizo una auditoría nueva: AegisDesk informó `LOCAL_LLM_CONNECTION_FAILED`; no atribuirle hallazgos.
+- Siguiente paso: terminar el informe/checkpoint de SoulWolf, publicar e integrar la rama temática; luego corregir y validar la telemetría de retirada zombi contra el UUID de amenaza inicial. Ejecutar `compileJava compileTestJava policyTest` al cerrar los tres bloques.
+- Preservar los cuatro laboratorios SoulWolf en `build/a2n/`; no ejecutar `gradlew clean` ni alterar Phase55 canónico.
+
 ## Reanudación tras interrupción — evidencia persistida
 
 - Se recuperó el runtime canónico `nav-siege-a2-phase55-vertical-safe-rest-20261212-01` desde `build/a2n/`; los artefactos `a2-verdict.txt`, `fin.txt`, `exit.txt`, `prepare.txt`, `nav-trace.log`, `terrain-dump.txt` y el GameDir/logs siguen presentes. No repetir ni limpiar esta campaña: es evidencia de aceptación ya completada.
