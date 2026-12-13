@@ -8,10 +8,14 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
 
 import static com.chipoodle.devilrpg.block.SoulLichenBlock.*;
 
@@ -19,12 +23,15 @@ public class SoulLichenBlockEntity extends BlockEntity {
 
     public static final int TICK_FACTOR = 10;
     public static final int LICHEN_BLOCK_LEVEL_OFFSET = 3;
+    private static final String OWNER_UUID_TAG = "OwnerUUID";
 
     private Long creationTime = null;
     private int childCount = 0;
     private int step = 0;
     private int nextStep = 0;
     private Direction spreadFace = Direction.DOWN;
+    @Nullable
+    private UUID ownerUuid;
 
     public SoulLichenBlockEntity(BlockPos pos, BlockState state) {
         super(ModEntityBlocks.SOUL_LICHEN_ENTITY_BLOCK.get(), pos, state);
@@ -35,10 +42,33 @@ public class SoulLichenBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    public Direction getSpreadFace() {
+        return spreadFace;
+    }
+
+    public void setOwnerUuidIfAbsent(@Nullable UUID ownerUuid) {
+        this.ownerUuid = SoulLichenOwnerPolicy.ownerForPlacement(this.ownerUuid, ownerUuid);
+        setChanged();
+    }
+
+    @Nullable
+    public UUID getOwnerUuid() {
+        return ownerUuid;
+    }
+
+    @Nullable
+    public Player resolveOwner(ServerLevel serverLevel) {
+        return SoulLichenOwnerPolicy.resolve(ownerUuid,
+                uuid -> serverLevel.getServer().getPlayerList().getPlayer(uuid));
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("spreadFace", spreadFace.get3DDataValue());
+        if (ownerUuid != null) {
+            tag.putUUID(OWNER_UUID_TAG, ownerUuid);
+        }
     }
 
     @Override
@@ -47,6 +77,7 @@ public class SoulLichenBlockEntity extends BlockEntity {
         this.spreadFace = tag.contains("spreadFace")
                 ? Direction.from3DDataValue(Math.floorMod(tag.getInt("spreadFace"), Direction.values().length))
                 : Direction.DOWN;
+        this.ownerUuid = tag.hasUUID(OWNER_UUID_TAG) ? tag.getUUID(OWNER_UUID_TAG) : null;
     }
 
     public void tick(@NotNull BlockState currentBlockState, @NotNull ServerLevel serverLevel,
@@ -62,7 +93,7 @@ public class SoulLichenBlockEntity extends BlockEntity {
         long remainingTime = durationTime - currentGameTime;
 
         SoulLichenBlock block = (SoulLichenBlock) currentBlockState.getBlock();
-        if (remainingTime <= 0 || block.getOwner() == null) {
+        if (remainingTime <= 0) {
             serverLevel.destroyBlock(currentBlockPos, true);
             return;
         }

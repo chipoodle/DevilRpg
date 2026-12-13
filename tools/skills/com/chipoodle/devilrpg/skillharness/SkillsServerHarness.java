@@ -48,6 +48,16 @@ public final class SkillsServerHarness {
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
+        if (System.getProperty("skills.scenario", "").startsWith("soul-lichen-")) {
+            try {
+                SoulLichenPersistenceHarness.run(server, OUT);
+            } catch (Throwable t) {
+                t.printStackTrace();
+            } finally {
+                server.halt(false);
+            }
+            return;
+        }
         try {
             run(server);
         } catch (Throwable t) {

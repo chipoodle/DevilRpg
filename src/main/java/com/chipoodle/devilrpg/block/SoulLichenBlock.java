@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
@@ -52,7 +53,6 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
     //public static final IntegerProperty CURRENT_AGE = IntegerProperty.create("soullichen_age", 0, 30);
     private final MultifaceSpreader spreader = new MultifaceSpreader(this);
     private final MultifaceSpreader.DefaultSpreaderConfig config = new MultifaceSpreader.DefaultSpreaderConfig(this);
-    private LivingEntity owner;
     //private static final Integer MAX_AGE = 25;
 
     public SoulLichenBlock(Properties properties) {
@@ -181,7 +181,10 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
                 .flatMap((spreadPos)
                         -> {
                     //DevilRpg.LOGGER.debug("END ================================ spreadFromFaceTowardDirection spreadPos {}", spreadPos);
-                    return this.spreadToFace(levelAccessor, spreadPos, aBoolean, skillPoints, direction, age);
+                    BlockEntity sourceEntity = levelAccessor.getBlockEntity(blockPos);
+                    UUID ownerUuid = sourceEntity instanceof SoulLichenBlockEntity lichen
+                            ? lichen.getOwnerUuid() : null;
+                    return this.spreadToFace(levelAccessor, spreadPos, aBoolean, skillPoints, direction, age, ownerUuid);
                 });
     }
 
@@ -260,13 +263,26 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
 
     public Optional<MultifaceSpreader.SpreadPos> spreadToFace(LevelAccessor levelAccessor, MultifaceSpreader.SpreadPos spreadPos,
                                                               boolean p_221596_, int skillPoints, Direction direction, int age) {
+        return spreadToFace(levelAccessor, spreadPos, p_221596_, skillPoints, direction, age, null);
+    }
+
+    private Optional<MultifaceSpreader.SpreadPos> spreadToFace(LevelAccessor levelAccessor, MultifaceSpreader.SpreadPos spreadPos,
+                                                                boolean markForPostprocessing, int skillPoints,
+                                                                Direction direction, int age, @Nullable UUID ownerUuid) {
         BlockState blockstate = levelAccessor.getBlockState(spreadPos.pos());
         //DevilRpg.LOGGER.debug("---> spreadToFace blockstate{} direction: {}", blockstate, direction);
-        return this.placeBlock(levelAccessor, spreadPos, blockstate, p_221596_, skillPoints, direction, age) ? Optional.of(spreadPos) : Optional.empty();
+        return this.placeBlock(levelAccessor, spreadPos, blockstate, markForPostprocessing,
+                skillPoints, direction, age, ownerUuid) ? Optional.of(spreadPos) : Optional.empty();
     }
 
     public boolean placeBlock(LevelAccessor p_221702_, MultifaceSpreader.SpreadPos p_221703_,
                               BlockState p_221704_, boolean p_221705_, int skillPoints, Direction direction, int age) {
+        return placeBlock(p_221702_, p_221703_, p_221704_, p_221705_, skillPoints, direction, age, null);
+    }
+
+    private boolean placeBlock(LevelAccessor p_221702_, MultifaceSpreader.SpreadPos p_221703_,
+                               BlockState p_221704_, boolean p_221705_, int skillPoints,
+                               Direction direction, int age, @Nullable UUID ownerUuid) {
         //DevilRpg.LOGGER.debug("---> placeBlock {} direction {} ", p_221703_, direction);
         BlockState blockstate = this.getStateForPlacement(p_221704_, p_221702_, p_221703_.pos(), p_221703_.face(), skillPoints, direction, age);
 
@@ -279,8 +295,9 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
             if (placed) {
                 BlockEntity blockEntity = p_221702_.getBlockEntity(p_221703_.pos());
                 if (blockEntity instanceof SoulLichenBlockEntity lichenBlockEntity) {
-                    // Skill level is persisted in the blockstate; the block entity owns only the spread face.
+                    // Skill level is persisted in the blockstate; the entity owns spread state and identity.
                     lichenBlockEntity.setSpreadFace(p_221703_.face());
+                    lichenBlockEntity.setOwnerUuidIfAbsent(ownerUuid);
                 }
             }
             return placed;
@@ -304,15 +321,10 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
     @Override
     public void setPlacedBy(@NotNull Level level, @NotNull BlockPos blockPos, @NotNull BlockState blockState, @Nullable LivingEntity livingEntity, @NotNull ItemStack itemStack) {
         super.setPlacedBy(level, blockPos, blockState, livingEntity, itemStack);
-        this.setOwner(livingEntity);
-    }
-
-    public LivingEntity getOwner() {
-        return this.owner;
-    }
-
-    private void setOwner(LivingEntity livingEntity) {
-        this.owner = livingEntity;
+        BlockEntity blockEntity = level.getBlockEntity(blockPos);
+        if (blockEntity instanceof SoulLichenBlockEntity lichenBlockEntity && livingEntity instanceof Player player) {
+            lichenBlockEntity.setOwnerUuidIfAbsent(player.getUUID());
+        }
     }
 
     @Deprecated
@@ -320,8 +332,11 @@ public class SoulLichenBlock extends MultifaceBlock implements SimpleWaterlogged
     public void entityInside(@NotNull BlockState blockState, @NotNull Level level, @NotNull BlockPos blockPos, @NotNull Entity entity) {
         if (entity instanceof LivingEntity && entity.getType() != ModEntities.LICHEN_SEED_BALL.get()) {
             entity.makeStuckInBlock(blockState, new Vec3(0.8D, 0.75D, 0.8D));
-            if (!level.isClientSide) {
-                applySoulLichenEffects(level, entity, (Player) owner);
+            if (level instanceof ServerLevel serverLevel) {
+                BlockEntity blockEntity = level.getBlockEntity(blockPos);
+                Player owner = blockEntity instanceof SoulLichenBlockEntity lichenBlockEntity
+                        ? lichenBlockEntity.resolveOwner(serverLevel) : null;
+                applySoulLichenEffects(level, entity, owner);
             }
         }
     }
