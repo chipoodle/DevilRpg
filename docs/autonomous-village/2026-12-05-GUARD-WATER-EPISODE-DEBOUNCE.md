@@ -1,9 +1,9 @@
 # Estabilización del episodio de rescate acuático de guardias
 
-**Fecha:** 05-dic-2026  
-**Repositorio:** `chipoodle/DevilRpg`  
-**Rama:** `test/guard-water-rescue-runtime`  
-**HEAD base de la campaña:** `71a5a4cf`  
+**Fecha:** 05-dic-2026
+**Repositorio:** `chipoodle/DevilRpg`
+**Rama:** `test/guard-water-rescue-runtime`
+**HEAD base de la campaña:** `71a5a4cf`
 **Estado:** corrección de debounce implementada; `policyTest` PASS; runtime COMBAT R PASS 10/10; suite completa `gradle test` PASS. Cambios preparados en la rama temática; sin merge a la rama predeterminada.
 
 ## Contexto y hallazgo
@@ -33,7 +33,7 @@ La corrección previa de transferencia de navegación durante adquisición/pérd
 
 ## Validación de políticas
 
-Comando: `gradle policyTest`  
+Comando: `gradle policyTest`
 Java 21; Gradle Wrapper 8.8; exit code 0; duración 5m14s.
 
 - `GUARD_WATER_ESCAPE_POLICY_TEST`: PASS (10 assertions).

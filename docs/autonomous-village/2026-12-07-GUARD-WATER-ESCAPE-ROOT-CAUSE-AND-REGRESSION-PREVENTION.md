@@ -1,8 +1,8 @@
 # Rescate acuático de guardias — causa raíz, corrección y prevención de regresiones
 
-**Fecha de trabajo:** 2026-12-07  
-**Área:** `WaterEscapeController`, `VillagerGuardGoal`, navegación Brain/`WALK_TARGET`  
-**Rama:** `test/guard-water-rescue-runtime`  
+**Fecha de trabajo:** 2026-12-07
+**Área:** `WaterEscapeController`, `VillagerGuardGoal`, navegación Brain/`WALK_TARGET`
+**Rama:** `test/guard-water-rescue-runtime`
 **Estado de cierre:** prueba focal PASS (154 aserciones) y aceptación runtime integrada PASS (21 checks, 0 FAIL).
 
 ## 1. Resumen del defecto
