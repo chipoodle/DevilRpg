@@ -1,5 +1,17 @@
 # CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
 
+## Bloque activo: NavPlanner empty-found-route — runtime PASS e integración
+
+- Rama: `fix/nav-planner-empty-found-route`, base `906f0eed`; fix `d731d8fb`; HEAD de runtime `8cc04fb5`; higiene `ab2f3eef` (retiro de `tools/a2n/QwenProbe.java`).
+- Runtime aislado **PASS**: `build/navfix-lab`, GameDir desechable, mundo copia `f3fresh` (LevelName=f3fresh), `--quickPlaySingleplayer f3fresh`, `options.txt` de 7 claves, probe `NavFixProbe`; job `pwsh-c53aab3b32474d5c` exit 0; `Starting integrated minecraft server` + `[NAVFIX] RESULT PASS tick=57`; casos A/B `found=true routeNodes=0`, control C `routeNodes=5`; sin excepciones ni java residual.
+- Informe: `2026-12-14-NAV-EMPTY-FOUND-ROUTE-RUNTIME.md`.
+- Siguiente: fast-forward validado de `fix/nav-planner-empty-found-route` a `feature/autonomous-village`, push y checkpoint final; conservar `build/navfix-lab`.
+- Qwen local no disponible; sin revisión atribuida.
+
+---
+
+# CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
+
 ## Bloque activo: NavPlanner empty-found-route crash
 
 - Rama: `fix/nav-planner-empty-found-route`, base `906f0eed`, commit publicado `d731d8fb`; `origin/fix/nav-planner-empty-found-route` verificado idéntico y worktree limpio al publicar.
