@@ -2,8 +2,8 @@
 
 ## Bloque activo: NavPlanner empty-found-route crash
 
-- Rama: `fix/nav-planner-empty-found-route`, base `906f0eed`.
-- Fix y regresiones: implementados en `NavPlanner.java` y `NavSearchBaselineTest.java`; informe `2026-12-13-NAV-EMPTY-FOUND-ROUTE-CRASH.md`.
+- Rama: `fix/nav-planner-empty-found-route`, base `906f0eed`, commit publicado `d731d8fb`; `origin/fix/nav-planner-empty-found-route` verificado idéntico y worktree limpio al publicar.
+- Fix y regresiones: incluidos en `NavPlanner.java` y `NavSearchBaselineTest.java`; informe `2026-12-13-NAV-EMPTY-FOUND-ROUTE-CRASH.md`.
 - Gradle 8.8 + JDK 21: `compileJava compileTestJava navBaselineTest policyTest --rerun-tasks` **PASS**, BUILD SUCCESSFUL, 5 tareas ejecutadas; baseline 122 comprobaciones.
 - Runtime Minecraft: BLOCKED en AegisDesk por ausencia de display/Xvfb/Xorg. No se usaron mundos personales ni se tocó `run/saves`.
 - No declarar runtime cerrado. Siguiente paso: prueba unattended en GameDir desechable desde host con display; preservar la evidencia y los límites si sigue bloqueado.

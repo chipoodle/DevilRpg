@@ -2,7 +2,7 @@
 
 ## Bloque activo — corrección del crash de navegación global
 
-- Rama actual: `fix/nav-planner-empty-found-route`, base `906f0eed`; HEAD no tiene commits nuevos todavía.
+- Rama actual: `fix/nav-planner-empty-found-route`, base `906f0eed`; commit `d731d8fb` (`fix(nav): handle successful global search with empty route`) publicado en `origin/fix/nav-planner-empty-found-route`; fetch/compare confirmó refs idénticas y worktree limpio.
 - Causa confirmada: `NavGraphSearch.Session.result()` devuelve `found=true` y ruta vacía cuando el estado inicial ya satisface la meta; `NavPlanner.advanceGlobalSearch` indexaba el último nodo y provocaba `IndexOutOfBoundsException (-1)`.
 - Corrección: `NavPlanner.globalFoundPosition(result, start)` devuelve el inicio para éxito con ruta vacía, el último nodo para ruta no vacía y null si no hay éxito. Tres regresiones agregadas en `NavSearchBaselineTest`.
 - Validación canónica: Gradle 8.8 + JDK 21 real (`/opt/jdk-21/bin/java`): `compileJava`, `compileTestJava`, `navBaselineTest`, `policyTest` con `--rerun-tasks`: **BUILD SUCCESSFUL**, 5/5 tareas ejecutadas; `NAV_SEARCH_BASELINE_TEST: OK (122 comprobaciones)`; todas las suites de `policyTest` terminaron en OK.
@@ -10,8 +10,8 @@
 - Runtime Minecraft: **BLOCKED** en el contenedor AegisDesk: no hay DISPLAY/Wayland ni Xvfb/Xorg. No se abrió ni modificó ningún mundo. No declarar cierre runtime hasta ejecutar el procedimiento unattended con GameDir desechable en host con display.
 - Qwen: endpoint local desconectado; no se atribuye revisión independiente.
 - Informe: `2026-12-13-NAV-EMPTY-FOUND-ROUTE-CRASH.md`.
-- Archivos de código/documentación pendientes en la rama: `NavPlanner.java`, `NavSearchBaselineTest.java`, informe del crash. No hacer reset/clean ni tocar `run/saves`; artefactos de recuperación Gradle y helpers permanecen en `build/tmp` (ignorado).
-- Siguiente acción: ejecutar runtime unattended aislado si se dispone de host con display; de lo contrario conservar explícitamente BLOCKED, y publicar el fix con su límite runtime claramente documentado.
+- Los cinco archivos del bloque quedaron incluidos en `d731d8fb`; no hay cambios pendientes en el worktree. No hacer reset/clean ni tocar `run/saves`; artefactos de recuperación Gradle y helpers permanecen en `build/tmp` (ignorado).
+- Siguiente acción: ejecutar runtime unattended aislado si se dispone de host con display. El fix ya está publicado en la rama temática; mantener la integración a la rama canónica pendiente hasta resolver la validación runtime o documentar su bloqueo aceptado.
 
 ---
 
