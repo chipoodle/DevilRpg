@@ -1,5 +1,19 @@
 # CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
 
+## Bloque activo: medición headless de zombis y fix de build navHarness
+
+- Base `bc87dd15`; fix `2431552b` integrado en `feature/autonomous-village` (fast-forward, publicado, 0/0); rama local `fix/nav-harness-debug-retention` eliminada (ref remota conservada); worktree limpio.
+- Fix de build: `compileJava -PnavHarness=true` ya no borra `debug/**`; el build normal sigue limpiando `debug/` (verificado).
+- Sonda táctica headless PASS (`tactical-pursuit-runtime-20261214b`): 17/17 zombis movidos (displacement 2.000–8.246, media 5.964; progreso 2.163–7.916), 42 búsquedas globales, 0 fallidas, maxTick 88.596 ms, sin excepciones.
+- Sonda servidor dedicado empty-route PASS (`nav-empty-found-route-server-20261214-02`): A/B `routeEmpty=true`, C `routeNodes=5`, sin excepción; `RESULT PASS`.
+- Suite completa: BUILD SUCCESSFUL 2m27s, 111 `_TEST: OK`, 0 fallos (`build/nav-harness-fix-full-test.log`).
+- Informe: `2026-12-14-HEADLESS-ZOMBIE-WALK-AND-EMPTY-ROUTE.md`.
+- Qwen local no disponible; sin atribución.
+
+---
+
+# CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
+
 ## Bloque activo: rescate acuático de guardias integrado y validado
 
 - Merge `425b2dcd` de `test/guard-water-rescue-runtime` (12 commits 05–07-dic) sobre `f5d10e16`; `feature/autonomous-village` fast-forward a `a9d32bc5`, publicado en `origin` (0/0); rama de integración y `test/guard-water-rescue-runtime` locales eliminadas tras verificar integración (refs remotas conservadas); worktree limpio.

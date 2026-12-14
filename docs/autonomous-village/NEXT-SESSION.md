@@ -1,3 +1,17 @@
+# CHECKPOINT VIGENTE — DEVILRPG (14-dic-2026, medición headless de zombis y fix de build navHarness)
+
+## Bloque activo — verificación headless sin cliente
+
+- Base canónica `bc87dd15`; fix de build `2431552b` integrado por fast-forward en `feature/autonomous-village` y publicado en `origin` (0/0); rama local `fix/nav-harness-debug-retention` eliminada tras verificar integración (ref remota conservada); worktree limpio. Código de producción sin cambios.
+- **Regresión de build corregida:** `compileJava -PnavHarness=true` compilaba `debug/**` y el `doLast` del 13-dic lo borraba; `NavScenarioHarness.class`/`TacticalPursuitRuntimeProbe.class` ausentes. El intento `build/av/tactical-pursuit-runtime-20261214a` arrancó servidor (`Done (2.727s)`) pero nunca activó la sonda ni escribió `fin.txt`; abortado limpio, fixture inválido. El fix omite la limpieza de `debug/` solo cuando `navHarness=true`; el build normal sigue limpiando (verificado). `compileJava -PnavHarness=true --rerun-tasks` → BUILD SUCCESSFUL 37s.
+- **Sonda táctica headless PASS** (`build/av/tactical-pursuit-runtime-20261214b`, servidor dedicado, superflat, 17 FakePlayers + 17 `AggressiveZombieEntity` reales, muro BEDROCK, 100 ticks): `TACTICAL_PASS`; 17/17 conservaron target/goal, avanzaron ≥1 bloque, redujeron distancia ≥1.5 y siguieron vivos; displacement min/avg/max 2.000/5.964/8.246; progreso 2.163/5.787/7.916; 42 búsquedas globales, 42 reanudadas, 0 fallidas; 17 propietarios; maxTick 88.596 ms, p95 57.953 ms; 7 sin LOS / 10 recuperaron visión; `BUILD SUCCESSFUL in 55s`, exit 0, 0 java residual; sin excepciones.
+- **Sonda servidor dedicado empty-found-route PASS** (`build/nav-empty-found-route-server-20261214-02`, sin cliente): A incremental `4,101,0`→`5,101,0`: `exception=none`, `pending=false`, `alcanzoMision=true`, `routeEmpty=true`, `expansions=1`; B síncrono igual; C control `-5,101,0`→`1,101,0`: `routeNodes=5`; `RESULT PASS tick=22`; `BUILD SUCCESSFUL in 52s`, exit 0; sin excepciones ni java residual.
+- Suite completa de la rama del fix: `gradlew.bat test -x createMinecraftArtifacts -x processResources --console=plain -Pa2nDiagnostics=true` → BUILD SUCCESSFUL 2m27s, exit 0, 111 `_TEST: OK`, 0 fallos; log `build/nav-harness-fix-full-test.log`.
+- Evidencia: `build/av/tactical-pursuit-runtime-20261214b/` (`fin.txt`, `summary.json`, `metrics.csv`, `tick-trace.csv`, `events.log`, `manifest.txt`), `build/nav-empty-found-route-server-20261214-02/probe-result.txt` y `game/logs/`, logs `build/av/tactical-pursuit-runtime-20261214b-gradle.log`, `build/nav-empty-found-route-server-20261214-02-gradle.log`, `build/nav-harness-fix-compile.log`, `build/nav-harness-fix-full-test.log`; informe `2026-12-14-HEADLESS-ZOMBIE-WALK-AND-EMPTY-ROUTE.md`.
+- Límites: FakePlayers inyectados (sin adquisición natural de jugador ni cliente visual); la sonda empty-route llama directamente a `NavPlanner` en servidor real; no es campaña A2 completa ni reabre A2/C4 (Phase55 PASS vigente). Qwen local no disponible; sin revisión atribuida.
+
+---
+
 # CHECKPOINT VIGENTE — DEVILRPG (14-dic-2026, integración rescate acuático de guardias)
 
 ## Bloque activo — merge de `test/guard-water-rescue-runtime`
