@@ -64,3 +64,7 @@ No volver a ejecutar estos gates solo para reconstruir el historial. Reejecutarl
 ## Ampliación de causa raíz y prevención
 
 La investigación posterior confirmó que el fallo principal no era el selector de orillas: `tickEpisode()` liberaba prematuramente la propiedad de navegación durante la ventana de confirmación seca, permitiendo que el retorno estratégico sobrescribiera el `WALK_TARGET` de la orilla. La corrección mantiene el rescate como propietario hasta completar las 20 observaciones secas. La tarea focal `waterEscapeControllerTest` pasa con 154 aserciones. El análisis completo, los invariantes y la evidencia de las fixtures integradas (incluidos los bloqueos por alturas incoherentes) están en `docs/autonomous-village/2026-12-07-GUARD-WATER-ESCAPE-ROOT-CAUSE-AND-REGRESSION-PREVENTION.md`. La aceptación integrada quedó PASS en `guard-water-return-integrated-20261206s` (584 ticks, 21 checks PASS, 0 FAIL).
+
+## Re-verificación 14-dic-2026
+
+Se re-ejecutó el escenario integrado `REST_PRIORITY` sobre `feature/autonomous-village@45de6733` en GameDir nuevo (`guard-water-return-integrated-20261214b`): PASS, 21/21 checks, 482 ticks, `episodeResets=1`, `prematureEpisodeReset=false`, retorno físico completado (`distanceAtDry=68.15`, `bestDistance=2.80`), `BUILD SUCCESSFUL in 1m 10s`, exit 0. Detalle en `docs/autonomous-village/2026-12-14-RUNTIME-RECONCILIATION-LICHEN-WATER-RETREAT.md`.

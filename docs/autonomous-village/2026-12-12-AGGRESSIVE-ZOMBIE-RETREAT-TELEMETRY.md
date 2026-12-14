@@ -40,3 +40,7 @@ El 12-dic-2026 se consultaron el estado del endpoint y la lista de modelos de Ae
 La implementación quedó en `961e3bcca3e83169a3b38738141dde1a328ba099`, la cobertura final en `88142cfa3b3c3ef8335f0bcb03e53df423949c54` y el informe/checkpoint inicial en `b9aba26bea86188f4ec15e56bb124085380a47a5`. Los tres commits se publicaron en `origin/codex/aggressive-zombie-retreat-telemetry`; `feature/autonomous-village` avanzó por fast-forward desde `5f8b6d97` hasta `b9aba26b` y ese resultado se publicó. Este addendum deja el estado de publicación anotado después de la verificación.
 
 El bloque autorizado de tres pendientes queda cubierto: Soul Lichen, adopción/reload de SoulWolf y comparación de retirada por UUID inicial. Para esta telemetría, el siguiente nivel de evidencia posible es una campaña dedicada que emita tanto un resultado comparable como el evento de comparación no disponible.
+
+## Addendum 14-dic-2026
+
+Se ejecutó la sonda de servidor dedicado sin cliente `build/retreat-telemetry-lab-20261214` (caso A amenaza inicial viva; caso B amenaza inicial retirada durante la maniobra): `RESULT PASS`. Caso A: `RETREAT_FAILED_OR_SUCCESS` con `initialThreatUuid`=`tacticalThreatUuid`=`comparedThreatUuid`. Caso B: `RETREAT_COMPARISON_UNAVAILABLE` con `reason=INITIAL_THREAT_UNAVAILABLE` y `initialThreatUuid` de la amenaza retirada. El `NOT RUN` de la sección anterior corresponde al cierre del 12-dic y queda actualizado por esta sonda. Detalle en `docs/autonomous-village/2026-12-14-RUNTIME-RECONCILIATION-LICHEN-WATER-RETREAT.md`.

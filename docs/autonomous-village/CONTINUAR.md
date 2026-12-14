@@ -1,5 +1,18 @@
 # CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
 
+## Bloque activo: reconciliación runtime Soul Lichen / rescate acuático / retirada
+
+- Base `45de6733`; sin cambios de código de producción.
+- Soul Lichen PASS: `soul-lichen-lifecycle-20261214-01` (prepare 14/14, reload 15/15 en segunda JVM).
+- Retorno de guardia PASS: `guard-water-return-integrated-20261214b` (21/21 checks, 482 ticks, exit 0).
+- Retirada PASS: `retreat-telemetry-lab-20261214` (casos A/B, `RESULT PASS`); recuperación post-retirada ya medida en Phase55 (875 eventos, 5 atacantes, 0 violaciones).
+- Informe: `2026-12-14-RUNTIME-RECONCILIATION-LICHEN-WATER-RETREAT.md`. Pendientes restantes: handoff Qwen, límites de cobertura, opcionales; A2/C4 cerrados.
+- Qwen local no disponible; sin atribución.
+
+---
+
+# CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
+
 ## Bloque activo: medición headless de zombis y fix de build navHarness
 
 - Base `bc87dd15`; fix `2431552b` integrado en `feature/autonomous-village` (fast-forward, publicado, 0/0); rama local `fix/nav-harness-debug-retention` eliminada (ref remota conservada); worktree limpio.

@@ -28,3 +28,7 @@ La revisión paralela de Qwen 4 no estuvo disponible: la integración local de A
 ## Estado
 
 Implementación y evidencia runtime cerradas. El commit `d3cd749f` se publicó en `origin/codex/soul-lichen-persistence` y se integró por fast-forward a `origin/feature/autonomous-village`; ambas referencias quedaron en ese SHA antes del siguiente tema.
+
+## Re-verificación 14-dic-2026
+
+Se repitió el arnés de servidor dedicado en GameDir nuevo `build/a2n/soul-lichen-lifecycle-20261214-01`: prepare PASS 14/14 (`BUILD SUCCESSFUL in 53s`) y reload en una segunda JVM PASS 15/15 (`BUILD SUCCESSFUL in 30s`), exit 0, sin excepciones. Detalle en `docs/autonomous-village/2026-12-14-RUNTIME-RECONCILIATION-LICHEN-WATER-RETREAT.md`.

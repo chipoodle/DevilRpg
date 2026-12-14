@@ -1,3 +1,16 @@
+# CHECKPOINT VIGENTE — DEVILRPG (14-dic-2026, reconciliación runtime Soul Lichen / rescate / retirada)
+
+## Bloque activo — re-verificación headless sobre el árbol actual
+
+- Base canónica `45de6733`; sin cambios de código de producción. Se re-ejecutaron tres frentes en servidor dedicado sin cliente.
+- **Soul Lichen PASS:** `build/a2n/soul-lichen-lifecycle-20261214-01`; prepare PASS 14/14 (53s) y reload en segunda JVM PASS 15/15 (30s); dueños independientes, NBT legado, dueños offline, crecimiento y propagación; exit 0.
+- **Retorno de guardia tras rescate acuático PASS:** `build/water-escape-lab/guard-water-return-integrated-20261214b` (`head=feature/autonomous-village@45de6733`); 21/21 checks, 482 ticks, `episodeResets=1`, `prematureEpisodeReset=false`, `distanceAtDry=68.15`, `bestDistance=2.80`, `returnMovement=true`, `walkTargetObserved=true`; `BUILD SUCCESSFUL in 1m 10s`, exit 0. La corrida auxiliar `...20261214a` también fue PASS (526 ticks) pero conservaba una etiqueta `head` heredada; se cita la `b`.
+- **Telemetría de retirada PASS:** `build/retreat-telemetry-lab-20261214`; caso A `RETREAT_FAILED_OR_SUCCESS` con `initialThreatUuid`=`tacticalThreatUuid`=`comparedThreatUuid`; caso B `RETREAT_COMPARISON_UNAVAILABLE` con `reason=INITIAL_THREAT_UNAVAILABLE`; `RESULT PASS tick=65`, 50s, exit 0. La recuperación post-retirada ya estaba medida en Phase55 (875 eventos `ATTACKER_RECOVERY_HEAL`, 5 atacantes, 0 violaciones de gracia/cap).
+- Documentos corregidos: `docs/PENDIENTE.md` (bullets de Soul Lichen y retirada), addendas en `2026-12-12-SOUL-LICHEN-PERSISTENCE.md`, `2026-12-12-AGGRESSIVE-ZOMBIE-RETREAT-TELEMETRY.md` y `2026-12-07-GUARD-WATER-RETURN-DEBOUNCE-AND-VALIDATION.md`; informe `2026-12-14-RUNTIME-RECONCILIATION-LICHEN-WATER-RETREAT.md`.
+- Pendientes restantes: handoff/dirección Qwen (bloqueado/no disponible), límites de cobertura (FakePlayers/laboratorio, sin cliente visual ni adquisición natural), optimización opcional de snapshots NBT de minions y limpieza opcional de refs remotas; A2/C4 no se reabren (Phase55 PASS vigente).
+
+---
+
 # CHECKPOINT VIGENTE — DEVILRPG (14-dic-2026, medición headless de zombis y fix de build navHarness)
 
 ## Bloque activo — verificación headless sin cliente
