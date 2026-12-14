@@ -5,7 +5,7 @@
 - Rama: `fix/nav-planner-empty-found-route`, base `906f0eed`; fix `d731d8fb`; HEAD de runtime `8cc04fb5`; higiene `ab2f3eef` (retiro de `tools/a2n/QwenProbe.java`).
 - Runtime aislado **PASS**: `build/navfix-lab`, GameDir desechable, mundo copia `f3fresh` (LevelName=f3fresh), `--quickPlaySingleplayer f3fresh`, `options.txt` de 7 claves, probe `NavFixProbe`; job `pwsh-c53aab3b32474d5c` exit 0; `Starting integrated minecraft server` + `[NAVFIX] RESULT PASS tick=57`; casos A/B `found=true routeNodes=0`, control C `routeNodes=5`; sin excepciones ni java residual.
 - Informe: `2026-12-14-NAV-EMPTY-FOUND-ROUTE-RUNTIME.md`.
-- Siguiente: fast-forward validado de `fix/nav-planner-empty-found-route` a `feature/autonomous-village`, push y checkpoint final; conservar `build/navfix-lab`.
+- Integración completada: `feature/autonomous-village` fast-forward `906f0eed`→`4752ad08`, push OK, refs local/remota idénticas (0/0); rama temática local eliminada tras verificar integración; conservar `build/navfix-lab` como evidencia.
 - Qwen local no disponible; sin revisión atribuida.
 
 ---

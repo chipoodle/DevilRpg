@@ -9,7 +9,7 @@
 - Evidencia: `build/navfix-lab/run.log`, `probe-result.txt`, `probe-trace.txt`, `compile.log`, `game/logs/latest.log`; fixture/probe en `build/navfix-lab` (ignorado). Informe: `2026-12-14-NAV-EMPTY-FOUND-ROUTE-RUNTIME.md`.
 - `tools/a2n/QwenProbe.java` retirado en `ab2f3eef` tras auditoría de referencias (agent-3: sin referencias fuera de docs, JDK‑only, compilado solo con `-Pa2nPopulationQueryHarness=true`).
 - Qwen local no disponible (`llama_status` inalcanzable; MCP Unsloth Studio desconectado); no se atribuye revisión independiente.
-- Siguiente: integrar `fix/nav-planner-empty-found-route` en `feature/autonomous-village` por fast-forward validado, publicar y verificar sincronía; conservar `build/navfix-lab` como evidencia. `test/guard-water-rescue-runtime` sigue divergente (12 commits 05–07-dic no integrados, base `71a5a4cf`); decisión del propietario, no fusionar sin indicación.
+- Integración completada: `feature/autonomous-village` avanzó por fast-forward de `906f0eed` a `4752ad08` y se publicó en `origin`; refs local/remota idénticas (0/0); rama temática local `fix/nav-planner-empty-found-route` eliminada tras verificar integración (la ref remota `origin/fix/nav-planner-empty-found-route` se conserva en `4752ad08`); worktree limpio. Conservar `build/navfix-lab` como evidencia. `test/guard-water-rescue-runtime` sigue divergente (12 commits 05–07-dic no integrados, base `71a5a4cf`); decisión del propietario, no fusionar sin indicación.
 
 ---
 
