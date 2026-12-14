@@ -197,7 +197,11 @@ if (providers.gradleProperty('a2nDiagnostics').getOrElse('false') == 'true') {
 // classes directory so an old opt-in harness cannot remain visible to IDE/NeoForge runs.
 tasks.named('compileJava', JavaCompile).configure {
     doLast {
-        if (providers.gradleProperty('a2nDiagnostics').getOrElse('false') != 'true' && providers.gradleProperty('isolatedSkillHarness').getOrElse('false') != 'true') {
+        // navHarness compiles its opt-in debug entry points into the normal class output; deleting
+        // debug/ here would leave runServer without NavScenarioHarness/TacticalPursuitRuntimeProbe.
+        if (providers.gradleProperty('a2nDiagnostics').getOrElse('false') != 'true'
+                && providers.gradleProperty('isolatedSkillHarness').getOrElse('false') != 'true'
+                && providers.gradleProperty('navHarness').getOrElse('false') != 'true') {
             delete(layout.buildDirectory.dir('classes/java/main/com/chipoodle/devilrpg/debug'))
         }
     }
