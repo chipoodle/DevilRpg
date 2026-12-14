@@ -1,5 +1,17 @@
 # CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
 
+## Bloque activo: rescate acuático de guardias integrado y validado
+
+- Merge `425b2dcd` de `test/guard-water-rescue-runtime` (12 commits 05–07-dic) sobre `f5d10e16`; `feature/autonomous-village` fast-forward a `a9d32bc5`, publicado en `origin` (0/0); rama de integración y `test/guard-water-rescue-runtime` locales eliminadas tras verificar integración (refs remotas conservadas); worktree limpio.
+- Gate focal: `compileJava compileTestJava waterEscapeControllerTest --console=plain -Pa2nDiagnostics=true` → BUILD SUCCESSFUL 55s, `WATER_ESCAPE_CONTROLLER_TEST: OK (154 assertions)`.
+- Suite completa: `test -x createMinecraftArtifacts -x processResources --console=plain -Pa2nDiagnostics=true` → BUILD SUCCESSFUL 3m8s, 111 `_TEST: OK`, 0 fallos; logs `build/water-merge-gate/`.
+- Runtime de la rama: evidencia `guard-water-return-integrated-20261206s` PASS 21 checks, 584 ticks (`build/water-escape-lab/`); sin runtime nuevo en este cierre.
+- Qwen local no disponible; sin atribución.
+
+---
+
+# CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
+
 ## Bloque activo: NavPlanner empty-found-route — runtime PASS e integración
 
 - Rama: `fix/nav-planner-empty-found-route`, base `906f0eed`; fix `d731d8fb`; HEAD de runtime `8cc04fb5`; higiene `ab2f3eef` (retiro de `tools/a2n/QwenProbe.java`).

@@ -1,3 +1,17 @@
+# CHECKPOINT VIGENTE — DEVILRPG (14-dic-2026, integración rescate acuático de guardias)
+
+## Bloque activo — merge de `test/guard-water-rescue-runtime`
+
+- Merge `425b2dcd` (rama de integración desde `f5d10e16`) integra los 12 commits 05–07-dic de `test/guard-water-rescue-runtime` (`003175c1`..`8905b5dd`); `feature/autonomous-village` avanzó por fast-forward a `a9d32bc5` (limpieza de whitespace documental) y se publicó en `origin`; refs local/remota idénticas (0/0); worktree limpio. Ramas locales de integración y `test/guard-water-rescue-runtime` eliminadas tras verificar integración; refs remotas conservadas como historial de publicación.
+- Contenido funcional: `WaterEscapeController` (confirmación de soporte seco de 20 observaciones, tolerancia de 4 ticks, deduplicación por tick), `GuardMarchPolicy.shouldPreserveReturn`, `VillagerGuardGoal` (handoff de navegación al cambiar objetivo y confirmación seca), pruebas `WaterEscapeControllerTest` y `GuardMarchPolicyTest`, tarea Gradle aislada `waterEscapeControllerTest` y 7 informes/docs de la rama.
+- Conflictos del merge resueltos solo en `ESTADO-ACTUAL.md` (sección `K`) y `NEXT-SESSION.md` (bloque histórico 07-dic al final); sin conflictos en código ni en `build.gradle`. Whitespace final de dos informes de la rama normalizado en `a9d32bc5`.
+- Gate focal: `gradlew.bat compileJava compileTestJava waterEscapeControllerTest --console=plain -Pa2nDiagnostics=true` → `BUILD SUCCESSFUL in 55s`, exit 0, `WATER_ESCAPE_CONTROLLER_TEST: OK (154 assertions)`; log `build/water-merge-gate/focused-diagnostics.log`. Nota: sin `-Pa2nDiagnostics=true` el `compileTestJava` normal falla por diseño (los tests importan `com.chipoodle.devilrpg.debug.*`, excluido del build normal); no es un fallo del merge.
+- Suite completa: `gradlew.bat test -x createMinecraftArtifacts -x processResources --console=plain -Pa2nDiagnostics=true` → `BUILD SUCCESSFUL in 3m 8s`, exit 0; 111 líneas `_TEST: OK`, 0 fallos/errores; incluye `WATER_ESCAPE_CONTROLLER_TEST` 154, `GUARD_WATER_ESCAPE_POLICY_TEST` 10, `GUARD_MARCH_POLICY_TEST` 16, `SKILL_CAPABILITY_INTEGRATION_TEST` 416 y `VILLAGE_PERSISTENCE_INTEGRATION_TEST` 648; log `build/water-merge-gate/full-test.log`.
+- Runtime: se cita la evidencia retenida de la rama `guard-water-return-integrated-20261206s` (`summary.json` verdict PASS, 21 checks, 584 ticks, `episodeResets=1`; `build/water-escape-lab/`). No se ejecutó un runtime nuevo en este cierre; la validación fresca es estática/unit-policy (focal + suite completa).
+- Qwen local no disponible (`llama_status` inalcanzable; MCP Unsloth Studio desconectado); no se atribuye revisión independiente.
+
+---
+
 # CHECKPOINT VIGENTE — DEVILRPG (14-dic-2026, runtime NavPlanner validado)
 
 ## Bloque activo — corrección del crash de navegación global
