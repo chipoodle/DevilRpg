@@ -1,3 +1,16 @@
+# CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
+
+## Bloque activo: NavPlanner empty-found-route crash
+
+- Rama: `fix/nav-planner-empty-found-route`, base `906f0eed`.
+- Fix y regresiones: implementados en `NavPlanner.java` y `NavSearchBaselineTest.java`; informe `2026-12-13-NAV-EMPTY-FOUND-ROUTE-CRASH.md`.
+- Gradle 8.8 + JDK 21: `compileJava compileTestJava navBaselineTest policyTest --rerun-tasks` **PASS**, BUILD SUCCESSFUL, 5 tareas ejecutadas; baseline 122 comprobaciones.
+- Runtime Minecraft: BLOCKED en AegisDesk por ausencia de display/Xvfb/Xorg. No se usaron mundos personales ni se tocó `run/saves`.
+- No declarar runtime cerrado. Siguiente paso: prueba unattended en GameDir desechable desde host con display; preservar la evidencia y los límites si sigue bloqueado.
+- AegisDesk usa Java 25 incluso al pedir Java 21; se ejecutó el JDK 21 existente directamente, sin tocar configuración del proyecto. Qwen local continúa desconectado.
+
+---
+
 # CONTINUIDAD OPERATIVA — DevilRpg (10-dic-2026)
 
 - Fuente de verdad: [NEXT-SESSION.md](NEXT-SESSION.md), primer bloque vigente.

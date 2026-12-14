@@ -49,6 +49,7 @@ public final class NavSearchBaselineTest {
 
         medirCosteAgregado4Entidades();
         medirNoRegresionPlanLocal();
+        verificarResultadoGlobalSinRuta();
 
         NavPlannerMetrics.Snapshot finalSnapshot = NavPlannerMetrics.snapshot();
         System.out.println(NavPlannerMetrics.cabeceraLinea());
@@ -65,6 +66,26 @@ public final class NavSearchBaselineTest {
             System.exit(1);
         }
         System.out.println("NAV_SEARCH_BASELINE_TEST: OK (" + comprobaciones + " comprobaciones)");
+    }
+
+    private static void verificarResultadoGlobalSinRuta() {
+        BlockPos start = new BlockPos(499, 64, 929);
+        NavGraphSearch.Result alreadyAtGoal = new NavGraphSearch.Result(true, List.of(),
+                start.asLong(), 1, false, "encontrado");
+        comprobar("global search accepts an empty route when start already satisfies goal",
+                NavPlanner.globalFoundPosition(alreadyAtGoal, start).equals(start));
+
+        NavGraphSearch.Result foundWithRoute = new NavGraphSearch.Result(true,
+                List.of(new NavGraphSearch.Step(start.offset(1, 0, 0).asLong(),
+                        NavRoute.Transition.WALK, start.getY())),
+                start.asLong(), 2, false, "encontrado");
+        comprobar("global search resolves the final state when route is non-empty",
+                NavPlanner.globalFoundPosition(foundWithRoute, start).equals(start.offset(1, 0, 0)));
+
+        NavGraphSearch.Result notFound = new NavGraphSearch.Result(false, List.of(),
+                start.asLong(), 1, false, "frente alcanzable agotado");
+        comprobar("global search has no found position when goal was not reached",
+                NavPlanner.globalFoundPosition(notFound, start) == null);
     }
 
     // ================================================================================================

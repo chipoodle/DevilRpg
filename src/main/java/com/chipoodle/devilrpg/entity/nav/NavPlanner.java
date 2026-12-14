@@ -921,7 +921,7 @@ public final class NavPlanner {
                 + " routeNodes=" + resultado.route().size());
         int expansions = resultado.expansions();
         boolean hitBudget = resultado.hitBudget();
-        BlockPos found = resultado.found() ? BlockPos.of(resultado.route().get(resultado.route().size() - 1).state()) : null;
+        BlockPos found = globalFoundPosition(resultado, start);
         BlockPos frente = BlockPos.of(resultado.front());
         double mejorDistFrente = distanciaGlobal(frente, objetivo);
         StringBuilder resumen = new StringBuilder();
@@ -963,6 +963,19 @@ public final class NavPlanner {
         resumen.append(" ruta=").append(nodes.size());
         return new GlobalResult(new NavRoute(nodes, objetivo), objetivo, true, expansions, hitBudget,
                 "meta alcanzada", resumen.toString(), false);
+    }
+
+    /**
+     * Resolves the terminal state of a successful global search. An empty route is valid when
+     * the search start already satisfies the goal predicate; in that case the endpoint is start.
+     * Never index the final route node without checking this contract.
+     */
+    static BlockPos globalFoundPosition(NavGraphSearch.Result resultado, BlockPos start) {
+        if (resultado == null || !resultado.found()) {
+            return null;
+        }
+        List<NavGraphSearch.Step> route = resultado.route();
+        return route.isEmpty() ? start : BlockPos.of(route.get(route.size() - 1).state());
     }
 
     /** A2 Stage 7C · cota inferior admisible horizontal + vertical hacia la region de meta. */
