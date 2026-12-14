@@ -1,5 +1,7 @@
 # ESTADO ACTUAL — Handoff de sesión (navegación autónoma A2)
 
+> **ACTUALIZACIÓN 07-dic-2026 — RESCATE ACUÁTICO / RETORNO DE GUARDIAS.** Corregido el debounce que impedía cerrar el episodio al caminar sobre terreno irregular: 20 observaciones apoyadas, con tolerancia máxima de 4 ticks de interrupción en seco; reingresar al agua reinicia inmediatamente. **PASS:** compileJava, compileTestJava y prueba enfocada `waterEscapeControllerTest` (154 aserciones); runtime integrado de retorno PASS en `guard-water-return-integrated-20261206s` (584 ticks, 21 checks PASS, 0 FAIL). El intento de suite global durante esa iteración expiró a los 300 s durante `policyTest` (exit 137): no concluyente en ese momento. Integrado en `feature/autonomous-village` el 14-dic-2026. Registro de resultados: [2026-12-07-GUARD-WATER-RETURN-DEBOUNCE-AND-VALIDATION.md](2026-12-07-GUARD-WATER-RETURN-DEBOUNCE-AND-VALIDATION.md); detalle: [2026-12-07-GUARD-WATER-ESCAPE-ROOT-CAUSE-AND-REGRESSION-PREVENTION.md](2026-12-07-GUARD-WATER-ESCAPE-ROOT-CAUSE-AND-REGRESSION-PREVENTION.md); checkpoint: [NEXT-SESSION.md](NEXT-SESSION.md).
+
 > **ACTUALIZACIÓN 25-nov-2026 — FOOD TESTS.** `src/foodTest` ya está en git y en el gate `test`
   (`foodTestSuite`). Se corrigió el `DeferredHolder` headless del huevo estrellado y la retirada
   física que destruía puntos; `pantryPhysical` ahora se ejecuta.
@@ -433,3 +435,13 @@ La rama activa es `fix/nav-planner-resumable-zombies` y el workspace conserva ca
 - Qwen 4 asumirá la dirección después de cerrar los pendientes actuales; el usuario aclaró que todavía no hará el relevo. AegisDesk chat/análisis devuelve HTTP 400 y no tiene herramientas de workspace; no se ha enviado handoff ni se atribuyen hallazgos a Qwen.
 - **A2 OPEN.** Build y suite completa anteriores PASS. Lint estricto equivalente: 12 reglas/17 archivos sin infracciones, pero el script Python no pudo ejecutarse porque falta `python3`; staged diff whitespace scan sin problemas, `git diff --check` exacto pendiente. Runtime diagnóstico `nav-siege-postpatch-diag-20261209y`: 8/8 spawn, 4/8 entraron al perímetro a t=3600, global restarts 7 vs 144 anteriores; C4 baseline PASS (12/12 trabajadores reanudados, 0 bajas, 0 huérfanos/duplicados). Campaña `nav-siege-full-20261209z` interrumpida deliberadamente en t=7018 por dos bloqueos: IDX1 no se establece onGround en recuperación DROP; IDX8 repite búsqueda local 900-expansion sin ruta. Se integraron `NavDropGroundingPolicy` (9 aserciones) y `NavSiegeSearchPriorityPolicy` (4 aserciones). El full `gradle test` post-fix expiró sin resultado recuperable; la validación fresca `compileJava compileTestJava policyTest` job `94060d7a-cd99-4745-8f24-678ab1876f95` terminó exitCode 0 (`BUILD SUCCESSFUL in 5m06s`), incluyendo las 13 aserciones nuevas de ambas políticas. Informe `2026-12-09-A2-DROP-GROUNDING-AND-LOCAL-SEARCH-FORENSICS.md`. Falta runtime corto post-fix, C4 repeat y aceptación A2 12.000 ticks.
 
+## K · Rescate acuático de guardias (07-dic-2026)
+
+- Causa raíz corregida en `WaterEscapeController`: el controlador liberaba la propiedad de navegación antes de completar la confirmación de 20 observaciones secas; `VillagerGuardGoal` reanudaba el destino estratégico y sobrescribía la orilla.
+- Corrección: mantener navegación hacia la misma orilla durante la ventana de confirmación, sin impulsos extra fuera del agua; liberar el Goal solo después de confirmar soporte seco.
+- Prueba focal `waterEscapeControllerTest`: PASS, 154 aserciones.
+- Aceptación runtime integrada **PASS** en `guard-water-return-integrated-20261206s`: 584 ticks, 21 checks PASS, 0 FAIL, un único cierre de episodio y ningún reinicio prematuro. El guardia regresó a la aldea y reanudó la asignación normal de milicia. Fixture plano 1.21.1 coherente: suelo Y=-61, pies/agua Y=-60.
+- Runs `p`, `q` y `r` conservados como evidencia de fixtures inconsistentes; no se cuentan como PASS.
+- Commit de implementación original: `003175c1` en `test/guard-water-rescue-runtime`; integrado en `feature/autonomous-village` el 14-dic-2026.
+- Informe completo: `docs/autonomous-village/2026-12-07-GUARD-WATER-ESCAPE-ROOT-CAUSE-AND-REGRESSION-PREVENTION.md`.
+- `/workspace/run/world` permanece fuera de alcance; conservar las evidencias de `build/water-escape-lab`.

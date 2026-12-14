@@ -26,6 +26,9 @@ public final class WaterEscapeControllerTest {
         testCancelResetsEpisode();
         testExhaustedEpisodeRearmsAfterDryEvaluation();
         testAirborneExitDoesNotResetEpisode();
+        testDrySupportDebouncePreventsBoundaryFlapping();
+        testDrySupportDebounceToleratesBriefAirborneGaps();
+        testDryExitRetainsShoreNavigationUntilConfirmed();
         testNaturalExitStartsIndependentEpisode();
         System.out.println("WATER_ESCAPE_CONTROLLER_TEST: OK (" + assertions + " assertions)");
     }
@@ -178,6 +181,8 @@ public final class WaterEscapeControllerTest {
                 activeState.active() && activeState.shore() != null && !activeState.attemptedShores().isEmpty());
         active.controller.cancel();
         assertEpisodeReset("cancel reinicia un escape activo", active.controller.episodeSnapshot());
+        check("cancel conserva evidencia exacta de reinicio sobre soporte seco",
+                active.controller.wasLastResetOnDrySupport());
 
         SimulatedWater exhausted = new SimulatedWater(false);
         exhausted.advanceThrough(9);
@@ -238,11 +243,101 @@ public final class WaterEscapeControllerTest {
         WaterEscapeController.EpisodeSnapshot reentered = sim.controller.episodeSnapshot();
         check("reingresar al agua durante el mismo salto conserva el episodio", reentered.tracking());
         check("reingresar no concede un intento nuevo", reentered.budgetAttempts() == before.budgetAttempts());
+        check("un episodio todavía vigente no informa un reinicio seco",
+                !sim.controller.wasLastResetOnDrySupport());
 
         sim.inWater = false;
         sim.groundedOnDrySupport = true;
         sim.tick(12);
         assertEpisodeReset("alcanzar soporte seco reinicia el episodio", sim.controller.episodeSnapshot());
+        check("salida natural registra el reinicio sobre soporte seco",
+                sim.controller.wasLastResetOnDrySupport());
+    }
+
+    private static void testDrySupportDebouncePreventsBoundaryFlapping() {
+        SimulatedWater sim = new SimulatedWater(true);
+        sim.advanceThrough(9);
+        int attemptsBefore = sim.controller.attempts();
+        check("precondición: el episodio ya consumió un intento", attemptsBefore == 1);
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        sim.tick(10, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(11, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(12, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("salida breve a suelo seco no cierra el episodio",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+
+        sim.inWater = true;
+        sim.groundedOnDrySupport = false;
+        sim.tick(13, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("reingresar al agua cancela la ventana de confirmación",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        for (long tick = 14; tick < 14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 1; tick++) {
+            sim.tick(tick, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        }
+        check("diecinueve ticks secos todavía conservan el episodio",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+        sim.tick(14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 1,
+                WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("veinte ticks consecutivos sobre soporte seco completan el episodio",
+                !sim.controller.isTracking() && sim.controller.attempts() == 0);
+    }
+
+    private static void testDrySupportDebounceToleratesBriefAirborneGaps() {
+        SimulatedWater sim = new SimulatedWater(true);
+        sim.advanceThrough(9);
+        int attemptsBefore = sim.controller.attempts();
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        sim.tick(10, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.groundedOnDrySupport = false;
+        sim.tick(11, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(12, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        sim.tick(13, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("tres ticks breves en el aire conservan las observaciones secas acumuladas",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+
+        sim.groundedOnDrySupport = true;
+        for (long tick = 14; tick < 14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 2; tick++) {
+            sim.tick(tick, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        }
+        check("diecinueve observaciones apoyadas no cierran el episodio",
+                sim.controller.isTracking() && sim.controller.attempts() == attemptsBefore);
+        sim.tick(14 + WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS - 1,
+                WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("veinte observaciones apoyadas cierran el episodio aunque hubo saltos breves",
+                !sim.controller.isTracking() && sim.controller.attempts() == 0);
+    }
+
+    private static void testDryExitRetainsShoreNavigationUntilConfirmed() {
+        SimulatedWater sim = new SimulatedWater(true);
+        sim.advanceThrough(9);
+        BlockPos selectedShore = sim.controller.shore();
+        int impulsesBeforeExit = sim.impulses.size();
+        check("precondición: el rescate tiene una orilla activa", selectedShore != null);
+
+        sim.inWater = false;
+        sim.groundedOnDrySupport = true;
+        sim.tick(10, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("la salida seca aún conserva la propiedad de navegación",
+                sim.lastTickResult && sim.controller.isTracking() && sim.controller.isActive());
+        check("el destino estratégico no sustituye la orilla durante la confirmación",
+                sim.navigationRequests.get(sim.navigationRequests.size() - 1).equals(selectedShore));
+        check("la salida seca no aplica impulsos adicionales", sim.impulses.size() == impulsesBeforeExit);
+
+        for (long tick = 11; tick <= 28; tick++) {
+            sim.tick(tick, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        }
+        check("diecinueve observaciones secas mantienen el rescate como propietario",
+                sim.lastTickResult && sim.controller.isTracking());
+        sim.tick(29, WaterEscapeController.GUARD_DRY_SUPPORT_CONFIRM_TICKS);
+        check("al confirmar suelo seco se libera la navegación de rescate",
+                !sim.lastTickResult && !sim.controller.isTracking());
     }
 
     private static void testNaturalExitStartsIndependentEpisode() {
@@ -306,6 +401,7 @@ public final class WaterEscapeControllerTest {
         private boolean landingAvailable;
         private boolean inWater = true;
         private boolean groundedOnDrySupport;
+        private boolean lastTickResult;
 
         private SimulatedWater(boolean landingAvailable) {
             this.landingAvailable = landingAvailable;
@@ -321,10 +417,15 @@ public final class WaterEscapeControllerTest {
         private long currentTickValue;
 
         private void tick(long now) {
+            tick(now, 1);
+        }
+
+        private void tick(long now, int drySupportConfirmTicks) {
             currentTickValue = now;
-            controller.tickEpisode(now, inWater, groundedOnDrySupport, ORIGIN, 0.0D, 0.0D, 100.0D,
-                    DRY_GROUND::contains, pos -> landingAvailable && DRY_LANDINGS.contains(pos),
-                    navigationRequests::add, impulses::add);
+            lastTickResult = controller.tickEpisode(now, inWater, groundedOnDrySupport, ORIGIN,
+                    0.0D, 0.0D, 100.0D, DRY_GROUND::contains,
+                    pos -> landingAvailable && DRY_LANDINGS.contains(pos),
+                    navigationRequests::add, impulses::add, drySupportConfirmTicks);
         }
     }
 }

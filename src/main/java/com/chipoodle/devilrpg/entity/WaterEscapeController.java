@@ -30,6 +30,10 @@ public final class WaterEscapeController {
     public static final int GUARD_MAX_GROUND_DY = 1;
     public static final int MAX_ATTEMPTS = 4;
     public static final int JUMP_INTERVAL_TICKS = 6;
+    /** Guard episodes require twenty grounded observations before their budget is rearmed. */
+    public static final int GUARD_DRY_SUPPORT_CONFIRM_TICKS = 20;
+    /** Short airborne steps while walking on dry terrain do not restart the confirmation window. */
+    public static final int GUARD_DRY_SUPPORT_GAP_TOLERANCE_TICKS = 4;
 
     private final TacticalEscapeBudget budget;
     private final Set<BlockPos> attemptedShores = new HashSet<>();
@@ -47,6 +51,10 @@ public final class WaterEscapeController {
     private double lastX;
     private double lastZ;
     private double bestMissionDistance = Double.MAX_VALUE;
+    /** Evidence captured at the exact reset point; avoids post-movement sampling races in runtime diagnostics. */
+    private boolean lastResetOnDrySupport;
+    private int drySupportTicks;
+    private long lastDrySupportTick = Long.MIN_VALUE;
 
     public WaterEscapeController(int maxAttempts) {
         this.budget = new TacticalEscapeBudget(maxAttempts);
@@ -66,6 +74,14 @@ public final class WaterEscapeController {
     public boolean tick(ServerLevel level, LivingEntity entity, BlockPos strategicTarget,
                         int minGroundDy, int maxGroundDy,
                         Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation) {
+        return tick(level, entity, strategicTarget, minGroundDy, maxGroundDy, 1,
+                validLanding, requestNavigation);
+    }
+
+    /** Variante que exige soporte seco estable antes de cerrar el episodio del propietario. */
+    public boolean tick(ServerLevel level, LivingEntity entity, BlockPos strategicTarget,
+                        int minGroundDy, int maxGroundDy, int drySupportConfirmTicks,
+                        Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation) {
         long now = level.getGameTime();
         boolean inWater = entity.isInWater();
         boolean groundedOnDrySupport = !inWater && isOnDryGround(level, entity);
@@ -75,7 +91,7 @@ public final class WaterEscapeController {
                         && level.getFluidState(ground).isEmpty()
                         && !level.getBlockState(ground).getCollisionShape(level, ground).isEmpty(),
                 validLanding, requestNavigation, shore -> applyShoreImpulse(entity, shore), entity,
-                minGroundDy, maxGroundDy);
+                minGroundDy, maxGroundDy, drySupportConfirmTicks);
     }
 
     /**
@@ -103,7 +119,18 @@ public final class WaterEscapeController {
                         Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
                         Consumer<BlockPos> applyImpulse) {
         return tickEpisode(now, inWater, groundedOnDrySupport, position, x, z, strategicDistance, isLand,
-                validLanding, requestNavigation, applyImpulse, null, GUARD_MIN_GROUND_DY, GUARD_MAX_GROUND_DY);
+                validLanding, requestNavigation, applyImpulse, 1);
+    }
+
+    /** Testable variant for owners that require stable dry support before completing an episode. */
+    boolean tickEpisode(long now, boolean inWater, boolean groundedOnDrySupport,
+                        BlockPos position, double x, double z,
+                        double strategicDistance, Predicate<BlockPos> isLand,
+                        Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
+                        Consumer<BlockPos> applyImpulse, int drySupportConfirmTicks) {
+        return tickEpisode(now, inWater, groundedOnDrySupport, position, x, z, strategicDistance, isLand,
+                validLanding, requestNavigation, applyImpulse, null, GUARD_MIN_GROUND_DY,
+                GUARD_MAX_GROUND_DY, drySupportConfirmTicks);
     }
 
     private boolean tickEpisode(long now, boolean inWater, boolean groundedOnDrySupport,
@@ -111,20 +138,37 @@ public final class WaterEscapeController {
                                 double strategicDistance, Predicate<BlockPos> isLand,
                                 Predicate<BlockPos> validLanding, Consumer<BlockPos> requestNavigation,
                                 Consumer<BlockPos> applyImpulse, LivingEntity logEntity,
-                                int minGroundDy, int maxGroundDy) {
+                                int minGroundDy, int maxGroundDy, int drySupportConfirmTicks) {
         if (!inWater) {
-            if (tracking && groundedOnDrySupport) {
+            if (tracking && confirmDrySupport(now, false, groundedOnDrySupport, drySupportConfirmTicks)) {
+                lastResetOnDrySupport = true;
                 if (active && logEntity instanceof Villager villager) {
                     DevilRpg.LOGGER.info("[GuardWaterEscape] guard={} reached dry ground at {} after {} ticks",
                             villager.getUUID(), position.toShortString(),
                             elapsedTicks(escapeStartedAt, now));
                 }
                 resetEpisode();
+                return false;
+            }
+            // A guard's escape episode owns movement until dry support is confirmed. Without this
+            // hold, the caller immediately resumes its strategic route on the first airborne/dry
+            // tick, overwrites the shore WALK_TARGET, and pulls the guard back into the same water.
+            // Keep steering to the selected shore while it is active; do not apply another impulse
+            // once the entity has left the water.
+            if (tracking) {
+                if (active && shore != null) {
+                    requestNavigation.accept(shore);
+                }
+                return true;
             }
             return false;
         }
+        confirmDrySupport(now, true, false, drySupportConfirmTicks);
 
         if (!tracking) {
+            lastResetOnDrySupport = false;
+            drySupportTicks = 0;
+            lastDrySupportTick = now;
             tracking = true;
             lastX = x;
             lastZ = z;
@@ -183,7 +227,45 @@ public final class WaterEscapeController {
 
     /** Reinicio terminal; el episodio normal se reinicia al confirmar soporte sólido y seco. */
     public void cancel() {
+        // Production callers cancel only after confirming dry, solid support.
+        lastResetOnDrySupport = true;
         resetEpisode();
+    }
+
+    /**
+     * Counts consecutive game ticks on dry, solid support. Multiple Goal/Controller checks in one tick
+     * count only once; returning to water or losing support clears the confirmation window.
+     */
+    public boolean confirmDrySupport(long now, boolean inWater, boolean groundedOnDrySupport,
+                                     int requiredTicks) {
+        if (!tracking) {
+            drySupportTicks = 0;
+            lastDrySupportTick = now;
+            return false;
+        }
+        if (inWater) {
+            // Re-entry into water always starts/continues the same episode; no grace period applies.
+            drySupportTicks = 0;
+            lastDrySupportTick = now;
+            return false;
+        }
+        if (!groundedOnDrySupport) {
+            // Walking over uneven dry terrain can briefly lift the entity off the ground. Preserve the
+            // accumulated grounded observations across a small gap, but never indefinitely.
+            if (lastDrySupportTick != Long.MIN_VALUE
+                    && now - lastDrySupportTick > GUARD_DRY_SUPPORT_GAP_TOLERANCE_TICKS) {
+                drySupportTicks = 0;
+                lastDrySupportTick = Long.MIN_VALUE;
+            }
+            return false;
+        }
+        if (lastDrySupportTick != now) {
+            drySupportTicks = lastDrySupportTick != Long.MIN_VALUE
+                    && now - lastDrySupportTick <= GUARD_DRY_SUPPORT_GAP_TOLERANCE_TICKS + 1L
+                    ? drySupportTicks + 1 : 1;
+            lastDrySupportTick = now;
+        }
+        return drySupportTicks >= Math.max(1, requiredTicks);
     }
 
     /** El Goal debe permanecer activo mientras el episodio siga vigente y el propietario continúe en agua. */
@@ -201,6 +283,11 @@ public final class WaterEscapeController {
 
     public boolean isTracking() {
         return tracking;
+    }
+
+    /** Exact evidence for the most recent episode reset; remains stable until a new episode starts. */
+    boolean wasLastResetOnDrySupport() {
+        return lastResetOnDrySupport;
     }
 
     public int stuckTicks() {
@@ -323,6 +410,8 @@ public final class WaterEscapeController {
         lastX = Double.NaN;
         lastZ = 0.0D;
         bestMissionDistance = Double.MAX_VALUE;
+        drySupportTicks = 0;
+        lastDrySupportTick = Long.MIN_VALUE;
         attemptedShores.clear();
         budget.reiniciar();
     }
