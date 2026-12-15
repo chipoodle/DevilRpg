@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "devilrpg.refmap.json",
   "mixins": [
-    "HarvestFarmlandMixin",
-    "SleepMealMixin"
+    "GuardTradeDisplayMixin"
   ],
   "client": [
   ],

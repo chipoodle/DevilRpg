@@ -2,7 +2,7 @@ package com.chipoodle.devilrpg.client.render.entity.renderer;
 
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.client.render.entity.model.GuardVillagerModel;
-import com.chipoodle.devilrpg.entity.goal.VillagerGuardGoal;
+import com.chipoodle.devilrpg.guard.GuardIdentity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -56,7 +56,7 @@ public class GuardVillagerRenderer extends MobRenderer<Villager, GuardVillagerMo
 
     @Override
     public void render(Villager villager, float yaw, float parcial, PoseStack pose, MultiBufferSource buffer, int luz) {
-        if (!VillagerGuardGoal.esGuardia(villager)) {
+        if (!GuardIdentity.esGuardia(villager)) {
             // Aldeano de siempre: lo dibuja el renderer de vanilla. La marca se lee del aldeano (viaja con él), así que
             // al alistarse o dejar la guardia el cambio de modelo es inmediato.
             this.aldeanoNormal.render(villager, yaw, parcial, pose, buffer, luz);
@@ -67,7 +67,7 @@ public class GuardVillagerRenderer extends MobRenderer<Villager, GuardVillagerMo
 
     @Override
     public ResourceLocation getTextureLocation(Villager villager) {
-        return VillagerGuardGoal.tipoDe(villager) == VillagerGuardGoal.ARQUERO ? ARQUERO : ESPADACHIN;
+        return GuardIdentity.tipoDe(villager) == GuardIdentity.ARQUERO ? ARQUERO : ESPADACHIN;
     }
 
     private static ResourceLocation textura(String nombre) {

@@ -803,7 +803,7 @@ public class AggressiveZombieEntity extends Zombie {
         boolean applied = super.hurt(source, amount);
         if (applied && Boolean.getBoolean("devilrpg.a2n.traceCombat")
                 && !level().isClientSide && source.getEntity() instanceof net.minecraft.world.entity.npc.Villager guard
-                && com.chipoodle.devilrpg.entity.goal.VillagerGuardGoal.esGuardia(guard)) {
+                && com.chipoodle.devilrpg.guard.GuardIdentity.esGuardia(guard)) {
             DevilRpg.LOGGER.debug("[A2N] C4 GUARD HIT guard={} attacker={} direct={} damage={} remainingHealth={}",
                     guard.getUUID(), getUUID(), source.getDirectEntity() == null ? "null"
                             : source.getDirectEntity().getType(),
@@ -826,7 +826,7 @@ public class AggressiveZombieEntity extends Zombie {
             if (Boolean.getBoolean("devilrpg.a2n.traceCombat")) {
                 net.minecraft.world.entity.Entity source = cause.getEntity();
                 boolean guardKill = source instanceof net.minecraft.world.entity.npc.Villager guard
-                        && com.chipoodle.devilrpg.entity.goal.VillagerGuardGoal.esGuardia(guard);
+                        && com.chipoodle.devilrpg.guard.GuardIdentity.esGuardia(guard);
                 DevilRpg.LOGGER.debug("[A2N] C4 ATTACKER DEATH attacker={} source={} sourceUuid={} guardKill={}",
                         getUUID(), source == null ? "null" : source.getType(),
                         source == null ? "null" : source.getUUID(), guardKill);
