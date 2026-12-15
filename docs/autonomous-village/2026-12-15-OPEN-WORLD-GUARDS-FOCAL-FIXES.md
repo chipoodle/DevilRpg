@@ -1,0 +1,101 @@
+# Informe focal — guardias y ritual: causas raíz y correcciones
+
+**Fecha:** 2026-12-15  
+**Rama:** `refactor/open-world-guards`  
+**Base:** `dc665721`; commits de código `486b824a`, `80febd6d`, `5d83139c`
+
+## 1. El arco del arquero desaparecía con un jugador cerca
+
+### Hecho
+
+En el laboratorio de guardias, el arquero perdía `minecraft:bow` de la mano principal (la sonda observó `bow→air` en el tick 22 y de nuevo un tick después de cada reequipamiento). El espadachín conservaba espada y escudo.
+
+### Causa raíz
+
+`ShowTradesToPlayer` (behavior vanilla de `Villager`) llama a `clearHeldItem` y pone `ItemStack.EMPTY` en `MAINHAND` cuando muestra ofertas a un jugador cercano; también puede sustituir temporalmente el arma por el ítem de una oferta. Un guardia es un aldeano vanilla y quedaba expuesto a esa behavior de comercio. `GuardLoadout.ensureBaseline` solo corregía cada 40 ticks, por lo que el arma desaparecía entre medias.
+
+### Corrección
+
+- `GuardTradeDisplayMixin` inyecta en `ShowTradesToPlayer.checkExtraStartConditions` y devuelve `false` para guardias.
+- `GuardNavigation.calm` borra `INTERACTION_TARGET` para que el guardia no entre en la ruta de comercio.
+- `GuardCombatGoal.tick` restaura el kit base con `GuardLoadout.ensureBaseline` antes de actuar; `GuardService.installGuardRuntime` también lo hace al cargar.
+- No se tocó la behavior de aldeanos no guardias.
+
+### Evidencia
+
+- Antes: `ITEMCHANGE tick=22 OW_ARCHER minecraft:bow -> minecraft:air`; el arquero no acreditaba bajas y `main=air`.
+- Después: arco estable, arquero 3→4 matanzas, `blocking=true` en el espadachín; fase 2 conserva arco y atributos. `build/openworld-guard-lab-20261215/guard-phase1-result.txt`, `guard-phase2-result.txt`, logs `build/openworld-guard-phase{1,2}-20261215.log`.
+
+### Lección de laboratorio
+
+Los intentos con zombis vanilla en día/mitad de la noche introdujeron ruido ajeno: el zombi se quemaba al sol (baja sin crédito) y, a medianoche, el arquero dejó de eliminar al suyo. La evidencia final usa **husks** en día y recuento por tags, aislando el combate de guardias.
+
+## 2. El ritual antiguo no migraba y el nuevo se duplicaba al reentrar
+
+### Hecho
+
+En la copia real del mundo antiguo, la piedra de lore está en `(-96,68,256)` y el spawn compartido actual es `(-96,68,256)`; `generate`/`reconcile` calculaban `center` con `groundY` = 69 (encima de la piedra), no encontraban lore y no tocaban los 3 huesos. En mundo nuevo, la reentrada podía repetir la generación.
+
+### Causa raíz
+
+`groundY` devuelve la primera celda de aire encima del bloque sólido. La propia `LoreStoneBlock` (y después el obelisco) son sólidos, así que en la siguiente llamada `groundY` apunta un bloque **por encima** del centro real. Consecuencias:
+
+1. el lore existente no se detectaba en `center`;
+2. los huesos, también sólidos, quedaban por debajo del `groundY` usado para retirarlos;
+3. el obelisco existente tampoco se detectaba y podía duplicarse al reentrar.
+
+### Corrección
+
+- `RitualCircleGenerator.findExistingCenter` busca `LORE_STONE` en la columna del spawn (desde `surface + 2` hacia abajo, 16 bloques).
+- `generate` sale si encuentra lore; `reconcile` usa el centro encontrado y no construye nada si no hay ritual.
+- `placeAmethystObelisk` ancla la composición a `center.y` (la Y del lore), de modo que la reconciliación es estable aunque el obelisco sea sólido.
+- La retirada de huesos se limita a las tres columnas `LEGACY_BONE_XZ` y a una banda vertical `center.y ± 6`, comprobando el bloque exacto; los bloques ajenos en celdas del obelisco se conservan y se loguean.
+- `RitualLayoutPolicy.obeliskCells` recibe el centro del ritual y aplica internamente el offset `z+2`; el generador le pasa `center.getZ()`.
+
+### Evidencia
+
+- Antes (mundo antiguo): `legacyBonesBefore=3`, `legacyBonesAfter=3`, `amethystAfter=0`, `layoutOk=false`.
+- Después (mundo antiguo, copia real): `legacyBonesBefore=3`, `legacyBonesAfter=0`, `playerBoneKept=true`, `foreignStoneKept=true`, `amethystAfter=22`, `calcite=1`, `coreBlocks=0`, `idempotent=true`, `RESULT PASS`.
+- Mundo nuevo: `23` amatistas + `1` calcite, `lore=true`, `idempotent=true`; reentrada sin duplicar (`generate` localiza lore en `y=64`).
+
+## 3. La flecha del arquero no siempre acreditaba la baja
+
+### Hecho
+
+En una fase inicial, el arquero mató al husk/zombi pero `kills` no subió; el espadachín sí acreditaba.
+
+### Causa raíz
+
+La atribución original comprobaba solo `event.getSource().getEntity() instanceof Villager`. Para daño de proyectil, la entidad directa puede ser la flecha; el propietario (`Projectile.getOwner()`) es el aldeano. El manejador antiguo no cubría ese caso.
+
+### Corrección
+
+`CommonForgeInteractionEventSubscriber.onGuardiaMata` acepta:
+
+- `getEntity()` si es `Villager`;
+- si no, `getDirectEntity()` si es `Projectile` y su `getOwner()` es un `Villager`.
+
+Solo si el aldeano es guardia (`GuardIdentity.esGuardia`) llama a `GuardProgression.addKill`.
+
+### Evidencia
+
+Fase 1 final: `archer kills=3→4`, `sword kills=6→7`, ambos husks de prueba muertos (`zombiesAlive=0`), `RESULT PHASE1_PASS`.
+
+## 4. Hooks residuales que mantenían activa la aldea/guarida
+
+Se neutralizaron para que las estructuras antiguas sean inertes sin desregistrar IDs:
+
+- `CustomSpawnerTickHandler`: ya no llama a `VillageManager.tick` ni `LairManager.tick`.
+- `PlayerCapabilityForgeEventSubscriber`: ya no llama a `ObjectiveManager.tick`, etiquetas ni efectos de aldea; se conservan mana/stamina/werewolf/minions/skills.
+- `CommonForgeInteractionEventSubscriber`: retirados Diario, clérigo, protección de caída y apertura de objetivos; conservadas las rutas de skills/minions/werewolf. `onEntitySpawn` sigue fijando spawn/anchor y ejecutando `generate` + `reconcile` para el ritual.
+- `ClientModRegistryEventSubscriber`: no registra `VillageHudOverlay`; conserva HUD de skills/maná/stamina/minions.
+- `VillageManager.estaProtegida`: devuelve `false` por defecto (antiguas aldeas no sellan spawns globales); `VillageCoreRuntime.damage` no-op; `LairCoreBlock.onRemove` sin callback; `LairManager.onGuardianKilled` retorna sin acción; `VillagerAgentRegistry` no toca el libro de puestos de aldea; `SculkCultivatorEntity` cargado queda NoAI/silencioso.
+- `HarvestFarmlandMixin` y `SleepMealMixin` quedan fuera de `devilrpg.mixins.json`; `VillageNameTagSubscriber` y `CommonForgeGolemEventSubscriber` sin suscripción.
+- `VillagerGuardGoal` queda como fachada no instalada; `GuardService` la retira si aparece.
+
+## 5. Límites de esta evidencia
+
+- No se ejecutó cliente real; HUD/render/audio/name tags y UI de skills/minions quedan **C2/S3 BLOCKED**.
+- La reducción de daño por escudo no se cuantificó; sí se observó `blocking=true`.
+- El mundo original no contiene guardias antiguos (0 entidades); la persistencia NBT se demostró con un fixture con los tags reales.
+- W4 (spawns globales) está respaldado por diff/código, sin sonda runtime de conteo.

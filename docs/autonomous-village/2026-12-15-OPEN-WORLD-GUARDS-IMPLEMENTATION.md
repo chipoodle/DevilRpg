@@ -1,0 +1,131 @@
+# Implementación open-world: guardias, retirada de aldeas/guaridas y ritual de amatista
+
+**Fecha:** 2026-12-15  
+**Rama:** `refactor/open-world-guards` (**no fusionada** a `feature/autonomous-village`)  
+**Base:** `dc66572154a0b417691c5320a9f14f1b308c9d33` (`origin/HEAD`)  
+**Commits de código/pruebas:** `486b824a` (guardias), `80febd6d` (retirada/ritual), `5d83139c` (pruebas)  
+**Documento de diseño:** [2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md](2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md)
+
+## 1. Resultado
+
+Implementado en la rama temática: guardias espadachines/arqueros independientes de aldea y guarida, retirada del runtime de aldeas/guaridas/objetivos/HUD/Diario, ritual con obelisco de amatista/calcita sin huesos y reconciliación idempotente de rituales antiguos. Skills, minions, capacidades del jugador, dificultad global, registros legacy y `LoreStoneBlock` se conservan.
+
+**No hay PASS global de cliente.** C2 (cliente real) y S3 (UI/runtime de skills y minions en cliente) quedan **BLOCKED**: no se ejecutó `runClient --quickPlaySingleplayer` en esta sesión. W4 (spawns globales/dificultad) está verificado por código/diff, sin sonda runtime de spawns. El resto de la matriz tiene evidencia runtime de servidor dedicado aislado o auditoría estática explícita, según la tabla.
+
+## 2. Matriz de aceptación
+
+| ID | Criterio | Estado | Evidencia / notas |
+|---|---|---|---|
+| G1 | Espadachín conserva rol, equipo, armadura, UUID, NBT, nivel y atributos tras guardar/cargar | **PASS (runtime)** | Guardia con NBT legado (`DevilRpgGuardia`, tipo 0, 6 matanzas, 6000 entreno, espada de madera + escudo): fase 1 `kills=6→7`, `health=49.333→50.667`, `armor=13.583→13.667`, `damage=4.303→4.347`; fase 2 mismo UUID/equipo/NBT/atributos y `GuardCombatGoal`. `build/openworld-guard-lab-20261215/guard-phase1-result.txt`, `guard-phase2-result.txt` |
+| G2 | Arquero conserva rol, equipo, arco, UUID, NBT, nivel y atributos tras guardar/cargar | **PASS (runtime)** | Arquero con NBT legado (tipo 1, 3 matanzas, arco): fase 1 `kills=3→4`, `health=44→45.333`, `armor=13.250→13.333`, `damage=4.130→4.173`, arco conservado; fase 2 idénticos UUID/equipo/NBT/atributos y `GuardCombatGoal`. |
+| G3 | Ambos atacan sin aldea/guarida; ataques, escudo, flechas y atribución de bajas | **PASS (runtime; daño bloqueado por escudo no medido)** | Mundo nuevo aislado sin aldea/guarida; espadachín mata husk y `closing`/`blocking=true` durante el combate; arquero dispara flecha, mata y acredita la baja (3→4). La reducción de daño por escudo no se midió por separado; C2 visual BLOCKED. `ITEMCHANGE` y `GUARDDIAG` de diagnóstico se retiraron del código; evidencia final en logs de fase 1. |
+| G4 | Matanzas siguen la curva; atributos coinciden con la política; entreno persistido sin AFK nuevo | **PASS (runtime + política)** | `GuardProgressionPolicyTest` PASS; valores observados idénticos a `VillageGuardCombatStatsPolicy` para progreso 7 (espadachín, 6000 entreno = 1 kill) y 3 (arquero): 49.333/13.583/4.303 y 44/13.25/4.13 antes de matar; tras matar 50.667/13.667/4.347 y 45.333/13.333/4.173. `DevilRpgGuardiaEntreno=6000` persistió. No hay fuente nueva de entrenamiento AFK; `GuardProgression.addTraining` conserva la API sin llamadas nuevas. |
+| G5 | Compatibilidad NBT legado | **PASS (runtime con fixture; mundo real sin guardias)** | Guardias de laboratorio creados con los tags NBT reales de la versión anterior y persistidos/recargados. El mundo original `New World (1)` no contiene ninguna entidad con `DevilRpgGuardia` (escaneo read-only de 7483 chunks: 0), por lo que no había guardias reales que migrar; `build/openworld-legacy-region-scan-20261215.txt`. |
+| G6 | IA de guardias sin VillageGenerator/centro/muros/puertas/almacén/barracas/LairManager; sin UI/órdenes/costes nuevos | **PASS (estático; runtime de combate en G3)** | `src/main/java/.../guard/` y `GuardTradeDisplayMixin` sin referencias a `VillageManager`/`VillageGenerator`/`LairManager`/`LairGenerator`/`Objective*` (`git grep` vacío). `VillagerGuardGoal` queda como fachada legacy **no instalada** (`canUse` falso salvo `-Ddevilrpg.legacyVillageGuards=true`); `GuardService` elimina ese goal si aparece. `GuardService.recruit` es una API sin pantalla/comando/coste; no se inventó interacción. |
+| W1 | Mundo nuevo sin aldeas/guaridas, núcleos/sellos/oleadas/guardianes, HUD/objetivo | **PASS (runtime de servidor en mundos nuevos)** | Laboratorios nuevos (`openworld-guard-lab`, `openworld-ritual-lab`) no crearon `devilrpg_villages.dat` ni `devilrpg_lairs.dat`; sin call sites activos de `VillageManager.tick`, `LairManager.tick` ni `ObjectiveManager.tick`; HUD `devilrpg:aldea` no registrado. `build/openworld-freshworld-data-check-20261215.txt` |
+| W2 | Mundo anterior conserva estructuras antiguas; no se administran ni generan oleadas | **PASS (runtime en copia)** | Sonda sobre copia de `New World (1)`: 1 aldea antigua (`470,63,822`) con `VillageCoreBlock` en `470,64,822`; `VillageSavedData.generatedIndices` sin cambios; 0 guaridas limpiadas; sin nuevas aldeas. `build/openworld-legacy-lab-20261215/legacy-result.txt` |
+| W3 | Sin barra/objetivo que fuerce aldea/guarida | **PASS (estático; visual C2 BLOCKED)** | Eliminado el registro de `VillageHudOverlay` y las llamadas de tick/etiquetas/efectos de objetivos; `ObjectiveManager.tick` ya no se invoca; clases legacy permanecen compatibles. No se ejecutó cliente para confirmar visualmente. |
+| W4 | Spawns hostiles globales y dificultad por spawn compartido/tiempo siguen funcionando | **PASS (código/diff; runtime de spawns NOT RUN)** | `CustomSpawner.tick` sigue en `CustomSpawnerTickHandler`; `ThreatLevel`, `SpawnScaleProfile`, `AggressiveZombie`, `AggressiveVex`, `CustomSpawner`, `AggressiveZombieSpawnRule` no se modificaron. `VillageManager.estaProtegida` devuelve `false` por defecto, de modo que un mundo viejo no sella spawns globales. No se ejecutó una sonda de conteo de spawns; `HordeManager.tick` ya no tenía call site en la base y se dejó igual. |
+| R1 | Mundo nuevo: una instalación ritual en spawn compartido; anillo exterior; amatista + LoreStone; sin huesos | **PASS (runtime nuevo + reentrada)** | `generate` + `reconcile` en mundo nuevo: `lore=true`, 0 huesos en las 3 columnas, 23 `AMETHYST_BLOCK` + 1 `CALCITE` (24 celdas), 0 `VillageCoreBlock`, `reconcile` idempotente. Reentrada sobre el mismo mundo: `generate` localiza el lore y no duplica; 23+1 se mantienen. El bucle del anillo no se modificó respecto a la base; `build/openworld-ritual-lab-20261215/ritual-new-result.txt`. |
+| R2 | Migración en mundo anterior: quita solo huesos de columnas conocidas, añade amatista sin pisar ajenos, idempotente | **PASS (runtime en copia real)** | Copia real de `New World (1)`: huesos legados `3→0`; bloque de hueso del jugador fuera de las columnas conservado; `STONE` ajeno en una celda del obelisco conservado (se registra warning y se salta); 22 amatistas + 1 calcite; 0 `VillageCoreBlock`; segunda reconciliación no cambia nada. `build/openworld-ritual-old-20261215/ritual-old-result.txt` |
+| R3 | Lore vigente, sonido, recompensa única; segunda lectura no duplica; sin Diario | **PASS (runtime servidor; audio no escuchado en cliente)** | `LoreStoneBlock` actualizado sin “primera aldea”; lectura con `FakePlayer`: `before=false`, primera lectura `CONSUME`, `readAfter=true`, XP `0→7`; segunda lectura `CONSUME`, XP sigue en 7; `diaryCount=0`; no se revela aldea ni se llama al Diario. El sonido `AMETHYST_BLOCK_CHIME` se conserva en código; su reproducción auditiva requiere C2. |
+| S1 | Diff vacío en rutas protegidas de skills | **PASS** | `git diff` vacío en `skillsystem/**`, `capability/{skill,player_minion,tamable_minion,mana,stamina,experience}/**`, `network/payload/**`, `client/gui/scrollableskillscreen/**`, `src/skillTest/**`; verificado antes de los commits. |
+| S2 | Suites actuales de skills PASS; árbol/IDs/UI/paquetes iguales al baseline | **PASS (headless)** | Gate final exit 0: `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`; `policyTest` PASS (incluye `SoulWolfHealthPolicyTest`, `SoulLichenOwnerPolicyTest`, `MinionHealthPreservationPolicyTest`); baseline 416/648 reproducido. `PlayerAuxiliaryCapability` intacta. |
+| S3 | Minions y entidades / UI de skills en runtime | **BLOCKED** | No se ejecutó runtime de cliente ni harness de servidor de skills/minions en esta sesión; `skillCapabilityTest` es headless. No se declara PASS. |
+| C1 | Mundo anterior carga sin perder bloques/entidades registradas, playerdata ni guardias | **PASS (runtime en copia; 0 guardias reales)** | Sonda de mundo antiguo: carga correcta, aldea/núcleo antiguos presentes, `VillageSavedData`/`LairSavedData` legibles. Hashes SHA-256 de `playerdata/380df991-...dat`, `devilrpg_villages.dat` y `devilrpg_lairs.dat` idénticos antes/después (`openworld-legacy-before.sha` vs `openworld-legacy-after.sha`). El mundo original no tenía entidades guardia; la compatibilidad NBT de guardias se cubrió con fixture (G5). |
+| C2 | Cliente real (UI/HUD/render/audio) | **BLOCKED** | No se lanzó `runClient --quickPlaySingleplayer` aislado; no hay captura ni comprobación visual de HUD eliminado, render de guardias, sonido de lore o name tags antiguos. No se declara PASS. |
+| C3 | Estructuras antiguas no se borran; original no se altera en pruebas | **PASS (runtime/read-only)** | Todas las pruebas de mundo usaron copias bajo `build/`; `run/saves/New World (1)` no se abrió para escritura (escaneo de regiones read-only). La aldea/núcleo antiguos se conservaron. Hashes de datos originales copiados sin cambios. |
+
+## 3. Cambios principales
+
+- Nuevo paquete `com.chipoodle.devilrpg.guard`: `GuardTags`, `GuardIdentity`, `GuardProgressionPolicy`, `GuardProgression`, `GuardLoadout`, `GuardNavigation`, `GuardCombatGoal`, `GuardService`, `GuardRuntimeEvents`.
+- `GuardProgression` reproduce la curva base 40/6/4, tope 24 matanzas, 3 por nivel, 6000 ticks de entreno = 1 kill; escribe los tags NBT reales; no usa `VillageManager`.
+- `GuardCombatGoal` (prioridad 3): espada/escudo y arco con banda 8–15, carga 10, cooldown 20; daño de `GuardProgression`; sin centro/perímetro/muros/almacén/barracas/`LairManager`.
+- `GuardService.recruit` es solo API; `installGuardRuntime` instala runtime, stats, loadout y goal, y retira el goal legacy; `GuardRuntimeEvents` instala al cargar y cada 40 ticks para jugadores cercanos.
+- `GuardTradeDisplayMixin`: excluye a guardias de `ShowTradesToPlayer` (vanilla limpiaba la mano principal al mostrar comercio). Los mixins de aldea (`HarvestFarmlandMixin`, `SleepMealMixin`) quedan **fuera** de `devilrpg.mixins.json` como clases legacy no aplicadas.
+- Retirada de runtime: `CustomSpawnerTickHandler` ya no tickea `VillageManager`/`LairManager`; `PlayerCapabilityForgeEventSubscriber` ya no llama `ObjectiveManager.tick` ni etiquetas/efectos; `CommonForgeInteractionEventSubscriber` ya no abre Diario, habla con clérigo, protege caídas de aldea ni genera objetivos; `VillageHudOverlay` no se registra; `VillageNameTagSubscriber` y `CommonForgeGolemEventSubscriber` quedan sin `@EventBusSubscriber`.
+- Neutralización legacy: `VillageCoreRuntime.damage` no-op por defecto; `LairCoreBlock.onRemove` sin callback; `LairManager.onGuardianKilled` no-op por defecto; `VillageManager.estaProtegida` false por defecto; `VillagerAgentRegistry` sin libro de puestos de aldea; `SculkCultivatorEntity` cargado queda `NoAI`/silencioso vía `GuardRuntimeEvents`.
+- Ritual: `RitualCircleGenerator` sin `BONE_BLOCK`; obelisco 24 celdas `AMETHYST_BLOCK` + corona `CALCITE` a `z+2`; `reconcile` idempotente; localiza el lore en la columna (no en `groundY`, que queda encima al ser sólido); ancla el obelisco a `center.y`; retira huesos solo en las 3 columnas legacy y banda vertical acotada; conserva y loguea bloques ajenos; `RitualLayoutPolicy` puro.
+- `LoreStoneBlock`: lore sin “primera aldea”; conserva sonido y XP única; no revela aldea ni entrega Diario; `revelarLaAldeaDeLaPiedra` queda `@Deprecated` no-op para harness antiguo.
+
+## 4. Retirados / deprecados / conservados
+
+### Retirados del juego activo (sin borrar registros)
+
+- Generación y tick de aldeas/guaridas: `VillageManager.tick`, `LairManager.tick`, `ObjectiveManager.tick`, `preGenerate`/`manageNearby`/`start` desde eventos; oleadas, guardianes, núcleos/sellos y reparación.
+- Objetivos encadenados, barra/HUD de aldea, Diario de aldeas, clérigo que señala aldea, protección de caída de aldea, protección de spawns por aldea, traslado de golems a huertas.
+- Reclutamiento/entrenamiento AFK dependiente de aldea/barracón/almacén; el goal `VillagerGuardGoal` ya no se instala.
+- Decoración de huesos del ritual; texto de lore que menciona la primera aldea.
+
+### Deprecados / fachadas legacy (compilan, no activos)
+
+- `VillagerGuardGoal`: fachada legacy; `canUse` falso salvo `-Ddevilrpg.legacyVillageGuards=true`; `GuardService` la retira; conserva métodos estáticos usados por pruebas/harnesses (`viajeAlAlmacenReciente`).
+- `VillageManager`, `VillageGenerator`, `LairManager`, `LairGenerator`, `ObjectiveManager`, `ObjectiveTargets`, `VillageSavedData`, `LairSavedData`, `VillageCoreBlock`/BE, `LairCoreBlock`, `SculkSealBlock`, `DoubleGateBlock`/BE, `SculkCultivatorEntity`, `DiarioDelInvocado`, `VillageHudOverlay`, `VillageBarText`, `VillageNames`: se conservan por compatibilidad de registros/NBT/tests/harnesses; no se borraron.
+- `HarvestFarmlandMixin` y `SleepMealMixin`: clases presentes pero **no registradas** en `devilrpg.mixins.json`.
+- `VillageNameTagSubscriber`, `CommonForgeGolemEventSubscriber`: clases conservadas sin suscripción.
+- `LoreStoneBlock.revelarLaAldeaDeLaPiedra`: `@Deprecated` no-op.
+
+### Conservados activos
+
+- Guardias espadachines/arqueros, su NBT/roles/equipo/progresión/combate y renderer.
+- Skills, minions, `PlayerAuxiliaryCapability`, `player_auxiliary`, `villager_guard` sync, `PlayerAuxiliarPayload`, HUD de maná/stamina/minions/skills, paquetes de skills.
+- Dificultad global y spawns: `CustomSpawner`, `ThreatLevel`, `SpawnScaleProfile`, `AggressiveZombie`, `AggressiveVex`, `AggressiveZombieSpawnRule`, `AggressiveVexSpawnRule`, `HordeManager` (sin tick en base, sin cambios), `spawnPoint`/`anchorPoint`.
+- Ritual, anillo, `LoreStoneBlock`, obelisco decorativo, sonido y recompensa única.
+- Registros/assets de bloques, entidades, block entities y datos guardados enumerados abajo.
+
+## 5. Inventario de registros / NBT legacy preservados
+
+**No se desregistró ningún ID.**
+
+| Tipo | IDs / claves |
+|---|---|
+| Bloques | `devilrpg:lore_stone`, `devilrpg:village_core`, `devilrpg:lair_core`, `devilrpg:porton_doble`, `devilrpg:sculk_seal` (y sus BlockItems automáticos) |
+| Block entities | `devilrpg:villagecoreentityblock` (`VillageIndex`, `BasePos`), `devilrpg:portondobleentityblock` |
+| Entidades | `devilrpg:sculk_cultivator` (+ spawn egg), `devilrpg:aggressive_zombie`, `devilrpg:frost_vex` y sus spawn eggs |
+| Saved data | `devilrpg_villages`, `devilrpg_lairs` (formato y tolerancia de carga intactos; archivos antiguos no se borran) |
+| Attachments | `devilrpg:player_auxiliary` (incluye `werewolfAttack`, `werewolfTransformation`, `spawnPoint`, `anchorPoint`, `objectiveIndex`, `loreStoneRead`, `aldeasVisitadas`, `aldeasReveladas`), `devilrpg:villager_guard` (int sincronizado 0/1/2) |
+| Entidades/NBT guardia | `DevilRpgGuardia`, `DevilRpgGuardiaTipo` (0 espadachín, 1 arquero), `DevilRpgGuardiaPuesto`, `DevilRpgGuardiaRegresando` (no `Volviendo`), `DevilRpgGuardiaFundadora`, `DevilRpgGuardiaFundadoraAldea`, `DevilRpgGuardiaMatanzas`, `DevilRpgGuardiaEntreno`, `DevilRpgGuardiaDotacion` (nuevo, dotación única), `DevilRpgEquipoRevisado` legacy, `DevilRpgBuilder`, `DevilRpgActividad` y demás NBT de aldea |
+| Entidades de guarida | `SculkCultivatorEntity`: `DevilRpgLairCore`, `DevilRpgLairRadius`; `AggressiveZombieEntity`: `DevilRpgVillageCenter`, `DevilRpgGoToCenter`, `DevilRpgWorldSiegeIndex`, `DevilRpgHomePos`, `DevilRpgHomeRadius` (los estados de asedio viejos se limpian al no existir asedio; las rutas antiguas quedan inertes) |
+| Diario | Item vanilla `written_book` con marcador `diario_del_invocado`; los libros viejos siguen siendo legibles como libros vanilla; ya no se entregan ni actualizan |
+| Assets | Blockstates/modelos/texturas/lang de los cinco bloques y renderer de `SculkCultivator` conservados |
+| Mixins | `devilrpg.mixins.json` solo registra `GuardTradeDisplayMixin`; los dos mixins de aldea no se aplican |
+
+**No se reutilizaron IDs ni bytes de objetivos antiguos.** `objectiveIndex`, `aldeasVisitadas` y `aldeasReveladas` permanecen en `player_auxiliary` sin nuevo significado.
+
+## 6. Evidencia de ejecución
+
+| Prueba | Comando / resultado | Artefacto |
+|---|---|---|
+| Baseline | `gradlew -Pa2nDiagnostics=true compileJava policyTest skillCapabilityTest villagePersistenceTest`; exit 0; skills 416, village 648 | `build/openworld-baseline-20261215.log` |
+| Gate final | Mismo comando tras todos los cambios; **exit 0**; `GUARD_PROGRESSION_POLICY_TEST: OK`, `RITUAL_LAYOUT_POLICY_TEST: OK`, `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416)`, `VILLAGE_PERSISTENCE_INTEGRATION_TEST: OK (648)` | `build/openworld-final-gates-20261215.log` |
+| Guardias fase 1 | `gradlew -I build/openworld-guard-lab-20261215-init.gradle runServer`; mundo nuevo aislado, 2 guardias con NBT legado, 2 husks; `RESULT PHASE1_PASS`; `blocking=true`; matanzas 6→7 / 3→4 | `build/openworld-guard-phase1-20261215.log`, `build/openworld-guard-lab-20261215/guard-phase1-result.txt`, `phase1-state.txt` |
+| Guardias fase 2 | Mismo GameDir, reinicio; `RESULT PHASE2_PASS`; compara UUID/NBT/equipo/atributos/`GuardCombatGoal` | `build/openworld-guard-phase2-20261215.log`, `.../guard-phase2-result.txt` |
+| Ritual mundo nuevo | `generate` + `reconcile` + lectura de lore + reentrada; `RESULT PASS`; 23 amatistas + 1 calcite; `loreReadOk=true` (`xp 0→7`, segunda lectura sin XP, diario 0) | `build/openworld-ritual-new-20261215.log`, `build/openworld-ritual-lab-20261215/ritual-new-result.txt` |
+| Ritual mundo antiguo | Copia real de `New World (1)`; `RESULT PASS`; huesos 3→0; 22 amatistas + 1 calcite; ajeno y hueso de jugador conservados; idempotente | `build/openworld-ritual-old-20261215.log`, `build/openworld-ritual-old-20261215/ritual-old-result.txt` |
+| Compatibilidad mundo antiguo | Copia real; `RESULT PASS`; aldea/núcleo antiguos; sin aldeas nuevas; hashes de playerdata/datos intactos | `build/openworld-legacy-20261215.log`, `build/openworld-legacy-lab-20261215/legacy-result.txt`, `build/openworld-legacy-before.sha`, `build/openworld-legacy-after.sha` |
+| Escaneo original | Read-only sobre 7483 chunks: 0 entidades con `DevilRpgGuardia` | `build/openworld-legacy-region-scan-20261215.txt` |
+| Mundos nuevos | Sin `devilrpg_villages.dat`/`devilrpg_lairs.dat` | `build/openworld-freshworld-data-check-20261215.txt` |
+| Cliente | **NO EJECUTADO / BLOCKED** | Sin captura ni log de cliente |
+
+Los laboratorios y sus fuentes están bajo `build/` (ignorados por Git) y se conservan como evidencia; no son código de producción.
+
+## 7. Riesgos, límites y pendientes
+
+1. **C2/S3 BLOCKED:** ejecutar cliente real aislado (`--quickPlaySingleplayer`, GameDir desechable, `options.txt` obligatorio) antes de integrar a la principal. Verificar: ausencia de HUD/objetivo de aldea, render de guardias con espada/escudo/arco, sonido de lore, name tags antiguos, UI de skills y minions.
+2. **W4 runtime no medido:** confirmar en servidor/cliente que los spawns hostiles globales y `ThreatLevel`/`SpawnScaleProfile` siguen activos en zonas de aldeas antiguas (la protección por aldea devuelve `false`). `HordeManager.tick` no estaba cableado en la base y no se añadió.
+3. **G3:** la reducción real de daño por escudo no se midió; sí `blocking=true` y el ataque/atribución. Añadir sonda de daño con atacante si se requiere evidencia cuantitativa.
+4. **G5:** el mundo original no tiene guardias reales (0 entidades); la persistencia NBT se demostró con fixture. Si aparece un mundo con guardias antiguas, repetir la sonda de recarga sobre copia.
+5. **Legacy cosmético:** los nombres flotantes antiguos con `\n` puestos por el mod pueden renderizar un glifo LF al no suscribirse `VillageNameTagSubscriber`; no se verificó en cliente. No afecta a aldeanos vanilla ni a guardias nuevas.
+6. **Fachadas legacy:** `VillagerGuardGoal`, `VillageManager`, `VillageGenerator`, `LairManager`, `LairGenerator`, `Objective*`, mixins de aldea y clases de HUD/Diario permanecen por compatibilidad; no se borraron. Una limpieza futura debe actualizar harnesses/debug y pruebas antes de eliminarlas.
+7. **Entrenamiento AFK:** se retiró la fuente activa; `DevilRpgGuardiaEntreno` persistido se conserva y cuenta para el progreso. No hay nuevo sistema de reclutamiento/entrenamiento; `GuardService.recruit` es el seam documentado.
+8. **Rama:** publicada solo en `refactor/open-world-guards`; **no fusionar** hasta revisar C2/S3 y decidir la integración posterior.
+
+## 8. Commits
+
+| Commit | Contenido |
+|---|---|
+| `486b824a` | Paquete `guard/`, mixin de comercio, renderer y comprobaciones de guardia en `AggressiveZombieEntity` |
+| `80febd6d` | Retirada de runtime de aldeas/guaridas/objetivos/HUD, neutralización legacy, ritual de amatista y reconciliación |
+| `5d83139c` | `GuardProgressionPolicyTest`, `RitualLayoutPolicyTest` y registro en `policyTest` |
+| Documentación | Este informe, informe focal y `NEXT-SESSION.md` |
+
