@@ -124,7 +124,7 @@ public final class ClientModRegistryEventSubscriber {
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "stamina"), StaminaBarHudOverlay.HUD_STAMINA_BAR);
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "minion_portrait"), MinionPortraitHudOverlay.HUD_MINION_PORTRAITS);
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "skill_icons"), SkillsIconHudOverlay.HUD_SKILL_ICONS);
-        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "aldea"), VillageHudOverlay.HUD_ALDEA);
+        // Village objective/status HUD is retired with autonomous villages.
 
     }
 

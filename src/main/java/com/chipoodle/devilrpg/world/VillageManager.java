@@ -8663,6 +8663,9 @@ public final class VillageManager {
      * permanece activo durante, después o entre asedios. Solo se desactiva cuando la aldea cae definitivamente.
      */
     public static boolean estaProtegida(ServerLevel level, BlockPos pos) {
+        if (!Boolean.getBoolean("devilrpg.legacyVillageRuntime")) {
+            return false; // autonomous villages are retired: old villages do not seal global spawns
+        }
         VillageSavedData saved = VillageSavedData.get(level);
         double limite = (double) VillageGenerator.FENCE_RADIUS * VillageGenerator.FENCE_RADIUS;
         for (int i = 0; i <= MAX_OBJECTIVES; i++) {
@@ -10051,4 +10054,3 @@ public final class VillageManager {
         }
     }
 }
-

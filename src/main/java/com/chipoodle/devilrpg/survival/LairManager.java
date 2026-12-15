@@ -292,6 +292,9 @@ public final class LairManager {
      *                 y <b>el sello no caería nunca</b> (núcleo inaccesible con el guardián ya muerto).
      */
     public static void onGuardianKilled(ServerLevel level, BlockPos lairCore, BlockPos deathPos) {
+        if (!Boolean.getBoolean("devilrpg.legacyVillageRuntime")) {
+            return; // lairs are retired: old guardians are inert and do not respawn waves
+        }
         List<Lair> list = LAIRS.get(level);
         if (list == null) {
             return;

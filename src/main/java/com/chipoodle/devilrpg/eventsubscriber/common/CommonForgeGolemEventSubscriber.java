@@ -33,7 +33,8 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
  * Se registra en el bus de juego por defecto (sin {@code bus = ...}, como {@code CommonForgeBlockEventSubscriber}): el
  * {@code EntityJoinLevelEvent} es del bus de juego, no del de mods.
  */
-@EventBusSubscriber(modid = DevilRpg.MODID)
+// Village parcel footprint management is retired with autonomous villages. Kept as a dead
+// compatibility class (no event-bus registration) so historical references stay resolvable.
 public class CommonForgeGolemEventSubscriber {
 
     /** Radio alrededor de una aldea en el que merece la pena mirar (las parcelas están a 30-45 del centro). */

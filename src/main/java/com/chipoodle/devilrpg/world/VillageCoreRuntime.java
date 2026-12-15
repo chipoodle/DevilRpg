@@ -36,6 +36,9 @@ public final class VillageCoreRuntime {
      * @return si el golpe se aplicó de verdad y el estado resultante (los rechazos devuelven el estado actual)
      */
     public static DamageResult damage(ServerLevel level, int index, BlockPos corePos, int amount) {
+        if (!Boolean.getBoolean("devilrpg.legacyVillageRuntime")) {
+            return new DamageResult(false, 0, 0);
+        }
         VillageSavedData saved = VillageSavedData.get(level);
         if (corePos == null) {
             return current(saved, index);

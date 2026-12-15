@@ -269,6 +269,11 @@ public class VillagerGuardGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        // Legacy village guard AI. The open-world refactor installs GuardCombatGoal (guard package)
+        // instead; this class stays only for source-level compatibility with old A2 fixtures/tests.
+        if (!Boolean.getBoolean("devilrpg.legacyVillageGuards")) {
+            return false;
+        }
         if (villager.isBaby() || !esGuardia(villager) || !(villager.level() instanceof ServerLevel level)) {
             return false;
         }

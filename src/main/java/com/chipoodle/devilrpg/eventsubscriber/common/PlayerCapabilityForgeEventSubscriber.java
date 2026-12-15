@@ -221,20 +221,7 @@ public class PlayerCapabilityForgeEventSubscriber {
      */
     @SubscribeEvent
     public static void onMobSpawnPositionCheck(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck event) {
-        if (event.getEntity().getType().getCategory() != net.minecraft.world.entity.MobCategory.MONSTER) {
-            return;
-        }
-        boolean protegida = VillageManager.estaProtegida((net.minecraft.server.level.ServerLevel) event.getLevel(),
-                event.getEntity().blockPosition());
-        if (com.chipoodle.devilrpg.world.VillageSpawnGuard.debeCancelar(true, protegida,
-                event.getSpawnType())) {
-            if (protegida) {
-                DevilRpg.LOGGER.info("[SpawnGuard] denegado {} en {} tipo={} (aldea protegida)",
-                        event.getEntity().getType(), event.getEntity().blockPosition(),
-                        event.getSpawnType());
-            }
-            event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
-        }
+        // Village "mystic seal" spawn protection is retired with autonomous villages.
     }
 
     /**
@@ -251,34 +238,7 @@ public class PlayerCapabilityForgeEventSubscriber {
      */
     @SubscribeEvent
     public static void onEntityJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
-        if (event.loadedFromDisk() || !(event.getLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
-            return;
-        }
-        // LOS GOLEMS, AL SUELO (I61): el golem lo SUMA un aldeano cuando da el aviso de alarma y lo hace donde está
-        // él, así que uno que esté en la posada o en el desván de la taberna lo saca DENTRO de la casa, en un piso de
-        // arriba, donde no defiende nada (lo reportó el jugador: "los golems no deben spawnear en el 3er piso"). Se le
-        // baja a una casilla libre a la cota, al lado de la plaza. Vale también para el golem del mod, que se coloca
-        // con `groundY` (y `groundY` de una columna con una casa devuelve su TEJADO).
-        if (event.getEntity() instanceof net.minecraft.world.entity.animal.IronGolem golem) {
-            VillageManager.bajarElGolemAlSuelo(serverLevel, golem);
-            return;
-        }
-        if (!(event.getEntity() instanceof net.minecraft.world.entity.Mob mob)) {
-            return;
-        }
-        if (mob.getType().getCategory() != net.minecraft.world.entity.MobCategory.MONSTER) {
-            return;
-        }
-        if (!VillageManager.estaProtegida(serverLevel, mob.blockPosition())) {
-            return;
-        }
-        if (com.chipoodle.devilrpg.world.VillageSpawnGuard.debeCancelar(
-                mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER,
-                true, mob.getSpawnType())) {
-            DevilRpg.LOGGER.info("[SpawnGuard] entrada cancelada {} en {} tipo={} (aldea protegida)",
-                    mob.getType(), mob.blockPosition(), mob.getSpawnType());
-            event.setCanceled(true);
-        }
+        // Village mystic-seal spawn blocking and golem relocation are retired with autonomous villages.
     }
 
     @SubscribeEvent
@@ -308,8 +268,6 @@ public class PlayerCapabilityForgeEventSubscriber {
                 mana.onPlayerTickEventRegeneration(player, degeneracionMana);
             }
         }
-        // Objetivo de progresión: comprueba si el jugador alcanzó el objetivo y avanza al siguiente.
-        ObjectiveManager.tick(player);
         // Copia de seguridad del estado de los minions cada MINION_CAPTURE_INTERVAL_TICKS (10 s). Es lo que
         // hace fiables las dos cosas raras: un corte de luz (no hay evento de salida) y que el guardado al
         // desconectarse llegue tarde (el servidor guarda al jugador ANTES de ese evento).
@@ -326,14 +284,6 @@ public class PlayerCapabilityForgeEventSubscriber {
                 if (player.tickCount < 1800) { // 90 s: los chunks tardan en cargarse tras entrar
                     minionCap.restoreStoredMinions(player);
                 }
-            }
-            // Texto flotante sobre la cabeza de los aldeanos ("que esta haciendo cada uno"), cada segundo.
-            if (player.tickCount % 20 == 0 && player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                VillageManager.refrescarEtiquetas(serverLevel, (net.minecraft.server.level.ServerPlayer) player);
-            }
-            // Efectos de las aldeas cada 10 ticks: haz de luz del sello místico y partículas de intrusión enemiga.
-            if (player.tickCount % 10 == 0 && player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                VillageManager.efectosDeAldeas(serverLevel, (net.minecraft.server.level.ServerPlayer) player);
             }
         }
         // Reparar muy despacio (cada ARMOR_REPAIR_INTERVAL_TICKS) para simular la durabilidad de

@@ -43,7 +43,8 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import com.chipoodle.devilrpg.world.VillageManager;
 import com.chipoodle.devilrpg.world.VillageFallPolicy;
-import com.chipoodle.devilrpg.entity.goal.VillagerGuardGoal;
+import com.chipoodle.devilrpg.guard.GuardIdentity;
+import com.chipoodle.devilrpg.guard.GuardProgression;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.Villager;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
@@ -109,15 +110,6 @@ public class CommonForgeInteractionEventSubscriber {
             };
             EventUtils.onWerewolfTransformation((Player) event.getEntity(), c, event);
         }
-        // F2 · SOAK 24-nov-2026: el aldeano que vuelve al pueblo por terreno abrupto moría al caer
-        // (`Volviendo al pueblo hit the ground too hard` en 729,64,542). El pueblo lo protege fuera del
-        // asedio; durante la defensa la caída sigue contando. Ver `VillageFallPolicy`.
-        if (event.getEntity() instanceof Villager v
-                && v.getPersistentData().contains(VillageManager.CENTRO_TAG)
-                && v.level() instanceof ServerLevel level
-                && VillageFallPolicy.protegeDeLaCaida(true, VillageManager.hayAsedioEnLaAldeaDe(level, v))) {
-            event.setCanceled(true);
-        }
     }
 
     @SubscribeEvent(priority = EventPriority.NORMAL, receiveCanceled = true)
@@ -140,50 +132,6 @@ public class CommonForgeInteractionEventSubscriber {
         EventUtils.onWerewolfTransformation(event.getEntity(), c, event);
     }
 
-
-    /**
-     * <b>EL DIARIO DEL INVOCADO SE ABRE COMO UN LIBRO.</b> Es un libro escrito de los del juego, así que la interfaz
-     * de libro la abre vanilla solo; lo que se hace aquí, <b>antes</b> de que la abra, es <b>reescribir sus páginas</b>
-     * con lo que el jugador sabe <b>ahora</b> (aldeas descubiertas, estado, distancia y rumbo) y mandar el hueco al
-     * cliente, para que lea lo de este momento y no lo de la última vez.
-     * <p>
-     * Lo pidió el jugador: *"El libro del invocado debe ser un libro que pueda leer, es decir que abra la interfaz de
-     * libro que tiene el juego, no que cuando le dé click aparezca en el chat lo que dice; eso no se ve natural"*.
-     */
-    @SubscribeEvent
-    public static void onAbrirElDiario(PlayerInteractEvent.RightClickItem event) {
-        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) {
-            return;
-        }
-        net.minecraft.world.item.ItemStack stack = event.getItemStack();
-        if (!com.chipoodle.devilrpg.item.DiarioDelInvocado.esElDiario(stack)) {
-            return;
-        }
-        com.chipoodle.devilrpg.item.DiarioDelInvocado.actualizar(stack, player);
-        com.chipoodle.devilrpg.item.DiarioDelInvocado.sincronizarLaMano(player);
-        com.chipoodle.devilrpg.item.DiarioDelInvocado.registrarLaConsulta(player);
-    }
-
-    /**
-     * <b>HABLAR CON EL CLÉRIGO</b>: al hacer clic derecho en un clérigo de un pueblo del mod, le señala hacia dónde
-     * cae la aldea que le toca y le <b>enciende la barra de aldea</b> con su distancia.
-     * <p>
-     * Es el <b>único</b> camino que revela la siguiente desde que se ganó el asedio (lo pidió el jugador: *"SOLO cuando
-     * se hable con el clérigo es cuando ya aparezca en los objetivos hacia dónde está la aldea y su distancia"*). El
-     * comercio del aldeano sigue funcionando igual: esto solo añade la charla.
-     */
-    @SubscribeEvent
-    public static void onHablarConElClerigo(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getTarget() instanceof net.minecraft.world.entity.npc.Villager clerigo)
-                || !(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) {
-            return;
-        }
-        if (clerigo.getVillagerData().getProfession() != net.minecraft.world.entity.npc.VillagerProfession.CLERIC
-                || !com.chipoodle.devilrpg.world.VillageManager.esDelPueblo(clerigo)) {
-            return; // solo los clérigos de NUESTROS pueblos saben de las aldeas del mod
-        }
-        com.chipoodle.devilrpg.world.VillageManager.elClerigoSenalaLaAldeaActual(player.serverLevel(), clerigo, player);
-    }
 
     @SubscribeEvent(priority = EventPriority.NORMAL, receiveCanceled = true)
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
@@ -455,10 +403,16 @@ public class CommonForgeInteractionEventSubscriber {
                 playerCapability.setSpawnPoint(player.position(), player);
             }
             // El ANCLA (círculo ritual de inicio del mundo) se fija una sola vez al spawn del mundo.
-            if (playerCapability.getAnchorPoint() == null && event.getLevel() instanceof ServerLevel serverLevel) {
+            // En mundos antiguos el ancla ya existe: se ejecuta la reconciliación idempotente del
+            // ritual (retirar huesos antiguos solo en sus posiciones y añadir la amatista sin pisar
+            // bloques ajenos), sin regenerar el anillo.
+            if (event.getLevel() instanceof ServerLevel serverLevel) {
                 BlockPos anchor = serverLevel.getSharedSpawnPos();
-                playerCapability.setAnchorPoint(Vec3.atCenterOf(anchor), player);
+                if (playerCapability.getAnchorPoint() == null) {
+                    playerCapability.setAnchorPoint(Vec3.atCenterOf(anchor), player);
+                }
                 RitualCircleGenerator.generate(serverLevel, anchor);
+                RitualCircleGenerator.reconcile(serverLevel, anchor);
             }
         }
         /*if (!event.getLevel().isClientSide() && event.getEntity() instanceof Zombie) {
@@ -485,8 +439,15 @@ public class CommonForgeInteractionEventSubscriber {
         if (event.getEntity().level().isClientSide() || !(event.getEntity() instanceof Monster)) {
             return;
         }
-        if (event.getSource().getEntity() instanceof Villager guardia && VillagerGuardGoal.esGuardia(guardia)) {
-            VillageManager.sumarMatanzaDeGuardia(guardia);
+        Villager guardia = null;
+        if (event.getSource().getEntity() instanceof Villager direct) {
+            guardia = direct;
+        } else if (event.getSource().getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile
+                && projectile.getOwner() instanceof Villager owner) {
+            guardia = owner;
+        }
+        if (guardia != null && GuardIdentity.esGuardia(guardia)) {
+            GuardProgression.addKill(guardia);
         }
     }
 

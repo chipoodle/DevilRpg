@@ -91,12 +91,6 @@ public final class VillagerAgentRegistry {
             DevilRpg.LOGGER.info("[TREE-CLAIM] event=RELEASE-ALL uuid={} claims={} reason=death",
                     villager.getUUID(), releasedClaims);
         }
-        // C4/L1 · el libro de dueños de puestos no puede seguir reservando la estación de un muerto:
-        // vanilla libera el ticket en `Villager.die`, pero el libro es autoridad persistida y rechazaba
-        // a cualquier otro titular (`claimJobSite`), dejando la estación libre pero reservada para siempre.
-        if (villager.level() instanceof ServerLevel level) {
-            VillageManager.olvidarPuestosDeTitular(level, villager.getUUID());
-        }
     }
 
     /**
@@ -110,9 +104,7 @@ public final class VillagerAgentRegistry {
         if (!(event.getEntity() instanceof Villager villager)) {
             return;
         }
-        if (villager.level() instanceof ServerLevel level) {
-            VillageManager.olvidarPuestosDeTitular(level, villager.getUUID());
-        }
+        // Autonomous village job-site ownership is retired; no village bookkeeping on conversion.
     }
 
     @SubscribeEvent

@@ -63,10 +63,8 @@ public class CustomSpawnerTickHandler {
             });
             spawner.tick();
 
-            // Asedios a las aldeas (iteracion 3 en miniatura).
-            VillageManager.tick(level);
-            // Guaridas (iteracion 2): focos de enemigos que el jugador puede asaltar.
-            LairManager.tick(level);
+            // Autonomous villages and lairs are retired from the active game. Their world data
+            // and registrations stay loadable, but no tick, wave, objective or generation runs.
         });
     }
 }
