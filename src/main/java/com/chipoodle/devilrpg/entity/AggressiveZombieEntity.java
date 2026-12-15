@@ -4497,12 +4497,16 @@ public class AggressiveZombieEntity extends Zombie {
     static class PursueTargetGoal extends Goal {
         private static final double ATTACK_RANGE_SQR = 4.0D;
         private static final double FLANK_RANGE_SQR = 36.0D;
-        private static final double FLANK_RADIUS = 3.5D;
+        // The flanking ring must end inside melee reach (<=2 blocks); at 3.5 a pack could only
+        // stand around the target and fireball because holdInMelee never triggered.
+        private static final double FLANK_RADIUS = 1.2D;
         private static final int DESTINATION_REFRESH_TICKS = AdvanceUnderFirePolicy.WORLD_DESTINATION_REFRESH_TICKS;
         private final AggressiveZombieEntity zombie;
         private LivingEntity selectedTarget;
         private BlockPos selectedDestination;
         private BlockPos lastTacticalDestination;
+        /** Última celda del objetivo usada para elegir el destino táctico actual. */
+        private BlockPos lastDestinationTargetPos;
         /** Última celda observada con LOS; nunca se actualiza a través de paredes. */
         private BlockPos lastKnownTargetPosition;
         /** Memoria de persecución del mundo: 120 ticks (6 s), independiente del selector vanilla. */
@@ -4578,6 +4582,7 @@ public class AggressiveZombieEntity extends Zombie {
             selectedTarget = target;
             selectedDestination = null;
             lastTacticalDestination = null;
+            lastDestinationTargetPos = null;
             boolean visible = target != null && zombie.getSensing().hasLineOfSight(target);
             if (visible) {
                 lastKnownTargetPosition = target.blockPosition().immutable();
@@ -4617,6 +4622,7 @@ public class AggressiveZombieEntity extends Zombie {
                 selectedTarget = target;
                 selectedDestination = null;
                 lastTacticalDestination = null;
+                lastDestinationTargetPos = null;
                 lastKnownTargetPosition = null;
                 targetMemoryExpiresAt = Long.MIN_VALUE;
                 targetWasVisible = false;
@@ -4672,13 +4678,31 @@ public class AggressiveZombieEntity extends Zombie {
             inAttackRange = false;
             zombie.navExecutor().releaseMeleeHold();
 
-            if (selectedDestination == null || --destinationRefreshTicks <= 0) {
+            boolean refreshDestination = selectedDestination == null;
+            if (!refreshDestination) {
+                boolean destinationReached = zombie.distanceToSqr(
+                        selectedDestination.getX() + 0.5D, selectedDestination.getY(),
+                        selectedDestination.getZ() + 0.5D) <= 4.0D;
+                BlockPos observed = !zombie.enContextoDeAsedio() && !visible
+                        ? lastKnownTargetPosition : target.blockPosition();
+                boolean targetMoved = lastDestinationTargetPos == null || observed == null
+                        || observed.distSqr(lastDestinationTargetPos) > 4.0D;
+                boolean refreshDue = false;
+                if (!destinationReached && --destinationRefreshTicks <= 0) {
+                    destinationRefreshTicks = DESTINATION_REFRESH_TICKS;
+                    refreshDue = true;
+                }
+                refreshDestination = com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy
+                        .worldDestinationNeedsRefresh(destinationReached, targetMoved, refreshDue);
+            }
+            if (refreshDestination) {
                 BlockPos pursuitPosition = !zombie.enContextoDeAsedio() && !visible
                         ? lastKnownTargetPosition : target.blockPosition();
                 if (pursuitPosition == null) {
                     return;
                 }
                 selectedDestination = chooseDestination(target, pursuitPosition, visible);
+                lastDestinationTargetPos = pursuitPosition.immutable();
                 destinationRefreshTicks = DESTINATION_REFRESH_TICKS;
             }
             if (com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.tacticalDestinationChanged(
@@ -4705,7 +4729,13 @@ public class AggressiveZombieEntity extends Zombie {
                     double angle = Math.PI * 2.0D * Math.max(0, slot) / pack.size();
                     int x = (int) Math.floor(target.getX() + Math.cos(angle) * FLANK_RADIUS);
                     int z = (int) Math.floor(target.getZ() + Math.sin(angle) * FLANK_RADIUS);
-                    destination = new BlockPos(x, targetPos.getY(), z);
+                    BlockPos flankCell = new BlockPos(x, targetPos.getY(), z);
+                    // A cliff-side or unsupported flank cell is not a usable tactical objective;
+                    // keep the validated dry approach to the target instead of putting the goal
+                    // in a cell the executor rejects before it ever plans.
+                    if (piesValidos(flankCell)) {
+                        destination = flankCell;
+                    }
                 }
             }
             return waypointToward(destination);

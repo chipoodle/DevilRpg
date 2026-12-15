@@ -63,6 +63,16 @@ public final class NavRecoveryPolicyTest {
         comprobar("objetivo invalido con progreso no es terminal",
                 invalidoProgreso.reintentar() && !invalidoProgreso.terminal());
 
+        // 8. World tactical pursuit has no strategic mission but must still rearm after a bounded failure.
+        comprobar("persecucion del mundo con objetivo puede rearmar",
+                NavRecoveryPolicy.hasRearmableTarget(true, false, true));
+        comprobar("persecucion del mundo sin objetivo no rearma",
+                !NavRecoveryPolicy.hasRearmableTarget(false, false, true));
+        comprobar("asedio con mision y objetivo puede rearmar",
+                NavRecoveryPolicy.hasRearmableTarget(true, true, false));
+        comprobar("sin mision ni persecucion tactica no rearma",
+                !NavRecoveryPolicy.hasRearmableTarget(true, false, false));
+
         if (fallos > 0) {
             System.out.println("NAV_POLICY_TEST: FAIL (" + fallos + " fallos)");
             System.exit(1);

@@ -3179,6 +3179,10 @@ public final class NavExecutor {
      * el MISMO contrato que usa el ejecutor para romper y colocar.
      */
     private boolean intentarAscenso(long now, String causa) {
+        return intentarAscenso(now, causa, misionDeReferencia());
+    }
+
+    private boolean intentarAscenso(long now, String causa, BlockPos mision) {
         if (ascensoBloque != null) {
             return true;
         }
@@ -3192,7 +3196,6 @@ public final class NavExecutor {
                 || ascensoFallos >= ASCENSO_MAX_FALLOS) {
             return false;
         }
-        BlockPos mision = misionDeReferencia();
         if (mision == null) {
             return false;
         }
@@ -3357,8 +3360,10 @@ public final class NavExecutor {
             // pegada al borde, su AABB (inflado) invade la celda vecina y la primitiva rechaza la colocación.
             // Medido en `a2n-20261121-231122`: `escalon_no_colocable soporte=true invade=true` y el ascenso
             // se abortaba sin llegar a colocar nada.
+            // Tolerance 0.10 (not 0.20): the 0.6-wide AABB plus the placement's 0.05 inflation reaches
+            // 0.5+0.20+0.30+0.05=1.05 and still overlaps the adjacent step cell, aborting the ascent.
             if (ascensoOrigen != null && !NavSourceCellPolicy.centeredInCell(
-                    mob.getX(), mob.getZ(), ascensoOrigen, 0.20D)) {
+                    mob.getX(), mob.getZ(), ascensoOrigen, 0.10D)) {
                 mob.getNavigation().stop();
                 mob.getMoveControl().setWantedPosition(ascensoOrigen.getX() + 0.5D, mob.getY(),
                         ascensoOrigen.getZ() + 0.5D, 0.35D);
@@ -4079,6 +4084,11 @@ public final class NavExecutor {
         globalMision = null;
         globalDesde = null;
         limpiarRecuperacionOrigenDrop();
+        // A real movement-owner reset cancels the pending DROP source snap together with its timer.
+        // Leaving them alive after setWantedPosition(..., 0) orphaned the 80-tick deadline and made
+        // the next DROP pass fail terminally before the mob could ever reach the candidate center.
+        fuenteDropPendiente = null;
+        inicioSnapFuenteDrop = -1L;
         clearDropEdgeStep(reason);
         clearDropApproachOwner(reason);
         limpiarPlanDeTunel();
@@ -4171,6 +4181,19 @@ public final class NavExecutor {
         if (misionFinal != null && immutable.equals(misionFinal)) {
             return true;
         }
+        // An in-progress DROP transition (source snap, edge step, approach, descent, grounding
+        // impulse or take-off recovery) owns movement. A periodic tactical destination refresh must
+        // not cancel it or reset its route; record the requested target and let the physical
+        // transition finish. Previously the refresh aborted DROP edge steps and left the 80-tick
+        // snap pending; world zombies only fireballs, never melee.
+        if (movimientoTransitorioDropEnCurso()) {
+            this.objetivoTactico = true;
+            this.tacticalObjectiveTarget = immutable;
+            if (objective == null || !objective.equals(immutable)) {
+                objective = immutable;
+            }
+            return true;
+        }
         this.objetivoTactico = true;
         this.tacticalObjectiveTarget = immutable;
         // Un destino tactico DISTINTO se aplica siempre (aunque este a menos de 3 bloques del objetivo
@@ -4205,6 +4228,17 @@ public final class NavExecutor {
             }
         }
         return true;
+    }
+
+    /** True while a bounded DROP transition owns movement and must finish before a tactical reset. */
+    private boolean movimientoTransitorioDropEnCurso() {
+        return fuenteDropPendiente != null
+                || dropEdgeStepActive
+                || dropApproachActive
+                || dropDescentCommanded
+                || dropGroundingImpulsePending
+                || recuperacionOrigenDropActiva
+                || rutaDropSuspendida != null;
     }
 
     /** Cancels both retained tactical search phases when their owner/goal is no longer valid. */
@@ -4696,19 +4730,25 @@ public final class NavExecutor {
      * but only after the validated BUILD/BREAK/approach actuators have no useful terrain action.
      */
     private boolean intentarSaltoEmergencia(long now, String reason) {
+        return intentarSaltoEmergencia(now, reason, misionFinal, true);
+    }
+
+    private boolean intentarSaltoEmergencia(long now, String reason, BlockPos mision,
+                                            boolean requireNoTerrainAction) {
         if (!(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity)
-                || misionFinal == null || !mob.isAlive() || !mob.onGround() || saltoEmergenciaActivo) {
+                || mision == null || !mob.isAlive() || !mob.onGround() || saltoEmergenciaActivo) {
             return false;
         }
-        if (saltoEmergenciaMision == null || !saltoEmergenciaMision.equals(misionFinal)) {
-            saltoEmergenciaMision = misionFinal.immutable();
+        if (saltoEmergenciaMision == null || !saltoEmergenciaMision.equals(mision)) {
+            saltoEmergenciaMision = mision.immutable();
             saltosEmergenciaMision = 0;
         }
         if (saltosEmergenciaMision >= NavLeapPolicy.MAX_ATTEMPTS_PER_MISSION
-                || now < siguienteSaltoEmergenciaTick || !noHayAccionesTerrenoEnRumbo()) {
+                || now < siguienteSaltoEmergenciaTick
+                || (requireNoTerrainAction && !noHayAccionesTerrenoEnRumbo(mision))) {
             return false;
         }
-        PlanSaltoEmergencia plan = buscarAterrizajeSaltoEmergencia();
+        PlanSaltoEmergencia plan = buscarAterrizajeSaltoEmergencia(mision);
         if (plan == null) {
             estadoSalto = "sin aterrizaje seguro";
             ultimoMotivoSalto = reason + ": " + ultimoMotivoSalto;
@@ -4716,7 +4756,7 @@ public final class NavExecutor {
                 NavTrace.ev("EMERGENCY_LEAP_REJECTED", "uuid=" + mob.getUUID()
                         + " tick=" + now + " reason=" + reason
                         + " pos=" + mob.blockPosition().toShortString()
-                        + " mission=" + misionFinal.toShortString()
+                        + " mission=" + mision.toShortString()
                         + " diagnostic={" + ultimoMotivoSalto + "}");
             }
             return false;
@@ -4751,13 +4791,13 @@ public final class NavExecutor {
     }
 
     /** A leap is forbidden while a nearby forward cell can still be cleared or used for a supported BUILD. */
-    private boolean noHayAccionesTerrenoEnRumbo() {
+    private boolean noHayAccionesTerrenoEnRumbo(BlockPos mision) {
         if (!(mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity zombie)
-                || misionFinal == null) {
+                || mision == null) {
             return false;
         }
-        double dx = misionFinal.getX() + 0.5D - mob.getX();
-        double dz = misionFinal.getZ() + 0.5D - mob.getZ();
+        double dx = mision.getX() + 0.5D - mob.getX();
+        double dz = mision.getZ() + 0.5D - mob.getZ();
         double length = Math.hypot(dx, dz);
         if (length < 0.75D) {
             return false;
@@ -4792,13 +4832,13 @@ public final class NavExecutor {
     }
 
     /** Simulates a goat-like ballistic arc against loaded collision geometry and chooses the best safe landing. */
-    private PlanSaltoEmergencia buscarAterrizajeSaltoEmergencia() {
-        if (misionFinal == null || !mob.onGround()) {
+    private PlanSaltoEmergencia buscarAterrizajeSaltoEmergencia(BlockPos mision) {
+        if (mision == null || !mob.onGround()) {
             ultimoMotivoSalto = "sin misión o sin apoyo al iniciar";
             return null;
         }
-        double toX = misionFinal.getX() + 0.5D - mob.getX();
-        double toZ = misionFinal.getZ() + 0.5D - mob.getZ();
+        double toX = mision.getX() + 0.5D - mob.getX();
+        double toZ = mision.getZ() + 0.5D - mob.getZ();
         double length = Math.hypot(toX, toZ);
         if (length < 0.75D) {
             ultimoMotivoSalto = "objetivo sin desplazamiento horizontal";
@@ -4866,7 +4906,7 @@ public final class NavExecutor {
             boolean fits = NavObstruction.fits(mob.level(), mob, landing);
             double damage = NavLeapPolicy.predictedFallDamage(apex, verticalDelta);
             double remainingMissionDistance = Math.hypot(
-                    misionFinal.getX() + 0.5D - worldX, misionFinal.getZ() + 0.5D - worldZ);
+                    mision.getX() + 0.5D - worldX, mision.getZ() + 0.5D - worldZ);
             double progress = initialMissionDistance - remainingMissionDistance;
             boolean safeLanding = esAterrizajeSaltoSeguro(landing);
 
@@ -5185,7 +5225,10 @@ public void tick() {
                     + " motivo={" + motivoFalloTerminal + "} objetivo=" + objective
                     + " mision=" + misionFinal + " pos=" + mob.blockPosition().toShortString());
         }
-        if (objective == null || misionFinal == null) {
+        // World pursuit has a tactical objective but no strategic mission (misionFinal == null).
+        // A terminal failure there must rearm under the same bounded counter as a siege, otherwise
+        // one transient DROP source-snap stall freezes the zombie forever while it keeps firing.
+        if (!NavRecoveryPolicy.hasRearmableTarget(objective != null, misionFinal != null, objetivoTactico)) {
             motivoFalloTerminal = "sin objetivo/mision que rearmar";
             return;
         }
@@ -5204,7 +5247,8 @@ public void tick() {
                     + " reason=COOLDOWN now=" + now + " next=" + nextRearmAt);
             return;
         }
-        if (motivoFalloTerminal.contains("presupuesto")
+        boolean worldTactical = objetivoTactico && misionFinal == null;
+        if (!worldTactical && motivoFalloTerminal.contains("presupuesto")
                 && presupuestosSinProgresoTotal >= MAX_BUDGET_RETRIES) {
             if (NavTrace.on()) NavTrace.ev("A2_REARM_REJECTED", "uuid=" + mob.getUUID()
                     + " reason=BUDGET_NO_PROGRESS total=" + presupuestosSinProgresoTotal
@@ -5263,7 +5307,8 @@ public void tick() {
         if (NavTrace.on()) {
             NavTrace.ev("REARM", "uuid=" + mob.getUUID() + " intento=" + rearmesTerminales + "/"
                     + MAX_TERMINAL_REARMS + " pos=" + mob.blockPosition().toShortString()
-                    + " mision=" + misionFinal.toShortString() + " motivoAnterior={" + motivoFalloTerminal + "}");
+                    + " mision=" + (misionFinal == null ? "-" : misionFinal.toShortString())
+                    + " motivoAnterior={" + motivoFalloTerminal + "}");
         }
         com.chipoodle.devilrpg.DevilRpg.LOGGER.debug("[Siege] asaltante #{} REARME terminal {}/{} en {} (motivo: {})",
                 mob.getId(), rearmesTerminales, MAX_TERMINAL_REARMS, mob.blockPosition().toShortString(),
@@ -5534,11 +5579,32 @@ public void tick() {
         // por encima y hay un muro rompible adyacente, la ruta óptima es escalar ahí mismo; el A* prefiere rodear
         // la meseta (medido: IDX7/8 deambulando 500+ bloques alrededor del acantilado). Es acotado por
         // MAX_ASCENSOS_MISION y por el presupuesto del actuador.
-        BlockPos misionAscenso = misionDeReferencia();
-        if (misionAscenso != null && misionAscenso.getY() - mob.blockPosition().getY() >= 3
-                && intentarAscenso(now, "desnivel_mayor")) {
+    // Tactical world pursuit: climb a solid ledge toward a visible target above. This uses the
+    // same bounded CLIMB_STEP mechanism as siege, but only when a climbable face exists ahead.
+    if (objetivoTactico && mob instanceof com.chipoodle.devilrpg.entity.AggressiveZombieEntity az) {
+        net.minecraft.world.entity.LivingEntity tacticalTarget = az.getTarget();
+        // First try the bounded ballistic leap onto the ledge (same physics and landing checks as
+        // siege emergency leaps). It can cross the 2-block rise directly and avoids stranding on
+        // a lone climbed pillar when the ledge edge is several cells away.
+        if (tacticalTarget != null && tacticalTarget.isAlive()
+                && tacticalTarget.getY() > mob.blockPosition().getY()
+                && mob.distanceToSqr(tacticalTarget) <= 12.0D * 12.0D
+                && intentarSaltoEmergencia(now, "objetivo_tactico_encima",
+                        tacticalTarget.blockPosition(), false)) {
             return;
         }
+        if (tacticalTarget != null && tacticalTarget.isAlive()
+                && tacticalTarget.getY() > mob.blockPosition().getY()
+                && mob.distanceToSqr(tacticalTarget) <= 24.0D * 24.0D
+                && intentarAscenso(now, "objetivo_tactico_encima", tacticalTarget.blockPosition())) {
+            return;
+        }
+    }
+    BlockPos misionAscenso = misionDeReferencia();
+    if (misionAscenso != null && misionAscenso.getY() - mob.blockPosition().getY() >= 3
+    && intentarAscenso(now, "desnivel_mayor")) {
+    return;
+    }
         if (Boolean.getBoolean("devilrpg.a2n.diagJump")) {
             com.chipoodle.devilrpg.DevilRpg.LOGGER.info("[JUMPDBG] PLAN objective={} misionFinal={}",
                     objective, misionFinal);
@@ -6914,10 +6980,22 @@ public void tick() {
                     && NavObstruction.fitsAtCellCenter(mob.level(), mob, candidate);
             boolean centered = NavSourceCellPolicy.centeredInCell(
                     mob.getX(), mob.getZ(), candidate, 0.20D);
+            boolean snapTimedOut = inicioSnapFuenteDrop >= 0L && now - inicioSnapFuenteDrop > 80L;
+            // Being grounded in the candidate cell with a valid supported AABB is a verified
+            // source even if the exact 0.20 center tolerance was not reached; accepting it avoids
+            // a terminal NAV_FAIL that would otherwise consume the bounded rearm budget.
+            boolean acceptValidCell = snapTimedOut && current.equals(candidate);
             if (valid && current.equals(candidate)
-                    && NavSnapOwnershipPolicy.snapComplete(centered, mob.onGround(),
+                    && NavSnapOwnershipPolicy.snapComplete(centered || acceptValidCell, mob.onGround(),
                             esPieValido(current), NavObstruction.hasSupport(mob.level(), current),
                             NavObstruction.fitsActualAabb(mob.level(), mob))) {
+                if (NavTrace.on() && acceptValidCell && !centered) {
+                    NavTrace.ev("DROP_TAKEOFF_SOURCE_SNAP_ACCEPTED_VALID_CELL", "uuid=" + mob.getUUID()
+                            + " tick=" + now + " source=" + current.toShortString()
+                            + " exact=" + String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f",
+                                    mob.getX(), mob.getY(), mob.getZ())
+                            + " reason=valid_supported_aabb_in_candidate_cell");
+                }
                 if (NavTrace.on()) NavTrace.ev("DROP_TAKEOFF_SOURCE_SNAP_REPLAN", "uuid=" + mob.getUUID()
                         + " tick=" + now + " source=" + current.toShortString()
                         + " action=replan_from_verified_aabb_source");

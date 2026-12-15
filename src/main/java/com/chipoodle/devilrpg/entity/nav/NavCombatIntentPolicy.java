@@ -20,4 +20,14 @@ public final class NavCombatIntentPolicy {
                                                       final int currentX, final int currentY, final int currentZ) {
         return previousX != currentX || previousY != currentY || previousZ != currentZ;
     }
+
+    /**
+     * World pursuit keeps its current waypoint while the target has not moved; a reached waypoint
+     * refreshes immediately, and a moved target refreshes only when the 20-tick check is due.
+     */
+    public static boolean worldDestinationNeedsRefresh(final boolean destinationReached,
+                                                       final boolean targetMoved,
+                                                       final boolean refreshCheckDue) {
+        return destinationReached || (refreshCheckDue && targetMoved);
+    }
 }

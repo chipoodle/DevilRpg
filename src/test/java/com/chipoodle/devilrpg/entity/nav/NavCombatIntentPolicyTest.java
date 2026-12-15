@@ -10,7 +10,15 @@ public final class NavCombatIntentPolicyTest {
                 1, 2, 3, 1, 2, 3));
         comprobar("near target inside tactical leash", NavCombatIntentPolicy.withinTacticalLeash(4.0D));
         comprobar("far target outside tactical leash", !NavCombatIntentPolicy.withinTacticalLeash(4.01D));
-        System.out.println("NAV_COMBAT_INTENT_POLICY_TEST: OK (6 assertions)");
+        comprobar("reached destination refreshes immediately",
+                NavCombatIntentPolicy.worldDestinationNeedsRefresh(true, false, false));
+        comprobar("unreached destination with still target is retained",
+                !NavCombatIntentPolicy.worldDestinationNeedsRefresh(false, false, true));
+        comprobar("moved target refreshes when the check is due",
+                NavCombatIntentPolicy.worldDestinationNeedsRefresh(false, true, true));
+        comprobar("moved target waits for the periodic check",
+                !NavCombatIntentPolicy.worldDestinationNeedsRefresh(false, true, false));
+        System.out.println("NAV_COMBAT_INTENT_POLICY_TEST: OK (10 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {

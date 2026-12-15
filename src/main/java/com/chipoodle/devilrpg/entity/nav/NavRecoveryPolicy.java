@@ -89,4 +89,13 @@ public final class NavRecoveryPolicy {
         }
         return new Decision(false, true, false, "rearme " + (rearmes + 1) + "/" + Math.max(0, maxRearmes));
     }
+
+    /**
+     * A FAILED state can be rearmed when an objective exists and either a strategic mission or
+     * world tactical pursuit still owns it. World pursuit has no mission but must not freeze.
+     */
+    public static boolean hasRearmableTarget(final boolean hasObjective, final boolean hasMission,
+                                             final boolean tacticalActive) {
+        return hasObjective && (hasMission || tacticalActive);
+    }
 }
