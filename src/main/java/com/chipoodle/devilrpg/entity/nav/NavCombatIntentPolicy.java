@@ -2,8 +2,10 @@ package com.chipoodle.devilrpg.entity.nav;
 
 /** Pure combat-intent decisions used by the single-authority navigation migration. */
 public final class NavCombatIntentPolicy {
-    /** Zombie melee reach: 2.5 blocks (vanilla-like reach; keeps a clear gap below fireball min 3.0). */
-    public static final double MELEE_RANGE_SQR = 6.25D;
+    /** Zombie melee reach: 3.0 blocks (reach-like; the fireball also starts at 3.0). */
+    public static final double MELEE_RANGE_SQR = 9.0D;
+    /** A zombie adjacent to a ledge/edge can hit a target up to 2.5 blocks above/below it. */
+    public static final double MELEE_VERTICAL_RANGE = 2.5D;
     public static final double TACTICAL_LEASH_SQR = 4.0D;
     /** A 12-block intermediate waypoint beyond 14 blocks from the mob is stale (mob was moved/pushed). */
     public static final double WORLD_WAYPOINT_MAX_DISTANCE_SQR = 196.0D;
@@ -17,6 +19,10 @@ public final class NavCombatIntentPolicy {
 
     public static boolean holdInMelee(final double distanceSqr) {
         return distanceSqr <= MELEE_RANGE_SQR;
+    }
+
+    public static boolean holdInMeleeReach(final double horizontalSqr, final double verticalAbs) {
+        return horizontalSqr <= MELEE_RANGE_SQR && verticalAbs <= MELEE_VERTICAL_RANGE;
     }
 
     public static boolean tacticalDestinationChanged(final int previousX, final int previousY, final int previousZ,

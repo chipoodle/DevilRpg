@@ -2926,6 +2926,9 @@ public class AggressiveZombieEntity extends Zombie {
             retiradaActiva = tickRetiradaTactica();
         }
         if (!this.level().isClientSide) {
+            if (worldSiegeIndex < 0) {
+                adquirirJugadorCercanoSinLos();
+            }
             // NavExecutor is the single authority for directed movement. Combat and retreat submit
             // tactical intents; they never issue a second path.
             this.navExecutor.tick();
@@ -3297,6 +3300,27 @@ public class AggressiveZombieEntity extends Zombie {
             return true;
         }
         return false;
+    }
+
+    /**
+     * A pack surrounding the player just below a ledge/edge may never pass the eye-to-eye LOS check,
+     * and targets are not persisted across a world reload. For world combat, acquire a living
+     * non-creative/non-spectator player within 8 blocks even when the edge clips the sight ray;
+     * the melee hold itself still requires the target to be within horizontal/vertical reach.
+     */
+    private void adquirirJugadorCercanoSinLos() {
+        if (level().isClientSide || enContextoDeAsedio()) {
+            return;
+        }
+        LivingEntity current = getTarget();
+        if (current instanceof Player && current.isAlive()) {
+            return;
+        }
+        Player nearby = level().getNearestPlayer(this, 8.0D);
+        if (nearby == null || !nearby.isAlive() || nearby.isSpectator() || nearby.isCreative()) {
+            return;
+        }
+        setTarget(nearby);
     }
 
     private int contarAmenazas(final double range) {
@@ -3783,6 +3807,25 @@ public class AggressiveZombieEntity extends Zombie {
                     this::requestShore);
         }
 
+        /** World combat against a close visible target in water takes precedence over escaping. */
+        private boolean combatInWater() {
+            if (zombie.enContextoDeAsedio()) {
+                return false;
+            }
+            LivingEntity target = zombie.getTarget();
+            if (target == null || !target.isAlive()) {
+                return false;
+            }
+            double dx = target.getX() - zombie.getX();
+            double dz = target.getZ() - zombie.getZ();
+            boolean close = com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy
+                    .holdInMeleeReach(dx * dx + dz * dz, Math.abs(target.getY() - zombie.getY()));
+            boolean targetInWater = zombie.getSensing().hasLineOfSight(target)
+                    && (target.isInWater()
+                        || !zombie.level().getFluidState(target.blockPosition()).isEmpty());
+            return (close || targetInWater) && zombie.distanceToSqr(target) <= 256.0D;
+        }
+
         private void requestShore(BlockPos shore) {
             if (shore == null || shore.equals(lastRequestedShore)) {
                 return;
@@ -3796,6 +3839,9 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public boolean canUse() {
+            if (combatInWater()) {
+                return false;
+            }
             if (!zombie.isInWater() || !zombie.isInWaterOrRain()) {
                 net.minecraft.server.level.ServerLevel level = serverLevel();
                 if (controller.isTracking() && level != null
@@ -3814,6 +3860,9 @@ public class AggressiveZombieEntity extends Zombie {
 
         @Override
         public boolean canContinueToUse() {
+            if (combatInWater()) {
+                return false;
+            }
             return controller.shouldKeepOwnerActive(zombie.isInWater() && zombie.isInWaterOrRain());
         }
 
@@ -4685,9 +4734,15 @@ public class AggressiveZombieEntity extends Zombie {
                 zombie.getLookControl().setLookAt(lastKnownTargetPosition.getX() + 0.5D,
                         lastKnownTargetPosition.getY(), lastKnownTargetPosition.getZ() + 0.5D);
             }
-            if ((zombie.enContextoDeAsedio() || visible)
-                    && com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.holdInMelee(
-                    zombie.distanceToSqr(target))) {
+            double targetDx = target.getX() - zombie.getX();
+            double targetDz = target.getZ() - zombie.getZ();
+            double targetHorizontalSqr = targetDx * targetDx + targetDz * targetDz;
+            double targetVerticalAbs = Math.abs(target.getY() - zombie.getY());
+            // A zombie adjacent to a ledge/edge can hit a known target even when the eye-to-eye ray
+            // clips the edge block (the siege already attacked without LOS). Without this, a pack
+            // ringing the player just below the ledge stands at 2-2.5 blocks and never strikes.
+            if (com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy.holdInMeleeReach(
+                    targetHorizontalSqr, targetVerticalAbs)) {
                 if (!inAttackRange) {
                     inAttackRange = true;
                     // Attack in place; keep the strategic/tactical objective intact.
@@ -4702,6 +4757,29 @@ public class AggressiveZombieEntity extends Zombie {
             }
             inAttackRange = false;
             zombie.navExecutor().releaseMeleeHold();
+
+            // A player standing in water is a valid melee target. dryApproach deliberately points
+            // at a dry shore (NavExecutor cannot plan into fluid), and EscapeWaterGoal owns MOVE at
+            // priority 1, so without this combat override the pack surrounds the player from the
+            // shore/water and never attacks. In world combat, close visible water targets are
+            // approached directly (MoveControl) while NavExecutor yields; once within melee reach
+            // the hold/attack branch above takes over.
+            boolean targetNeedsDirectApproach = target.isInWater()
+                    || !zombie.level().getFluidState(target.blockPosition()).isEmpty();
+            if (!zombie.enContextoDeAsedio() && visible && targetNeedsDirectApproach
+                    && zombie.distanceToSqr(target) <= 256.0D) {
+                zombie.navExecutor().holdForMelee();
+                zombie.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0D);
+                if (zombie.tickCount % 20 == 0) {
+                    com.chipoodle.devilrpg.entity.nav.NavTrace.ev("WATER_COMBAT_APPROACH",
+                            "uuid=" + zombie.getUUID() + " tick=" + zombie.level().getGameTime()
+                                    + " pos=" + zombie.blockPosition().toShortString()
+                                    + " target=" + target.blockPosition().toShortString()
+                                    + " distSq=" + String.format(java.util.Locale.ROOT, "%.2f",
+                                    zombie.distanceToSqr(target)));
+                }
+                return;
+            }
 
             boolean refreshDestination = selectedDestination == null;
             if (!refreshDestination) {

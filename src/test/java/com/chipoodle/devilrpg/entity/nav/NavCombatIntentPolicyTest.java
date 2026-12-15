@@ -2,8 +2,8 @@ package com.chipoodle.devilrpg.entity.nav;
 
 public final class NavCombatIntentPolicyTest {
     public static void main(String[] args) {
-        comprobar("inside melee holds", NavCombatIntentPolicy.holdInMelee(6.25D));
-        comprobar("outside melee does not hold", !NavCombatIntentPolicy.holdInMelee(6.26D));
+        comprobar("inside melee holds", NavCombatIntentPolicy.holdInMelee(9.0D));
+        comprobar("outside melee does not hold", !NavCombatIntentPolicy.holdInMelee(9.01D));
         comprobar("new destination updates", NavCombatIntentPolicy.tacticalDestinationChanged(
                 1, 2, 3, 1, 2, 4));
         comprobar("same destination is idempotent", !NavCombatIntentPolicy.tacticalDestinationChanged(
@@ -22,7 +22,11 @@ public final class NavCombatIntentPolicyTest {
                 !NavCombatIntentPolicy.worldDestinationTooFar(196.0D));
         comprobar("waypoint beyond 14 blocks is stale and refreshes",
                 NavCombatIntentPolicy.worldDestinationTooFar(196.01D));
-        System.out.println("NAV_COMBAT_INTENT_POLICY_TEST: OK (12 assertions)");
+        comprobar("adjacent ledge target within 3.0 horizontal and 2.5 vertical counts as melee",
+                NavCombatIntentPolicy.holdInMeleeReach(9.0D, 2.5D));
+        comprobar("target 3.01 horizontal is outside melee",
+                !NavCombatIntentPolicy.holdInMeleeReach(9.01D, 2.5D));
+        System.out.println("NAV_COMBAT_INTENT_POLICY_TEST: OK (14 assertions)");
     }
 
     private static void comprobar(String name, boolean ok) {
