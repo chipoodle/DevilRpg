@@ -11,6 +11,8 @@
 - **Pendientes priorizados (verificación documental 15-dic 11:50, HEAD `ceac4daf`):** P1 6 zombis lejanos en `PLANNING` (16–20 bloques; incluye #5 `484,59,934`) → corregir waypoint/planificador y repetir hasta 30/30; P2 fallback directo revertido (13/30), no reintroducir sin corregir; P3 6 posiciones del log 5/6 → validar `lairOnlySix` y cliente real; P4 re-medir daño con código final (FakePlayer no aplica `hurt`; 1538.97 es de Villager curado con memoria 1200); P5 regresión A2/C4 no re-ejecutada (Phase55 cerrada); P6 Qwen sin endpoint.
 - **Estado documental:** base verificada antes de esta actualización: `ceac4daf` = `origin`, árbol limpio; verificación 15-dic 11:50.
 
+- **Horda junto al borde/agua (15-dic 12:55):** commit `5807e60b`; adquisición por proximidad ≤8, melé sin LOS 3.0/2.5, `EscapeWaterGoal` cede y aproximación directa en agua. Evidencia natural sin forzar target en el guardado (26 horda): **17/26 en melé**, 7986 meleeTicks; los 9 restantes lejos (4.7–20 bloques) en `PLANNING`/`IDLE`; daño 663.77 con Villager forzado (12/26). **Pendiente:** 9 lejanos, 30/30 no demostrado, validar ataque sin LOS/muros y daño con jugador real; `policyTest` PASS (14+43).
+- **Estado documental:** base `18aa5d8b`; esta actualización documental se publica encima; árbol limpio; sin servidores de prueba vivos.
 ---
 
 # CHECKPOINT VIGENTE — DEVILRPG (15-dic-2026, melee de zombis del mundo)

@@ -1,8 +1,8 @@
 # Zombis agresivos del mundo — persecución, ascenso, melé y pausa de bola de fuego (15-dic-2026)
 
 **Fecha:** 15-dic-2026 (reporte del jugador: 14-dic 23:59; aclaración del contrato: 15-dic 01:05 America/Mexico_City)
-**Ramas / commits:** `feature/autonomous-village` @ `b86fc0c4` (segunda iteración), `06312c2a` (primera iteración) y `ceac4daf` (documentación). Rama temática `fix/zombie-melee-contract` fusionada por fast-forward.
-**Estado:** **PARCIAL — NO 30/30.** En la prueba de la manada completa con los 31 zombis detectados, **25/31 llegaron a melé** en 90 s; de las **6 posiciones de fallo del log**, **5/6** llegaron y **1/6** (#5, `484,59,934`) sigue sin llegar. **No se declara PASS total.** La pausa de la bola de fuego (parar, lanzar, reanudar) sí quedó implementada y verificada (`48` inicios, `38` disparos, `10` cancelaciones por rango/LOS en la corrida final).
+**Ramas / commits:** `feature/autonomous-village` @ `b86fc0c4` (segunda iteración), `06312c2a` (primera iteración), `5807e60b` (tercera iteración, horda junto al borde/agua) y `ceac4daf`/`18aa5d8b` (documentación). Ramas temáticas fusionadas por fast-forward.
+**Estado:** **PARCIAL — NO 30/30.** En la manada de 31 zombis con objetivo forzado, **25/31 llegaron a melé** en 90 s; de las **6 posiciones de fallo del log**, **5/6** llegaron. En la última partida del jugador (12:27, horda de 26 alrededor de la repisa) la tercera iteración logra que **los 17 zombis cercanos (≤3.0 horizontales/2.5 verticales) entren en melé** sin forzar objetivo; los **9 restantes están lejos (4.7–20 bloques)** y siguen en `PLANNING`/`IDLE`. **No se declara PASS total.** La pausa de la bola de fuego (parar, lanzar, reanudar) está implementada y verificada (`48` inicios, `38` disparos, `10` cancelaciones en la corrida de 31).
 
 ## 1. Contrato indicado por el usuario
 
@@ -88,3 +88,36 @@ En la corrida final: 48 inicios de casteo, 38 disparos, 10 cancelaciones por per
 ## 6. Conclusión
 
 El síntoma principal —“me ven, caminan y solo lanzan bola de fuego”— mejoró de forma sustancial: de **0/30** en melé se pasó a **25/31** en la manada forzada y **5/6** de las posiciones de fallo del log, con **1538.97 de daño** medido en la corrida de objetivo curado y la pausa/lanzamiento/reanudación de la bola de fuego verificada. **No está completo**: faltan 6 zombis lejanos (uno de ellos, el #5 de los seis del log) atascados en `PLANNING`; no se declara PASS ni “todos llegan” hasta corregir ese último caso.
+
+## 7. Tercera iteración (15-dic 12:xx) — horda junto al borde/agua, ataque sin LOS
+
+### 7.1 Reporte y datos de la última partida
+
+La captura del jugador (15-dic 12:26–12:27, mundo `New World (1)`) muestra a la horda agresiva rodeando al jugador sobre la repisa/poza, sin golpearlo. Datos del guardado:
+
+- Jugador: `Pos = (491.4331, 63.5358, 918.9001)`, `OnGround=0`, `Motion.y=-0.447`, `Health=24` (con health boost/regeneración), `Invulnerable=0`, `Air=300`, `GameMode=0` (supervivencia).
+- Superficie en `(491,918)`: y=62 → el jugador estaba **a mitad de salto/caída**; el aterrizaje real es pies **y=63.0**.
+- **26 zombis agresivos** alrededor de la repisa; `water0=false` en todos (no están dentro de agua; el agua está en la poza inferior).
+- El guardado no persiste `target`; al cargar, la horda que está **por debajo del borde** no pasa el rayo de visión al jugador y el selector no los adquiere. En la sesión de 1.5 min eso deja a la horda rodeando sin atacar.
+
+### 7.2 Causas corregidas en `5807e60b`
+
+1. **Sin adquisición de objetivo:** el jugador cerca del borde no era detectado por LOS. Se añade adquisición por proximidad para zombis del mundo: jugador vivo, supervivencia, a **≤8 bloques**, aunque el borde bloquee la visión (`adquirirJugadorCercanoSinLos`).
+2. **Melé exigía LOS:** el hold melé del mundo requería `visible`; el asedio ya atacaba sin LOS. Ahora el mundo ataca sin LOS cuando el objetivo está dentro del alcance (el asedio conserva su regla).
+3. **Melé 3D ≤2.5:** la horda junto al borde quedaba a 2.5–3.0 horizontales y 1–2 verticales, fuera del 3D. Se usa **horizontal ≤3.0 y vertical ≤2.5** (`NavCombatIntentPolicy.holdInMeleeReach`, `MELEE_RANGE_SQR=9.0`, `MELEE_VERTICAL_RANGE=2.5`).
+4. **Agua/orilla:** `dryApproach` manda a tierra seca y `EscapeWaterGoal` (prioridad 1, MOVE) saca del agua; para objetivos en agua/fluido el combate del mundo toma MOVE y se aproxima directo (`MoveControl`), y `EscapeWaterGoal` cede cuando el objetivo está en agua o dentro del alcance melé. (En el guardado actual la horda no estaba en agua, pero el caso de la captura anterior con objetivo en agua se cubre.)
+5. **Medición de la sonda:** se corrigió `inMelee` para usar horizontal ≤3.0 / vertical ≤2.5; antes subcontaba ataques reales.
+
+### 7.3 Evidencia de la tercera iteración
+
+- Guardado real copiado, **sin forzar objetivo**, objetivo FakePlayer en supervivencia en el aterrizaje `y=63.0`, 60 s, 26 zombis: **`reachedMelee=17/26`**, `totalMeleeTicks=7986`, `targetHealth=1024.00`, `accumulatedDamage=0.00` (el FakePlayer no aplica `hurt` en la sonda), `totalNavFails=17` (rearmados).
+- Los **9 zombis que no llegaron** estaban todos **lejos**: horizontales finales 4.69–20.27 bloques; estados `PLANNING`/`IDLE`/`TRAVERSING`; **ninguno dentro de 3.0 horizontales/2.5 verticales**. Todos los zombis dentro de ese alcance atacaron.
+- Corrida con objetivo Villager forzado (superficie, 3.0/2.5, 60 s): **12/26 en melé**, **`accumulatedDamage=663.77`** (`melee3-12of26-probe-result.txt`). El daño acumulado confirma golpes reales.
+- `policyTest -Pa2nDiagnostics=true`: **PASS** (1m43s); `ADVANCE_UNDER_FIRE_POLICY_TEST OK (43)`, `NAV_COMBAT_INTENT_POLICY_TEST OK (14)`, `NAV_POLICY_TEST OK`.
+
+### 7.4 Límites y pendiente de esta iteración
+
+- Sigue **sin demostrarse 30/30**: 9 zombis lejanos (4.7–20 bloques) no llegan; 17 `NAV_FAIL` rearmados en la corrida natural. La horda **cercana** ya ataca; los lejanos siguen atascados en `PLANNING`/`IDLE`.
+- El objetivo FakePlayer no contabiliza daño en la sonda (`accumulatedDamage=0`); el daño 663.77 se midió con Villager forzado. Falta reproducir con jugador real/cliente.
+- La adquisición por proximidad (≤8 bloques) y el ataque sin LOS hasta 3.0/2.5 son deliberados para el caso del borde; validar que no se ataque a través de muros gruesos en otras situaciones.
+- No se re-ejecutó A2/C4 (Phase55 cerrada); la retirada de asedio y la regla de LOS de asedio se conservan. Qwen sin endpoint.
