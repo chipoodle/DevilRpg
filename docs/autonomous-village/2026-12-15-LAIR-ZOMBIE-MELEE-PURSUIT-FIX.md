@@ -1,89 +1,79 @@
-# Zombis agresivos del mundo — persecución, ascenso y melee en la guarida (15-dic-2026)
+# Zombis agresivos del mundo — persecución, ascenso, melé y pausa de bola de fuego (15-dic-2026)
 
-**Fecha:** 15-dic-2026 (reporte del jugador: 14-dic, 23:59 America/Mexico_City)
-**Rama / commit de código:** `feature/autonomous-village` @ `06312c2a` (rama temática `fix/zombie-melee-pursuit`, fusionada por fast-forward)
-**Estado:** **CORREGIDO y verificado en servidor dedicado headless**. El zombi ya no se queda abajo disparando: en la reproducción de la última partida, **3/30 zombis llegaron a melee**, uno atacó **563 ticks** y el objetivo recibió **333.87 de daño** (`1000.00 → 666.13`); se observaron **39 saltos tácticos** (`EMERGENCY_LEAP_START`) y **32 ascensos completados** (`CLIMB_STEP_DONE`).
+**Fecha:** 15-dic-2026 (reporte del jugador: 14-dic 23:59; aclaración del contrato: 15-dic 01:05 America/Mexico_City)
+**Ramas / commits:** `feature/autonomous-village` @ `b86fc0c4` (segunda iteración) y `06312c2a` (primera iteración). Rama temática `fix/zombie-melee-contract` fusionada por fast-forward.
+**Estado:** **PARCIAL — NO 30/30.** En la prueba de la manada completa con los 31 zombis detectados, **25/31 llegaron a melé** en 90 s; de las **6 posiciones de fallo del log**, **5/6** llegaron y **1/6** (#5, `484,59,934`) sigue sin llegar. **No se declara PASS total.** La pausa de la bola de fuego (parar, lanzar, reanudar) sí quedó implementada y verificada (`48` inicios, `38` disparos, `10` cancelaciones por rango/LOS en la corrida final).
 
-## 1. Reporte y reproducción
+## 1. Contrato indicado por el usuario
 
-El jugador reportó que, cerca de la guarida del invocador y con muchos zombis alrededor, todos lo veían y caminaban pero **no se acercaban a atacar cuerpo a cuerpo**; solo lanzaban la bola de fuego.
+- En cuanto detectan al jugador, **todos** intentan llegar por cualquier medio.
+- Si son varios, se coordinan para **rodearlo, pero en melé**.
+- Si en el trayecto se llena la carga de la bola de fuego: **paran, la lanzan y reanudan** el camino hacia melé.
+- Continúan hasta golpearlo; si la bola vuelve a cargarse, la usan y reanudan.
 
-Datos de la última partida (`run/logs/latest.log`, mundo `New World (1)`, 14-dic 23:53–23:58):
+## 2. Reproducción
 
-- Jugador en `490.6947635337212, 64.0, 918.683455407292` (playerdata y `level.dat`; `OnGround=1`).
-- Guarida 0 pre-generada en `480,68,936`, núcleo en `480,64,936`.
-- Oleadas de 3 enemigos y **30 zombis agresivos** presentes en la copia del mundo.
-- 6 fallos `NAVEGACION FAILED` de zombis de la guarida (`#42, #298, #41, #93, #48, #70`): 5 por `DROP source-cell recovery stalled before physical occupancy` y 1 por `presupuesto agotado sin progreso (10/10)`. El jugador los veía caminar y lanzar bolas de fuego, pero no llegar.
+Copia desechable de `run/saves/New World (1)` (el original no se tocó): objetivo en la posición guardada del jugador `490.6947635337212, 64.0, 918.683455407292`; 6 zombis sembrados en las posiciones de los `NAVEGACION FAILED` del log (`490,63,928`, `497,62,933`, `488,63,926`, `490,64,932`, `485,62,924`, `484,59,934`) más los zombis preexistentes de la guarida; `NavTrace` activo. El perfil de terreno muestra la posición del jugador en una **repisa de 3 bloques** (superficie y=63) sobre el terreno de la guarida (y=60–62), con ladera oeste en y=73–80.
 
-Se reprodujo en una **copia desechable** de `run/saves/New World (1)` (el original no se tocó): target `Villager` con 1000 de salud, sin IA, en la posición guardada del jugador; los 6 zombis de las posiciones de fallo, más los 30 zombis preexistentes de la guarida, con `NavTrace` activo. El perfil de terreno (`build/lair-repro-lab-20261214/final-30z-terrain.txt`) muestra que la posición del jugador está en una **repisa de 3 bloques** (superficie y=63) sobre el terreno de la guarida (y=60–62), con la ladera oeste en y=73–80. El jugador estaba sobre una elevación que los zombis no podían remontar con la navegación ordinaria.
+**Línea base:** `0/30` en melé y objetivo sin daño. La traza `baseline-trace.txt` capturó el fallo: el refresco táctico detenía el movimiento y dejaba pendiente el snap de fuente DROP; a los 80 ticks se emitía `NAV_FAIL` y, como los zombis del mundo no tienen `misionFinal`, no podían rearmarse.
 
-**Línea base (antes del arreglo):** `0/30` zombis llegaron a melee; `targetHealth=1000.00`; sin daño. La traza (`build/lair-repro-lab-20261214/baseline-trace.txt`) capturó el fallo exacto en `cf137a45-…`:
+## 3. Causas raíz corregidas
 
-- `tick=104371` inicia snap de fuente DROP (`493,63,928`).
-- `tick=104400` `TACTICAL_MOVEMENT_RESET ... reason=tactical_objective_changed hadDropState=true`: el refresco táctico detiene el movimiento y reinicia la ruta, pero deja pendientes `fuenteDropPendiente` e `inicioSnapFuenteDrop`.
-- `tick=104483` vence el plazo de 80 ticks y se emite `DROP_TAKEOFF_SOURCE_SNAP_FAILED` + `NAV_FAIL`.
-- Como los zombis del mundo no tienen misión (`misionFinal == null`), `intentarRearmeTerminal` rechazaba el rearme; tras el `NAV_FAIL` se quedaban inmóviles y solo podían disparar desde 3–16 bloques.
+### Primera iteración (`06312c2a`)
 
-## 2. Causas raíz y arreglos
+1. **Snap DROP huérfano:** el refresco táctico dejaba `fuenteDropPendiente`/`inicioSnapFuenteDrop`; el plazo vencía y fallaba en terminal. Se preservan las transiciones DROP en curso, se limpia el snap en resets reales y se acepta una celda candidata válida y apoyada al vencer el plazo.
+2. **Rearme imposible sin misión:** `intentarRearmeTerminal` exigía `misionFinal != null`. Se permite rearme acotado del objetivo táctico; el tope de mundo se amplió después a **64** intentos.
+3. **Churn de waypoint:** `PursueTargetGoal` recalculaba el destino cada 20 ticks y `setTacticalObjective` reiniciaba ruta/planificación. El destino se mantiene hasta alcanzarlo o que el objetivo se mueva >2 bloques.
+4. **Anillo de flanqueo fuera de melé:** radio `3.5` → `1.2`, con validación de celdas pisables; después se reparte entre `1.2` y `1.7` según el slot de la manada para repartir el rodeo.
+5. **Repisa sin ascenso táctico:** se habilitó `CLIMB_STEP` y salto de emergencia para objetivos tácticos elevados; centrado de ascenso 0.20 → 0.10 para no invadir la celda del escalón.
 
-| # | Causa raíz | Arreglo |
-|---|---|---|
-| 1 | `resetTransientMovementOwners()` detenía el movimiento (`setWantedPosition(..., 0)`) pero **no limpiaba** `fuenteDropPendiente`/`inicioSnapFuenteDrop`; el refresco táctico cada 20 ticks dejaba huérfano el plazo de 80 ticks y el siguiente DROP fallaba en terminal. | `setTacticalObjective` **preserva** el snap y cualquier transición DROP en curso (snap, edge-step, approach, descent, grounding, recuperación); `resetTransientMovementOwners` limpia el snap cuando realmente reinicia dueños de movimiento. Además, al vencer el plazo se **acepta una celda candidata válida, apoyada y con AABB real** en vez de fallar. |
-| 2 | `intentarRearmeTerminal` exigía `misionFinal != null`; la persecución del mundo usa objetivo táctico sin misión y quedaba congelada para siempre tras un `FAILED`. | `NavRecoveryPolicy.hasRearmableTarget(...)` permite rearme acotado (máx. 4) cuando hay objetivo táctico; para persecución del mundo también se permite rearmar tras presupuesto agotado, manteniendo el tope. |
-| 3 | `PursueTargetGoal` recalculaba un waypoint a 12 bloques cada 20 ticks; cada cambio **reiniciaba ruta y planificación** (`TACTICAL_MOVEMENT_RESET`), con `plans=0`/`PLANNING` perpetuo en manada. | Destino táctico **estable**: solo se refresca al alcanzarlo o cuando el objetivo se movió >2 bloques (revisión cada 20 ticks); `NavCombatIntentPolicy.worldDestinationNeedsRefresh(...)` y prueba pura. |
-| 4 | El anillo de flanqueo estaba a **3.5 bloques** (fuera del alcance melee de 2) y podía elegir celdas dentro de la ladera o sin soporte; el ejecutor las rechazaba y nunca planificaba (`objetivoUtilizable=false`). | `FLANK_RADIUS=1.2` (dentro de melee) y validación `piesValidos(flankCell)`; si la celda no es pisable se usa el `dryApproach` al objetivo. |
-| 5 | El objetivo está en una repisa; `intentarAscenso`/`CLIMB_STEP` y el salto de emergencia solo se habilitaban con misión (`misionDeReferencia()`/`misionFinal`), nunca en persecución táctica. | Ascenso táctico explícito usando el objetivo como dirección (sin alterar misión/avance); salto balístico generalizado con `mision` explícita y permitido para objetivo táctico elevado (hasta 4 intentos y enfriamiento); centrado de ascenso de 0.20 a **0.10** para que el AABB inflado no invada la celda del escalón. |
+### Segunda iteración (`b86fc0c4`), tras la aclaración del usuario
 
-Archivos de producción modificados en `06312c2a`:
+6. **Bola de fuego sin pausa:** antes disparaba caminando. Ahora, al estar cargada y en rango/LOS, el zombi **para 10 ticks, lanza y reanuda**; si pierde rango/LOS durante el casteo, cancela y conserva la carga. Trazas: `FIREBALL_CAST_START/FIRE/CANCEL`.
+7. **Memoria de persecución demasiado corta:** 120 ticks hacían que zombis que trepaban perdieran al objetivo a los 6 s. Se subió a **3600 ticks (180 s)** en el mundo; se siembra memoria desde el objetivo ya adquirido; `RememberingPlayerTargetGoal` y `PursueTargetGoal` usan el nuevo plazo. El contrato anterior de 120 ticks queda sustituido para persecución del mundo.
+8. **Retirada por fuego amigo:** al bajar del 85% de salud por bolas de fuego entre zombis, `AttackerRetreatPolicy` los hacía retirarse/suprimir ataque y quedaban `IDLE`. La retirada táctica queda **desactivada en persecución del mundo** (`worldSiegeIndex < 0` con hogar o sin aldea); el asedio con misión conserva su comportamiento. En la corrida final no hubo `RETREAT_STARTED`.
+9. **Alcance melé de 2.0:** había zombis a `2.1–2.47` bloques que rodeaban sin atacar. `NavCombatIntentPolicy.MELEE_RANGE_SQR` pasó de `4.0` a **`6.25` (2.5 bloques)**; la bola de fuego mantiene su mínimo de 3.0.
+10. **Waypoint intermedio obsoleto:** si el zombi era empujado/desplazado, el waypoint de 12 bloques podía quedar a >14 bloques; se añadió refresco por `worldDestinationTooFar` (196.0 sq) con prueba pura.
+11. **Target tipo jugador:** la memoria de jugador (`RememberingPlayerTargetGoal`) es la que conserva el objetivo; la sonda final usa un **FakePlayer** como objetivo para reproducir “todos me ven”.
 
-- `src/main/java/com/chipoodle/devilrpg/entity/AggressiveZombieEntity.java`
-- `src/main/java/com/chipoodle/devilrpg/entity/nav/NavCombatIntentPolicy.java`
-- `src/main/java/com/chipoodle/devilrpg/entity/nav/NavExecutor.java`
-- `src/main/java/com/chipoodle/devilrpg/entity/nav/NavRecoveryPolicy.java`
-- `src/test/java/com/chipoodle/devilrpg/entity/nav/NavCombatIntentPolicyTest.java`
-- `src/test/java/com/chipoodle/devilrpg/entity/nav/NavRecoveryPolicyTest.java`
+## 4. Evidencia runtime (estado final `b86fc0c4`)
 
-## 3. Evidencia runtime
+### 4.1 Manada completa con todos detectados — 90 s
 
-### 3.1 Reproducción final de la manada completa (30 zombis, 900 ticks / 45 s)
+Sonda `build/lair-repro-lab-20261214`, objetivo FakePlayer (tipo jugador) en `490,64,918`, 1024 de salud, sin invulnerabilidad; 30 zombis con objetivo forzado + 1 preexistente cargado al inicio = **31**. Resultado `contract-25of31-probe-result.txt`:
 
-Run `build/lair-repro-lab-20261214`; GameDir aislado con la copia del mundo; target en la posición guardada del jugador (`490,64,918`, bloque de pies sobre hierba); los 6 zombis de los fallos más los 30 preexistentes.
+- **`reachedMelee=25/31`** (melé contado a ≤2.5 bloques).
+- `totalMeleeTicks=30304`; `totalNavFails=3` (rearmados); `targetHealth=1024.00`.
+- **`accumulatedDamage=0.00`** en esta corrida: el FakePlayer no recibe `hurt` en la sonda, por lo que el daño se midió en la corrida con objetivo tipo `Villager` curado (abajo).
+- De las 6 posiciones del log: **#0–#4 llegan (`reached=true`), #5 (`484,59,934`) no**.
+- `FIREBALL_CAST_START=48`, `FIREBALL_CAST_FIRE=38`, `FIREBALL_CAST_CANCEL=10`.
+- 6 zombis no llegaron: `#5` (484,59,934), `#12` (484,59,934), `#13` (481,59,931), `#18` (495,62,937), `#29` (504,64,932), `#30` (504,64,932); todos **lejanos (16–20 bloques)** y en `PLANNING` (varios con `ruta=-`, `plans=0`), sin `NAV_FAIL`. No son un fallo de rearme: su waypoint táctico queda en una celda/objetivo que el ejecutor no puede planificar y el destino estable no se refresca.
 
-- `final-30z-probe-result.txt`:
-  - **`reachedMelee=3/30`**
-  - **`targetHealth=666.13`** (`targetDamaged=true`; 333.87 de daño)
-  - `totalNavFails=2` (rearmados; no terminales)
-  - Un atacante (`e17597f0-…`) acumuló **563 meleeTicks** y quedó a **1.630** bloques del objetivo; otros dos también entraron en rango.
-- `final-30z-trace.txt`: **39 `EMERGENCY_LEAP_START`** (p. ej. `from=488,63,925 landing=489,64,920 progress=4.88`), **32 `CLIMB_STEP_DONE`**.
-- El log del servidor registró construcciones de escalón adheridas a la ladera (`pone un ESCALON ADHERIDO A UNA CARA` en `492,63,926`, `496,63,925`, `498,63,927`, etc.).
-- El veredicto estricto de la sonda es `RESULT FAIL` porque su criterio exige `totalNavFails == 0`; el criterio de aceptación de este reporte es que zombis visibles **lleguen a melee y dañen al objetivo**, lo cual ocurrió con 3 atacantes. Los 2 `NAV_FAIL` se rearmaron y no impidieron el ataque.
+### 4.2 Daño al objetivo — 90 s, objetivo Villager curado
 
-### 3.2 Caso aislado de los 6 zombis del log (900 ticks / 45 s)
+Corrida `memory1200-90s` (misma lógica de melé/retirada/anillo, antes de subir la memoria a 3600 y del refresco de waypoint): objetivo `Villager` con 1024 de salud curado cada tick; 30 zombis con objetivo forzado. Resultado `damage-24of30-villager-probe-result.txt`:
 
-Run `lairOnlySix=true`; `final-six-probe-result.txt`:
+- **`reachedMelee=24/30`**, **`accumulatedDamage=1538.97`**, `targetHealth=1024.00` (curado), `targetDamaged=true`, `totalNavFails=1` (rearmado).
+- El daño acumulado confirma que los zombis que entran en melé **golpean de verdad**; el objetivo se mantiene vivo para medir. Con la salud normal de jugador (20) ese daño sería letal.
 
-- **`reachedMelee=1/6`**, **`meleeTicks=95`** para `155712a3-…`, `minDist=1.776`, `targetHealth=990.93` (`targetDamaged=true`).
-- `totalNavFails=4`, con `rearmes=2/4` observado; el atacante entró en melee antes de los fallos restantes.
-- Se observaron ascensos (`CLIMB_STEP_DONE`, hasta 4/12) y el objetivo quedó dañado.
+### 4.3 Bola de fuego: parar, lanzar, reanudar
 
-### 3.3 Terreno plano (control de la lógica de combate)
+En la corrida final: 48 inicios de casteo, 38 disparos, 10 cancelaciones por perder rango/LOS durante el casteo. En `memory600-90s` se observaron 49/43/6. La carga se conserva en las cancelaciones y el zombi reanuda la persecución; el fuego no sustituye el avance.
 
-En la sonda de manada sobre plataforma plana (`build/pack-pursuit-lab-20261214`, corrida del 15-dic 00:28:30): 2/5 de la manada y el zombi aislado llegaron a melee; ambos objetivos recibieron daño (32 y 12 meleeTicks). La línea base previa tenía 1/5 y el aislado no atacaba. Esta corrida es anterior a los últimos añadidos de ascenso/salto; la evidencia canónica del caso reportado es la del mundo de la guarida.
+### 4.4 Pruebas y compilación
 
-### 3.4 Pruebas y compilación
+- `gradlew -Pa2nDiagnostics=true policyTest`: **BUILD SUCCESSFUL in 1m40s**; `ADVANCE_UNDER_FIRE_POLICY_TEST OK (43 assertions)`, `NAV_COMBAT_INTENT_POLICY_TEST OK (12 assertions)`, `NAV_POLICY_TEST OK`.
+- `gradlew compileJava`: PASS en la primera iteración; `policyTest` compiló el código final. `git diff --check` limpio.
+- Nota: `policyTest` normal (sin `-Pa2nDiagnostics=true`) falla en `compileTestJava` por la exclusión preexistente de `debug/**`; no es un fallo de este cambio.
 
-- `gradlew compileJava`: **BUILD SUCCESSFUL in 24s**.
-- `gradlew -Pa2nDiagnostics=true policyTest`: **BUILD SUCCESSFUL in 1m39s**; `NAV_COMBAT_INTENT_POLICY_TEST: OK (10 assertions)`, `NAV_POLICY_TEST: OK (todas las verdes)`, `NAV_SNAP_OWNERSHIP_POLICY_TEST: OK (12 assertions)`, `NAV_SNAP_POST_RESET_POLICY_TEST: OK (12 assertions)`.
-- Nota: el `policyTest` normal sin `-Pa2nDiagnostics=true` falla en `compileTestJava` porque el build normal excluye `debug/**` y `A2C4AcceptancePolicyTest` importa clases de `debug`; es una configuración preexistente, no un fallo de este cambio.
+## 5. Límites y trabajo pendiente
 
-## 4. Límites
+- **No se demostró 30/30**: la manada forzada dio 25/31 y las 6 posiciones del log dieron 5/6. El sexto (`484,59,934`) y otros 5 zombis preexistentes lejanos quedan en `PLANNING`; el objetivo táctico/waypoint no es planificable y hay que corregir la selección/refresco del waypoint o el planificador para esos casos.
+- Un fallback que forzaba la celda objetivo a los 40 ticks de `PLANNING` sin ruta se probó y **se revirtió** (bajó a 13/30): no está en `b86fc0c4`.
+- El objetivo final de la sonda es FakePlayer (tipo jugador, 1024 salud, sin `hurt` en la sonda); el daño se midió con Villager curado en una corrida con memoria 1200. No se reprodujo con cliente visual ni con el jugador real.
+- La repisa de 3 bloques es real; el ascenso/salto táctico se observó (32 `CLIMB_STEP_DONE` y 39 `EMERGENCY_LEAP_START` en la corrida de 30 de la primera iteración).
+- El original `run/saves/New World (1)` sigue intacto (`level.dat` 23:57:56). A2/C4 cerrados, no se reabren. Qwen sin endpoint; sin atribución.
 
-- El objetivo de la sonda es un `Villager` con **1000 de salud** en la posición guardada del jugador; no es el jugador real ni se reprodujo la sesión con cliente visual.
-- La partida del jugador tenía 30 zombis; 6 posiciones de fallo se sembraron explícitamente. Algunos zombis no tenían LOS al objetivo y no lo adquirieron; otros siguieron trepando/rodeando al cerrar los 45 s.
-- La repisa de 3 bloques es una condición real del mundo; el arreglo la remonta con ascenso/salto acotados, no con teletransporte.
-- Quedan 2 `NAV_FAIL` por recuperación DROP en la corrida de 30 (rearmados); no son terminales. No se reabrió ni se re-ejecutó la campaña A2/C4 (Phase55 sigue cerrada).
-- Qwen 4 sigue sin endpoint/herramientas disponibles; no se le atribuye nada.
+## 6. Conclusión
 
-## 5. Conclusión
-
-El síntoma “me ven, caminan y solo lanzan bola de fuego” tenía dos capas: (a) fallos de coordinación snap/DROP + rearme que congelaban a los zombis, y (b) un objetivo en una repisa que la navegación ordinaria no podía remontar. Ambas quedaron corregidas en `06312c2a`: la manada ya trepa/salta, entra en melee y daña al objetivo en la reproducción de la última partida. Los 30 zombis no atacan simultáneamente (el objetivo es uno y la repisa es estrecha), pero el ataque cuerpo a cuerpo ya ocurre y el jugador recibe daño.
+El síntoma principal —“me ven, caminan y solo lanzan bola de fuego”— mejoró de forma sustancial: de **0/30** en melé se pasó a **25/31** en la manada forzada y **5/6** de las posiciones de fallo del log, con **1538.97 de daño** medido en la corrida de objetivo curado y la pausa/lanzamiento/reanudación de la bola de fuego verificada. **No está completo**: faltan 6 zombis lejanos (uno de ellos, el #5 de los seis del log) atascados en `PLANNING`; no se declara PASS ni “todos llegan” hasta corregir ese último caso.

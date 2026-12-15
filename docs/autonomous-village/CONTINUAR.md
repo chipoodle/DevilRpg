@@ -1,3 +1,15 @@
+# CONTINUIDAD OPERATIVA — DevilRpg (15-dic-2026, actualización de persecución a melé)
+
+## Bloque activo: contrato de melé total (parcial)
+
+- Código `b86fc0c4` (segunda iteración) + `06312c2a` en `feature/autonomous-village`; ramas temáticas fusionadas.
+- Contrato del usuario: todos los que detectan deben llegar a melé; la bola de fuego para, lanza y reanuda; rodeo en melé.
+- Evidencia final: manada forzada 31 detectados → **25/31 en melé** en 90 s (30304 meleeTicks, 3 NAV_FAIL rearmados); **5/6** posiciones del log; daño **1538.97** con objetivo Villager curado (24/30); `FIREBALL_CAST_START=48`, `FIRE=38`, `CANCEL=10`.
+- Pruebas: `policyTest -Pa2nDiagnostics=true` PASS (1m40s; `ADVANCE_UNDER_FIRE_POLICY_TEST 43`, `NAV_COMBAT_INTENT_POLICY_TEST 12`); `git diff --check` limpio.
+- **Pendiente real:** 6 zombis lejanos en `PLANNING` (waypoint no planificable), incluido #5 `484,59,934` de los seis del log; el fallback directo se probó y se revirtió (13/30). 30/30 NO demostrado; no declarar PASS total. Informe `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.
+
+---
+
 # CONTINUIDAD OPERATIVA — DevilRpg (15-dic-2026)
 
 ## Bloque activo: melee de zombis del mundo en la guarida

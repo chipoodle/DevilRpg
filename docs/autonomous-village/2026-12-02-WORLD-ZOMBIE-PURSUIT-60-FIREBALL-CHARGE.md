@@ -78,3 +78,12 @@ La validación del SHA a11e0ee sobre la versión de 48 bloques fue parcial: est�
 ## Addendum 15-dic-2026 — corrección de persecución y melee
 
 La persecución del mundo ya no reinicia su ruta cada 20 ticks: mantiene el destino mientras el objetivo no se haya movido >2 bloques y no se haya alcanzado (revisión cada 20 ticks), valida las celdas de flanqueo (anillo 1.2, dentro de melee) y usa ascenso/salto táctico para objetivos elevados. El snap de fuente DROP y las transiciones DROP en curso sobreviven al refresco táctico; el fallo terminal se rearma también sin misión. Detalle, causas y evidencia en `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md` y commit `06312c2a`. El contrato de detección 60, memoria 120 y carga 240 de bola de fuego no cambia.
+
+## Actualización 15-dic-2026 (segunda iteración) — contrato de melé total
+
+- El addendum anterior (memoria 120, melee 2.0) queda **superado** por esta actualización.
+- Memoria de persecución del mundo: **3600 ticks (180 s)**; se siembra desde el objetivo ya adquirido y el selector de jugador la conserva.
+- Alcance melé: **2.5 bloques** (`MELEE_RANGE_SQR=6.25`); anillo de rodeo repartido 1.2–1.7 por slot; waypoint intermedio >14 bloques del zombi se refresca.
+- Bola de fuego: **parar, lanzar y reanudar** (10 ticks de casteo; cancela si pierde rango/LOS y conserva la carga). Trazas `FIREBALL_CAST_START/FIRE/CANCEL`.
+- Retirada táctica **desactivada** en persecución del mundo (hogar/sin aldea); el asedio con misión conserva su doctrina. Rearme de mundo ampliado a 64 intentos.
+- Evidencia final (`b86fc0c4`): **25/31** zombis detectados en melé en 90 s; **5/6** de las posiciones del log; **1538.97** de daño acumulado en corrida con objetivo Villager curado; `FIREBALL_CAST_START=48`, `FIRE=38`, `CANCEL=10`; 6 zombis lejanos siguen en `PLANNING` (30/30 **no** demostrado; no PASS total). Detalle en `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.

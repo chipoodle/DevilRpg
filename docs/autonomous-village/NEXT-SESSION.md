@@ -1,3 +1,15 @@
+# CHECKPOINT VIGENTE — DEVILRPG (15-dic-2026, persecución a melé y bola de fuego)
+
+## Bloque activo — contrato de melé total (parcial)
+
+- Código `b86fc0c4` (segunda iteración) + `06312c2a`; `feature/autonomous-village` = `origin`; probado en copia de `New World (1)`.
+- Contrato del usuario: todos los que detectan deben llegar a melé; bola de fuego para/lanza/reanuda; rodeo en melé.
+- Evidencia final: 31 detectados → **25/31 en melé** en 90 s, 30304 meleeTicks, 3 `NAV_FAIL` rearmados; 5/6 posiciones del log; daño **1538.97** (Villager curado, 24/30); `FIREBALL_CAST_START=48/FIRE=38/CANCEL=10`; `RETREAT_STARTED=0`.
+- Arreglos clave: memoria 3600 ticks; melee 2.5; anillo 1.2–1.7; pausa de casteo; retirada desactivada en mundo; rearme 64; waypoint >14 refresca; `policyTest` PASS y 43+12 aserciones.
+- **No está completo:** 6 zombis lejanos (16–20 bloques) en `PLANNING` con waypoint no planificable; #5 `484,59,934` de los seis del log no llega. Fallback directo revertido (13/30). 30/30 NO demostrado; no PASS total. Siguiente paso: corregir selección/refresco de waypoint o planificador para objetivos no planificables. Informe `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.
+
+---
+
 # CHECKPOINT VIGENTE — DEVILRPG (15-dic-2026, melee de zombis del mundo)
 
 ## Bloque activo — persecución/ascenso/melee en la guarida
