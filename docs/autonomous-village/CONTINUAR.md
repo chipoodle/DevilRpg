@@ -8,6 +8,9 @@
 - Pruebas: `policyTest -Pa2nDiagnostics=true` PASS (1m40s; `ADVANCE_UNDER_FIRE_POLICY_TEST 43`, `NAV_COMBAT_INTENT_POLICY_TEST 12`); `git diff --check` limpio.
 - **Pendiente real:** 6 zombis lejanos en `PLANNING` (waypoint no planificable), incluido #5 `484,59,934` de los seis del log; el fallback directo se probó y se revirtió (13/30). 30/30 NO demostrado; no declarar PASS total. Informe `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.
 
+- **Pendientes priorizados (verificación documental 15-dic 11:50, HEAD `ceac4daf`):** P1 6 zombis lejanos en `PLANNING` (16–20 bloques; incluye #5 `484,59,934`) → corregir waypoint/planificador y repetir hasta 30/30; P2 fallback directo revertido (13/30), no reintroducir sin corregir; P3 6 posiciones del log 5/6 → validar `lairOnlySix` y cliente real; P4 re-medir daño con código final (FakePlayer no aplica `hurt`; 1538.97 es de Villager curado con memoria 1200); P5 regresión A2/C4 no re-ejecutada (Phase55 cerrada); P6 Qwen sin endpoint.
+- **Estado documental:** base verificada antes de esta actualización: `ceac4daf` = `origin`, árbol limpio; verificación 15-dic 11:50.
+
 ---
 
 # CONTINUIDAD OPERATIVA — DevilRpg (15-dic-2026)

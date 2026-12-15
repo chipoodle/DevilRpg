@@ -1,7 +1,7 @@
 # Zombis agresivos del mundo — persecución, ascenso, melé y pausa de bola de fuego (15-dic-2026)
 
 **Fecha:** 15-dic-2026 (reporte del jugador: 14-dic 23:59; aclaración del contrato: 15-dic 01:05 America/Mexico_City)
-**Ramas / commits:** `feature/autonomous-village` @ `b86fc0c4` (segunda iteración) y `06312c2a` (primera iteración). Rama temática `fix/zombie-melee-contract` fusionada por fast-forward.
+**Ramas / commits:** `feature/autonomous-village` @ `b86fc0c4` (segunda iteración), `06312c2a` (primera iteración) y `ceac4daf` (documentación). Rama temática `fix/zombie-melee-contract` fusionada por fast-forward.
 **Estado:** **PARCIAL — NO 30/30.** En la prueba de la manada completa con los 31 zombis detectados, **25/31 llegaron a melé** en 90 s; de las **6 posiciones de fallo del log**, **5/6** llegaron y **1/6** (#5, `484,59,934`) sigue sin llegar. **No se declara PASS total.** La pausa de la bola de fuego (parar, lanzar, reanudar) sí quedó implementada y verificada (`48` inicios, `38` disparos, `10` cancelaciones por rango/LOS en la corrida final).
 
 ## 1. Contrato indicado por el usuario
@@ -66,7 +66,18 @@ En la corrida final: 48 inicios de casteo, 38 disparos, 10 cancelaciones por per
 - `gradlew compileJava`: PASS en la primera iteración; `policyTest` compiló el código final. `git diff --check` limpio.
 - Nota: `policyTest` normal (sin `-Pa2nDiagnostics=true`) falla en `compileTestJava` por la exclusión preexistente de `debug/**`; no es un fallo de este cambio.
 
-## 5. Límites y trabajo pendiente
+## 5. Pendientes priorizados y límites
+
+### Pendientes priorizados (verificación documental 15-dic 11:50)
+
+1. **P1 — bloqueante para “TODOS”:** desatascar a los **6 zombis lejanos** (16–20 bloques) que quedan en `PLANNING` con waypoint no planificable (`ruta=-`, `plans=0`), sin `NAV_FAIL`. Incluye **#5 (`484,59,934`)**, una de las 6 posiciones del log. Evidencia: `contract-25of31-probe-result.txt`; siguiente acción: corregir selección/refresco de waypoint o el planificador y repetir la manada forzada hasta 30/30 (o documentar el límite físico si aparece).
+2. **P2 — no reintroducir el fallback directo sin corregirlo:** forzar la celda objetivo a los 40 ticks de `PLANNING` sin ruta bajó el resultado a **13/30** y se revirtió; no está en `b86fc0c4`.
+3. **P3 — validar las 6 posiciones del log:** actualmente **5/6** (`#0–#4` llegan; `#5` no). Repetir con `-PlairOnlySix=true` y luego con los 31 detectados, y confirmar en una sesión real con cliente.
+4. **P4 — re-medir daño con el código final:** la corrida final con FakePlayer no contabiliza `hurt` (`accumulatedDamage=0`); el daño **1538.97** se midió con un `Villager` curado en la corrida de memoria 1200. Repetir con el código `b86fc0c4` (memoria 3600 + waypoint) o con jugador real.
+5. **P5 — regresión de asedio:** `policyTest` PASS (`ADVANCE_UNDER_FIRE_POLICY_TEST 43`, `NAV_COMBAT_INTENT_POLICY_TEST 12`) y la retirada de asedio no se tocó; no se re-ejecutó la campaña A2/C4 (Phase55 sigue cerrada). Validar si se cambia de nuevo la memoria de 3600 o el alcance de 2.5.
+6. **P6 — Qwen:** sin endpoint en esta sesión; no hay handoff ni atribución nueva.
+
+### Límites de la evidencia
 
 - **No se demostró 30/30**: la manada forzada dio 25/31 y las 6 posiciones del log dieron 5/6. El sexto (`484,59,934`) y otros 5 zombis preexistentes lejanos quedan en `PLANNING`; el objetivo táctico/waypoint no es planificable y hay que corregir la selección/refresco del waypoint o el planificador para esos casos.
 - Un fallback que forzaba la celda objetivo a los 40 ticks de `PLANNING` sin ruta se probó y **se revirtió** (bajó a 13/30): no está en `b86fc0c4`.

@@ -1,5 +1,14 @@
 # ESTADO VIGENTE — DevilRpg (15-dic-2026, melee de zombis del mundo)
 
+- **Pendientes priorizados (verificación documental 15-dic 11:50, HEAD `ceac4daf`):**
+  1. **P1 — bloqueante para “TODOS”:** 6 zombis lejanos (16–20 bloques) en `PLANNING` con waypoint no planificable (`ruta=-`, `plans=0`, sin `NAV_FAIL`), incluido #5 `484,59,934` de los seis del log; corregir selección/refresco de waypoint o planificador y repetir hasta 30/30.
+  2. **P2:** no reintroducir el fallback directo a celda objetivo sin corregirlo (probado: 13/30; revertido; no está en `b86fc0c4`).
+  3. **P3:** las 6 posiciones del log están 5/6; validar `lairOnlySix` y luego los 31 detectados, y confirmar con cliente real.
+  4. **P4:** re-medir daño con el código final; la corrida FakePlayer no aplica `hurt` (0); el daño 1538.97 es de la corrida Villager curado con memoria 1200.
+  5. **P5:** regresión de asedio A2/C4 no re-ejecutada (Phase55 cerrada); `policyTest` PASS 43+12; la retirada de asedio se conserva.
+  6. **P6:** Qwen sin endpoint; sin handoff ni atribución nueva.
+- **Estado documental:** base verificada antes de esta actualización: `feature/autonomous-village` = `origin` = `ceac4daf`; árbol limpio; 0 procesos `java` al cierre anterior.
+
 > Este bloque supersede el encabezado/estado operativo del 10-dic; el historial inferior se conserva como evidencia histórica.
 
 - **Zombis del mundo — persecución a melé (15-dic): PARCIAL, no 30/30.** Commits `06312c2a` y `b86fc0c4` en `feature/autonomous-village`. Arreglados: snap DROP huérfano y rearme; churn de waypoint; anillo fuera de melé; ascenso/salto táctico; retirada por fuego amigo; pausa de bola de fuego (parar, lanzar, reanudar); memoria de persecución a 3600 ticks; melee 2.5; waypoint >14 refresca; rearme de mundo a 64. Evidencia final: manada forzada de 31 detectados → **25/31 en melé** en 90 s, 30304 meleeTicks, 3 NAV_FAIL rearmados, 48 casteos/38 disparos/10 cancelaciones; **5/6** de las posiciones del log (#5 `484,59,934` sigue sin llegar); daño **1538.97** en corrida con objetivo Villager curado (24/30). `policyTest -Pa2nDiagnostics=true` PASS (43+12 aserciones). **Pendiente real:** 6 zombis lejanos (16–20 bloques) atascados en `PLANNING` con waypoint no planificable; 30/30 NO demostrado, no PASS total. Informe `docs/autonomous-village/2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.
