@@ -72,6 +72,8 @@ public final class NavExecutor {
      * {@value #MAX_TERMINAL_REARMS} por mision. Al agotarlos el fallo es definitivo y con motivo.
      */
     private static final int MAX_TERMINAL_REARMS = 4;
+    /** World tactical pursuit keeps retrying while the target is live; a siege mission keeps 4. */
+    private static final int MAX_WORLD_TACTICAL_REARMS = 64;
     private static final int REARM_COOLDOWN_TICKS = 60;
 
     private static int maxBudgetRetriesPorPropiedad() {
@@ -5218,9 +5220,11 @@ public void tick() {
      * permanente-mente invalido (ni la mision ni el objetivo son celdas de pie) o si se agoto el presupuesto.
      */
     private void intentarRearmeTerminal(long now) {
+        boolean worldTactical = objetivoTactico && misionFinal == null;
+        int maxRearmes = worldTactical ? MAX_WORLD_TACTICAL_REARMS : MAX_TERMINAL_REARMS;
         if (NavTrace.on()) {
             NavTrace.ev("A2_REARM_ENTER", "uuid=" + mob.getUUID() + " tick=" + now
-                    + " state=" + state + " rearmes=" + rearmesTerminales + "/" + MAX_TERMINAL_REARMS
+                    + " state=" + state + " rearmes=" + rearmesTerminales + "/" + maxRearmes
                     + " definitive=" + falloDefinitivoTerminal + " next=" + nextRearmAt
                     + " motivo={" + motivoFalloTerminal + "} objetivo=" + objective
                     + " mision=" + misionFinal + " pos=" + mob.blockPosition().toShortString());
@@ -5232,7 +5236,7 @@ public void tick() {
             motivoFalloTerminal = "sin objetivo/mision que rearmar";
             return;
         }
-        if (rearmesTerminales >= MAX_TERMINAL_REARMS) {
+        if (rearmesTerminales >= maxRearmes) {
             if (NavTrace.on()) NavTrace.ev("A2_REARM_REJECTED", "uuid=" + mob.getUUID()
                     + " reason=MAX_REARMES");
             return;
@@ -5247,7 +5251,6 @@ public void tick() {
                     + " reason=COOLDOWN now=" + now + " next=" + nextRearmAt);
             return;
         }
-        boolean worldTactical = objetivoTactico && misionFinal == null;
         if (!worldTactical && motivoFalloTerminal.contains("presupuesto")
                 && presupuestosSinProgresoTotal >= MAX_BUDGET_RETRIES) {
             if (NavTrace.on()) NavTrace.ev("A2_REARM_REJECTED", "uuid=" + mob.getUUID()
@@ -5261,7 +5264,7 @@ public void tick() {
         }
         boolean destinoPosible = misionDePie() != null || esPieValido(objective);
         NavRecoveryPolicy.Decision decision =
-                NavRecoveryPolicy.trasFallo(rearmesTerminales, MAX_TERMINAL_REARMS, now, nextRearmAt, destinoPosible);
+                NavRecoveryPolicy.trasFallo(rearmesTerminales, maxRearmes, now, nextRearmAt, destinoPosible);
         if (decision.terminal()) {
             if (NavTrace.on()) NavTrace.ev("A2_REARM_REJECTED", "uuid=" + mob.getUUID()
                     + " reason=POLICY_TERMINAL destinoPosible=" + destinoPosible
@@ -5306,12 +5309,12 @@ public void tick() {
         state = NavState.PLANNING;
         if (NavTrace.on()) {
             NavTrace.ev("REARM", "uuid=" + mob.getUUID() + " intento=" + rearmesTerminales + "/"
-                    + MAX_TERMINAL_REARMS + " pos=" + mob.blockPosition().toShortString()
+                    + maxRearmes + " pos=" + mob.blockPosition().toShortString()
                     + " mision=" + (misionFinal == null ? "-" : misionFinal.toShortString())
                     + " motivoAnterior={" + motivoFalloTerminal + "}");
         }
         com.chipoodle.devilrpg.DevilRpg.LOGGER.debug("[Siege] asaltante #{} REARME terminal {}/{} en {} (motivo: {})",
-                mob.getId(), rearmesTerminales, MAX_TERMINAL_REARMS, mob.blockPosition().toShortString(),
+                mob.getId(), rearmesTerminales, maxRearmes, mob.blockPosition().toShortString(),
                 motivoFalloTerminal);
     }
 

@@ -589,6 +589,8 @@ public class AggressiveZombieEntity extends Zombie {
     /** "Hogar" del zombie (p. ej. el núcleo de una guarida): patrulla un radio alrededor suyo. */
     private BlockPos homePos = null;
     private int homeRadius = 0;
+    /** Ticks remaining in a fireball cast pause (stop, cast, resume pursuit). */
+    private int fireballCastTicks = 0;
     /**
      * Índice de la aldea a la que va esta horda ({@code -1} = no va a ninguna aldea). Lo usan <b>los dos</b>
      * asedios: el clásico que dispara el jugador al llegar y las hordas que manda el mundo. Sirve para dos
@@ -2787,7 +2789,7 @@ public class AggressiveZombieEntity extends Zombie {
         this.goalSelector.addGoal(7, new MoveToVillageCenterGoal(this));
         // Y si tiene un "hogar" (guarida), patrullar su radio.
         this.goalSelector.addGoal(8, new PatrolHomeGoal(this));
-        this.targetSelector.addGoal(0, new RememberingPlayerTargetGoal(this)); // LOS para adquirir; conserva el objetivo hasta 120 ticks sin visión en zombis del mundo.
+        this.targetSelector.addGoal(0, new RememberingPlayerTargetGoal(this)); // LOS para adquirir; conserva el objetivo hasta 3600 ticks sin visión en zombis del mundo.
         // También ataca a las invocaciones (minions) del jugador, no solo al jugador. Usamos LivingEntity
         // (no TamableAnimal) para cubrir también al oso, que extiende AbstractChestedHorse y no TamableAnimal.
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
@@ -3217,6 +3219,12 @@ public class AggressiveZombieEntity extends Zombie {
 
     private boolean tickRetiradaTactica() {
         if (!AttackerRetreatPolicy.isValidActivation(getHealth(), isAlive())) {
+            return false;
+        }
+        // World combat pursuit must keep closing to melee; tactical retreat stays a siege behaviour
+        // (missionFinal != null). Otherwise friendly fireballs between a pack can knock attackers
+        // below 85% and make them retreat/stop at range instead of reaching the player.
+        if (worldSiegeIndex < 0 && (getHomePos() != null || getVillageCenter() == null)) {
             return false;
         }
         long now = level().getGameTime();
@@ -4500,6 +4508,8 @@ public class AggressiveZombieEntity extends Zombie {
         // The flanking ring must end inside melee reach (<=2 blocks); at 3.5 a pack could only
         // stand around the target and fireball because holdInMelee never triggered.
         private static final double FLANK_RADIUS = 1.2D;
+        /** Outer flank radius; pack members spread between FLANK_RADIUS and this value. */
+        private static final double FLANK_MAX_RADIUS = 1.7D;
         private static final int DESTINATION_REFRESH_TICKS = AdvanceUnderFirePolicy.WORLD_DESTINATION_REFRESH_TICKS;
         private final AggressiveZombieEntity zombie;
         private LivingEntity selectedTarget;
@@ -4509,7 +4519,7 @@ public class AggressiveZombieEntity extends Zombie {
         private BlockPos lastDestinationTargetPos;
         /** Última celda observada con LOS; nunca se actualiza a través de paredes. */
         private BlockPos lastKnownTargetPosition;
-        /** Memoria de persecución del mundo: 120 ticks (6 s), independiente del selector vanilla. */
+        /** Memoria de persecución del mundo: 3600 ticks (180 s), independiente del selector vanilla. */
         private long targetMemoryExpiresAt = Long.MIN_VALUE;
         private boolean targetWasVisible;
         private int destinationRefreshTicks;
@@ -4544,6 +4554,12 @@ public class AggressiveZombieEntity extends Zombie {
             boolean visible = zombie.getSensing().hasLineOfSight(target);
             long now = zombie.level().getGameTime();
             if (visible) {
+                targetMemoryExpiresAt = AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(now);
+            } else if (lastKnownTargetPosition == null) {
+                // The target was already acquired (it can only be set by a sighted acquisition or
+                // damage). Seed the 120-tick memory from that detection so a brief loss of LOS does
+                // not cancel the approach; memory still expires without renewed sight.
+                lastKnownTargetPosition = target.blockPosition().immutable();
                 targetMemoryExpiresAt = AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(now);
             }
             BlockPos pursuitPosition = visible ? target.blockPosition() : lastKnownTargetPosition;
@@ -4630,6 +4646,15 @@ public class AggressiveZombieEntity extends Zombie {
                 inAttackRange = false;
                 attackTicks = 0; // un objetivo nuevo no hereda el cooldown del anterior
             }
+            if (zombie.fireballCastTicks > 0) {
+                // Stop, cast, resume: the fireball cast briefly owns movement, then the pursuit
+                // route continues toward melee. No hold is kept once the cast timer clears.
+                zombie.getNavigation().stop();
+                zombie.navExecutor().holdForMelee();
+                zombie.getLookControl().setLookAt(target, 30.0F, 30.0F);
+                inAttackRange = false;
+                return;
+            }
             boolean visible = zombie.getSensing().hasLineOfSight(target);
             if (visible != targetWasVisible) {
                 // Al perder/recuperar LOS se abandona el waypoint anterior y se recalcula desde
@@ -4692,7 +4717,9 @@ public class AggressiveZombieEntity extends Zombie {
                     destinationRefreshTicks = DESTINATION_REFRESH_TICKS;
                     refreshDue = true;
                 }
-                refreshDestination = com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy
+                boolean destinationTooFar = com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy
+                        .worldDestinationTooFar(zombie.blockPosition().distSqr(selectedDestination));
+                refreshDestination = destinationTooFar || com.chipoodle.devilrpg.entity.nav.NavCombatIntentPolicy
                         .worldDestinationNeedsRefresh(destinationReached, targetMoved, refreshDue);
             }
             if (refreshDestination) {
@@ -4727,8 +4754,11 @@ public class AggressiveZombieEntity extends Zombie {
                     pack.sort(java.util.Comparator.comparing(AggressiveZombieEntity::getUUID));
                     int slot = pack.indexOf(zombie);
                     double angle = Math.PI * 2.0D * Math.max(0, slot) / pack.size();
-                    int x = (int) Math.floor(target.getX() + Math.cos(angle) * FLANK_RADIUS);
-                    int z = (int) Math.floor(target.getZ() + Math.sin(angle) * FLANK_RADIUS);
+                    double radius = pack.size() <= 1 ? FLANK_RADIUS
+                            : FLANK_RADIUS + (FLANK_MAX_RADIUS - FLANK_RADIUS)
+                            * (Math.max(0, slot) / (double) (pack.size() - 1));
+                    int x = (int) Math.floor(target.getX() + Math.cos(angle) * radius);
+                    int z = (int) Math.floor(target.getZ() + Math.sin(angle) * radius);
                     BlockPos flankCell = new BlockPos(x, targetPos.getY(), z);
                     // A cliff-side or unsupported flank cell is not a usable tactical objective;
                     // keep the validated dry approach to the target instead of putting the goal
@@ -4901,7 +4931,7 @@ public class AggressiveZombieEntity extends Zombie {
 
     /**
      * El selector vanilla adquiere al jugador solo con LOS. En zombis del mundo se conserva el target
-     * durante 120 ticks sin visión; el goal de persecución usa su última posición vista. En asedio se
+     * durante 3600 ticks sin visión; el goal de persecución usa su última posición vista. En asedio se
      * conserva exactamente la política vanilla previa para no cambiar la doctrina de la raid.
      */
     static class RememberingPlayerTargetGoal extends NearestAttackableTargetGoal<Player> {
@@ -4983,6 +5013,8 @@ public class AggressiveZombieEntity extends Zombie {
         private static final double MIN_FIREBALL_RANGE = 3.0D;
         /** Distancia MÁXIMA al objetivo para lanzar fuego. */
         private static final double MAX_FIREBALL_RANGE = 16.0D;
+        /** Pause to stop, cast and then resume the pursuit route. */
+        private static final int CAST_TICKS = 10;
 
         private final AggressiveZombieEntity zombie;
         /** Empieza vacío al crear el goal/entidad; se conserva aunque el objetivo salga temporalmente de tiro. */
@@ -5003,6 +5035,11 @@ public class AggressiveZombieEntity extends Zombie {
         public boolean canContinueToUse() {
             // El goal termina al morir/perderse el objetivo, pero la carga acumulada no se reinicia.
             return canUse();
+        }
+
+        @Override
+        public void stop() {
+            zombie.fireballCastTicks = 0;
         }
 
         /**
@@ -5035,6 +5072,25 @@ public class AggressiveZombieEntity extends Zombie {
             Entity target = zombie.getTarget();
             if (target == null) return;
 
+            if (zombie.fireballCastTicks > 0) {
+                // Lose of range/LOS cancels the cast; the fully charged shot is retained for the
+                // next opportunity and the zombie immediately resumes its approach.
+                if (!isInFireballRange(target)) {
+                    zombie.fireballCastTicks = 0;
+                    com.chipoodle.devilrpg.entity.nav.NavTrace.ev("FIREBALL_CAST_CANCEL",
+                            "uuid=" + zombie.getUUID() + " tick=" + zombie.level().getGameTime());
+                    return;
+                }
+                zombie.fireballCastTicks--;
+                if (zombie.fireballCastTicks == 0) {
+                    launchFireball(target);
+                    com.chipoodle.devilrpg.entity.nav.NavTrace.ev("FIREBALL_CAST_FIRE",
+                            "uuid=" + zombie.getUUID() + " tick=" + zombie.level().getGameTime());
+                    chargeTicks = 0;
+                }
+                return;
+            }
+
             // La primera oportunidad de disparo llega tras 240 ticks de carga, nunca al adquirir el target.
             chargeTicks = AdvanceUnderFirePolicy.advanceFireballCharge(chargeTicks);
             if (!AdvanceUnderFirePolicy.isFireballCharged(chargeTicks)) {
@@ -5046,6 +5102,16 @@ public class AggressiveZombieEntity extends Zombie {
                 return;
             }
 
+            // Begin the stop/cast/resume window instead of firing while walking.
+            zombie.fireballCastTicks = CAST_TICKS;
+            zombie.getNavigation().stop();
+            zombie.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            com.chipoodle.devilrpg.entity.nav.NavTrace.ev("FIREBALL_CAST_START",
+                    "uuid=" + zombie.getUUID() + " tick=" + zombie.level().getGameTime()
+                            + " ticks=" + CAST_TICKS);
+        }
+
+        private void launchFireball(Entity target) {
             double d0 = 4.0D; // dispersión aleatoria del disparo
             double d1 = target.getX() - zombie.getX();
             double d2 = target.getY(0.5D) - zombie.getY(0.5D);
@@ -5053,9 +5119,6 @@ public class AggressiveZombieEntity extends Zombie {
             SmallFireball fireball = new ZombieFireball(zombie.level(), zombie, new Vec3(d1 + zombie.getRandom().nextGaussian() * d0, d2, d3 + zombie.getRandom().nextGaussian() * d0));
             fireball.setPos(fireball.getX(), zombie.getY(0.5D) + 0.5D, fireball.getZ());
             zombie.level().addFreshEntity(fireball);
-
-            // Consumo total: el siguiente disparo exige una nueva carga completa de 240 ticks.
-            chargeTicks = 0;
         }
     }
 

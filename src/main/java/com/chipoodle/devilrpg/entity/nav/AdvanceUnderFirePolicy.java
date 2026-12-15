@@ -29,7 +29,8 @@ public final class AdvanceUnderFirePolicy {
      * Los asediadores SÍ seguían moviéndose porque su misión (aldea/núcleo) es dueña de la navegación.
      */
     public static final double WORLD_PURSUIT_LEASH_SQR = 3600.0D; // 60 bloques
-    public static final int WORLD_TARGET_MEMORY_TICKS = 120; // 6 segundos
+    /** World pursuit memory: 3 minutes so a detected target is not forgotten during a long ledge approach. */
+    public static final int WORLD_TARGET_MEMORY_TICKS = 3600;
     /** Carga completa de la bola de fuego: 240 ticks (12 segundos) desde energía vacía. */
     public static final int FIREBALL_CHARGE_TICKS = 240;
     public static final double WORLD_WAYPOINT_DISTANCE = 12.0D;
@@ -50,7 +51,7 @@ public final class AdvanceUnderFirePolicy {
         return lastSeenGameTime + WORLD_TARGET_MEMORY_TICKS;
     }
 
-    /** La memoria es válida estrictamente antes del deadline (expira al cumplir 120 ticks). */
+    /** La memoria es válida estrictamente antes del deadline (expira al cumplir 3600 ticks). */
     public static boolean worldTargetMemoryActive(final long gameTime, final long expiresAt) {
         return expiresAt != Long.MIN_VALUE && gameTime < expiresAt;
     }

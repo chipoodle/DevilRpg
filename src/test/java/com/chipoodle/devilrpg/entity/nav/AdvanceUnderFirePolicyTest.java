@@ -52,7 +52,7 @@ public final class AdvanceUnderFirePolicyTest {
                 !AdvanceUnderFirePolicy.shouldPursue(true, 196.0));
         comprobar("siege attacker still fights in melee",
                 AdvanceUnderFirePolicy.shouldPursue(true, 4.0));
-        comprobar("LOS refreshes world target memory to 120 ticks",
+        comprobar("LOS refreshes world target memory to 3600 ticks",
                 AdvanceUnderFirePolicy.updateWorldTargetMemory(true, 17)
                         == AdvanceUnderFirePolicy.WORLD_TARGET_MEMORY_TICKS);
         comprobar("hidden target memory decrements by one tick",
@@ -69,16 +69,16 @@ public final class AdvanceUnderFirePolicyTest {
                 AdvanceUnderFirePolicy.WORLD_WAYPOINT_DISTANCE == 12.0D);
         comprobar("world pursuit refreshes its destination every 20 ticks",
                 AdvanceUnderFirePolicy.WORLD_DESTINATION_REFRESH_TICKS == 20);
-        comprobar("world memory deadline is exactly 120 game ticks after last LOS",
-                AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L) == 220L);
-        comprobar("world memory remains active at tick 119",
-                AdvanceUnderFirePolicy.worldTargetMemoryActive(219L,
+        comprobar("world memory deadline is exactly 3600 game ticks after last LOS",
+                AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L) == 3700L);
+        comprobar("world memory remains active at tick 3599",
+                AdvanceUnderFirePolicy.worldTargetMemoryActive(3699L,
                         AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L)));
-        comprobar("world memory expires exactly at tick 120",
-                !AdvanceUnderFirePolicy.worldTargetMemoryActive(220L,
+        comprobar("world memory expires exactly at tick 3600",
+                !AdvanceUnderFirePolicy.worldTargetMemoryActive(3700L,
                         AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L)));
         comprobar("world memory remains expired after selector interruption",
-                !AdvanceUnderFirePolicy.worldTargetMemoryActive(250L,
+                !AdvanceUnderFirePolicy.worldTargetMemoryActive(3750L,
                         AdvanceUnderFirePolicy.worldTargetMemoryExpiresAt(100L)));
         comprobar("fireball charge starts empty and is not ready",
                 !AdvanceUnderFirePolicy.isFireballCharged(0));
