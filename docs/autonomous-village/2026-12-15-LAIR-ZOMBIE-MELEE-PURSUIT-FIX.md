@@ -1,7 +1,7 @@
 # Zombis agresivos del mundo — persecución, ascenso, melé y pausa de bola de fuego (15-dic-2026)
 
 **Fecha:** 15-dic-2026 (reporte del jugador: 14-dic 23:59; aclaración del contrato: 15-dic 01:05 America/Mexico_City)
-**Ramas / commits:** `feature/autonomous-village` @ `b86fc0c4` (segunda iteración), `06312c2a` (primera iteración), `5807e60b` (tercera iteración, horda junto al borde/agua) y `ceac4daf`/`18aa5d8b` (documentación). Ramas temáticas fusionadas por fast-forward.
+**Ramas / commits:** `feature/autonomous-village` @ `b86fc0c4` (segunda iteración), `06312c2a` (primera iteración), `5807e60b` (tercera iteración, horda junto al borde/agua) y `ceac4daf`/`18aa5d8b`/`57816f0e` (documentación). Ramas temáticas fusionadas por fast-forward. Estado de integración en [`2026-12-15-INTEGRATION-STATUS.md`](2026-12-15-INTEGRATION-STATUS.md).
 **Estado:** **PARCIAL — NO 30/30.** En la manada de 31 zombis con objetivo forzado, **25/31 llegaron a melé** en 90 s; de las **6 posiciones de fallo del log**, **5/6** llegaron. En la última partida del jugador (12:27, horda de 26 alrededor de la repisa) la tercera iteración logra que **los 17 zombis cercanos (≤3.0 horizontales/2.5 verticales) entren en melé** sin forzar objetivo; los **9 restantes están lejos (4.7–20 bloques)** y siguen en `PLANNING`/`IDLE`. **No se declara PASS total.** La pausa de la bola de fuego (parar, lanzar, reanudar) está implementada y verificada (`48` inicios, `38` disparos, `10` cancelaciones en la corrida de 31).
 
 ## 1. Contrato indicado por el usuario
@@ -121,3 +121,10 @@ La captura del jugador (15-dic 12:26–12:27, mundo `New World (1)`) muestra a l
 - El objetivo FakePlayer no contabiliza daño en la sonda (`accumulatedDamage=0`); el daño 663.77 se midió con Villager forzado. Falta reproducir con jugador real/cliente.
 - La adquisición por proximidad (≤8 bloques) y el ataque sin LOS hasta 3.0/2.5 son deliberados para el caso del borde; validar que no se ataque a través de muros gruesos en otras situaciones.
 - No se re-ejecutó A2/C4 (Phase55 cerrada); la retirada de asedio y la regla de LOS de asedio se conservan. Qwen sin endpoint.
+
+## 8. Integración a la rama principal (15-dic 14:40)
+
+- La rama principal del repositorio es **`feature/autonomous-village`** según `origin/HEAD` y `git remote show origin`; **no existen `main` ni `master`** (locales ni remotas). No se creó una `main` ficticia.
+- Los commits de código `06312c2a`, `b86fc0c4` y `5807e60b` y la documentación `cfc70ed5`, `ceac4daf`, `18aa5d8b`, `57816f0e` ya están en la rama principal y en `origin/feature/autonomous-village` (0/0).
+- Esta actualización documental se desarrolló en `docs/2026-12-15-integration-status` y se integró por fast-forward en `feature/autonomous-village`; no incluye cambios de código.
+- Estado funcional y pendientes P1–P6: [`2026-12-15-INTEGRATION-STATUS.md`](2026-12-15-INTEGRATION-STATUS.md). Sigue **sin demostrarse 30/30**: la horda cercana (≤3.0 horizontales/2.5 verticales) ataca; 9 zombis lejanos (4.7–20 bloques) permanecen en `PLANNING`/`IDLE`.

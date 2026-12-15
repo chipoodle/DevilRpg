@@ -13,6 +13,7 @@
 
 - **Horda junto al borde/agua (15-dic 12:55):** commit `5807e60b`; adquisición por proximidad ≤8, melé sin LOS 3.0/2.5, `EscapeWaterGoal` cede y aproximación directa en agua. Evidencia natural sin forzar target en el guardado (26 horda): **17/26 en melé**, 7986 meleeTicks; los 9 restantes lejos (4.7–20 bloques) en `PLANNING`/`IDLE`; daño 663.77 con Villager forzado (12/26). **Pendiente:** 9 lejanos, 30/30 no demostrado, validar ataque sin LOS/muros y daño con jugador real; `policyTest` PASS (14+43).
 - **Estado documental:** base `18aa5d8b`; esta actualización documental se publica encima; árbol limpio; sin servidores de prueba vivos.
+- **Integración a rama principal (15-dic 14:40):** verificada; `origin/HEAD` = `feature/autonomous-village`; **no hay `main`/`master`**. Código `5807e60b` y docs `57816f0e` ya estaban en la principal; esta actualización documental se integró por fast-forward. Rama = origin, árbol limpio. Sin cambios de código. **Pendientes P1–P6:** 9 lejanos; 30/30 no demostrado; validar en cliente; daño con jugador real; A2/C4; Qwen. Estado: `2026-12-15-INTEGRATION-STATUS.md`.
 ---
 
 # CONTINUIDAD OPERATIVA — DevilRpg (15-dic-2026)
