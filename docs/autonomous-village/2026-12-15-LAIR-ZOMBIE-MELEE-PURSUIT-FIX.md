@@ -128,3 +128,10 @@ La captura del jugador (15-dic 12:26–12:27, mundo `New World (1)`) muestra a l
 - Los commits de código `06312c2a`, `b86fc0c4` y `5807e60b` y la documentación `cfc70ed5`, `ceac4daf`, `18aa5d8b`, `57816f0e` ya están en la rama principal y en `origin/feature/autonomous-village` (0/0).
 - Esta actualización documental se desarrolló en `docs/2026-12-15-integration-status` y se integró por fast-forward en `feature/autonomous-village`; no incluye cambios de código.
 - Estado funcional y pendientes P1–P6: [`2026-12-15-INTEGRATION-STATUS.md`](2026-12-15-INTEGRATION-STATUS.md). Sigue **sin demostrarse 30/30**: la horda cercana (≤3.0 horizontales/2.5 verticales) ataca; 9 zombis lejanos (4.7–20 bloques) permanecen en `PLANNING`/`IDLE`.
+
+## 9. Confirmación en partida real (15-dic 14:35–14:37)
+
+- `run/logs/latest.log` (sesión de cliente 14:35:14–14:37:43) registra **`Dev was slain by Aggressive Zombie`** a las **14:37:29**, `[XP] Muerte: nivel 36 CONSERVADO, barra 58% -> 55% y 0 de 7 puntos perdidos (2033 XP total)` a las 14:37:35 y `Dev left the game` a las 14:37:42.
+- `playerdata` tras la sesión: `Pos=(-83.11, 65.0, 251.56)`, `Health=20.0`, `OnGround=1` (reaparición); `level.dat` 14:37:43.
+- **Confirmación:** en cliente real los zombis agresivos ya causaron daño cuerpo a cuerpo y mataron al jugador. Esto cierra el síntoma reportado (“me ven, caminan y solo lanzan bola de fuego”): la horda cercana ataca y es letal.
+- El pendiente de 30/30 y los 9 zombis lejanos corresponde a la manada de la repisa de 12:27 medida en sonda; esta sesión de cliente no re-mide el 30/30. El sistema conservó el nivel 36 y no perdió puntos de XP (0 de 7).
