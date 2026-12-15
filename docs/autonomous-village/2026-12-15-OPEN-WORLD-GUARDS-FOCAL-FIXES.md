@@ -95,7 +95,8 @@ Se neutralizaron para que las estructuras antiguas sean inertes sin desregistrar
 
 ## 5. Límites de esta evidencia
 
-- No se ejecutó cliente real; HUD/render/audio/name tags y UI de skills/minions quedan **C2/S3 BLOCKED**.
+- C2 se ejecutó en cliente real: servidor integrado, HUD sin `devilrpg:aldea`, HUD de skills presente, 2 guardias con `GuardVillagerRenderer` y cierre limpio. El sonido de lore y los name tags antiguos no se auditaron. S3 pasó en servidor aislado (`SKILL_SERVER_HARNESS OK checks=27`, incluida skill de minion); la pantalla de skills/minions no se abrió en cliente.
+- W4 se ejecutó en cliente real sobre copia del mundo antiguo: 3 `AggressiveZombieEntity` nuevos dentro de la aldea antigua con `estaProtegida=false`; Vex no tuvo intento en la ventana.
 - La reducción de daño por escudo no se cuantificó; sí se observó `blocking=true`.
 - El mundo original no contiene guardias antiguos (0 entidades); la persistencia NBT se demostró con un fixture con los tags reales.
 - W4 (spawns globales) está respaldado por diff/código, sin sonda runtime de conteo.
