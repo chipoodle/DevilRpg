@@ -1,3 +1,15 @@
+# DECISIÓN DE ALCANCE — REDISEÑO OPEN-WORLD (15-dic-2026)
+
+- El usuario confirmó retirar del juego activo las aldeas autónomas, guaridas y objetivos encadenados.
+- Se conservan los aldeanos guardia espadachines/arquero, su combate y progresión de nivel; deberán desacoplarse de las aldeas.
+- Se conserva íntegro el sistema actual de skills del jugador y todos sus minions. La rama de refactorización no puede tocar sus rutas ni comportamiento.
+- Se conserva el ritual inicial, círculo y LoreStoneBlock. El ritual pierde sus bloques de hueso y gana amatista visible en el centro, siguiendo el obelisco actual (AMETHYST_BLOCK/CALCITE) exclusivamente como estética.
+- Documentación y handoff creados: [2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md](2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md) y [2026-12-15-DEEPSEEK-HARNESS-OPEN-WORLD-REDESIGN-PROMPT.md](2026-12-15-DEEPSEEK-HARNESS-OPEN-WORLD-REDESIGN-PROMPT.md).
+- Base verificada: f4b64fe807b4ea4f40d1508ba4ef951f31d29fae; origin/HEAD = feature/autonomous-village; checkout limpio y sincronizado después de git fetch.
+- Documentación redactada en la rama docs/open-world-guards-redesign. No se ha modificado código de producción. Tras integrar esta documentación en la rama predeterminada, DeepSeek debe crear refactor/open-world-guards desde el HEAD actualizado de origin/HEAD.
+- No inventar UI/órdenes/costes de reclutamiento. Si el alta actual de guardias depende solo de aldeas del mod, documentar el bloqueo y dejar API independiente sin decidir todavía una nueva interacción.
+- Los pendientes antiguos de combate A2/zombis siguen siendo históricos/abiertos según sus checkpoints; este rediseño es un bloque nuevo y no los declara resueltos.
+
 # CHECKPOINT VIGENTE — DEVILRPG (15-dic-2026, persecución a melé y bola de fuego)
 
 ## Bloque activo — contrato de melé total (parcial)
