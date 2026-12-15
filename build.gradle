@@ -633,6 +633,8 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.nav.NavCoreObjectivePolicyTest',
                 'com.chipoodle.devilrpg.world.VillageGuardLoadoutPolicyTest',
                 'com.chipoodle.devilrpg.world.VillageGuardCombatStatsPolicyTest',
+                'com.chipoodle.devilrpg.guard.GuardProgressionPolicyTest',
+                'com.chipoodle.devilrpg.world.RitualLayoutPolicyTest',
                 'com.chipoodle.devilrpg.world.VillageFishSpawnPolicyTest',
                 'com.chipoodle.devilrpg.entity.goal.GuardArcherRangePolicyTest',
                 'com.chipoodle.devilrpg.entity.goal.VillagerReturnPolicyTest',
