@@ -1,3 +1,16 @@
+# CONTINUIDAD OPERATIVA — DevilRpg (15-dic-2026)
+
+## Bloque activo: melee de zombis del mundo en la guarida
+
+- Código `06312c2a` en `feature/autonomous-village` (rama `fix/zombie-melee-pursuit` fusionada).
+- Reproducido en copia de `New World (1)`: 30 zombis, target en `490,64,918` (repisa de 3 bloques).
+- Resultado final: 3/30 en melee, 563 meleeTicks, objetivo 1000→666.13 (333.87 daño); 39 saltos y 32 ascensos; 6 aislados: 1/6 y objetivo 990.93.
+- Arreglos: snap DROP preservado/limpiado y aceptación de celda válida al vencer; rearme táctico del mundo; destino táctico estable; anillo 1.2 validado; ascenso/salto táctico; `NavCombatIntentPolicy.worldDestinationNeedsRefresh` y `NavRecoveryPolicy.hasRearmableTarget` con pruebas.
+- `policyTest -Pa2nDiagnostics=true` PASS; `compileJava` PASS; `git diff --check` limpio.
+- Pendientes: 2 NAV_FAIL rearmados y 27/30 sin llegar en 45 s; límites de sonda (Villager 1000 HP, copia del mundo, sin cliente, algunos sin LOS); A2/C4 no se reabren; Qwen sin endpoint. Informe `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.
+
+---
+
 # CONTINUIDAD OPERATIVA — DevilRpg (14-dic-2026)
 
 ## Bloque activo: reconciliación runtime Soul Lichen / rescate acuático / retirada

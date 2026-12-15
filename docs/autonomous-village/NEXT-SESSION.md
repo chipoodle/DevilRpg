@@ -1,3 +1,17 @@
+# CHECKPOINT VIGENTE — DEVILRPG (15-dic-2026, melee de zombis del mundo)
+
+## Bloque activo — persecución/ascenso/melee en la guarida
+
+- Código `06312c2a` en `feature/autonomous-village`; rama temática `fix/zombie-melee-pursuit` fusionada por fast-forward.
+- Reproducción en copia desechable de `New World (1)` (original intacto): target Villager 1000 HP en `490,64,918`; 6 posiciones de fallo del log + 30 zombis preexistentes; `NavTrace` activo.
+- Línea base: 0/30 en melee, objetivo 1000, `NAV_FAIL` por snap DROP abortado por `TACTICAL_MOVEMENT_RESET hadDropState=true`; rearme imposible sin `misionFinal`.
+- Final 30z: **3/30 en melee**, **563 meleeTicks** de un atacante, objetivo **1000→666.13** (`targetDamaged=true`), 39 `EMERGENCY_LEAP_START`, 32 `CLIMB_STEP_DONE`; 2 `NAV_FAIL` rearmados. Seis aislados: 1/6, objetivo 1000→990.93.
+- Evidencia: `build/lair-repro-lab-20261214/final-30z-probe-result.txt`, `final-30z-trace.txt`, `final-30z-terrain.txt`, `final-six-probe-result.txt`; base `baseline-trace.txt`.
+- Pruebas: `gradlew -Pa2nDiagnostics=true policyTest` PASS (1m39s; `NAV_COMBAT_INTENT_POLICY_TEST 10`, `NAV_SNAP_* 12+12`); `gradlew compileJava` PASS (24s). `policyTest` normal falla previamente por `debug/**` excluido.
+- Pendientes reales: 27/30 no llegaron en 45 s (repisa/manada, algunos sin LOS); 2 NAV_FAIL rearmados; el target de sonda es Villager de 1000 HP y no se reprodujo con cliente; A2/C4 cerrados; Qwen sin endpoint. Informe `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.
+
+---
+
 # CHECKPOINT VIGENTE — DEVILRPG (14-dic-2026, reconciliación runtime Soul Lichen / rescate / retirada)
 
 ## Bloque activo — re-verificación headless sobre el árbol actual

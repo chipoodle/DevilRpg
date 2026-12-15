@@ -1,6 +1,8 @@
-# ESTADO VIGENTE — DevilRpg (14-dic-2026, reconciliación runtime Soul Lichen / rescate / retirada)
+# ESTADO VIGENTE — DevilRpg (15-dic-2026, melee de zombis del mundo)
 
 > Este bloque supersede el encabezado/estado operativo del 10-dic; el historial inferior se conserva como evidencia histórica.
+
+- **Zombis del mundo — melee en repisa (15-dic): CORREGIDO.** Commit `06312c2a` en `feature/autonomous-village`. Causas: snap DROP huérfano por refresco táctico + rearme imposible sin misión + churn de waypoint cada 20 ticks + anillo de flanqueo fuera de melee/celdas inválidas + repisa de 3 bloques sin ascenso táctico. Reproducción en copia de `New World (1)` (30 zombis, target en la posición guardada `490,64,918`): **3/30 llegaron a melee**, un atacante con **563 meleeTicks**, objetivo **1000→666.13**; 39 saltos (`EMERGENCY_LEAP_START`) y 32 ascensos (`CLIMB_STEP_DONE`). Seis zombis aislados: 1/6 en melee, objetivo 1000→990.93. `policyTest` con `-Pa2nDiagnostics=true` PASS; `compileJava` PASS. Quedan 2 `NAV_FAIL` rearmados y 27/30 sin llegar en 45 s (repisa/manada; algunos sin LOS). Informe `docs/autonomous-village/2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md`.
 
 - **Reconciliación runtime 14-dic: PASS.** Soul Lichen fresco `soul-lichen-lifecycle-20261214-01` (prepare 14/14, reload 15/15 en segunda JVM); retorno de guardia `guard-water-return-integrated-20261214b` (21/21 checks, 482 ticks, `episodeResets=1`, sin reinicio prematuro); telemetría de retirada `retreat-telemetry-lab-20261214` (caso A comparable con `initialThreatUuid`=`tacticalThreatUuid`=`comparedThreatUuid`; caso B `RETREAT_COMPARISON_UNAVAILABLE` con `reason=INITIAL_THREAT_UNAVAILABLE`). Informe `docs/autonomous-village/2026-12-14-RUNTIME-RECONCILIATION-LICHEN-WATER-RETREAT.md`. Sin defectos nuevos de producción. Qwen local no disponible; sin atribución.
 

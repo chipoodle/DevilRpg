@@ -74,3 +74,7 @@
 ## Estado de validación previa
 
 La validación del SHA a11e0ee sobre la versión de 48 bloques fue parcial: estática PASS; F1 (adquisición heredada a 49), F2 (deadline de memoria) y F3 (movimiento intermitente a 35) fueron identificados. Las correcciones F1/F2 se publicaron después y no han sido validadas aún en runtime. Este cambio a 60/carga tampoco tiene validación ejecutada; no declarar PASS hasta que Harness lo compruebe.
+
+## Addendum 15-dic-2026 — corrección de persecución y melee
+
+La persecución del mundo ya no reinicia su ruta cada 20 ticks: mantiene el destino mientras el objetivo no se haya movido >2 bloques y no se haya alcanzado (revisión cada 20 ticks), valida las celdas de flanqueo (anillo 1.2, dentro de melee) y usa ascenso/salto táctico para objetivos elevados. El snap de fuente DROP y las transiciones DROP en curso sobreviven al refresco táctico; el fallo terminal se rearma también sin misión. Detalle, causas y evidencia en `2026-12-15-LAIR-ZOMBIE-MELEE-PURSUIT-FIX.md` y commit `06312c2a`. El contrato de detección 60, memoria 120 y carga 240 de bola de fuego no cambia.
