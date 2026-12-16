@@ -51,11 +51,22 @@ public class LoreStoneBlock extends Block {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private void showLore(Level level, BlockPos pos, Player player) {
+    private static void showLore(Level level, BlockPos pos, Player player) {
         if (!level.isClientSide) {
             player.displayClientMessage(LORE, false);
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0F, 1.0F);
             grantFirstReadLevelUp(player);
+        }
+    }
+
+    /**
+     * Activates the ritual stone from any part of its amethyst/calcite structure. The whole
+     * composition (the LoreStone plus every obelisk cell) behaves as one stone: the same
+     * description, sound and per-player first-read reward as touching the LoreStone itself.
+     */
+    public static void activateFromStructure(Level level, BlockPos loreStonePos, Player player) {
+        if (!level.isClientSide) {
+            showLore(level, loreStonePos, player);
         }
     }
 
@@ -78,7 +89,7 @@ public class LoreStoneBlock extends Block {
      * cualquier motivo ese evento no concede el punto, la piedra lo concede directamente: la primera lectura
      * siempre entrega exactamente +1 punto de habilidad.
      */
-    private void grantFirstReadLevelUp(Player player) {
+    private static void grantFirstReadLevelUp(Player player) {
         PlayerAuxiliaryCapabilityInterface aux =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
         if (aux == null || aux.isLoreStoneRead()) {
