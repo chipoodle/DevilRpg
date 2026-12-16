@@ -1,0 +1,7 @@
+{
+  "parent": "devilrpg:block/arcane_seed_plant",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "cross": "devilrpg:block/arcane_seed_plant_stage2"
+  }
+}

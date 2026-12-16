@@ -60,6 +60,15 @@ public final class ModBlocks {
                     .sound(SoundType.SWEET_BERRY_BUSH)
     ));
 
+    public static final DeferredHolder<Block, ArcaneSeedPlantBlock> ARCANE_SEED_PLANT_BLOCK = BLOCKS.register("arcane_seed_plant", () -> new ArcaneSeedPlantBlock(
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GREEN)
+                    .randomTicks()
+                    .noCollission()
+                    .instabreak()
+                    .sound(SoundType.SWEET_BERRY_BUSH)
+    ));
+
     public static final DeferredHolder<Block, BloomingSanctuaryBlock> BLOOMING_SANCTUARY_BLOCK = BLOCKS.register("bloomingsanctuary", () -> new BloomingSanctuaryBlock(
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GREEN)

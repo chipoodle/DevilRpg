@@ -27,7 +27,7 @@ import java.util.Arrays;
  * <p>
  * Comprueba, con {@code Bootstrap} headless y <b>sin cliente ni servidor</b>:
  * <ol>
- *   <li>el árbol JSON del mod tiene un nodo por cada {@link SkillEnum} real (33), con coste y display;</li>
+ *   <li>el árbol JSON del mod tiene un nodo por cada {@link SkillEnum} real (34), con coste y display;</li>
  *   <li>la capability se construye sin {@code Minecraft} (antes dependía de una API de cliente);</li>
  *   <li>los mapas por defecto (puntos, máximos, costes, tipos, iconos y poderes) están completos;</li>
  *   <li>una partida vieja que no tiene una skill nueva recibe la entrada que falta <b>sin pisar</b> los
@@ -80,18 +80,45 @@ public final class SkillCapabilityIntegrationTest {
 
     private static void catalogoYArbol() {
         System.out.println("[1] Catalogo y arbol JSON");
-        check(SKILLS.size() == 33, "catalogo: 33 skills reales (sin EMPTY), hay " + SKILLS.size());
-        check(SkillEnum.getActiveSkills().size() == 18, "catalogo: 18 activas");
+        check(SKILLS.size() == 34, "catalogo: 34 skills reales (sin EMPTY), hay " + SKILLS.size());
+        check(SkillEnum.getActiveSkills().size() == 19, "catalogo: 19 activas");
         check(SkillEnum.getPassiveSkills().size() == 16, "catalogo: 15 pasivas reales + EMPTY");
 
         PlayerSkillCapabilityImplementation capability = new PlayerSkillCapabilityImplementation();
         var builder = capability.getClientSkillBuilder();
-        check(builder.getAll().size() == 36, "arbol: 33 skills + 3 raices, hay " + builder.getAll().size());
+        check(builder.getAll().size() == 37, "arbol: 34 skills + 3 raices, hay " + builder.getAll().size());
         int roots = 0;
         for (SkillElement ignored : builder.getRoots()) {
             roots++;
         }
         check(roots == 3, "arbol: 3 raices (summoning/shapeshifting/nature), hay " + roots);
+
+        SkillElement arcaneSeed = builder.getSkillElementByEnum(SkillEnum.ARCANE_SEED);
+        check(arcaneSeed != null && arcaneSeed.getParent() != null
+                        && "nature:root".equals(arcaneSeed.getParent().getId().toString()),
+                "arbol: Arcane Seed cuelga de Nature's Wrath");
+        check(arcaneSeed != null && arcaneSeed.getDisplay() != null
+                        && arcaneSeed.getDisplay().getImage() != null
+                        && "devilrpg:textures/gui/skill/pollen-dust.png".equals(
+                                arcaneSeed.getDisplay().getImage().toString()),
+                "arbol: Arcane Seed usa el asset pollen-dust");
+
+        SkillElement manaBerry = builder.getSkillElementByEnum(SkillEnum.MANA_BERRY);
+        SkillElement soulVine = builder.getSkillElementByEnum(SkillEnum.SOULVINE);
+        SkillElement soulLichen = builder.getSkillElementByEnum(SkillEnum.SOULLICHEN);
+        SkillElement bloomingSanctuary = builder.getSkillElementByEnum(SkillEnum.BLOOMING_SANCTUARY);
+        check(manaBerry != null && manaBerry.getParent() != null
+                        && "nature:arcane_seed".equals(manaBerry.getParent().getId().toString()),
+                "arbol: Mana Berry es hija directa de Arcane Seed");
+        check(soulVine != null && soulVine.getParent() != null
+                        && "nature:arcane_seed".equals(soulVine.getParent().getId().toString()),
+                "arbol: Soulvine es hija directa de Arcane Seed");
+        check(soulLichen != null && soulLichen.getParent() != null
+                        && "nature:arcane_seed".equals(soulLichen.getParent().getId().toString()),
+                "arbol: Soul Lichen es hija directa de Arcane Seed");
+        check(bloomingSanctuary != null && bloomingSanctuary.getParent() != null
+                        && "nature:manaberry".equals(bloomingSanctuary.getParent().getId().toString()),
+                "arbol: Blooming Sanctuary es hija directa de Mana Berry");
 
         for (SkillEnum skill : SKILLS) {
             SkillElement element = builder.getSkillElementByEnum(skill);
@@ -124,19 +151,19 @@ public final class SkillCapabilityIntegrationTest {
         PlayerSkillCapabilityImplementation capability = new PlayerSkillCapabilityImplementation();
 
         Map<SkillEnum, Integer> points = capability.getSkillsPoints();
-        check(points != null && points.size() == SKILLS.size(), "capability: puntos de las 33 skills");
+        check(points != null && points.size() == SKILLS.size(), "capability: puntos de las 34 skills");
         for (SkillEnum skill : SKILLS) {
             check(Integer.valueOf(0).equals(points.get(skill)), "capability: " + skill + " empieza a 0");
         }
 
         Map<SkillEnum, Integer> max = capability.getMaxSkillsPoints();
-        check(max != null && max.size() == SKILLS.size(), "capability: maximos de las 33 skills");
+        check(max != null && max.size() == SKILLS.size(), "capability: maximos de las 34 skills");
         Map<SkillEnum, Integer> costs = capability.getResourceCostPoints();
-        check(costs != null && costs.size() == SKILLS.size(), "capability: costes de las 33 skills");
+        check(costs != null && costs.size() == SKILLS.size(), "capability: costes de las 34 skills");
         Map<SkillEnum, ResourceType> types = capability.getResourceType();
-        check(types != null && types.size() == SKILLS.size(), "capability: tipos de las 33 skills");
+        check(types != null && types.size() == SKILLS.size(), "capability: tipos de las 34 skills");
         Map<SkillEnum, ResourceLocation> images = capability.getImagesOfSkills();
-        check(images != null && images.size() == SKILLS.size(), "capability: iconos de las 33 skills");
+        check(images != null && images.size() == SKILLS.size(), "capability: iconos de las 34 skills");
 
         Map<PowerEnum, SkillEnum> powers = capability.getSkillsNameOfPowers();
         check(powers != null && powers.size() == PowerEnum.values().length,
@@ -173,32 +200,37 @@ public final class SkillCapabilityIntegrationTest {
         check(reloaded.getSkillsPoints().size() == SKILLS.size(), "nbt: puntos sobreviven al roundtrip");
         check(reloaded.getImagesOfSkills().size() == SKILLS.size(), "nbt: iconos sobreviven al roundtrip");
 
-        // Partida guardada por una version anterior: falta SOULVINE en los cinco mapas y CHARGE vale 7.
+        // Partida guardada antes de ambas skills nuevas: faltan SOULVINE y ARCANE_SEED; CHARGE vale 7.
         CompoundTag old = original.copy();
         HashMap<SkillEnum, Integer> skills = (HashMap<SkillEnum, Integer>) BytesUtil.toObject(
                 old.getByteArray("Skills"));
         skills.remove(SkillEnum.SOULVINE);
+        skills.remove(SkillEnum.ARCANE_SEED);
         skills.put(SkillEnum.CHARGE, 7);
         old.putByteArray("Skills", BytesUtil.toByteArray(skills));
 
         HashMap<SkillEnum, Integer> max = (HashMap<SkillEnum, Integer>) BytesUtil.toObject(
                 old.getByteArray("MaxSkills"));
         max.remove(SkillEnum.SOULVINE);
+        max.remove(SkillEnum.ARCANE_SEED);
         old.putByteArray("MaxSkills", BytesUtil.toByteArray(max));
 
         HashMap<SkillEnum, Integer> costs = (HashMap<SkillEnum, Integer>) BytesUtil.toObject(
                 old.getByteArray("ManaCost"));
         costs.remove(SkillEnum.SOULVINE);
+        costs.remove(SkillEnum.ARCANE_SEED);
         old.putByteArray("ManaCost", BytesUtil.toByteArray(costs));
 
         HashMap<SkillEnum, ResourceType> types = (HashMap<SkillEnum, ResourceType>) BytesUtil.toObject(
                 old.getByteArray("ResourceType"));
         types.remove(SkillEnum.SOULVINE);
+        types.remove(SkillEnum.ARCANE_SEED);
         old.putByteArray("ResourceType", BytesUtil.toByteArray(types));
 
         HashMap<SkillEnum, String> images = (HashMap<SkillEnum, String>) BytesUtil.toObject(
                 old.getByteArray("ImagesOfSkills"));
         images.remove(SkillEnum.SOULVINE);
+        images.remove(SkillEnum.ARCANE_SEED);
         old.putByteArray("ImagesOfSkills", BytesUtil.toByteArray(images));
 
         PlayerSkillCapabilityImplementation migrated = new PlayerSkillCapabilityImplementation();
@@ -216,8 +248,18 @@ public final class SkillCapabilityIntegrationTest {
                 "compatibilidad: se agrega el tipo de recurso de SOULVINE");
         check(migrated.getImagesOfSkills().get(SkillEnum.SOULVINE) != null,
                 "compatibilidad: se agrega el icono de SOULVINE");
+        check(Integer.valueOf(0).equals(migrated.getSkillsPoints().get(SkillEnum.ARCANE_SEED)),
+                "compatibilidad: ARCANE_SEED ausente se agrega a 0");
+        check(migrated.getMaxSkillsPoints().get(SkillEnum.ARCANE_SEED) != null,
+                "compatibilidad: se agrega el maximo de ARCANE_SEED");
+        check(migrated.getResourceCostPoints().get(SkillEnum.ARCANE_SEED) != null,
+                "compatibilidad: se agrega el coste de ARCANE_SEED");
+        check(migrated.getResourceType().get(SkillEnum.ARCANE_SEED) != null,
+                "compatibilidad: se agrega el tipo de recurso de ARCANE_SEED");
+        check(migrated.getImagesOfSkills().get(SkillEnum.ARCANE_SEED) != null,
+                "compatibilidad: se agrega el icono de ARCANE_SEED");
         check(migrated.getSkillsPoints().size() == SKILLS.size(),
-                "compatibilidad: el mapa migrado vuelve a tener 33 skills");
+                "compatibilidad: el mapa migrado vuelve a tener 34 skills");
     }
 
     // ---------------------------------------------------------------------------------------------

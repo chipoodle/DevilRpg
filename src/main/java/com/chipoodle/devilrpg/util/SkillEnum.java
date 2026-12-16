@@ -48,6 +48,7 @@ public enum SkillEnum {
      * poder, solo subir sus 20 niveles en el árbol, y lo aplica su padre activo.
      */
     VINEFLESHBALL("Vinefleshball","Parasyte mushroom","vinefleshball",false,false),
+    ARCANE_SEED("ArcaneSeed","Arcane Seed","arcane_seed",true,false),
     MANA_BERRY("ManaBerry","Mana Berry","manaberry",true,false),
     MANA_POOL("ManaPool","Mana Pool","mana_pool",false,false),
     MANA_REGENERATION("ManaRegeneration","Mana Regeneration","mana_regeneration",false,false),

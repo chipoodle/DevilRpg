@@ -127,6 +127,11 @@ public class SingletonSkillExecutorFactory {
                     skillPool.put(SkillEnum.SOULMINERVINE, new SkillSoulMinerVine(parentCapability));
                 return skillPool.get(SkillEnum.SOULMINERVINE);
             }
+            case ARCANE_SEED -> {
+                if (!skillPool.containsKey(SkillEnum.ARCANE_SEED))
+                    skillPool.put(SkillEnum.ARCANE_SEED, new SkillArcaneSeed(parentCapability));
+                return skillPool.get(SkillEnum.ARCANE_SEED);
+            }
             case MANA_BERRY -> {
                 if (!skillPool.containsKey(SkillEnum.MANA_BERRY))
                     skillPool.put(SkillEnum.MANA_BERRY, new SkillManaBerry(parentCapability));

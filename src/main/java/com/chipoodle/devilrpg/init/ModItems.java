@@ -26,6 +26,10 @@ public class ModItems {
     public static final DeferredHolder<Item, Item> MANA_BERRY = ITEMS.register("mana_berry",
             () -> new ManaBerryItem(new Item.Properties().food(new FoodProperties.Builder().nutrition(4).saturationModifier(0.3f).build())));
 
+    /** Non-plantable magical seed produced by Arcane Seed Plant and consumed first by plant skills. */
+    public static final DeferredHolder<Item, Item> ARCANE_SEED = ITEMS.register("arcane_seed",
+            () -> new Item(new Item.Properties()));
+
     /**
      * <b>HUEVO ESTRELLADO</b> (lo pidió el jugador: *"implementa que el cocinero cocine los huevos para hacer huevos
      * estrellados, y puedan consumir todos"*). Lo hace el <b>cocinero</b> en su ahumador a partir de los <b>huevos</b>

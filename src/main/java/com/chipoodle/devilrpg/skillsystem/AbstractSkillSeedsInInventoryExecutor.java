@@ -1,25 +1,61 @@
 package com.chipoodle.devilrpg.skillsystem;
 
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
+import com.chipoodle.devilrpg.init.ModItems;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public abstract class AbstractSkillSeedsInInventoryExecutor extends AbstractSkillExecutor {
     public AbstractSkillSeedsInInventoryExecutor(PlayerSkillCapabilityInterface parentCapability) {
         super(parentCapability);
     }
 
-    public boolean arePreconditionsMetBeforeConsumingResource(Player player) {
+    /**
+     * Existing plant skills accept Arcane Seeds first and keep vanilla seeds as fallback.
+     * Arcane Seed itself overrides this to preserve its output for the other plant skills.
+     */
+    protected boolean canConsumeArcaneSeed() {
+        return true;
+    }
 
-        // Verificar si hay semillas en el inventario
-        return player.getInventory().contains(new ItemStack(Items.WHEAT_SEEDS)) ||
-                player.getInventory().contains(new ItemStack(Items.BEETROOT_SEEDS)) ||
-                player.getInventory().contains(new ItemStack(Items.MELON_SEEDS)) ||
-                player.getInventory().contains(new ItemStack(Items.PUMPKIN_SEEDS));
+    private Item findAvailableSeed(Player player) {
+        List<Item> vanillaSeedsInInventoryOrder = new ArrayList<>();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            Item item = player.getInventory().getItem(slot).getItem();
+            if (item == Items.WHEAT_SEEDS || item == Items.BEETROOT_SEEDS
+                    || item == Items.MELON_SEEDS || item == Items.PUMPKIN_SEEDS) {
+                vanillaSeedsInInventoryOrder.add(item);
+            }
+        }
+
+        return PlantSeedConsumptionPolicy.firstAvailable(
+                canConsumeArcaneSeed(),
+                ModItems.ARCANE_SEED.get(),
+                vanillaSeedsInInventoryOrder,
+                item -> player.getInventory().contains(new ItemStack(item))
+        );
+    }
+
+    @Override
+    public boolean arePreconditionsMetBeforeConsumingResource(Player player) {
+        return findAvailableSeed(player) != null;
     }
 
     protected void consumeSeed(Player player) {
+        if (canConsumeArcaneSeed()) {
+            for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+                ItemStack stack = player.getInventory().getItem(slot);
+                if (stack.is(ModItems.ARCANE_SEED.get())) {
+                    stack.shrink(1);
+                    return;
+                }
+            }
+        }
         // Recorrer el inventario para encontrar y consumir una semilla
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);

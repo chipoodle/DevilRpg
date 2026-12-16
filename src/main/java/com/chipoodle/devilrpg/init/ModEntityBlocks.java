@@ -32,6 +32,9 @@ public final class ModEntityBlocks {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ManaBerryBlockEntity>> MANA_BERRY_ENTITY_BLOCK = BLOCK_ENTITIES.register("manaberrybushentityblock",
             () -> BlockEntityType.Builder.of(ManaBerryBlockEntity::new, ModBlocks.MANA_BERRY_BUSH_BLOCK.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ArcaneSeedPlantBlockEntity>> ARCANE_SEED_PLANT_ENTITY_BLOCK = BLOCK_ENTITIES.register("arcane_seed_plant_entity",
+            () -> BlockEntityType.Builder.of(ArcaneSeedPlantBlockEntity::new, ModBlocks.ARCANE_SEED_PLANT_BLOCK.get()).build(null));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BloomingSanctuaryBlockEntity>> BLOOMING_SANCTUARY_ENTITY_BLOCK = BLOCK_ENTITIES.register("bloomingsanctuaryentityblock",
             () -> BlockEntityType.Builder.of(BloomingSanctuaryBlockEntity::new, ModBlocks.BLOOMING_SANCTUARY_BLOCK.get()).build(null));
 

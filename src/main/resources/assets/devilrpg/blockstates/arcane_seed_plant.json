@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "age=0": { "model": "devilrpg:block/arcane_seed_plant_stage0" },
+    "age=1": { "model": "devilrpg:block/arcane_seed_plant_stage1" },
+    "age=2": { "model": "devilrpg:block/arcane_seed_plant_stage2" },
+    "age=3": { "model": "devilrpg:block/arcane_seed_plant_stage3" }
+  }
+}

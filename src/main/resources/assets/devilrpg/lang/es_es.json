@@ -8,5 +8,9 @@
     "item.devilrpg.aggressive_zombie_spawn_egg": "Zombi agresivo",
     "item.devilrpg.frost_vex_spawn_egg": "Vex agresivo",
     "tooltip.item.devilrpg.aggressive_zombie_spawn_egg": "Invoca un Zombi agresivo. No arde bajo la luz del sol y se vuelve más fuerte cuanto más te alejas y más tiempo permaneces fuera.",
-    "tooltip.item.devilrpg.frost_vex_spawn_egg": "Invoca un Vex agresivo. Se lanza en picado para atacar y arroja bolas de hielo; se vuelve más fuerte cuanto más te alejas y más tiempo permaneces fuera."
+    "tooltip.item.devilrpg.frost_vex_spawn_egg": "Invoca un Vex agresivo. Se lanza en picado para atacar y arroja bolas de hielo; se vuelve más fuerte cuanto más te alejas y más tiempo permaneces fuera.",
+    "item.devilrpg.arcane_seed": "Semilla arcana",
+    "tooltip.item.devilrpg.arcane_seed": "Semilla mágica imbuida con maná. No se puede plantar y las habilidades de plantas la consumen antes que las semillas normales.",
+    "block.devilrpg.arcane_seed_plant": "Planta de semillas arcanas",
+    "tooltip.block.devilrpg.arcane_seed_plant": "Una planta nutrida con maná que produce semillas arcanas mágicas."
 }

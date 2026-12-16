@@ -69,6 +69,26 @@
         }
     },
     {
+        "id": "nature:arcane_seed",
+        "display": {
+            "description": "Transmute an ordinary seed into a mana-fed Arcane Seed Plant. Its magical seeds cannot be planted; they are imbued with mana and form the foundation of the druid's other plant arts. All other plant skills consume Arcane Seeds before ordinary seeds when both are available. Consumes an ordinary seed.",
+            "icon": {
+                "item": "devilrpg:arcane_seed_plant"
+            },
+            "title": "Arcane Seed",
+            "image": "devilrpg:textures/gui/skill/pollen-dust.png",
+            "frame": "task"
+        },
+        "capability": "arcane_seed",
+        "skillmanacost": {
+            "maxskilllevel": "20",
+            "manacost": "28",
+            "resourcetype": "mana"
+        },
+        "rewards": {},
+        "parent": "nature:root"
+    },
+    {
         "id": "nature:soulvine",
         "display": {
             "description": "A spirit vine sprouts at your feet and follows the exact line of your gaze: aim at 45 degrees and it climbs at 45, aim down a ravine and it dives after you, so it can span a chasm or a cliff like a living bridge. The moment it meets ground, wall or ceiling it hugs the surface and keeps tracing your line as best it can. You may climb it wherever it passes; higher skill lengthens its reach and lifespan. Consumes a seed.",
@@ -86,12 +106,12 @@
             "resourcetype":"mana"
         },
         "rewards": {},
-        "parent": "nature:root"
+        "parent": "nature:arcane_seed"
     },
     {
         "id": "nature:manaberry",
         "display": {
-            "description": "Transmute a seed into a mana-berry bush that draws life from the soil, yielding berries that restore mana before withering with the seasons. Consumes a seed.",
+            "description": "Transmute a seed into a mana-berry bush that draws life from the soil, yielding berries that restore mana before withering with the seasons. Arcane Seeds are consumed first when available; ordinary seeds remain compatible. Consumes a seed.",
             "icon": {
                 "item": "devilrpg:item_vine"
             },
@@ -106,7 +126,7 @@
             "resourcetype":"mana"
         },
         "rewards": {},
-        "parent": "nature:soulvine"
+        "parent": "nature:arcane_seed"
     },
     {
         "id": "nature:soulminervine",
@@ -187,7 +207,7 @@
             "resourcetype":"mana"
         },
         "rewards": {},
-        "parent": "nature:soulshieldvine"
+        "parent": "nature:manaberry"
     },
     {
         "id": "nature:floras_vigor",
@@ -228,7 +248,7 @@
             "resourcetype":"mana"
         },
         "rewards": {},
-        "parent": "nature:soulvine"
+        "parent": "nature:arcane_seed"
     },
     {
         "id": "nature:vinefleshpuppet",

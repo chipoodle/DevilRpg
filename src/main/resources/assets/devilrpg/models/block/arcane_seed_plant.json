@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cross",
+  "ambientocclusion": false,
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "devilrpg:block/arcane_seed_plant",
+    "cross": "devilrpg:block/arcane_seed_plant"
+  }
+}
