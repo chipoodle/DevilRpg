@@ -60,16 +60,19 @@ public class SkillSummonSoulBear extends AbstractSkillExecutor {
                 // y al cargarse de nuevo tendrías uno de más (duplicado).
                 while (keys.size() >= NUMBER_OF_SUMMONS) {
                     UUID key = keys.peek();
-                    SoulBear e = key == null ? null : (SoulBear) min.getTamableByUUID(key, player.level());
+                    // Busca en TODOS los niveles y, si no está cargado, en su copia guardada (carga el
+                    // chunk). Antes solo miraba player.level(): un oso vivo en otra dimensión o en un
+                    // chunk descargado se "olvidaba" de la lista y luego se mataba como huérfano.
+                    SoulBear e = key != null && min.findMinionAnywhere(player, key) instanceof SoulBear bear
+                            ? bear : null;
                     if (e == null) {
-                        // No se puede resolver (chunk sin cargar, o murió sin avisar). Antes se cortaba y el cupo se
-                        // quedaba lleno: podías acumular osos. Se olvida esa entrada y se sigue; si el oso sigue vivo
-                        // y vuelve a cargarse, la limpieza de huérfanos lo quita.
-                        if (!keys.remove(key)) {
-                            break;
-                        }
-                        DevilRpg.LOGGER.warn("[Minion] el oso mas viejo ({}) no aparece: lo olvido de la lista", key);
-                        continue;
+                        // NO se olvida a ciegas: puede seguir vivo en un chunk que no se pudo cargar o
+                        // en una copia pendiente. Si no se puede localizar, no invocamos otro oso para
+                        // no duplicarlo ni dejar huérfano al anterior; la lista se conserva.
+                        DevilRpg.LOGGER.warn("[Minion] el oso {} no aparece en ningún nivel ni copia guardada; "
+                                + "conservo la lista y no invoco otro", key);
+                        player.getCooldowns().addCooldown(icon.getItem(), 20);
+                        return;
                     }
                     min.removeSoulBear(player, e); // ya quita el UUID de la lista
                 }

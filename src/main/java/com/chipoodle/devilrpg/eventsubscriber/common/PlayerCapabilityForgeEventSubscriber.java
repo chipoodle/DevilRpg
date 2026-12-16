@@ -405,6 +405,8 @@ public class PlayerCapabilityForgeEventSubscriber {
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (immediateCap != null) {
             immediateCap.captureMinions(player, false);
+            DevilRpg.LOGGER.info("[Minion] cambio de dimensión de {} ({} minion(es) en listas); restauro y traigo",
+                    player.getName().getString(), immediateCap.getAllMinions().size());
         }
         MinecraftServer server = player.getServer();
         if (server != null) {
@@ -447,6 +449,9 @@ public class PlayerCapabilityForgeEventSubscriber {
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
             minionCap.captureMinions(player, false);
+            DevilRpg.LOGGER.info("[Minion] viaje de {} a {}: {} minion(es) en listas; copia previa capturada",
+                    player.getName().getString(), event.getDimension().location(),
+                    minionCap.getAllMinions().size());
         }
     }
 

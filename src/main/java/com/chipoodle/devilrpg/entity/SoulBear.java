@@ -170,6 +170,12 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
         return false;
     }
 
+    /** Minion persistente: el despawn vanilla por lejanía no debe borrarlo si se queda atrás. */
+    @Override
+    public boolean requiresCustomPersistence() {
+        return true;
+    }
+
     public void updateLevel(Player owner) {
         if (!this.isTame() || !owner.getUUID().equals(this.getOwnerUUID())) {
             tame(owner);

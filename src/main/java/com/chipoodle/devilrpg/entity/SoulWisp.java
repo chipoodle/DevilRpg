@@ -150,6 +150,12 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
         return false;
     }
 
+    /** Minion persistente: el despawn vanilla por lejanía no debe borrarlo si se queda atrás. */
+    @Override
+    public boolean requiresCustomPersistence() {
+        return true;
+    }
+
     public void updateLevel(Player owner, Holder<MobEffect> efectoPrimario, Holder<MobEffect> efectoSecundario, SkillEnum wispType, boolean esBeneficioso) {
         tame(owner);
         // Usar el `owner` que nos pasan, NO getOwner(): durante el evento de entrada al mundo el jugador todavia

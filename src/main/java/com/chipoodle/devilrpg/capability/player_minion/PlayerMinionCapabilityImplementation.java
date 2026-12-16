@@ -651,7 +651,12 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                 // Sigue existiendo (cargado, o en un trozo que acabamos de cargar): se adopta, no se recrea.
                 entry.remove("Misses");
                 prepareAdoptedMinion(minion, player);
-                bringToPlayer(minion, player, playerLevel);
+                if (!bringToPlayer(minion, player, playerLevel)) {
+                    // No lo sacamos de la copia: se reintenta en el próximo tick/entrada.
+                    DevilRpg.LOGGER.warn("[Minion] no pude traer a {} desde {}; dejo la copia guardada",
+                            id, dimension);
+                    continue;
+                }
                 stored.remove(i);
                 restored++;
                 DevilRpg.LOGGER.debug("[Minion] devuelto ADOPTADO {} ({}), dim {} pos {}",
@@ -671,7 +676,11 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                             id, typeId.isEmpty() ? "desconocido" : typeId, dimension, pos);
                     continue;
                 }
-                bringToPlayer(minion, player, playerLevel);
+                if (!bringToPlayer(minion, player, playerLevel)) {
+                    DevilRpg.LOGGER.warn("[Minion] no pude traer a {} recreado desde {}; dejo la copia guardada",
+                            id, dimension);
+                    continue;
+                }
                 stored.remove(i);
                 restored++;
                 DevilRpg.LOGGER.debug("[Minion] devuelto RECREADO {} ({}), dim {} pos {}",
@@ -697,8 +706,8 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                         id, misses, (ahora - desde) / 1000L, forgotten ? "lo quito" : "no estaba en ninguna");
             } else {
                 entry.putInt("Misses", misses);
-                DevilRpg.LOGGER.debug("[Minion] no encuentro a {} ({}), intento {}: se reintenta hasta {} s",
-                        id, typeId.isEmpty() ? "sin tipo" : typeId, misses, MISSES_WINDOW_MS / 1000L);
+                DevilRpg.LOGGER.debug("[Minion] no encuentro a {} ({}) dim {} pos {}, intento {}: se reintenta hasta {} s",
+                        id, typeId.isEmpty() ? "sin tipo" : typeId, dimension, pos, misses, MISSES_WINDOW_MS / 1000L);
             }
         }
         DevilRpg.LOGGER.debug("[Minion] {} devuelto(s), {} limpiado(s) y {} copia(s) pendientes para {}",
@@ -725,11 +734,15 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             Entity entity = findLoadedAnywhere(server, id);
             if (entity instanceof ITamableEntity minion) {
                 prepareAdoptedMinion(minion, player);
-                bringToPlayer(minion, player, playerLevel);
-                brought++;
-                DevilRpg.LOGGER.debug("[Minion] traigo junto a {} el {} {} que seguia vivo en {}",
-                        player.getName().getString(), EntityType.getKey(entity.getType()), id,
-                        entity.level().dimension().location());
+                if (bringToPlayer(minion, player, playerLevel)) {
+                    brought++;
+                    DevilRpg.LOGGER.debug("[Minion] traigo junto a {} el {} {} (destino {})",
+                            player.getName().getString(), EntityType.getKey(entity.getType()), id,
+                            playerLevel.dimension().location());
+                } else {
+                    DevilRpg.LOGGER.warn("[Minion] no pude traer a {} ({}) al nivel {}; conservo su copia",
+                            id, EntityType.getKey(entity.getType()), playerLevel.dimension().location());
+                }
             }
         }
         if (brought > 0) {
@@ -744,6 +757,37 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         if (player instanceof ServerPlayer serverPlayer) {
             sendSkillChangesToClient(serverPlayer);
         }
+    }
+
+    @Override
+    public ITamableEntity findMinionAnywhere(Player player, UUID id) {
+        if (player == null || id == null) {
+            return null;
+        }
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return null;
+        }
+        Entity entity = findLoadedAnywhere(server, id);
+        if (entity instanceof ITamableEntity minion) {
+            return minion;
+        }
+        ListTag stored = storedMinionsTag();
+        for (int i = 0; i < stored.size(); i++) {
+            CompoundTag entry = stored.getCompound(i);
+            if (!entry.hasUUID("Id") || !id.equals(entry.getUUID("Id"))) {
+                continue;
+            }
+            ServerLevel storedLevel = levelOf(server, entry.getString("Dimension"));
+            if (storedLevel == null) {
+                continue;
+            }
+            ITamableEntity loaded = resolveMinion(storedLevel, id, BlockPos.of(entry.getLong("Pos")));
+            if (loaded != null) {
+                return loaded;
+            }
+        }
+        return null;
     }
 
     /**
@@ -785,7 +829,10 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
     private Entity findLoadedAnywhere(MinecraftServer server, UUID id) {
         for (ServerLevel level : server.getAllLevels()) {
             Entity entity = level.getEntity(id);
-            if (entity != null) {
+            // Una entidad recién cambiada de dimensión puede seguir un instante en el índice del
+            // nivel origen con isRemoved()=true. No es una copia viva: no hay que adoptarla, traerla
+            // ni guardarla (si no, se guarda la del nivel viejo y se duplican minions).
+            if (entity != null && !entity.isRemoved()) {
                 return entity;
             }
         }
@@ -806,6 +853,9 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
      */
     private ITamableEntity resolveMinion(ServerLevel level, UUID id, BlockPos pos) {
         Entity entity = level.getEntity(id);
+        if (entity != null && entity.isRemoved()) {
+            entity = null;
+        }
         if (entity == null) {
             // Se cargan también las 8 casillas de alrededor: la copia puede ser de hasta 10 s antes, así que el
             // minion pudo andar una casilla mientras su trozo seguía cargado. getEntity(UUID) busca entre TODAS
@@ -818,6 +868,9 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                 }
             }
             entity = level.getEntity(id);
+            if (entity != null && entity.isRemoved()) {
+                entity = null;
+            }
         }
         return entity instanceof ITamableEntity minion ? minion : null;
     }
@@ -990,12 +1043,25 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
     }
 
     /** Trae un minion al lado del jugador, cambiándolo de dimensión si está en otra. */
-    private void bringToPlayer(ITamableEntity minion, Player player, ServerLevel playerLevel) {
+    private boolean bringToPlayer(ITamableEntity minion, Player player, ServerLevel playerLevel) {
         Entity entity = (Entity) minion;
         if (entity.level() != playerLevel) {
-            entity = entity.changeDimension(new DimensionTransition(playerLevel, player, DimensionTransition.DO_NOTHING));
-            if (entity == null) {
-                return;
+            Entity oldEntity = entity;
+            Entity moved = entity.changeDimension(
+                    new DimensionTransition(playerLevel, player, DimensionTransition.DO_NOTHING));
+            if (moved == null) {
+                DevilRpg.LOGGER.warn("[Minion] changeDimension devolvio null para {} ({} -> {})",
+                        entity.getUUID(), entity.level().dimension().location(), playerLevel.dimension().location());
+                return false;
+            }
+            entity = moved;
+            // Defensa extra: aunque changeDimension crea la entidad destino, la origen debe quedar
+            // fuera de juego. Si por cualquier razón sigue viva en el nivel viejo, se descarta aquí
+            // para no guardar una copia en Overworld y otra en Nether con el mismo UUID.
+            if (oldEntity != entity && !oldEntity.isRemoved()) {
+                DevilRpg.LOGGER.warn("[Minion] entidad origen {} seguia viva tras changeDimension; la descarto",
+                        oldEntity.getUUID());
+                oldEntity.discard();
             }
             // Un cambio de dimensión puede devolver una instancia nueva. Reaplicar nivel, atributos,
             // pasivos y efectos sobre la entidad ya transferida evita que cruce "vacío" (sin stats/aura).
@@ -1004,5 +1070,27 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             }
         }
         entity.teleportTo(player.getX(), player.getY(), player.getZ());
+        discardOtherLoadedCopies(entity, player.getServer());
+        return true;
+    }
+
+    /**
+     * Si por un bug anterior quedó más de una copia cargada del mismo UUID (por ejemplo una en el
+     * nivel origen y otra en el destino), conserva la entidad que acabamos de traer y descarta las
+     * demás. Es una red de seguridad para no guardar/duplicar minions entre dimensiones.
+     */
+    private void discardOtherLoadedCopies(Entity keep, MinecraftServer server) {
+        if (server == null || keep == null) {
+            return;
+        }
+        UUID id = keep.getUUID();
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity other = level.getEntity(id);
+            if (other != null && other != keep && other instanceof ITamableEntity) {
+                DevilRpg.LOGGER.warn("[Minion] copia duplicada de {} descartada en {}",
+                        id, level.dimension().location());
+                other.discard();
+            }
+        }
     }
 }

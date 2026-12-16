@@ -70,6 +70,14 @@ public interface PlayerMinionCapabilityInterface extends IGenericCapability {
     /** Lleva a los minions vivos junto al jugador, cambiándolos de dimensión si hace falta. */
     void bringMinionsToPlayer(Player player);
 
+    /**
+     * Busca un minion por UUID sin modificar las listas: primero en cualquier nivel cargado y, si no
+     * está cargado, fuerza la carga del chunk de su copia guardada (dimension/posicion). Devuelve null
+     * solo si no aparece en ningún nivel ni en la copia. Se usa para no "olvidar" minions vivos que
+     * estan en otra dimension o en un chunk descargado (p. ej. el oso al invocar otro).
+     */
+    ITamableEntity findMinionAnywhere(Player player, UUID id);
+
     /** Olvida los minions guardados (al morir el jugador, que además los mata). */
     void clearStoredMinions(Player player);
 

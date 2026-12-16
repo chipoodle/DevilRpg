@@ -102,6 +102,12 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
         return false;
     }
 
+    /** Minion persistente: el despawn vanilla por lejanía no debe borrarlo si se queda atrás. */
+    @Override
+    public boolean requiresCustomPersistence() {
+        return true;
+    }
+
     /**
      * Inicializa un lobo recién invocado con la salud completa correspondiente a sus puntos de habilidad.
      * Para lobos recuperados del mundo debe utilizarse {@link #updateLevelPreservingHealth(Player)}.

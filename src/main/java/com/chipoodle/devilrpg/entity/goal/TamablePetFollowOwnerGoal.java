@@ -85,7 +85,11 @@ public class TamablePetFollowOwnerGoal extends Goal {
             this.timeToRecalcPath = 10;
             if (!this.tamable.isLeashed() && !this.tamable.isPassenger()) {
                 if (this.tamable.distanceToSqr(this.owner) >= 144.0D) {
-                    this.teleportToOwner();
+                    // Si el rescate no encuentra hueco (el oso es grande), seguir intentando
+                    // navegar en vez de quedarse quieto y acabar desapareciendo por lejanía.
+                    if (!this.teleportToOwner()) {
+                        this.navigation.moveTo(this.owner, this.speedModifier);
+                    }
                 } else {
                     this.navigation.moveTo(this.owner, this.speedModifier);
                 }
@@ -94,28 +98,41 @@ public class TamablePetFollowOwnerGoal extends Goal {
         }
     }
 
-    private void teleportToOwner() {
+    private boolean teleportToOwner() {
         BlockPos blockpos = this.owner.blockPosition();
 
-        for (int i = 0; i < 10; ++i) {
-            int j = this.randomIntInclusive(-3, 3);
+        for (int i = 0; i < 32; ++i) {
+            int j = this.randomIntInclusive(-5, 5);
             int k = this.randomIntInclusive(-1, 1);
-            int l = this.randomIntInclusive(-3, 3);
+            int l = this.randomIntInclusive(-5, 5);
             boolean flag = this.maybeTeleportTo(blockpos.getX() + j, blockpos.getY() + k, blockpos.getZ() + l);
             if (flag) {
-                return;
+                return true;
             }
         }
-
+        // Último recurso: la propia columna del dueño (sin la exclusión de 2 bloques), con
+        // holgura vertical. Un oso junto al dueño es mejor que un oso abandonado a su suerte.
+        for (int dy = 0; dy <= 2; ++dy) {
+            if (this.maybeTeleportTo(blockpos.getX(), blockpos.getY() + dy, blockpos.getZ(), true)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean maybeTeleportTo(int p_226328_1_, int p_226328_2_, int p_226328_3_) {
-        if (Math.abs((double) p_226328_1_ - this.owner.getX()) < 2.0D && Math.abs((double) p_226328_3_ - this.owner.getZ()) < 2.0D) {
+        return this.maybeTeleportTo(p_226328_1_, p_226328_2_, p_226328_3_, false);
+    }
+
+    private boolean maybeTeleportTo(int x, int y, int z, boolean allowNearOwner) {
+        if (!allowNearOwner
+                && Math.abs((double) x - this.owner.getX()) < 2.0D
+                && Math.abs((double) z - this.owner.getZ()) < 2.0D) {
             return false;
-        } else if (!this.canTeleportTo(new BlockPos(p_226328_1_, p_226328_2_, p_226328_3_))) {
+        } else if (!this.canTeleportTo(new BlockPos(x, y, z))) {
             return false;
         } else {
-            this.tamable.moveTo((double) p_226328_1_ + 0.5D, p_226328_2_, (double) p_226328_3_ + 0.5D, this.tamable.getYRot(), this.tamable.getXRot());
+            this.tamable.moveTo((double) x + 0.5D, y, (double) z + 0.5D, this.tamable.getYRot(), this.tamable.getXRot());
             this.navigation.stop();
             return true;
         }
