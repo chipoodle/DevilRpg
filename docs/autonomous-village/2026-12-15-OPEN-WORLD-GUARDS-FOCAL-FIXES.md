@@ -125,3 +125,23 @@ El formato anterior (LoreStone visible en el centro + obelisco desplazado `z+2`)
 - `reconcile` migra el formato anterior: quita huesos (columnas legacy), retira el obelisco `z+2` (solo amatista/calcita propias; conserva `STONE` ajeno), quita la piedra visible, nivela, reconstruye anillo centrado y coloca el núcleo oculto; es idempotente en el formato nuevo.
 
 Evidencia: mundo nuevo `RESULT PASS` con `[Ritual] generado centro=0,69,32 baseY=70`; copia real del mundo antiguo `RESULT PASS` con `MIGRATED_CORE (-32,66,-32)`, `baseY=67`, hueso de prueba `1→0`, `STONE` ajeno y hueso de jugador conservados, 23 amatistas + 1 calcite, clic desde dos celdas y punto único. Logs `build/openworld-ritual-new-20261215.log`, `build/openworld-ritual-old-20261215.log`.
+
+## 9. Minions al cambiar de dimensión — lobos que no entraban al Nether
+
+**Hecho:** al entrar al Nether, el wisp de salud aparecía pero los lobos no.
+
+**Causa:** `onPlayerChangedDimension` solo llamaba a `bringMinionsToPlayer`, que recorre `allMinionIds()` y usa `findLoadedAnywhere`. Un lobo en un chunk descargado del Overworld no se encuentra; el wisp de salud solía estar en un chunk cargado. La copia periódica del minion sí estaba en `Stored_Minions` con dimensión/posición, pero no se usaba en el cambio de dimensión.
+
+**Corrección:**
+
+- En el tick diferido del cambio de dimensión se llama primero a `restoreStoredMinions(player)` (que fuerza la carga 3×3 de la posición guardada, adopta y trae el minion) y después a `bringMinionsToPlayer(player)`.
+- En `bringToPlayer`, si `changeDimension` devuelve una entidad nueva, se reaplica `prepareAdoptedMinion` sobre la entidad transferida para conservar nivel, atributos, pasivos y efectos.
+- En `SoulBear.updateLevel` se usa el `owner` parámetro en `setSoulBearInventory` en vez de `getOwner()` (null con el dueño en otra dimensión).
+
+**Evidencia servidor (`build/openworld-minion-dim-20261215.log`):**
+
+- Lobo, wisp de salud, wisp arquero y wisp ranger cargados en Overworld cruzaron al Nether: vida/max, armadura, ataque, velocidad, follow-range y efectos idénticos antes/después (`CROSS`).
+- El oso no se pudo sostener con el `FakePlayer` de la sonda porque `SoulBear.getOwner()` no resuelve un jugador falso ausente de `PlayerList`; el NPE que hacía fallar `updateLevel` con dueño en otra dimensión quedó corregido en producción.
+- Guardado/recarga: los 4 recreados conservan tipo/UUID y stats base; al recrear se reaplican los pasivos del dueño (health_boost y aumento de vida máxima), mientras en el cruce directo los stats/efectos quedaron idénticos.
+
+**Límite:** verificar el oso con un jugador real en cliente; el resto del cruce quedó medido.
