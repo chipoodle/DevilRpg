@@ -1065,6 +1065,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                         oldEntity.getUUID());
                 oldEntity.discard();
             }
+            markChunkUnsaved(oldEntity);
             // Un cambio de dimensión puede devolver una instancia nueva. Reaplicar nivel, atributos,
             // pasivos y efectos sobre la entidad ya transferida evita que cruce "vacío" (sin stats/aura).
             if (entity instanceof ITamableEntity changed) {
@@ -1135,7 +1136,19 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                 DevilRpg.LOGGER.warn("[Minion] copia duplicada de {} descartada en {}",
                         id, level.dimension().location());
                 other.discard();
+                markChunkUnsaved(other);
             }
+        }
+    }
+
+    /**
+     * El minion que se fue de la dimensión origen debe quedar fuera del chunk que se guardará al
+     * descargarlo. Sin marcar el chunk como modificado, el disco puede conservar la copia vieja y
+     * al recargar el chunk reaparece (justo el oso que "desaparece y vuelve" 2-3 s después).
+     */
+    private void markChunkUnsaved(Entity entity) {
+        if (entity != null && entity.level() instanceof ServerLevel level) {
+            level.getChunk(entity.blockPosition()).setUnsaved(true);
         }
     }
 }
