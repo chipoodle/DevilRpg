@@ -38,6 +38,7 @@ import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
@@ -414,20 +415,22 @@ public class PlayerCapabilityForgeEventSubscriber {
         PlayerMinionCapabilityInterface immediateCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (immediateCap != null) {
-            immediateCap.captureMinions(player, false);
             DevilRpg.LOGGER.info("[Minion] cambio de dimensión de {} ({} minion(es) en listas); restauro y traigo",
                     player.getName().getString(), immediateCap.getAllMinions().size());
         }
         MinecraftServer server = player.getServer();
         if (server != null) {
-            server.execute(() -> {
+            // Esperar unos ticks a que el cliente procese el respawn/cambio de dimensión; si se
+            // mueven los minions en el mismo tick, el cliente puede descartar los add-packets y
+            // quedarse solo con el icono del capability (entidad viva en servidor pero invisible).
+            server.tell(new TickTask(server.getTickCount() + 4, () -> {
                 PlayerMinionCapabilityInterface minionCap =
                         IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
                 if (minionCap != null) {
                     minionCap.restoreStoredMinions(player);
                     minionCap.bringMinionsToPlayer(player);
                 }
-            });
+            }));
         }
     }
 
@@ -547,20 +550,21 @@ public class PlayerCapabilityForgeEventSubscriber {
         BiConsumer<Player, PlayerAuxiliaryCapabilityInterface> auxBiConsumer = shapeshiftToNormal();
         EventUtils.onJoin(player, auxBiConsumer, PlayerAuxiliaryCapability.INSTANCE);
 
-        // MINIONS: la restauración va DIRECTA (no por EventUtils.onJoin), porque ese helper difiere la llamada
-        // al hilo del CLIENTE y aquí hay que tocar entidades del servidor. Y el guardado NO se hace solo aquí:
-        // PlayerLoggedOutEvent salta DESPUÉS de que el servidor guarde al jugador, así que lo escrito ahí no
-        // llegaba al disco (era el bug por el que los minions no volvían). La copia buena es la periódica de
-        // onPlayerTick (cada MINION_CAPTURE_INTERVAL_TICKS).
+    }
+
+    /**
+     * Al entrar al mundo (login real, no cambio de dimensión): restaura/recrea minions con el cliente
+     * ya listo. El cambio de dimensión se hace aparte con retraso de 4 ticks.
+     */
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide || player instanceof FakePlayer) {
+            return;
+        }
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
-            // 1) Devuelve los minions guardados (adoptando los que sigan por el mundo y recreando los que ya
-            //    no estén). 2) Y trae los que sigan VIVOS en el mundo sin copia guardada: es el caso de un
-            //    corte de luz y también el de partidas anteriores a este cambio.
-            // ENVUELTO EN try/catch A PROPÓSITO: esto corre dentro del evento de entrada al mundo y, si algo
-            // peta aquí, el servidor NO te deja entrar ("Couldn't place player in world" / "Invalid player
-            // data"). Un problema con un minion nunca debe impedirte jugar. Paso el 12-sep-2026 con un NPE.
             try {
                 minionCap.restoreStoredMinions(player);
                 minionCap.bringMinionsToPlayer(player);
