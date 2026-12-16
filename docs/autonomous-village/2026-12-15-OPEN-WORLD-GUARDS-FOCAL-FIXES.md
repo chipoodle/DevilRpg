@@ -147,3 +147,5 @@ Evidencia: mundo nuevo `RESULT PASS` con `[Ritual] generado centro=0,69,32 baseY
 - Guardado/recarga (`STOW_RESULT PASS`): los 5 recreados conservan tipo/UUID y stats base; al recrear se reaplican los pasivos del dueño (health_boost y aumento de vida máxima), mientras en el cruce directo los stats/efectos quedaron idénticos.
 
 **Límite:** falta la pasada visual en cliente con un oso real montado; el cruce de los cinco quedó medido en servidor.
+
+**Guía permanente:** [`MINION-BEHAVIOR-CONTRACT.md`](MINION-BEHAVIOR-CONTRACT.md) recoge la invariante de pertenencia (icono/lista), el flujo obligatorio de viaje y persistencia, las diferencias permitidas por especie, los pitfalls de las sondas y la checklist mínima para cualquier cambio futuro de minions.

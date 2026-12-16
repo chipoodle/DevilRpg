@@ -1,0 +1,223 @@
+# Contrato de comportamiento de minions (pertenencia, viaje y persistencia)
+
+Fecha: 2026-12-15
+Rama de referencia: `refactor/open-world-guards`
+Última evidencia: `build/openworld-minion-pretravel-all5-20261215.log`
+(`CROSS_RESULT PASS`, `STOW_RESULT PASS`, `RESULT PASS` para lobo, oso y los tres wisps).
+
+Este documento es la referencia obligatoria antes de cambiar comportamiento de minions. Si un cambio
+contradice una regla de aquí, primero se actualiza el contrato y se justifica en el PR/commit; no se
+introduce una excepción silenciosa por especie.
+
+## 1. Invariante principal
+
+Para un minion persistente (lobo, oso, wisp de salud, wisp arquero, wisp ranger):
+
+> Si su UUID sigue en las listas de `PlayerMinionCapability` del jugador (que es lo que alimenta el icono
+> de la parte superior izquierda), el minion debe conservar su pertenencia, sus stats/efectos y su NBT, y
+> debe viajar con el jugador al cambiar de dimensión mientras siga existiendo.
+
+La lista de `PlayerMinionCapability` es la **autoridad de pertenencia**. La pertenencia no se decide por
+distancia, por `getOwner() != null` ni por estar en un chunk cargado. La distancia solo decide si el
+cliente muestra o no el icono; no decide si el minion es del jugador.
+
+Si un UUID de la lista ya no corresponde a ninguna entidad viva ni a una copia guardada, no se puede
+teletransportar un minion inexistente: hay que limpiar el UUID (el `die()` lo hace). No se debe crear un
+duplicado "por si acaso".
+
+## 2. Piezas compartidas (no duplicar por especie)
+
+| Pieza | Ruta | Responsabilidad |
+|---|---|---|
+| `ITamableEntity` | `src/main/java/com/chipoodle/devilrpg/entity/ITamableEntity.java` | Identidad de dueño (`getOwnerUUID`, `setOwnerUUID`), `tame`, `isTame`, `getOwner`, `resolveOwnerForRemoval` |
+| `ISoulEntity` | `.../entity/ISoulEntity.java` | `despawnsWithoutOwner()`, `addToAiStep(ITamableEntity)` |
+| `PlayerMinionCapabilityInterface` | `.../capability/player_minion/PlayerMinionCapabilityInterface.java` | Listas de UUID, captura/restauración, traer minions, limpiar copias |
+| `PlayerMinionCapabilityImplementation` | `.../capability/player_minion/PlayerMinionCapabilityImplementation.java` | `allMinionIds`, `captureMinions`, `restoreStoredMinions`, `bringMinionsToPlayer`, `prepareAdoptedMinion`, `bringToPlayer` |
+| `PlayerCapabilityForgeEventSubscriber` | `.../eventsubscriber/common/PlayerCapabilityForgeEventSubscriber.java` | Eventos de viaje, cambio de dimensión, tick periódico, entrada/salida, muerte y limpieza |
+| Entidades | `.../entity/SoulWolf.java`, `SoulBear.java`, `SoulWisp.java` y subclases | Implementan la interfaz; solo añaden su lógica propia (vida, efectos, inventario/montaña) |
+
+Todos los minions comparten estas reglas:
+
+- `despawnsWithoutOwner()` devuelve `false`: no mueren porque el dueño esté desconectado o en otra
+  dimensión. Solo mueren si el dueño existe y está muerto, o si los matan.
+- `getOwner()` es **local al nivel**. Con el dueño en otra dimensión o desconectado devuelve `null`.
+- `resolveOwnerForRemoval()` busca al dueño por UUID en **todo el servidor** (`PlayerList`), no solo en
+  el nivel actual. Se usa en `die()` para quitar el UUID de la lista.
+- `ISoulEntity.addToAiStep` elimina al minion si nunca fue domesticado, si el dueño está muerto, o si
+  falta el dueño y el minion es temporal. Un minion persistente con `isTame() == false` se considera
+  "nunca domesticado" y se elimina: **perder `Tamed`/`Owner` en NBT es un bug real**.
+- `onEntityLeaveLevelEvent` **no debe tocar los minions**: ese evento salta al morir, al desconectarse
+  y al cambiar de dimensión; cada caso tiene su propio tratamiento. Borrar listas ahí fue un bug
+  histórico (los minions no sobrevivían a salir/entrar).
+- `die()` de cada especie usa `resolveOwnerForRemoval()` y quita el UUID de su lista. No usar
+  `getOwner() != null` para decidir si se limpia la lista.
+
+## 3. Ciclo de vida y persistencia
+
+1. **Invocación:** `tame(owner)` + `updateLevel(owner)` + alta del UUID en la lista correspondiente.
+2. **Tick:** `onPlayerTick` (cada `MINION_CAPTURE_INTERVAL_TICKS = 200`, 10 s) llama a
+   `captureMinions(player, false)`. Es una copia de seguridad, no la única captura.
+3. **Copia (`Stored_Minions`):** cada entrada guarda `Id`, `Dimension`, `Pos`, `Stowed` y `Data` (NBT
+   completo con `saveWithoutId` + `id`). La copia periódica usa `Stowed=false`; la de desconexión
+   (`removeFromWorld=true`) usa `Stowed=true` y saca la entidad del mundo sin matarla.
+4. **Entrada al mundo:** `restoreStoredMinions` adopta minions vivos (carga el chunk de `Pos` si hace
+   falta) o recrea los `Stowed=true`; después `bringMinionsToPlayer` trae los que sigan cargados.
+5. **Muerte / limpieza:** `die()` quita el UUID de la lista; `clearStoredMinions` al morir el jugador;
+   `limpiarMinionsHuerfanos` quita entidades de tus tipos tameadas a ti que ya no están en tus listas.
+6. **Cambio de dimensión:** ver sección 4.
+7. **Reaplicación:** `prepareAdoptedMinion` reaplica nivel, atributos, pasivos y efectos a la entidad
+   adoptada/recreada. Debe conservar el déficit de vida (no curar artificialmente) y reaplicar los
+   pasivos del dueño.
+
+Regla de NBT para entidades con inventario/estado extra (oso): usar `addAdditionalSaveData` y
+`readAdditionalSaveData` **reales**. Nunca un `CompoundTag` placeholder vacío o con claves inventadas:
+si faltan `Tamed`/`Owner`, el oso se lee como no domesticado y `addToAiStep` lo elimina.
+
+## 4. Viaje entre dimensiones — flujo obligatorio
+
+No alcanza con `findLoadedAnywhere`: un minion en un chunk descargado no aparece por UUID. El viaje usa
+tres etapas:
+
+1. **Antes del viaje — `EntityTravelToDimensionEvent`**
+   - Si el evento es de un `Player` servidor y no está cancelado:
+   - Fuerza la carga de los chunks 3×3 alrededor del jugador en la dimensión origen.
+   - Llama a `captureMinions(player, false)` **mientras el mundo origen todavía está cargado**.
+   - Así cualquier minion de las listas/icono que esté cerca queda capturado con dimensión, posición y
+     NBT aunque su chunk se hubiera descargado.
+2. **Al cambiar de dimensión — `PlayerChangedDimensionEvent`**
+   - Hace una captura inmediata extra (cinturón de seguridad; el mundo origen puede seguir cargado
+     este instante).
+   - En el siguiente tick del servidor ejecuta, en este orden:
+     1. `restoreStoredMinions(player)`: carga el chunk guardado, adopta o recrea, reaplica stats.
+     2. `bringMinionsToPlayer(player)`: mueve los minions ya cargados junto al jugador.
+3. **Transferencia — `bringToPlayer`**
+   - `entity.changeDimension(new DimensionTransition(destino, player, DO_NOTHING))`.
+   - Si `changeDimension` devuelve una instancia nueva, se llama a `prepareAdoptedMinion` sobre la
+     entidad transferida: **no** se asume que la instancia vieja conserva nivel/atributos/efectos.
+   - Después `teleportTo(player.x, player.y, player.z)`.
+
+Consecuencias que no se deben romper:
+
+- No volver a dejar el cambio de dimensión solo con `bringMinionsToPlayer`: eso reintroduce el bug de
+  los lobos en chunks descargados.
+- No mover la captura previa al viaje a una etapa posterior al cambio: el chunk origen puede
+  descargarse antes.
+- No llamar a `getOwner()` para construir el inventario/estado de un minion en `updateLevel`; usar el
+  `owner` parámetro (puede estar en otra dimensión). El único fallo real del oso era ese: usaba
+  `(Player) getOwner()` para guardar su inventario.
+- No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
+  recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
+  lógica propia de la entidad, nunca en la pertenencia.
+
+## 5. Diferencias permitidas por especie
+
+La pertenencia y el viaje son iguales para todos. Solo se permite lógica propia en:
+
+- `SoulWolf`: `updateLevelPreservingHealth`, atributos de lobo.
+- `SoulBear`: inventario/cofre, montura/guerra (`MOUNT_BEAR`, `WAR_BEAR`); `updateLevel` debe usar el
+  `owner` recibido en cualquier llamada a `setSoulBearInventory`.
+- `SoulWisp`/subclases: efectos primario/secundario, aura/regeneración, `wispType`.
+
+Al cambiar cualquiera de esas partes, hay que ejecutar la matriz de la sección 8; si el cambio afecta
+al dueño, al NBT o a la lista, aplica también a lobo y wisps.
+
+## 6. Si añades un minion o una lista nueva
+
+No alcanza con crear la entidad y su skill. Revisa y actualiza, como mínimo:
+
+1. Implementar `ITamableEntity` + `ISoulEntity` (o reutilizar una base existente) con:
+   `getOwnerUUID`/`setOwnerUUID`, `tame`, `isTame`, `getOwner` con try/catch, `despawnsWithoutOwner() = false`,
+   `die()` que use `resolveOwnerForRemoval()` y quite el UUID de la lista, `getEntity`.
+2. Añadir la lista a `PlayerMinionCapabilityInterface` y a la implementación (serialización NBT,
+   `*_MINIONS_KEY`, getter/setter, `remove*`, `removeAll*`).
+3. Incluirla en `allMinionIds()`.
+4. Incluirla en `limpiarMinionsHuerfanos(player)` (búsqueda por AABB de tus tipos y limpieza de
+   huérfanos).
+5. Incluirla en `prepareAdoptedMinion` (tipo concreto y `updateLevel` correcto) y en el switch de
+   recreación de `restoreStoredMinions` / `EntityType` correspondiente.
+6. Revisar `PlayerMinionPayload`/sincronización cliente si el icono o la UI deben reflejar la lista.
+7. Añadir el tipo a la sonda de la sección 8 y actualizar este documento.
+
+## 7. Pitfalls de pruebas (ya nos pasaron)
+
+- **No usar `FakePlayer` como dueño para probar `getOwner()`:** no está en `PlayerList`, así que
+  `getOwner()` devuelve `null` aunque `tame` haya funcionado. Para el viaje, cada minion debe ser
+  incluido en las listas del jugador falso (mismo UUID); la persistencia y el cruce pueden probarse
+  igual. No añadir el `FakePlayer` a `PlayerList` a la fuerza: la conexión no existe y el servidor
+  revienta con NPE de `Connection.channel()`.
+- **Oso con inventario placeholder:** si el fixture pone un `CompoundTag` inventado en
+  `SoulBearInventory`, `readAdditionalSaveData` puede resetear `Tamed`/`Owner` y el oso se elimina en
+  el siguiente tick. Deja que `SoulBear.updateLevel` cree el NBT con `addAdditionalSaveData`, o usa un
+  NBT real.
+- **`getEntity(uuid)` no ve una entidad recién añadida en el mismo tick:** la sonda debe esperar al
+  menos un tick entre spawn y captura/verificación (fases 5/25/45/65).
+- **Chunk sin tickear:** una entidad añadida en una dimensión sin jugador real puede no aparecer en
+  `getEntity`/`getEntitiesOfClass` aunque `addFreshEntity` haya devuelto `true`. En la sonda se fuerza
+  el chunk con `setChunkForced` y se mantiene al jugador falso en el nivel; para el cruce real se usan
+  Overworld para los minions y un jugador falso en Nether con las mismas listas.
+- **Entidades de corridas anteriores:** usar un GameDir/save de laboratorio limpio por corrida o
+  aceptar que `limpiarMinionsHuerfanos` limpie los UUID viejos; no interpretar eso como fallo del
+  cruce actual.
+- **Mundo del usuario:** nunca usar `run/saves/New World` ni el mundo de la partida para pruebas; usar
+  copias/GameDir aislado bajo `build/`.
+
+## 8. Checklist mínima para cambios de minions
+
+Antes de commitear un cambio de comportamiento de minions:
+
+- [ ] ¿La pertenencia sigue siendo la lista de `PlayerMinionCapability`? ¿No se usa distancia,
+  `getOwner() != null` ni chunk cargado para decidir pertenencia?
+- [ ] ¿`getOwner()` aparece en algún `updateLevel`/adopción/inventario donde el dueño pueda estar en
+  otra dimensión? Debe usarse el `owner` parámetro.
+- [ ] ¿`die()` y la limpieza usan `resolveOwnerForRemoval()` y quitan el UUID de la lista?
+- [ ] ¿`despawnsWithoutOwner()` sigue en `false` para persistentes y `Tamed`/`Owner` sobreviven al
+  NBT?
+- [ ] ¿El viaje mantiene `EntityTravelToDimensionEvent` → captura previa + carga 3×3 →
+  `restoreStoredMinions` → `bringMinionsToPlayer` → `prepareAdoptedMinion` tras `changeDimension`?
+- [ ] ¿Añadir un minion nuevo actualizó lista, `allMinionIds`, huérfanos, `prepareAdoptedMinion`,
+  recreación y sincronización cliente?
+- [ ] ¿La sonda cubre **todos** los tipos afectados (lobo, oso, wisp salud, arquero, ranger), con
+  stats/efectos comparados antes/después y guardado/recarga?
+- [ ] ¿La sonda usa el evento previo al viaje, no una captura manual, y un save limpio?
+- [ ] ¿Se ejecutó `skillCapabilityTest` y la compilación normal, y quedaron 0 `*Probe*.class` en
+  `build/classes/java/main`?
+
+Comandos de referencia (JAVA_HOME `C:\jdk-21`):
+
+```powershell
+./gradlew.bat -Pa2nDiagnostics=true compileJava skillCapabilityTest
+./gradlew.bat compileJava
+
+# Sonda de viaje de minions (GameDir aislado; init script y probe viven en build/, no se versionan)
+./gradlew.bat -I build/openworld-minion-dim-lab-20261215-init.gradle runServer
+```
+
+Resultado esperado de la sonda actual:
+
+```text
+CROSS_RESULT PASS
+STOW_RESULT PASS
+RESULT PASS
+```
+
+Evidencia de referencia: `build/openworld-minion-pretravel-all5-20261215.log` y
+`build/openworld-minion-dim-lab-20261215/minion-dim-result.txt`.
+
+## 9. Historial de fallos que motivaron estas reglas
+
+- **Lobos no viajaban al Nether (el wisp sí):** `onPlayerChangedDimension` solo llamaba a
+  `bringMinionsToPlayer`, que usa `findLoadedAnywhere`; un lobo en un chunk descargado no se
+  encontraba. Solución: captura previa al viaje + `restoreStoredMinions` antes de
+  `bringMinionsToPlayer`.
+- **Stats/efectos perdidos al cruzar:** `changeDimension` puede devolver una instancia nueva; reaplicar
+  `prepareAdoptedMinion` después de `changeDimension`.
+- **Oso con NPE al actualizar con dueño en otra dimensión:** `SoulBear.updateLevel` usaba
+  `(Player) getOwner()`; ahora usa `owner`.
+- **Falso fallo del oso en sonda:** inventario placeholder sin `Tamed`/`Owner`; no era diferencia de
+  pertenencia. El oso comparte `ITamableEntity`/`ISoulEntity` con lobo y wisps.
+- **Regla de no tocar minions en `EntityLeaveLevelEvent`:** ya estaba documentada en el código; se
+  mantiene para no reintroducir la pérdida de minions al salir/entrar.
+
+Commits relacionados: `348e8758` (bring stored + reaplicar stats/efectos + owner del oso),
+`73a9d4fd` (captura previa al viaje/contrato icono), `cc857865` y `6310d55d` (evidencia y
+documentación).

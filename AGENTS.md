@@ -33,6 +33,23 @@ Reglas de higiene obligatorias:
 - Política detallada y handoff activo: `docs/autonomous-village/CHATGPT-COLLABORATION-POLICY.md` y `docs/autonomous-village/QWEN-4-A2-NAV-STALL-AUDIT.md`.
 
 
+## Minions — contrato obligatorio
+
+Antes de cambiar pertenencia, viaje entre dimensiones, persistencia, stats o efectos de minions, leer y
+respetar [`docs/autonomous-village/MINION-BEHAVIOR-CONTRACT.md`](docs/autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
+Reglas mínimas:
+
+- La pertenencia es el UUID en las listas de `PlayerMinionCapability` (icono), no la distancia ni
+  `getOwner() != null`; lobo, oso y wisps comparten `ITamableEntity`/`ISoulEntity` y el mismo viaje.
+- `getOwner()` es local al nivel: en `updateLevel`/adopción/inventario se usa el `owner` recibido; en
+  muerte/limpieza se usa `resolveOwnerForRemoval()` y `getOwnerUUID()`.
+- El viaje conserva `EntityTravelToDimensionEvent` (captura previa + carga 3×3) →
+  `restoreStoredMinions` → `bringMinionsToPlayer` → `prepareAdoptedMinion` tras `changeDimension`.
+  No añadir ramas por especie en pertenencia/viaje.
+- Cualquier cambio de minions exige la matriz completa (lobo, oso, wisps salud/arquero/ranger),
+  stats/efectos antes/después, guardado/recarga y `skillCapabilityTest`; la sonda y sus pitfalls están
+  en el contrato. No usar el mundo del usuario.
+
 ## Pruebas de Minecraft
 
 - La interfaz de Minecraft **puede mostrarse**; lo que no se permite es que una prueba necesite intervención humana.
