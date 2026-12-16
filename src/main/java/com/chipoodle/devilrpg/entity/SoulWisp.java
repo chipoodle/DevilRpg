@@ -247,6 +247,17 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
     }
 
     /**
+     * Reaplica el aura inmediatamente (sin esperar al siguiente múltiplo de 80 ticks). Se usa al
+     * terminar una restauración o un cambio de dimensión: el aura es continua mientras el wisp está
+     * con sus aliados, así que no debe haber un hueco de hasta 4 s tras entrar al mundo.
+     */
+    public void refreshAuraNow() {
+        if (!this.level().isClientSide && (efectoPrimario != null || efectoSecundario != null)) {
+            this.addEffectsToPlayers(puntosAsignados, efectoPrimario, efectoSecundario, esBeneficioso);
+        }
+    }
+
+    /**
      * Returns new PathNavigateGround instance
      */
     @Override
@@ -422,14 +433,22 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
     }
 
     private List<LivingEntity> getAlliesListWithinAABBRange(AABB axisalignedbb) {
+        LivingEntity owner = this.getOwner();
+        if (owner == null) {
+            return List.of();
+        }
         return this.level().getEntitiesOfClass(LivingEntity.class, axisalignedbb)
-                .stream().filter(x -> x.isAlliedTo(Objects.requireNonNull(this.getOwner())) || x.equals(getOwner()))
+                .stream().filter(x -> x.isAlliedTo(owner) || x.equals(owner))
                 .collect(Collectors.toList());
     }
 
     private List<LivingEntity> getEnemiesListWithinAABBRange(AABB axisalignedbb) {
+        LivingEntity owner = this.getOwner();
+        if (owner == null) {
+            return List.of();
+        }
         return this.level().getEntitiesOfClass(Mob.class, axisalignedbb).stream()
-                .filter(x -> !x.isAlliedTo(Objects.requireNonNull(this.getOwner()))).map(x -> (LivingEntity) x).collect(Collectors.toList());
+                .filter(x -> !x.isAlliedTo(owner)).map(x -> (LivingEntity) x).collect(Collectors.toList());
     }
 
     @Override

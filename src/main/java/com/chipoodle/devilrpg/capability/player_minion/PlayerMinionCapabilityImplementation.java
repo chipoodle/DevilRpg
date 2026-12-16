@@ -716,6 +716,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                 restored, cleaned, stored.size(), player.getName().getString());
         enforceSoulWolfCap(player);
         limpiarMinionsHuerfanos(player);
+        refreshHealthWispAuras(player);
         if (player instanceof ServerPlayer serverPlayer) {
             sendSkillChangesToClient(serverPlayer);
         }
@@ -749,6 +750,25 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         }
         if (brought > 0) {
             DevilRpg.LOGGER.debug("[Minion] {} minion(es) vivos traidos junto a {}", brought, player.getName().getString());
+        }
+        refreshHealthWispAuras(player);
+    }
+
+    /**
+     * Reaplica el aura de los wisps de salud que ya están en el nivel del jugador. El tick normal
+     * del aura es cada 80 ticks (4 s); tras login o cambio de dimensión los aliados pueden quedar
+     * sin health_boost/regeneration hasta ese siguiente tick. Esto solo adelanta el aura una vez,
+     * no cambia su cadencia ni sus efectos.
+     */
+    private void refreshHealthWispAuras(Player player) {
+        if (player == null || !(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        for (UUID id : getWispMinions()) {
+            Entity entity = level.getEntity(id);
+            if (entity instanceof SoulWispHealth health) {
+                health.refreshAuraNow();
+            }
         }
     }
 
@@ -786,6 +806,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                         id, EntityType.getKey(entity.getType()));
             }
         }
+        refreshHealthWispAuras(player);
     }
 
     /** Olvida los minions guardados (al morir el jugador, que además los mata). */
