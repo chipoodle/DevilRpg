@@ -139,10 +139,11 @@ Evidencia: mundo nuevo `RESULT PASS` con `[Ritual] generado centro=0,69,32 baseY
 - En `bringToPlayer`, si `changeDimension` devuelve una entidad nueva, se reaplica `prepareAdoptedMinion` sobre la entidad transferida para conservar nivel, atributos, pasivos y efectos.
 - En `SoulBear.updateLevel` se usa el `owner` parámetro en `setSoulBearInventory` en vez de `getOwner()` (null con el dueño en otra dimensión).
 
-**Evidencia servidor (`build/openworld-minion-pretravel-20261215.log`):**
+**Evidencia servidor (`build/openworld-minion-pretravel-all5-20261215.log`):**
 
-- La sonda dispara `EntityTravelToDimensionEvent` en vez de capturar a mano: lobo, wisp de salud, wisp arquero y wisp ranger cargados en Overworld cruzaron al Nether con vida/max, armadura, ataque, velocidad, follow-range y efectos idénticos (`CROSS_RESULT PASS`, `RESULT PASS`).
-- El oso no se pudo sostener con el `FakePlayer` de la sonda porque `SoulBear.getOwner()` no resuelve un jugador falso ausente de `PlayerList`; el NPE que hacía fallar `updateLevel` con dueño en otra dimensión quedó corregido en producción.
-- Guardado/recarga (`STOW_RESULT PASS`): los 4 recreados conservan tipo/UUID y stats base; al recrear se reaplican los pasivos del dueño (health_boost y aumento de vida máxima), mientras en el cruce directo los stats/efectos quedaron idénticos.
+- La sonda dispara `EntityTravelToDimensionEvent` en vez de capturar a mano: **lobo, oso y wisps de salud, arquero y ranger** cargados en Overworld cruzaron al Nether con vida/max, armadura, ataque, velocidad, follow-range y efectos idénticos (`CROSS_RESULT PASS`, `RESULT PASS`).
+- **Pertenencia compartida:** lobo, oso y wisps implementan `ITamableEntity`/`ISoulEntity`; todos usan la lista de `PlayerMinionCapability`, `despawnsWithoutOwner()=false`, `resolveOwnerForRemoval()` (búsqueda en todo el servidor) y el mismo `die()` que quita el UUID. `SoulBear` solo añade inventario/montaña; el único fallo propio era `SoulBear.updateLevel` usando `getOwner()` en vez del `owner` recibido, ya corregido.
+- El oso había desaparecido en la primera sonda porque el fixture le ponía un inventario placeholder sin `Tamed/Owner`; `readAdditionalSaveData` lo dejaba como no domesticado y `addToAiStep` lo eliminaba. Con `addAdditionalSaveData` real (como en partida) el oso cruza igual que el lobo.
+- Guardado/recarga (`STOW_RESULT PASS`): los 5 recreados conservan tipo/UUID y stats base; al recrear se reaplican los pasivos del dueño (health_boost y aumento de vida máxima), mientras en el cruce directo los stats/efectos quedaron idénticos.
 
-**Límite:** verificar el oso con un jugador real en cliente; el resto del cruce quedó medido.
+**Límite:** falta la pasada visual en cliente con un oso real montado; el cruce de los cinco quedó medido en servidor.
