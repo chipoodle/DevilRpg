@@ -115,6 +115,11 @@ Consecuencias que no se deben romper:
 - Al retirar la entidad origen (o una copia duplicada), marcar su chunk como `unsaved`. Si no, el
   guardado del chunk puede conservar la copia vieja en disco y, al descargarse/recargarse ese chunk,
   el minion reaparece en la dimensión vieja (síntoma: “desaparece y vuelve a los 2–3 s”).
+- **Rescate periódico (cada 20 ticks):** para cada UUID de las listas, `recallStrayMinions` busca
+  cargado o en la copia guardada (`findMinionAnywhere`); si está en otra dimensión o a >24 bloques
+  lo trae/coloca junto al jugador, reaplica stats y descarta copias cargadas del mismo UUID. Además
+  `findLoadedAnywhere` prefiere la copia del nivel actual cuando hay varias. Esto cubre al oso que
+  se atrasa aunque su goal no lo rescate, y evita que el icono quede sin la entidad junto al jugador.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.

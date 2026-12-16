@@ -190,6 +190,18 @@ Se implementó A: el inventario/montura/armadura del oso vive en su NBT de entid
 
 **Corrección posterior (oso nuevo tras morir):** `updateLevel` disparaba `containerChanged` desde `applyRidingGear` (`setMountBear`), que marcaba `hasInventoryData=true` antes de leer el respaldo; por eso el oso nuevo no recuperaba el inventario. Corregido con `suppressInventorySync` durante `updateLevel`/`readAdditionalSaveData`, `hasInventoryData` solo por `SoulBearItems`, migración del respaldo si la entidad está vacía y sincronización del respaldo al cambiar ítems (sin autoridad). Evidencia nueva: `build/openworld-minion-fresh-bear-probe-20261215.log` → `STOW_BEAR_ITEM slot2=3`, `STOW_BEAR_EFFECT damage_boost=true`, `FRESH_BEAR_CAPABILITY_ITEM slot2=3`, `STOW_RESULT PASS`.
 
+### 10.4 Minion con icono pero sin entidad junto al jugador (23:39)
+
+El log de las 23:39 mostró que el oso y el wisp se adoptaban/movían en cada regreso, pero quedaban copias viejas: al cerrar, el wisp se guardó en Nether y el oso en Overworld en una posición vieja. Además, el oso podía quedarse atrás (>24 bloques) sin que su goal lo rescatara.
+
+Corregido:
+
+- `recallStrayMinions` se ejecuta cada 20 ticks: busca cada UUID de las listas en cualquier nivel o en su copia guardada; si está en otra dimensión o a >24 bloques, lo trae/coloca junto al jugador, reaplica stats y descarta copias cargadas del mismo UUID.
+- `findLoadedAnywhere` prefiere la copia del nivel actual si hay varias; `captureMinions` y `bringMinionsToPlayer` usan esa preferencia.
+- Se mantiene `discardOtherLoadedCopies` + `markChunkUnsaved` para no resucitar copias viejas del disco.
+
+**Evidencia:** `build/openworld-minion-recall-gates-20261215.log`, `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`, compilación normal OK; pendiente de confirmación en cliente con el viaje repetido Nether↔Overworld.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
