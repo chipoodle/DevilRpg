@@ -38,7 +38,6 @@ import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
@@ -70,6 +69,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
@@ -79,6 +79,9 @@ import java.util.function.Supplier;
 
 @EventBusSubscriber(modid = DevilRpg.MODID)
 public class PlayerCapabilityForgeEventSubscriber {
+
+    /** Cambio de dimensión pendiente: UUID -> tick del servidor en que se restaura/trae a los minions. */
+    private static final Map<UUID, Integer> MINION_TRANSFER_DUE = new ConcurrentHashMap<>();
 
     /** Fraccion de XP que se conserva al morir: 0.95 = se pierde un 5%. */
     private static final double XP_KEPT = 0.95;
@@ -250,6 +253,23 @@ public class PlayerCapabilityForgeEventSubscriber {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        boolean transferPending = MINION_TRANSFER_DUE.containsKey(player.getUUID());
+        Integer transferDue = MINION_TRANSFER_DUE.get(player.getUUID());
+        MinecraftServer server = player.getServer();
+        if (transferDue != null && server != null && server.getTickCount() >= transferDue) {
+            MINION_TRANSFER_DUE.remove(player.getUUID());
+            transferPending = false;
+            PlayerMinionCapabilityInterface minionCap =
+                    IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
+            if (minionCap != null) {
+                try {
+                    minionCap.restoreStoredMinions(player);
+                    minionCap.bringMinionsToPlayer(player);
+                } catch (Exception e) {
+                    DevilRpg.LOGGER.error("[Minion] error restaurando minions tras cambiar de dimensión", e);
+                }
+            }
+        }
         // El servidor es la autoridad de maná/stamina: regenera por su cuenta con el mismo ritmo que el
         // cliente (que ya no puede escribir su estado). Sin esto, al cerrar el payload C2S el maná del
         // servidor se quedaría congelado.
@@ -275,7 +295,7 @@ public class PlayerCapabilityForgeEventSubscriber {
         // Rescate ligero (cada segundo, solo entidades ya cargadas y sin cargar chunks): si un minion
         // cargado quedó en otra dimensión o a >24 bloques, se trae/coloca junto al jugador. El cruce
         // de dimensión de los descargados lo hacen los eventos de dimensión/Stored_Minions.
-        if (player.tickCount % 20 == 0) {
+        if (!transferPending && player.tickCount % 20 == 0) {
             PlayerMinionCapabilityInterface minionCap =
                     IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
             if (minionCap != null) {
@@ -285,19 +305,15 @@ public class PlayerCapabilityForgeEventSubscriber {
         // Copia de seguridad del estado de los minions cada MINION_CAPTURE_INTERVAL_TICKS (10 s). Es lo que
         // hace fiables las dos cosas raras: un corte de luz (no hay evento de salida) y que el guardado al
         // desconectarse llegue tarde (el servidor guarda al jugador ANTES de ese evento).
-        if (player.tickCount % MINION_CAPTURE_INTERVAL_TICKS == 0) {
+        if (!transferPending && player.tickCount % MINION_CAPTURE_INTERVAL_TICKS == 0) {
             PlayerMinionCapabilityInterface minionCap =
                     IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
             if (minionCap != null) {
                 minionCap.captureMinions(player, false);
-                // REINTENTO de la recuperación de minions durante el primer minuto y medio: al entrar, los chunks
-                // alrededor del jugador pueden NO estar cargados todavía, así que `getEntity(uuid)` devuelve null y
-                // el minion (lobo, oso, wisp de salud con su aura) no se recuperaba. Con dos entradas así, la copia
-                // se borraba y el minion se perdía para siempre: era el "a veces sí y a veces no". Ahora se
-                // reintenta cada 10 s hasta que sus chunks cargan.
-                if (player.tickCount < 1800) { // 90 s: los chunks tardan en cargarse tras entrar
-                    minionCap.restoreStoredMinions(player);
-                }
+                // Sin reintento periódico de restoreStoredMinions: al correr a los 10 s podía ejecutarse
+                // en medio de un cambio de dimensión y buscar las copias viejas del nivel origen
+                // (log "no encuentro ... dim=old"), pisando el viaje. La recuperación de descargados
+                // queda en login/cambio de dimensión; el rescate ligero cubre cargados.
             }
         }
         // Reparar muy despacio (cada ARMOR_REPAIR_INTERVAL_TICKS) para simular la durabilidad de
@@ -363,6 +379,7 @@ public class PlayerCapabilityForgeEventSubscriber {
         if (player.level().isClientSide) {
             return;
         }
+        MINION_TRANSFER_DUE.remove(player.getUUID());
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
@@ -420,17 +437,11 @@ public class PlayerCapabilityForgeEventSubscriber {
         }
         MinecraftServer server = player.getServer();
         if (server != null) {
-            // Esperar unos ticks a que el cliente procese el respawn/cambio de dimensión; si se
-            // mueven los minions en el mismo tick, el cliente puede descartar los add-packets y
-            // quedarse solo con el icono del capability (entidad viva en servidor pero invisible).
-            server.tell(new TickTask(server.getTickCount() + 4, () -> {
-                PlayerMinionCapabilityInterface minionCap =
-                        IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
-                if (minionCap != null) {
-                    minionCap.restoreStoredMinions(player);
-                    minionCap.bringMinionsToPlayer(player);
-                }
-            }));
+            // Esperar 4 ticks REALES a que el cliente procese el respawn/cambio de dimensión.
+            // No usar server.tell(TickTask): shouldRun ejecuta la tarea en el mismo tick si sobra
+            // tiempo, y el rescate/captura periódicos de onPlayerTick también moverían al minion
+            // antes de tiempo. El estado pendiente bloquea ambos hasta que vence.
+            MINION_TRANSFER_DUE.put(player.getUUID(), server.getTickCount() + 4);
         }
     }
 
@@ -562,6 +573,7 @@ public class PlayerCapabilityForgeEventSubscriber {
         if (player.level().isClientSide || player instanceof FakePlayer) {
             return;
         }
+        MINION_TRANSFER_DUE.remove(player.getUUID());
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
