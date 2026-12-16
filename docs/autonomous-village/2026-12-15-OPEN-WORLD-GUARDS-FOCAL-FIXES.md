@@ -188,6 +188,8 @@ Se implementó A: el inventario/montura/armadura del oso vive en su NBT de entid
 
 **Evidencia runtime** (`build/openworld-minion-inventory-effect-probe-20261215.log`): `BEAR_ITEM_SET slot2=3`, `CROSS_BEAR_ITEM slot2=3`, `STOW_BEAR_ITEM slot2=3`, `STOW_BEAR_EFFECT damage_boost=true`, `STOW_RESULT PASS`. El `CROSS_RESULT FAIL` restante es por comparar stats absolutos tras reaplicar pasivos/health_boost (comportamiento compartido con lobo/wisp), no por inventario/efecto. `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación normal OK.
 
+**Corrección posterior (oso nuevo tras morir):** `updateLevel` disparaba `containerChanged` desde `applyRidingGear` (`setMountBear`), que marcaba `hasInventoryData=true` antes de leer el respaldo; por eso el oso nuevo no recuperaba el inventario. Corregido con `suppressInventorySync` durante `updateLevel`/`readAdditionalSaveData`, `hasInventoryData` solo por `SoulBearItems`, migración del respaldo si la entidad está vacía y sincronización del respaldo al cambiar ítems (sin autoridad). Evidencia nueva: `build/openworld-minion-fresh-bear-probe-20261215.log` → `STOW_BEAR_ITEM slot2=3`, `STOW_BEAR_EFFECT damage_boost=true`, `FRESH_BEAR_CAPABILITY_ITEM slot2=3`, `STOW_RESULT PASS`.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:

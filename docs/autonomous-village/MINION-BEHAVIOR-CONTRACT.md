@@ -135,9 +135,16 @@ Consecuencias que no se deben romper:
 - **Inventario del oso (decisión A):** el NBT de la entidad (chunk / `Stored_Minions` / `restoreFrom`)
   es la autoridad para inventario, montura/armadura, salud y efectos. `SoulBear.updateLevel` no debe
   leer/sobrescribir el inventario desde el capability si la entidad ya trae datos; `hasInventoryData`
-  distingue un oso cargado de uno nuevo. El capability solo es respaldo de inventario al **morir**
-  (`saveInventoryToCapability`) para un oso nuevo re-invocado. No llamar a `removeAllEffects()` en
-  `updateLevel`: los efectos del NBT se conservan y `prepareAdoptedMinion` reaplica pasivos y salud.
+  distingue un oso cargado de uno nuevo. El capability es **solo respaldo** (se sincroniza al cambiar
+  el inventario y al morir, y se usa para un oso nuevo o para migrar un oso viejo sin `SoulBearItems`
+  en la entidad); nunca pisa el inventario de una entidad que ya trae el suyo. No llamar a
+  `removeAllEffects()` en `updateLevel`: los efectos del NBT se conservan y `prepareAdoptedMinion`
+  reaplica pasivos y salud.
+  `hasInventoryData` solo debe marcarse por `SoulBearItems` en el NBT (no por `MountBear/WarBear`), y
+  `containerChanged` debe ignorar los cambios internos de `applyRidingGear` durante
+  `updateLevel`/`readAdditionalSaveData` (`suppressInventorySync`); si no, un oso nuevo se marca como
+  “con inventario” antes de leer el respaldo y nace vacío. Si la entidad no tiene ítems, intentar el
+  respaldo del capability (migración); al morir no pisar con vacío un respaldo con ítems.
   Si el inventario aún no cabe al leer NBT, guardar los slots pendientes y aplicarlos tras
   `createInventory` (nivel de montura).
 
@@ -274,6 +281,11 @@ Evidencia de referencia: `build/openworld-minion-pretravel-all5-20261215.log` y
 - **Inventario del oso perdido al adoptar (A):** el capability viejo pisaba el NBT de la entidad y
   `updateLevel` llamaba a `removeAllEffects()`. Ahora el NBT de la entidad es la autoridad; el
   capability solo se sincroniza al morir; los slots que no caben al leer se aplican tras redimensionar.
+- **Oso nuevo tras morir nacía vacío (regresión de A):** `setMountBear/applyRidingGear` disparaban
+  `containerChanged`, que marcaba `hasInventoryData=true` antes de leer el respaldo; además un oso
+  viejo con ítems solo en el capability se consideraba “con inventario” por `MountBear/WarBear`.
+  Ahora solo `SoulBearItems` marca inventario, se suprime la sincronización durante carga/updateLevel,
+  se migra el respaldo si la entidad está vacía y al morir se preserva un respaldo con ítems.
 
 Commits relacionados: `348e8758` (bring stored + reaplicar stats/efectos + owner del oso),
 `73a9d4fd` (captura previa al viaje/contrato icono), `cc857865` y `6310d55d` (evidencia y
