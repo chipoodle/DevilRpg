@@ -203,6 +203,14 @@ Corregido y afinado para evitar lag (el primer intento hacía `findMinionAnywher
 
 **Evidencia:** `build/openworld-minion-self-follow-compile-20261215.log`, `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`, compilación normal OK; pendiente de confirmación en cliente con el viaje repetido Nether↔Overworld.
 
+### 10.5 Entidades vivas en servidor pero invisibles en cliente tras volver del Nether (00:02)
+
+El log mostró al oso y al wisp movidos al Overworld a las 00:02:37 y guardados en Overworld a las 00:03:01, pero el cliente seguía mostrando solo sus iconos. Causa: `onPlayerJoinLevelEvent` corre **dentro** de `addDuringTeleport` del jugador, antes de que el jugador quede registrado en el chunk/tracking del nivel destino; los `ClientboundAddEntityPacket` de los minions se emitían antes de que el cliente pudiera trackearlos y se perdían.
+
+Corregido: la restauración de login se movió a `PlayerLoggedInEvent`; en `PlayerChangedDimensionEvent` se programa `restoreStoredMinions`/`bringMinionsToPlayer` con `TickTask` a +4 ticks; se quitó la captura inmediata post-cambio (la captura previa al viaje sigue en `EntityTravelToDimensionEvent`), para no guardar copias viejas del nivel origen.
+
+**Evidencia:** compilación `build/openworld-minion-deferred-restore-compile-20261216.log`; pendiente prueba visual del viaje repetido y `SKILL_CAPABILITY_INTEGRATION_TEST`.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:

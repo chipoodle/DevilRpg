@@ -125,6 +125,12 @@ Consecuencias que no se deben romper:
   descarta copias cargadas del mismo UUID. Si estaba descargado, no se fuerza nada por tick; lo
   recuperan los eventos de dimensión. `findLoadedAnywhere` prefiere la copia del nivel actual. Los
   goals de seguimiento (lobo, wisp, oso con fallback) siguen siendo la primera línea.
+- **Timing de entrada/cambio de dimensión:** no restaurar minions dentro de `onPlayerJoinLevelEvent`
+  (ese evento salta dentro de `ServerPlayer.changeDimension`, antes de que el jugador quede
+  registrado en el chunk/tracking del nivel destino; los add-packets se pierden y el cliente solo
+  conserva el icono). El login usa `PlayerLoggedInEvent`; el cambio de dimensión usa
+  `PlayerChangedDimensionEvent` y difiere `restoreStoredMinions`/`bringMinionsToPlayer` 4 ticks con
+  `TickTask`. La captura previa al viaje sigue en `EntityTravelToDimensionEvent`.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
