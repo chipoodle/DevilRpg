@@ -252,6 +252,14 @@ Corregido: tras el restore (y tras login) se programa `resyncMinionTracking` a +
 
 **Evidencia:** sonda cliente+servidor aislada con `removeEntity/addEntity`: `CLIENT_CHECK ... bearPresent=true wispPresent=true`, `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)` y compilación normal OK.
 
+### 10.9 10:25: lobos/wisp arquero aparecen sin el aura del wisp de salud hasta 4 s después
+
+El log del usuario mostró que tras volver del Nether o reentrar, los 5 minions se restauraban a las 10:25:38/10:25:59, pero el primer `[Wisp] aura` era a las 10:25:41/10:26:02, porque el aura solo se ejecuta en `gameTime % 80 == 0` (cada 4 s) y dura 120 ticks. En ese hueco los lobos/arquero se veían sin `health_boost`/`regeneration`.
+
+Corregido: `SoulWisp.refreshAuraNow()` reaplica el aura inmediatamente; `restoreStoredMinions`, `bringMinionsToPlayer` y `recallStrayMinions` la invocan al terminar de colocar a todos los minions. No cambia cadencia, alcance ni efectos. Además, `getAlliesListWithinAABBRange`/`getEnemiesListWithinAABBRange` devuelven lista vacía si `getOwner()==null`, evitando un NPE cuando el wisp está cargado en la dimensión origen mientras el dueño viaja.
+
+**Evidencia (cliente+servidor aislado, `build/minion-client-lab-20261216`, 10:38):** al aparecer los minions tras volver del Nether, `wolfPresent=true archerPresent=true auraReapplied=true` (`HEALTH_BOOST`+`REGENERATION` en lobo y arquero), `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:

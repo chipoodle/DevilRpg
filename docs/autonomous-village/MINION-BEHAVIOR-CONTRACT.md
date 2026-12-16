@@ -150,6 +150,14 @@ Consecuencias que no se deben romper:
   login) se programa `resyncMinionTracking` a +20 y +50 ticks: para cada UUID de las listas en el
   nivel actual se hace `chunkSource.removeEntity` + `addEntity` (quita/añade al tracker, reenvía
   spawn+metadata). No carga chunks ni escanea dimensiones; no reemplaza al restore.
+- **Aura del wisp de salud al entrar/viajar (fix 10:25):** el aura normal se aplica en
+  `gameTime % 80 == 0` y dura 120 ticks; tras login o cambio de dimensión los aliados podían quedar
+  sin `health_boost`/`regeneration` hasta el siguiente múltiplo de 80 (hueco visible de hasta 4 s).
+  `restoreStoredMinions`, `bringMinionsToPlayer` y `recallStrayMinions` llaman a
+  `refreshHealthWispAuras`, que ejecuta `SoulWispHealth.refreshAuraNow()` una vez con todos los
+  minions ya colocados. No cambia la cadencia normal ni los efectos/alcance del aura. El aura debe
+  tolerar `getOwner() == null` (wisp cargado en el nivel origen durante la ventana de viaje): no
+  aplicar a nadie en vez de lanzar NPE.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
