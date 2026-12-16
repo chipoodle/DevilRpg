@@ -114,3 +114,14 @@ La recompensa sigue siendo **única por jugador** (`loreStoneRead`): un save que
 `RitualStoneInteractionSubscriber` intercepta el clic derecho en cualquier celda de `AMETHYST_BLOCK` o `CALCITE` del obelisco, localiza la `LoreStoneBlock` central (vecindad acotada de la layout) y llama a `LoreStoneBlock.activateFromStructure`: mismo texto, mismo sonido y misma recompensa única por jugador que tocar la piedra central. El clic se cancela para que no se coloque un bloque ni se ejecute otra interacción. Un amatista/calcita que no pertenezca a la estructura ritual no se ve afectado.
 
 Evidencia: dos celdas de amatista distintas (`firstCell`/`secondCell`); primer clic cancelado, `loreStoneRead=true`, `nivel 36→37`, `puntos 36→37`; segundo clic cancelado, `puntosAfterSecond=37` (sin duplicado); `diaryCount=0`. Log `build/openworld-ritual-structure-20261215.log`.
+
+## 8. Ajuste final — ritual centrado, sin piedra vieja visible y terreno nivelado
+
+El formato anterior (LoreStone visible en el centro + obelisco desplazado `z+2`) se sustituyó:
+
+- El obelisco está **centrado** sobre el ritual; la `LoreStoneBlock` es ahora un **núcleo oculto** bajo la base de amatista. La piedra gris antigua desaparece de la vista; toda la estructura sigue siendo una sola piedra interactiva.
+- El terreno se nivela en un disco interior (radio 12) a una cota común y se funde suavemente con el terreno natural entre radio 12 y 16; no es un plano global. Se saltan columnas con árboles, bloques ajenos o fluidos.
+- El anillo se construye a la cota común con cimentación si hace falta; en la migración se retiran los bloques de anillo antiguos (solo cobblestone/mossy) y se reconstruye. Los bloques ajenos en celdas del obelisco legacy no se nivelan.
+- `reconcile` migra el formato anterior: quita huesos (columnas legacy), retira el obelisco `z+2` (solo amatista/calcita propias; conserva `STONE` ajeno), quita la piedra visible, nivela, reconstruye anillo centrado y coloca el núcleo oculto; es idempotente en el formato nuevo.
+
+Evidencia: mundo nuevo `RESULT PASS` con `[Ritual] generado centro=0,69,32 baseY=70`; copia real del mundo antiguo `RESULT PASS` con `MIGRATED_CORE (-32,66,-32)`, `baseY=67`, hueso de prueba `1→0`, `STONE` ajeno y hueso de jugador conservados, 23 amatistas + 1 calcite, clic desde dos celdas y punto único. Logs `build/openworld-ritual-new-20261215.log`, `build/openworld-ritual-old-20261215.log`.
