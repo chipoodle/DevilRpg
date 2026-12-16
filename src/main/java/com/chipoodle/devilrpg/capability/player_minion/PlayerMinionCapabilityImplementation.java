@@ -764,19 +764,21 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             return;
         }
         for (UUID id : allMinionIds()) {
-            ITamableEntity minion = findMinionAnywhere(player, id);
-            if (minion == null || !(minion.getEntity() instanceof Entity entity)) {
+            // Barato: solo mira el nivel actual y NO carga chunks. El cambio de dimensión lo resuelve
+            // el propio minion cargado en ISoulEntity.addToAiStep (autoseguimiento) o los eventos de
+            // dimensión/Stored_Minions si estaba descargado.
+            Entity entity = playerLevel.getEntity(id);
+            if (!(entity instanceof ITamableEntity minion)) {
+                continue;
+            }
+            if (entity.distanceToSqr(player) <= 24.0D * 24.0D) {
                 continue;
             }
             discardOtherLoadedCopies(entity, server);
-            boolean wrongLevel = entity.level() != playerLevel;
-            if (!wrongLevel && entity.distanceToSqr(player) <= 24.0D * 24.0D) {
-                continue;
-            }
             prepareAdoptedMinion(minion, player);
             if (bringToPlayer(minion, player, playerLevel)) {
-                DevilRpg.LOGGER.debug("[Minion] rescate de {} ({}) en {}; movido junto a {}",
-                        id, EntityType.getKey(entity.getType()), entity.level().dimension().location(),
+                DevilRpg.LOGGER.debug("[Minion] rescate de {} ({}); movido junto a {}",
+                        id, EntityType.getKey(entity.getType()),
                         player.getName().getString());
             } else {
                 DevilRpg.LOGGER.warn("[Minion] rescate fallido de {} ({}); conservo su copia",

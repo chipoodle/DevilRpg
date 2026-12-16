@@ -6,8 +6,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.portal.DimensionTransition;
 
 import java.util.UUID;
 
@@ -49,6 +53,24 @@ public interface ISoulEntity {
                     .registryOrThrow(Registries.DAMAGE_TYPE)
                             .getHolderOrThrow(ModDamageTypes.MINION_DEATH));
             thisEntity.hurt(damagesource, Integer.MAX_VALUE);
+            return;
+        }
+        // Autoseguimiento entre dimensiones: solo el minion que está cargado y tickeando se mueve
+        // (igual que un goal de seguimiento). No hay escaneo global ni carga de chunks desde el
+        // jugador; si el chunk no está cargado, se recupera por los eventos de dimensión/Stored_Minions.
+        if (persistent && thisEntity.getEntity() instanceof Entity minion && !minion.level().isClientSide) {
+            Player ownerPlayer = thisEntity.resolveOwnerForRemoval();
+            if (ownerPlayer != null && ownerPlayer.level() != minion.level()
+                    && ownerPlayer.level() instanceof ServerLevel ownerLevel) {
+                if (minion.level() instanceof ServerLevel oldLevel) {
+                    oldLevel.getChunk(minion.blockPosition()).setUnsaved(true);
+                }
+                Entity moved = minion.changeDimension(
+                        new DimensionTransition(ownerLevel, ownerPlayer, DimensionTransition.DO_NOTHING));
+                if (moved != null) {
+                    moved.teleportTo(ownerPlayer.getX(), ownerPlayer.getY(), ownerPlayer.getZ());
+                }
+            }
         }
     }
 
