@@ -477,7 +477,13 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
                 minionCap.removeSoulBear(owner, this);
             }
         } else {
-            DevilRpg.LOGGER.info("[Minion] el oso {} murio sin dueno localizable; la copia guardada se limpiara al entrar", getUUID());
+            if (!this.level().isClientSide) {
+                DevilRpg.LOGGER.info("[Minion] el oso {} murio sin dueno localizable; la copia guardada se limpiara al entrar", getUUID());
+            }
+        }
+        if (!this.level().isClientSide) {
+            DevilRpg.LOGGER.info("[Minion] el oso {} murio (vida {}/{}, causa {}, dueno {})",
+                    getUUID(), getHealth(), getMaxHealth(), cause.getMsgId(), getOwnerUUID());
         }
         // super.onDeath(cause);
         customOnDeath();

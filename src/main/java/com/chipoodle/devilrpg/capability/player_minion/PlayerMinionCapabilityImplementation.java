@@ -34,6 +34,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -1069,9 +1071,52 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                 prepareAdoptedMinion(changed, player);
             }
         }
-        entity.teleportTo(player.getX(), player.getY(), player.getZ());
+        placeSafely(entity, playerLevel, player);
         discardOtherLoadedCopies(entity, player.getServer());
         return true;
+    }
+
+    /**
+     * Coloca al minion junto al jugador en un hueco sin colisión y fuera de un bloque de portal.
+     * Antes se hacía teleportTo(player.x, player.y, player.z): un oso grande podía quedar dentro
+     * de la obsidiana/portal del destino y morir por asfixia/daño justo al llegar.
+     */
+    private void placeSafely(Entity entity, ServerLevel level, Player player) {
+        entity.resetFallDistance();
+        BlockPos base = player.blockPosition();
+        for (int radius = 0; radius <= 3; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                        continue;
+                    }
+                    BlockPos pos = base.offset(dx, 0, dz);
+                    if (level.getBlockState(pos).is(Blocks.NETHER_PORTAL)
+                            || level.getBlockState(pos.above()).is(Blocks.NETHER_PORTAL)
+                            || level.getBlockState(pos).is(Blocks.LAVA)
+                            || level.getBlockState(pos.below()).is(Blocks.LAVA)
+                            || level.getBlockState(pos).is(Blocks.FIRE)
+                            || level.getBlockState(pos.below()).is(Blocks.FIRE)) {
+                        continue;
+                    }
+                    double tx = pos.getX() + 0.5D;
+                    double ty = pos.getY();
+                    double tz = pos.getZ() + 0.5D;
+                    double ox = tx - entity.getX();
+                    double oy = ty - entity.getY();
+                    double oz = tz - entity.getZ();
+                    if (level.noCollision(entity, entity.getBoundingBox().move(ox, oy, oz))) {
+                        entity.teleportTo(tx, ty, tz);
+                        entity.resetFallDistance();
+                        entity.setDeltaMovement(Vec3.ZERO);
+                        return;
+                    }
+                }
+            }
+        }
+        // Sin hueco alrededor: al menos no dejar caída pendiente desde el viaje.
+        entity.teleportTo(player.getX(), player.getY(), player.getZ());
+        entity.resetFallDistance();
     }
 
     /**
