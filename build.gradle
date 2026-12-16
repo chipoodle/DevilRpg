@@ -377,6 +377,19 @@ tasks.named('processResources', ProcessResources).configure {
     }
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    // Normalize resource permissions for Windows-backed workspaces (e.g. AegisDesk mounts).
+    // Preserve readable resources without asking the host filesystem to copy source directories as 0777.
+    filePermissions {
+        user { read = true; write = true }
+        group { read = true }
+        other { read = true }
+    }
+    dirPermissions {
+        user { read = true; write = true; execute = true }
+        group { read = true; execute = true }
+        other { read = true; execute = true }
+    }
 }
 
 // Example for how to get properties into the manifest for reading at runtime.
