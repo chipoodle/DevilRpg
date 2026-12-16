@@ -196,8 +196,8 @@ El log de las 23:39 mostró que el oso y el wisp se adoptaban/movían en cada re
 
 Corregido y afinado para evitar lag (el primer intento hacía `findMinionAnywhere` cada segundo y podía cargar chunks):
 
-- **Autoseguimiento event-driven:** cada minion persistente cargado se mueve a la dimensión del dueño desde `ISoulEntity.addToAiStep` (`resolveOwnerForRemoval` + `changeDimension`), como un goal vanilla; no hay escaneo global ni carga de chunks por tick.
-- **Rescate ligero:** `recallStrayMinions` (cada 20 ticks) solo consulta `playerLevel.getEntity(id)` y coloca junto al jugador si está a >24 bloques; sin recorrer dimensiones ni cargar chunks. Los goals de seguimiento siguen siendo la primera línea.
+- **Sin self-follow en `aiStep`:** mover al minion desde su propio tick competía con `restoreStoredMinions`/`bringMinionsToPlayer` durante el cambio de dimensión y podía devolverlo a la dimensión vieja o duplicarlo; se retiró. El cruce se hace en los eventos de dimensión/entrada.
+- **Rescate ligero:** `recallStrayMinions` (cada 20 ticks) solo mira entidades ya cargadas en los niveles (`getEntity`, sin cargar chunks ni `Stored_Minions`); si un minion cargado está en otra dimensión o a >24 bloques, lo trae/coloca y descarta copias del mismo UUID. Los descargados los recuperan los eventos de dimensión.
 - Se mantiene `discardOtherLoadedCopies` + `markChunkUnsaved` y la preferencia de nivel actual en `findLoadedAnywhere`, `captureMinions` y `bringMinionsToPlayer`.
 - La recuperación de minions descargados queda para los eventos de dimensión/entrada (`EntityTravelToDimensionEvent`, `restoreStoredMinions`), no para el tick periódico.
 

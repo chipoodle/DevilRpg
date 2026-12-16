@@ -115,15 +115,16 @@ Consecuencias que no se deben romper:
 - Al retirar la entidad origen (o una copia duplicada), marcar su chunk como `unsaved`. Si no, el
   guardado del chunk puede conservar la copia vieja en disco y, al descargarse/recargarse ese chunk,
   el minion reaparece en la dimensión vieja (síntoma: “desaparece y vuelve a los 2–3 s”).
-- **Autoseguimiento entre dimensiones (event-driven, sin escaneo global):** el minion persistente que
-  está cargado y tickeando se mueve a la dimensión del dueño desde `ISoulEntity.addToAiStep`
-  (`resolveOwnerForRemoval` + `changeDimension`), como un goal de seguimiento vanilla. Si el chunk no
-  está cargado, no se fuerza nada por tick: lo recuperan los eventos de dimensión/entrada con
-  `Stored_Minions`.
-- **Rescate ligero dentro del nivel actual:** `recallStrayMinions` (cada 20 ticks) solo consulta
-  `playerLevel.getEntity(id)` y, si está a >24 bloques, coloca al minion junto al jugador; no carga
-  chunks ni recorre dimensiones. `findLoadedAnywhere` prefiere la copia del nivel actual cuando hay
-  varias. Los goals de seguimiento (lobo, wisp, oso con fallback) siguen siendo la primera línea.
+- **Sin self-follow dentro de `aiStep`:** mover la entidad desde su propio tick competía con
+  `restoreStoredMinions`/`bringMinionsToPlayer` durante `PlayerChangedDimensionEvent` y podía
+  devolverla a la dimensión vieja o duplicarla. El cruce de dimensión se hace solo en los eventos de
+  dimensión/entrada (`EntityTravelToDimensionEvent`, `restoreStoredMinions`, `bringMinionsToPlayer`).
+- **Rescate ligero:** `recallStrayMinions` (cada 20 ticks) solo mira entidades **ya cargadas**
+  (`findLoadedAnywhere` con `getEntity` en los niveles, sin cargar chunks ni consultar
+  `Stored_Minions`); si un minion cargado está en otra dimensión o a >24 bloques, lo trae/coloca y
+  descarta copias cargadas del mismo UUID. Si estaba descargado, no se fuerza nada por tick; lo
+  recuperan los eventos de dimensión. `findLoadedAnywhere` prefiere la copia del nivel actual. Los
+  goals de seguimiento (lobo, wisp, oso con fallback) siguen siendo la primera línea.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
