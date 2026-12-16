@@ -88,6 +88,9 @@ public class PlayerCapabilityForgeEventSubscriber {
     private static final Map<UUID, Integer> MINION_TRANSFER_DUE = new ConcurrentHashMap<>();
     /** Chunks del nivel origen que se mantienen cargados con ticket temporal durante el viaje. */
     private static final Map<UUID, ForcedChunks> MINION_FORCED_CHUNKS = new ConcurrentHashMap<>();
+    /** Reintentos de re-sync de tracking al cliente tras un viaje (ticks absolutos). */
+    private static final Map<UUID, Integer> MINION_RESYNC_DUE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> MINION_RESYNC_LEFT = new ConcurrentHashMap<>();
 
     private record ForcedChunks(ServerLevel level, List<ChunkPos> chunks) {
     }
@@ -265,6 +268,18 @@ public class PlayerCapabilityForgeEventSubscriber {
         boolean transferPending = MINION_TRANSFER_DUE.containsKey(player.getUUID());
         Integer transferDue = MINION_TRANSFER_DUE.get(player.getUUID());
         MinecraftServer server = player.getServer();
+        Integer resyncDue = MINION_RESYNC_DUE.get(player.getUUID());
+        if (resyncDue != null && server != null && server.getTickCount() >= resyncDue) {
+            resyncMinionTracking(player);
+            int left = MINION_RESYNC_LEFT.getOrDefault(player.getUUID(), 0) - 1;
+            if (left > 0) {
+                MINION_RESYNC_LEFT.put(player.getUUID(), left);
+                MINION_RESYNC_DUE.put(player.getUUID(), server.getTickCount() + 30);
+            } else {
+                MINION_RESYNC_LEFT.remove(player.getUUID());
+                MINION_RESYNC_DUE.remove(player.getUUID());
+            }
+        }
         if (transferDue != null && server != null && server.getTickCount() >= transferDue) {
             MINION_TRANSFER_DUE.remove(player.getUUID());
             transferPending = false;
@@ -278,6 +293,7 @@ public class PlayerCapabilityForgeEventSubscriber {
                     DevilRpg.LOGGER.error("[Minion] error restaurando minions tras cambiar de dimensión", e);
                 } finally {
                     releaseMinionChunkTickets(player.getUUID());
+                    scheduleMinionResync(player.getUUID(), server.getTickCount() + 20, 2);
                 }
             }
         }
@@ -392,6 +408,8 @@ public class PlayerCapabilityForgeEventSubscriber {
         }
         MINION_TRANSFER_DUE.remove(player.getUUID());
         releaseMinionChunkTickets(player.getUUID());
+        MINION_RESYNC_DUE.remove(player.getUUID());
+        MINION_RESYNC_LEFT.remove(player.getUUID());
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
@@ -545,6 +563,36 @@ public class PlayerCapabilityForgeEventSubscriber {
         }
     }
 
+    private static void scheduleMinionResync(UUID playerId, int dueTick, int attempts) {
+        MINION_RESYNC_DUE.put(playerId, dueTick);
+        MINION_RESYNC_LEFT.put(playerId, attempts);
+    }
+
+    /**
+     * Re-sincroniza el tracking de los minions que ya están en el nivel del jugador. En un mundo real
+     * el cliente puede tardar más que los 4 ticks del viaje en estar listo y descartar el add-packet
+     * inicial; quitar y volver a añadir la entidad al tracker del chunk reenvía el spawn completo sin
+     * cargar chunks ni escanear dimensiones.
+     */
+    private static void resyncMinionTracking(ServerPlayer player) {
+        if (player.connection == null) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        PlayerMinionCapabilityInterface minionCap =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
+        if (minionCap == null) {
+            return;
+        }
+        for (UUID id : minionCap.getAllMinions()) {
+            Entity entity = level.getEntity(id);
+            if (entity != null && !entity.isRemoved()) {
+                level.getChunkSource().removeEntity(entity);
+                level.getChunkSource().addEntity(entity);
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onEntityLeaveLevelEvent(EntityLeaveLevelEvent event) {
         if (event.getEntity() instanceof Player player) {
@@ -641,12 +689,18 @@ public class PlayerCapabilityForgeEventSubscriber {
         }
         MINION_TRANSFER_DUE.remove(player.getUUID());
         releaseMinionChunkTickets(player.getUUID());
+        MINION_RESYNC_DUE.remove(player.getUUID());
+        MINION_RESYNC_LEFT.remove(player.getUUID());
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
             try {
                 minionCap.restoreStoredMinions(player);
                 minionCap.bringMinionsToPlayer(player);
+                MinecraftServer server = player.getServer();
+                if (server != null) {
+                    scheduleMinionResync(player.getUUID(), server.getTickCount() + 20, 2);
+                }
             } catch (Exception e) {
                 DevilRpg.LOGGER.error("[Minion] error restaurando minions al entrar (sigo, para que puedas jugar)", e);
             }
