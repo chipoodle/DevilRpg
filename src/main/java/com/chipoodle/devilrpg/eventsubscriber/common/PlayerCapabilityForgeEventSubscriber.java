@@ -388,15 +388,21 @@ public class PlayerCapabilityForgeEventSubscriber {
                     .forEach(skill -> aSkillCap.triggerPassive(player, skill));
         }
 
-        // Los minions persistentes (lobo, oso, wisp) siguen al jugador de dimensión. Se hace en el siguiente
+        // Los minions persistentes (lobo, oso, wisps) siguen al jugador de dimensión. Se hace en el siguiente
         // tick del servidor para asegurar que el jugador ya está en el nivel destino (el evento puede llegar
         // con la dimensión vieja todavía puesta).
+        // IMPORTANTE: primero restoreStoredMinions. Un minion que quedó en un chunk descargado de la dimensión
+        // origen no aparece en findLoadedAnywhere; su copia periódica (Stored_Minions) tiene UUID/dimensión/pos
+        // y restoreStoredMinions fuerza la carga de ese chunk para adoptarlo y traerlo. Solo llamar a
+        // bringMinionsToPlayer dejaba atrás justo a los lobos cuyo chunk ya no estaba cargado (el wisp de salud
+        // solía estar cerca del jugador y sí cargado).
         MinecraftServer server = player.getServer();
         if (server != null) {
             server.execute(() -> {
                 PlayerMinionCapabilityInterface minionCap =
                         IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
                 if (minionCap != null) {
+                    minionCap.restoreStoredMinions(player);
                     minionCap.bringMinionsToPlayer(player);
                 }
             });

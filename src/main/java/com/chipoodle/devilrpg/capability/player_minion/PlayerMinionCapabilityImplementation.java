@@ -990,11 +990,17 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
     }
 
     /** Trae un minion al lado del jugador, cambiándolo de dimensión si está en otra. */
-    private void bringToPlayer(ITamableEntity minion, Player player, ServerLevel playerLevel) {        Entity entity = (Entity) minion;
+    private void bringToPlayer(ITamableEntity minion, Player player, ServerLevel playerLevel) {
+        Entity entity = (Entity) minion;
         if (entity.level() != playerLevel) {
             entity = entity.changeDimension(new DimensionTransition(playerLevel, player, DimensionTransition.DO_NOTHING));
             if (entity == null) {
                 return;
+            }
+            // Un cambio de dimensión puede devolver una instancia nueva. Reaplicar nivel, atributos,
+            // pasivos y efectos sobre la entidad ya transferida evita que cruce "vacío" (sin stats/aura).
+            if (entity instanceof ITamableEntity changed) {
+                prepareAdoptedMinion(changed, player);
             }
         }
         entity.teleportTo(player.getX(), player.getY(), player.getZ());

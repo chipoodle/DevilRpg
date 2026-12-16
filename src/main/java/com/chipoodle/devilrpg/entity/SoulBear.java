@@ -195,7 +195,9 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
             if (soulBearInventory == null) {
                 soulBearInventory = new CompoundTag();
                 addAdditionalSaveData(soulBearInventory);
-                minion.setSoulBearInventory(soulBearInventory, (Player) getOwner());
+                // Use the owner passed to updateLevel: getOwner() is null when the owner is in
+                // another dimension (the exact case of travelling to the Nether/End).
+                minion.setSoulBearInventory(soulBearInventory, owner);
             }
 
             if (!soulBearInventory.isEmpty()) {
@@ -203,7 +205,7 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
                     readAdditionalSaveData(soulBearInventory);
                 } else {
                     addAdditionalSaveData(soulBearInventory);
-                    minion.setSoulBearInventory(soulBearInventory, (Player) getOwner());
+                    minion.setSoulBearInventory(soulBearInventory, owner);
                 }
                 this.removeAllEffects();
                 this.equipSaddle(ItemStack.EMPTY, SoundSource.NEUTRAL);
