@@ -124,6 +124,11 @@ Consecuencias que no se deben romper:
   debe seguir intentando navegar y reintentar; su `teleportToOwner` amplía intentos y tiene fallback
   en la columna del dueño. No dejar el `if (lejos) teleport(); else navigation` sin else: un oso
   atorado se queda atrás para siempre.
+- Al llegar de dimensión, **no** teletransportar al minion a la posición exacta del jugador: un oso
+  grande puede quedar dentro del portal/obsidiana o con caída pendiente. `placeSafely` busca un hueco
+  sin colisión alrededor (radio 3), evita portal/lava/fuego y hace `resetFallDistance()`.
+- Los `die()` de minions no deben dejar mensajes engañosos desde el cliente: el aviso de dueño no
+  localizable y la causa de muerte se registran en servidor.
 
 ## 5. Diferencias permitidas por especie
 

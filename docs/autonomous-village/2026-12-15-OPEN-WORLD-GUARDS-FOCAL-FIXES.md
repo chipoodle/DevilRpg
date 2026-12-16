@@ -161,3 +161,18 @@ El log real del usuario (`run/logs/debug.log`) mostró dos fallos distintos:
 **Observación del log:** a las 20:04:28, al invocar el oso, el código existente `min.removeAllSoulWolf(player)` eliminó los 3 lobos (es una regla previa del oso, no el cruce de dimensión). Si se quiere que lobo y oso convivan, hay que cambiar esa regla aparte.
 
 **Evidencia:** `build/openworld-minion-bearfix-probe-20261215.log` (`FIND_ACROSS_LEVELS bear=overworld`, `BEAR_PERSISTENCE requiresCustomPersistence=true`, `STOW_RESULT PASS`; el cruce con `FakePlayer` sigue teniendo artefactos de índice de entidades en el mismo tick, por eso no se usa como PASS del cruce visual). `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`; compilación normal OK.
+
+### 10.1 Muerte del oso al llegar al Overworld (20:54)
+
+El log del 20:54 muestra que el oso **sí regresó** al Overworld: `[Minion] viaje de Dev a minecraft:overworld`, `devuelto ADOPTADO ... soul_bear`, `traigo ... (destino minecraft:overworld)`. Medio segundo después muere:
+
+```text
+[15dic2026 20:54:13.396] [Render thread/INFO] [devilrpg/]: [Minion] el oso ... murio sin dueno localizable
+```
+
+Ese mensaje salía en el **cliente** (`resolveOwnerForRemoval` no tiene servidor en cliente); el servidor sí procesó la muerte y quitó el oso de la lista (solo se guardaron 2 minions al cerrar). El oso había sido teletransportado a la posición exacta del jugador, probablemente dentro del portal/obsidiana o con caída pendiente, y murió al llegar. Corregido:
+
+- `bringToPlayer` usa `placeSafely`: busca un hueco sin colisión alrededor del jugador (radio 0–3), evitando portal, lava y fuego; solo si no hay ninguno cae a la posición del jugador; después `resetFallDistance()` y velocidad cero.
+- `SoulBear.die` solo registra el aviso de “sin dueño” en servidor y añade `[Minion] el oso ... murio (vida ..., causa ..., dueño ...)` en servidor para diagnosticar cualquier muerte real.
+
+**Evidencia:** compilación normal OK; `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`.
