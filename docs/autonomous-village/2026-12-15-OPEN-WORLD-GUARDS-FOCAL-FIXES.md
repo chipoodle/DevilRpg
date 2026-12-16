@@ -176,3 +176,24 @@ Ese mensaje salía en el **cliente** (`resolveOwnerForRemoval` no tiene servidor
 - `SoulBear.die` solo registra el aviso de “sin dueño” en servidor y añade `[Minion] el oso ... murio (vida ..., causa ..., dueño ...)` en servidor para diagnosticar cualquier muerte real.
 
 **Evidencia:** compilación normal OK; `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`.
+
+### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
+
+El log de las 22:02 muestra la secuencia exacta:
+
+```text
+22:02:36.904  devuelto ADOPTADO ... soul_bear, dim minecraft:overworld pos (-609,70,-591)
+22:02:36.907  traigo ... soul_bear ... (destino minecraft:the_nether)
+22:02:38.997  devuelto ADOPTADO ... soul_bear, dim minecraft:overworld pos (-610,70,-590)
+```
+
+El oso cruzó, pero su chunk origen (x=-609, chunk distinto al de los wisps en x=-604/-605)
+se descargó y al recargarse reapareció la copia vieja que seguía en el disco; por eso el oso
+"desaparece y vuelve" y los wisps no. La copia origen se retiraba de memoria pero el chunk no
+quedaba marcado como modificado, así que el guardado conservaba la entidad antigua.
+
+Corregido: `markChunkUnsaved` marca el chunk de la entidad origen (y de cualquier copia duplicada
+descartada) como `unsaved` tras `changeDimension`/`discard`, para que el guardado del chunk escriba
+la desaparición de la copia vieja y no la resucite al recargar.
+
+**Evidencia:** compilación normal OK; `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`.

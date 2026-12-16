@@ -112,6 +112,9 @@ Consecuencias que no se deben romper:
   origen puede seguir un instante en el índice del nivel viejo. Si no se filtra, se adopta/guarda
   la copia del nivel origen y se duplican minions entre dimensiones. `bringToPlayer` descarta la
   entidad origen si sigue viva y limpia copias cargadas sobrantes del mismo UUID.
+- Al retirar la entidad origen (o una copia duplicada), marcar su chunk como `unsaved`. Si no, el
+  guardado del chunk puede conservar la copia vieja en disco y, al descargarse/recargarse ese chunk,
+  el minion reaparece en la dimensión vieja (síntoma: “desaparece y vuelve a los 2–3 s”).
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
