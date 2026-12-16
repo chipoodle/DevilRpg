@@ -34,6 +34,7 @@ public class SoulVineBlockEntity extends BlockEntity {
     /** Reloj de la vid. <b>Persistido</b>: antes vivía solo en memoria y al salir y volver a entrar en la
      *  partida el bloque se cargaba sin él, así que la vid "rejuvenecía" entera y empezaba a envejecer de cero. */
     private Long timeOfCreation = null;
+    private Long realTimeOfCreation = null;
     // Skill level (antes propiedad LEVEL del blockstate). Se movio aqui para reducir el espacio de
     // estados del bloque (el mayor multiplicador que el modelo no usaba). Persistido en NBT.
     private int skillLevel = 0;
@@ -110,6 +111,11 @@ public class SoulVineBlockEntity extends BlockEntity {
     // Permite que los bloques hijos hereden el momento de creacion de la raiz, para que TODA la vid
     // se marchite a la vez (antes cada bloque tenia su propio reloj y la raiz duraba mas).
     public void setTimeOfCreation(long timeOfCreation) { this.timeOfCreation = timeOfCreation; this.setChanged(); }
+    public void setTimeOfCreation(long timeOfCreation, Long realTimeOfCreation) {
+        this.timeOfCreation = timeOfCreation;
+        this.realTimeOfCreation = realTimeOfCreation;
+        this.setChanged();
+    }
 
     @Override
     protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
@@ -119,6 +125,9 @@ public class SoulVineBlockEntity extends BlockEntity {
         // El reloj de la vid tiene que sobrevivir a guardar y cargar la partida.
         if (timeOfCreation != null) {
             tag.putLong("timeOfCreation", timeOfCreation);
+        }
+        if (realTimeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_REAL_TIME, realTimeOfCreation);
         }
         // La trayectoria también: si no, al recargar el chunk la vid seguiría creciendo recta hacia arriba.
         tag.putBoolean("hasAim", hasAim);
@@ -138,6 +147,8 @@ public class SoulVineBlockEntity extends BlockEntity {
         // Si el NBT no lo trae (vids guardadas antes de este arreglo) se deja null: el tick le pone la hora
         // actual y la vid vuelve a empezar, que es lo único que se puede hacer con una vid sin reloj.
         this.timeOfCreation = tag.contains("timeOfCreation") ? tag.getLong("timeOfCreation") : null;
+        this.realTimeOfCreation = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_REAL_TIME) : null;
         this.hasAim = tag.getBoolean("hasAim");
         this.aimX = tag.getDouble("aimX");
         this.aimY = tag.getDouble("aimY");
@@ -154,8 +165,13 @@ public class SoulVineBlockEntity extends BlockEntity {
     }
 
     public boolean tick(@NotNull BlockState state, @NotNull ServerLevel world, @NotNull BlockPos currentBlockPos, @NotNull RandomSource randomSource) {
+        long gameNow = world.getGameTime();
+        long realNow = System.currentTimeMillis();
         if (timeOfCreation == null) {
-            timeOfCreation = world.getGameTime();
+            timeOfCreation = gameNow;
+            realTimeOfCreation = realNow;
+        } else if (realTimeOfCreation == null) {
+            realTimeOfCreation = PlantLifetimePolicy.baselineRealCreation(gameNow, timeOfCreation, realNow);
         }
 
         Integer currentAge = state.getValue(AGE);
@@ -167,8 +183,8 @@ public class SoulVineBlockEntity extends BlockEntity {
 
         //DevilRpg.LOGGER.info("-------->tick. Age {} ", currentAge);
 
-        long timeElapsed = world.getGameTime() - timeOfCreation;
-        int newDecayStage = (int) ((timeElapsed * 4) / duration); // 4 etapas de decadencia
+        long timeElapsed = PlantLifetimePolicy.elapsedTicks(gameNow, timeOfCreation, realNow, realTimeOfCreation);
+        int newDecayStage = PlantLifetimePolicy.decayStage(timeElapsed, duration); // 4 etapas de decadencia
 
         // Actualiza el estado de decadencia
         if (newDecayStage != currentDecay && newDecayStage <= 3) {
@@ -176,7 +192,7 @@ public class SoulVineBlockEntity extends BlockEntity {
             world.setBlockAndUpdate(currentBlockPos, state);
         }
 
-        if (!canStay(state, world, currentBlockPos, currentDirection) || timeOfCreation + duration < world.getGameTime()) {
+        if (!canStay(state, world, currentBlockPos, currentDirection) || PlantLifetimePolicy.expired(timeElapsed, duration)) {
             world.destroyBlock(currentBlockPos, true);
             return hasChildren;
         }
@@ -373,7 +389,7 @@ public class SoulVineBlockEntity extends BlockEntity {
         // El hijo hereda el reloj y el nivel de la vid para que toda la planta tenga el MISMO tiempo de
         // vida (antes el hijo nacía con skillLevel=0 -> duración corta, mientras la raíz duraba por el skill).
         if (serverLevel.getBlockEntity(childBlockPos) instanceof SoulVineBlockEntity childBE) {
-            childBE.setTimeOfCreation(this.timeOfCreation);
+            childBE.setTimeOfCreation(this.timeOfCreation, this.realTimeOfCreation);
             childBE.setSkillLevel(this.skillLevel);
             // El puente sigue siendo puente: el hijo hereda el modo hasta que alguno tope con algo.
             childBE.setBridging(this.bridging);

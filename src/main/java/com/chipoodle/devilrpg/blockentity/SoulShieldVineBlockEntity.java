@@ -18,6 +18,7 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
 
     public static final int TICK_FACTOR = 20;
     private Long timeOfCreation = null;
+    private Long realTimeOfCreation = null;
 
     private boolean directionChanged = false;
     // Skill level (antes propiedad LEVEL del blockstate). Movido aqui para reducir el espacio de
@@ -36,17 +37,32 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("skillLevel", skillLevel);
+        if (timeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_GAME_TIME, timeOfCreation);
+        }
+        if (realTimeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_REAL_TIME, realTimeOfCreation);
+        }
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         this.skillLevel = tag.getInt("skillLevel");
+        this.timeOfCreation = tag.contains(PlantLifetimePolicy.NBT_GAME_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_GAME_TIME) : null;
+        this.realTimeOfCreation = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_REAL_TIME) : null;
     }
 
     public void tick(@NotNull BlockState state, @NotNull ServerLevel world, @NotNull BlockPos currentBlockPos, @NotNull RandomSource randomSource) {
+        long gameNow = world.getGameTime();
+        long realNow = System.currentTimeMillis();
         if (timeOfCreation == null) {
-            timeOfCreation = world.getGameTime();
+            timeOfCreation = gameNow;
+            realTimeOfCreation = realNow;
+        } else if (realTimeOfCreation == null) {
+            realTimeOfCreation = PlantLifetimePolicy.baselineRealCreation(gameNow, timeOfCreation, realNow);
         }
 
         int skillLevel = this.skillLevel;
@@ -56,8 +72,8 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
         Integer duration = skillLevel * TICK_FACTOR + 80;
         //boolean hasChildren = state.getValue(HAS_CHILDREN);
 
-        long timeElapsed = world.getGameTime() - timeOfCreation;
-        int newDecayStage = (int) ((timeElapsed * 4) / duration); // 4 etapas de decadencia
+        long timeElapsed = PlantLifetimePolicy.elapsedTicks(gameNow, timeOfCreation, realNow, realTimeOfCreation);
+        int newDecayStage = PlantLifetimePolicy.decayStage(timeElapsed, duration); // 4 etapas de decadencia
 
         // Actualiza el estado de decadencia
         if (newDecayStage != currentDecay && newDecayStage <= 3) {
@@ -83,11 +99,10 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
             directionChanged = true;
         }
 
-        if (/*!canStay(state, world, currentBlockPos, currentDirection) ||*/ timeOfCreation + duration < world.getGameTime()) {
+        if (/*!canStay(state, world, currentBlockPos, currentDirection) ||*/ PlantLifetimePolicy.expired(timeElapsed, duration)) {
             world.destroyBlock(currentBlockPos, true);
         }
 
     }
 
 }
-

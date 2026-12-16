@@ -26,6 +26,7 @@ public class SoulLichenBlockEntity extends BlockEntity {
     private static final String OWNER_UUID_TAG = "OwnerUUID";
 
     private Long creationTime = null;
+    private Long realCreationTime = null;
     private int childCount = 0;
     private int step = 0;
     private int nextStep = 0;
@@ -69,6 +70,12 @@ public class SoulLichenBlockEntity extends BlockEntity {
         if (ownerUuid != null) {
             tag.putUUID(OWNER_UUID_TAG, ownerUuid);
         }
+        if (creationTime != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_GAME_TIME, creationTime);
+        }
+        if (realCreationTime != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_REAL_TIME, realCreationTime);
+        }
     }
 
     @Override
@@ -78,22 +85,29 @@ public class SoulLichenBlockEntity extends BlockEntity {
                 ? Direction.from3DDataValue(Math.floorMod(tag.getInt("spreadFace"), Direction.values().length))
                 : Direction.DOWN;
         this.ownerUuid = tag.hasUUID(OWNER_UUID_TAG) ? tag.getUUID(OWNER_UUID_TAG) : null;
+        this.creationTime = tag.contains(PlantLifetimePolicy.NBT_GAME_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_GAME_TIME) : null;
+        this.realCreationTime = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_REAL_TIME) : null;
     }
 
     public void tick(@NotNull BlockState currentBlockState, @NotNull ServerLevel serverLevel,
                      @NotNull BlockPos currentBlockPos, @NotNull RandomSource randomSource) {
         long currentGameTime = serverLevel.getGameTime();
+        long currentRealTime = System.currentTimeMillis();
         if (creationTime == null) {
             creationTime = currentGameTime;
+            realCreationTime = currentRealTime;
+        } else if (realCreationTime == null) {
+            realCreationTime = PlantLifetimePolicy.baselineRealCreation(currentGameTime, creationTime, currentRealTime);
         }
 
         int skillLevel = currentBlockState.hasProperty(SKILL_LEVEL) ? currentBlockState.getValue(SKILL_LEVEL) : 1;
         int durationInTicks = skillLevel * TICK_FACTOR + 60;
-        long durationTime = creationTime + durationInTicks;
-        long remainingTime = durationTime - currentGameTime;
+        long elapsedTicks = PlantLifetimePolicy.elapsedTicks(currentGameTime, creationTime, currentRealTime, realCreationTime);
 
         SoulLichenBlock block = (SoulLichenBlock) currentBlockState.getBlock();
-        if (remainingTime <= 0) {
+        if (PlantLifetimePolicy.expired(elapsedTicks, durationInTicks)) {
             serverLevel.destroyBlock(currentBlockPos, true);
             return;
         }
@@ -115,4 +129,3 @@ public class SoulLichenBlockEntity extends BlockEntity {
         }
     }
 }
-

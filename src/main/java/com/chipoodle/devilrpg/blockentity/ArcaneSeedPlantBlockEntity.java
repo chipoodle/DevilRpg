@@ -3,6 +3,8 @@ package com.chipoodle.devilrpg.blockentity;
 import com.chipoodle.devilrpg.init.ModEntityBlocks;
 import com.chipoodle.devilrpg.init.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -22,6 +24,7 @@ import static com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock.*;
 public class ArcaneSeedPlantBlockEntity extends BlockEntity {
     public static final int TICK_FACTOR = 20;
     private Long timeOfCreation;
+    private Long realTimeOfCreation;
 
     public ArcaneSeedPlantBlockEntity(BlockPos pos, BlockState state) {
         super(ModEntityBlocks.ARCANE_SEED_PLANT_ENTITY_BLOCK.get(), pos, state);
@@ -31,23 +34,28 @@ public class ArcaneSeedPlantBlockEntity extends BlockEntity {
                         @NotNull ServerLevel level,
                         @NotNull BlockPos pos,
                         @NotNull RandomSource random) {
+        long gameNow = level.getGameTime();
+        long realNow = System.currentTimeMillis();
         if (timeOfCreation == null) {
-            timeOfCreation = level.getGameTime();
+            timeOfCreation = gameNow;
+            realTimeOfCreation = realNow;
+        } else if (realTimeOfCreation == null) {
+            realTimeOfCreation = PlantLifetimePolicy.baselineRealCreation(gameNow, timeOfCreation, realNow);
         }
 
         int age = state.getValue(AGE);
         int skillLevel = state.getValue(LEVEL);
         int currentDecay = state.getValue(DECAY_STAGE);
         int duration = skillLevel * TICK_FACTOR + 80;
-        long elapsed = level.getGameTime() - timeOfCreation;
-        int nextDecay = (int) ((elapsed * 4) / duration);
+        long elapsed = PlantLifetimePolicy.elapsedTicks(gameNow, timeOfCreation, realNow, realTimeOfCreation);
+        int nextDecay = PlantLifetimePolicy.decayStage(elapsed, duration);
 
         if (nextDecay != currentDecay && nextDecay <= 3) {
             state = state.setValue(DECAY_STAGE, nextDecay);
             level.setBlockAndUpdate(pos, state);
         }
 
-        if (timeOfCreation + duration < level.getGameTime()) {
+        if (PlantLifetimePolicy.expired(elapsed, duration)) {
             level.destroyBlock(pos, true);
             return false;
         }
@@ -58,7 +66,7 @@ public class ArcaneSeedPlantBlockEntity extends BlockEntity {
             level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(growing));
         }
 
-        if (age == 3 && level.getGameTime() % 2 == 0) {
+        if (age == 3 && gameNow % 2 == 0) {
             popResource(level, pos, new ItemStack(ModItems.ARCANE_SEED.get(), 1));
             BlockState regrowing = state.setValue(AGE, 1);
             level.setBlock(pos, regrowing, 2);
@@ -73,5 +81,25 @@ public class ArcaneSeedPlantBlockEntity extends BlockEntity {
             level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(dormant));
         }
         return true;
+    }
+
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (timeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_GAME_TIME, timeOfCreation);
+        }
+        if (realTimeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_REAL_TIME, realTimeOfCreation);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        this.timeOfCreation = tag.contains(PlantLifetimePolicy.NBT_GAME_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_GAME_TIME) : null;
+        this.realTimeOfCreation = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_REAL_TIME) : null;
     }
 }

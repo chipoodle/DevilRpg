@@ -14,7 +14,9 @@ import com.chipoodle.devilrpg.util.SkillEnum;
 import com.chipoodle.devilrpg.util.TargetUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffect;
@@ -48,6 +50,7 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
 
     private Player owner;
     private Long timeOfCreation = null;
+    private Long realTimeOfCreation = null;
     private boolean directionChanged = false;
     private UUID ownerUUID;
     private PlayerManaCapabilityInterface manaCapability;
@@ -60,8 +63,13 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
     }
 
     public void tick(@NotNull BlockState state, @NotNull ServerLevel world, @NotNull BlockPos currentBlockPos, @NotNull RandomSource randomSource) {
+        long currentTime = world.getGameTime();
+        long currentRealTime = System.currentTimeMillis();
         if (timeOfCreation == null) {
-            timeOfCreation = world.getGameTime();
+            timeOfCreation = currentTime;
+            realTimeOfCreation = currentRealTime;
+        } else if (realTimeOfCreation == null) {
+            realTimeOfCreation = PlantLifetimePolicy.baselineRealCreation(currentTime, timeOfCreation, currentRealTime);
         }
 
         if (owner == null && ownerUUID != null) {
@@ -93,8 +101,8 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
         int currentDecay = state.getValue(DECAY_STAGE);
         boolean isTop = state.getValue(IS_TOP);
         int duration = skillLevel * TICK_FACTOR + 40;
-        long currentTime = world.getGameTime();
-        int newDecayStage = (int) ((currentTime - timeOfCreation) * 4 / duration);
+        long elapsedTicks = PlantLifetimePolicy.elapsedTicks(currentTime, timeOfCreation, currentRealTime, realTimeOfCreation);
+        int newDecayStage = PlantLifetimePolicy.decayStage(elapsedTicks, duration);
         int radius = (int) (EFFECT_RADIUS + skillLevel * 0.25);
         int effectAmplifier = (int) (skillLevel * 0.11);
 
@@ -120,7 +128,7 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
             destroyBlock(world, currentBlockPos);
         }
 
-        if (timeOfCreation + duration < currentTime || ownerUUID == null) {
+        if (PlantLifetimePolicy.expired(elapsedTicks, duration) || ownerUUID == null) {
             destroyBlock(world, currentBlockPos);
         }
     }
@@ -194,11 +202,39 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
         world.destroyBlock(pos, true); // Destruye el bloque y suelta los ítems
     }
 
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (timeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_GAME_TIME, timeOfCreation);
+        }
+        if (realTimeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_REAL_TIME, realTimeOfCreation);
+        }
+        if (ownerUUID != null) {
+            tag.putUUID("OwnerUUID", ownerUUID);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        this.timeOfCreation = tag.contains(PlantLifetimePolicy.NBT_GAME_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_GAME_TIME) : null;
+        this.realTimeOfCreation = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_REAL_TIME) : null;
+        this.ownerUUID = tag.hasUUID("OwnerUUID") ? tag.getUUID("OwnerUUID") : null;
+        this.owner = null;
+        this.manaCapability = null;
+        this.skillCap = null;
+    }
+
     public UUID getOwnerUUID() {
         return ownerUUID;
     }
 
     public void setOwnerUUID(UUID ownerUUID) {
         this.ownerUUID = ownerUUID;
+        this.setChanged();
     }
 }

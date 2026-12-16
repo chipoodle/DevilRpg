@@ -4,6 +4,8 @@ package com.chipoodle.devilrpg.blockentity;
 import com.chipoodle.devilrpg.init.ModEntityBlocks;
 import com.chipoodle.devilrpg.init.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -22,6 +24,7 @@ public class ManaBerryBlockEntity extends BlockEntity {
 
     public static final int TICK_FACTOR = 20;
     private Long timeOfCreation = null;
+    private Long realTimeOfCreation = null;
 
 
     public ManaBerryBlockEntity(BlockPos pos, BlockState state) {
@@ -29,8 +32,13 @@ public class ManaBerryBlockEntity extends BlockEntity {
     }
 
     public boolean tick(@NotNull BlockState state, @NotNull ServerLevel world, @NotNull BlockPos currentBlockPos, @NotNull RandomSource randomSource) {
+        long gameNow = world.getGameTime();
+        long realNow = System.currentTimeMillis();
         if (timeOfCreation == null) {
-            timeOfCreation = world.getGameTime();
+            timeOfCreation = gameNow;
+            realTimeOfCreation = realNow;
+        } else if (realTimeOfCreation == null) {
+            realTimeOfCreation = PlantLifetimePolicy.baselineRealCreation(gameNow, timeOfCreation, realNow);
         }
 
         Integer currentAge = state.getValue(AGE);
@@ -41,8 +49,8 @@ public class ManaBerryBlockEntity extends BlockEntity {
 
         //DevilRpg.LOGGER.info("-------->tick. Age {} ", currentAge);
 
-        long timeElapsed = world.getGameTime() - timeOfCreation;
-        int newDecayStage = (int) ((timeElapsed * 4) / duration); // 4 etapas de decadencia
+        long timeElapsed = PlantLifetimePolicy.elapsedTicks(gameNow, timeOfCreation, realNow, realTimeOfCreation);
+        int newDecayStage = PlantLifetimePolicy.decayStage(timeElapsed, duration); // 4 etapas de decadencia
 
         // Actualiza el estado de decadencia
         if (newDecayStage != currentDecay && newDecayStage <= 3) {
@@ -50,7 +58,7 @@ public class ManaBerryBlockEntity extends BlockEntity {
             world.setBlockAndUpdate(currentBlockPos, state);
         }
 
-        if (timeOfCreation + duration < world.getGameTime()) {
+        if (PlantLifetimePolicy.expired(timeElapsed, duration)) {
             world.destroyBlock(currentBlockPos, true);
             return false;
         }
@@ -60,7 +68,7 @@ public class ManaBerryBlockEntity extends BlockEntity {
             world.setBlock(currentBlockPos, blockstate, 2);
             world.gameEvent(GameEvent.BLOCK_CHANGE, currentBlockPos, GameEvent.Context.of(blockstate));
         }
-        if (currentAge == 3 && world.getGameTime() % 2 == 0) {
+        if (currentAge == 3 && gameNow % 2 == 0) {
             popResource(world, currentBlockPos, new ItemStack(ModItems.MANA_BERRY.get(), 1));
             BlockState blockstate = state.setValue(AGE, 1);
             world.setBlock(currentBlockPos, blockstate, 2);
@@ -75,6 +83,25 @@ public class ManaBerryBlockEntity extends BlockEntity {
         return true;
     }
 
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (timeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_GAME_TIME, timeOfCreation);
+        }
+        if (realTimeOfCreation != null) {
+            tag.putLong(PlantLifetimePolicy.NBT_REAL_TIME, realTimeOfCreation);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        this.timeOfCreation = tag.contains(PlantLifetimePolicy.NBT_GAME_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_GAME_TIME) : null;
+        this.realTimeOfCreation = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_REAL_TIME) : null;
+    }
+
 
 }
-

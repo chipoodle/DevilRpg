@@ -34,6 +34,7 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
     /** Probabilidad (0..1) de que la planta prefiera cavar hacia ABAJO (las demas veces toma rutas alternativas). */
     private static final float DOWN_BIAS_PROBABILITY = 0.4F;
     private Long timeOfCreation = null;
+    private Long realTimeOfCreation = null;
     // Skill level (antes propiedad LEVEL del blockstate). Movido aqui para reducir el espacio de
     // estados del bloque (el mayor multiplicador que el modelo no usaba). Persistido en NBT.
     private int skillLevel = 0;
@@ -68,6 +69,11 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
 
     // Los hijos heredan el reloj de la raiz para que toda la vid se marchite a la vez.
     public void setTimeOfCreation(long timeOfCreation) { this.timeOfCreation = timeOfCreation; this.setChanged(); }
+    public void setTimeOfCreation(long timeOfCreation, Long realTimeOfCreation) {
+        this.timeOfCreation = timeOfCreation;
+        this.realTimeOfCreation = realTimeOfCreation;
+        this.setChanged();
+    }
 
     /** Añade items al buffer de transporte (vienen de un bloque minado o de un hijo). */
     public void addToBuffer(List<ItemStack> items) {
@@ -81,6 +87,8 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
         tag.putInt("skillLevel", skillLevel);
         if (rootPos != null) tag.putLong("rootPos", rootPos.asLong());
         if (parentPos != null) tag.putLong("parentPos", parentPos.asLong());
+        if (timeOfCreation != null) tag.putLong(PlantLifetimePolicy.NBT_GAME_TIME, timeOfCreation);
+        if (realTimeOfCreation != null) tag.putLong(PlantLifetimePolicy.NBT_REAL_TIME, realTimeOfCreation);
         if (!transportBuffer.isEmpty()) {
             var list = new net.minecraft.nbt.ListTag();
             for (ItemStack stack : transportBuffer) {
@@ -96,6 +104,10 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
         this.skillLevel = tag.getInt("skillLevel");
         if (tag.contains("rootPos")) rootPos = BlockPos.of(tag.getLong("rootPos"));
         if (tag.contains("parentPos")) parentPos = BlockPos.of(tag.getLong("parentPos"));
+        timeOfCreation = tag.contains(PlantLifetimePolicy.NBT_GAME_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_GAME_TIME) : null;
+        realTimeOfCreation = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
+                ? tag.getLong(PlantLifetimePolicy.NBT_REAL_TIME) : null;
         if (tag.contains("transportBuffer")) {
             var list = tag.getList("transportBuffer", net.minecraft.nbt.Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
@@ -116,8 +128,13 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
     }
 
     public boolean tick(@NotNull BlockState state, @NotNull ServerLevel world, @NotNull BlockPos currentBlockPos, @NotNull RandomSource randomSource) {
+        long gameNow = world.getGameTime();
+        long realNow = System.currentTimeMillis();
         if (timeOfCreation == null) {
-            timeOfCreation = world.getGameTime();
+            timeOfCreation = gameNow;
+            realTimeOfCreation = realNow;
+        } else if (realTimeOfCreation == null) {
+            realTimeOfCreation = PlantLifetimePolicy.baselineRealCreation(gameNow, timeOfCreation, realNow);
         }
 
         // Transportar los items minados hacia la raiz (pipe) ANTES de crecer.
@@ -133,8 +150,8 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
         Integer duration = skillLevel * 20 + TICK_FACTOR * 2;
         boolean hasChildren = state.getValue(HAS_CHILDREN);
 
-        long timeElapsed = world.getGameTime() - timeOfCreation;
-        int newDecayStage = (int) ((timeElapsed * 4) / duration); // 4 etapas de decadencia
+        long timeElapsed = PlantLifetimePolicy.elapsedTicks(gameNow, timeOfCreation, realNow, realTimeOfCreation);
+        int newDecayStage = PlantLifetimePolicy.decayStage(timeElapsed, duration); // 4 etapas de decadencia
 
         // Actualiza el estado de decadencia
         if (newDecayStage != currentDecay && newDecayStage <= 3) {
@@ -143,7 +160,7 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
         }
 
         // Si la planta ha alcanzado su duración máxima, destruye el bloque
-        if (!canStay(state, world, currentBlockPos, currentDirection) || timeOfCreation + duration < world.getGameTime()) {
+        if (!canStay(state, world, currentBlockPos, currentDirection) || PlantLifetimePolicy.expired(timeElapsed, duration)) {
             world.destroyBlock(currentBlockPos, true);
             return hasChildren;
         }
@@ -201,7 +218,7 @@ public class SoulMinerVineBlockEntity extends BlockEntity {
         // El hijo hereda el reloj y el nivel para tener el MISMO tiempo de vida (antes nacía con
         // skillLevel=0 -> duración corta, mientras la raíz duraba por el skill).
         if (serverLevel.getBlockEntity(childBlockPos) instanceof SoulMinerVineBlockEntity childBE) {
-            childBE.setTimeOfCreation(this.timeOfCreation);
+            childBE.setTimeOfCreation(this.timeOfCreation, this.realTimeOfCreation);
             childBE.setSkillLevel(this.skillLevel);
         }
 
