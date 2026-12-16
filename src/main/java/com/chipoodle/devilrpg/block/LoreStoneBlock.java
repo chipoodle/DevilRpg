@@ -4,6 +4,8 @@ import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapability;
 import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInterface;
+import com.chipoodle.devilrpg.capability.experience.PlayerExperienceCapability;
+import com.chipoodle.devilrpg.capability.experience.PlayerExperienceCapabilityInterface;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -29,9 +31,9 @@ import net.minecraft.world.phys.BlockHitResult;
 public class LoreStoneBlock extends Block {
 
     private static final Component LORE = Component.literal(
-            "La piedra está grabada con runas antiguas. 'Fuiste invocado desde otro mundo por los clérigos"
-                    + " para combatir la corrupción que pudre esta tierra. La runa ardiente ya no señala"
-                    + " ninguna aldea: el mundo abierto es tuyo para explorarlo.'");
+            "La piedra está grabada con runas antiguas. 'Eres un druida: los clérigos te invocaron desde"
+                    + " otro mundo para combatir la corrupción que pudre esta tierra. El mundo abierto es"
+                    + " tuyo para explorarlo.'");
 
     public LoreStoneBlock(Properties properties) {
         super(properties);
@@ -72,7 +74,9 @@ public class LoreStoneBlock extends Block {
      * <p>
      * {@code getXpNeededForNextLevel()} es lo que pide la barra del nivel actual, así que al darla el jugador
      * sube exactamente un nivel y se queda con el progreso que ya tuviera de sobra. Al subir de nivel, el mod
-     * concede además el punto de habilidad que corresponde (evento {@code PlayerXpEvent.LevelChange}).
+     * concede además el punto de habilidad que corresponde (evento {@code PlayerXpEvent.LevelChange}). Si por
+     * cualquier motivo ese evento no concede el punto, la piedra lo concede directamente: la primera lectura
+     * siempre entrega exactamente +1 punto de habilidad.
      */
     private void grantFirstReadLevelUp(Player player) {
         PlayerAuxiliaryCapabilityInterface aux =
@@ -82,12 +86,22 @@ public class LoreStoneBlock extends Block {
         }
         aux.setLoreStoneRead(true, player);
 
+        PlayerExperienceCapabilityInterface exp =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerExperienceCapability.INSTANCE);
+        int pointsBefore = exp == null ? 0 : exp.getUnspentPoints();
         int xp = Math.max(1, player.getXpNeededForNextLevel());
         int levelBefore = player.experienceLevel;
         player.giveExperiencePoints(xp);
+        int pointsAfter = exp == null ? pointsBefore : exp.getUnspentPoints();
+        if (exp != null && pointsAfter <= pointsBefore) {
+            exp.addUnspentPoints(1, player);
+            pointsAfter = exp.getUnspentPoints();
+            DevilRpg.LOGGER.info("[LoreStone] {}: el evento de nivel no concedió punto; +1 punto directo",
+                    player.getName().getString());
+        }
         player.displayClientMessage(Component.literal(
-                "La piedra te bendice: +" + xp + " de experiencia (subes de nivel)."), false);
-        DevilRpg.LOGGER.info("[LoreStone] Primera lectura de {}: +{} XP (nivel {} -> {})",
-                player.getName().getString(), xp, levelBefore, player.experienceLevel);
+                "La piedra te reconoce como druida: +1 punto de habilidad."), false);
+        DevilRpg.LOGGER.info("[LoreStone] Primera lectura de {}: +{} XP (nivel {} -> {}), puntos {} -> {}",
+                player.getName().getString(), xp, levelBefore, player.experienceLevel, pointsBefore, pointsAfter);
     }
 }
