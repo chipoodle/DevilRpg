@@ -234,6 +234,16 @@ Corregido:
 
 **Evidencia (cliente+servidor aislado, `build/minion-client-lab-20261216`, 00:15):** `SETUP`, `TRAVEL to the_nether`, `TRAVEL to overworld`, `CLIENT_CHECK ... bearPresent=true wispPresent=true`, `RESULT PASS`; la restauración ocurrió ~4 ticks después del cambio y sin `no encuentro`. `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
 
+### 10.7 Regresión 00:40: al entrar al Nether no entra ninguno (chunks origen descargados)
+
+Log real del usuario: al viajar al Nether, el pre-viaje capturó 2 minions en Overworld (-611,-592 y -614,-588), pero a los pocos ticks el restore de +4 buscó esas posiciones y falló (`no encuentro ... dim=minecraft:overworld`). Al quitar el retry de 10 s ya no había un segundo intento que los recuperara, así que entraron 0.
+
+Causa: al salir del Overworld, los chunks de los minions se descargan antes de que corra el restore diferido; `resolveMinion` no los encuentra aunque los cargue (`getChunk` sin ticket se vuelve a descargar y la entidad no queda adoptada a tiempo).
+
+Corregido: `onPlayerTravelToDimension` (después de capturar) mantiene con `TicketType.PORTAL` temporal (radio 2, `forceTicks=true`) los chunks 3×3 del jugador y los chunks de los minions cargados; `finally` del restore de +4, login y logout liberan los tickets. No se reintroduce ningún escaneo periódico.
+
+**Evidencia (cliente+servidor aislado, 00:45, simulando descarga del chunk origen):** `TRAVEL to the_nether`, `TRAVEL to overworld`, `CLIENT_CHECK ... bearPresent=true wispPresent=true`, `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación normal OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:

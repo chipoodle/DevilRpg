@@ -138,6 +138,12 @@ Consecuencias que no se deben romper:
   hay transferencia pendiente NO corren `recallStrayMinions` ni la captura periódica; al vencer se
   hace una sola restauración/traída. No reintentar `restoreStoredMinions` cada 10 s tras entrar:
   durante un viaje buscaba las copias viejas del nivel origen (`no encuentro ... dim=old`).
+- **Chunks del nivel origen durante el viaje (fix 00:40):** al salir, los chunks del Overworld que
+  contenían a los minions se descargaban antes del restore de +4 ticks y `resolveMinion` no los
+  encontraba (`no encuentro ... dim=overworld`). `onPlayerTravelToDimension` mantiene con un ticket
+  temporal `TicketType.PORTAL` (radio 2, `forceTicks=true`, no persistente) los chunks del jugador
+  (3×3) y de los minions cargados; se liberan en el `finally` del restore de +4 ticks, en login y en
+  logout. No cargar chunks por tick ni reintentar cada 10 s.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
