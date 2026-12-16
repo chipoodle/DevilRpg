@@ -10,10 +10,18 @@ public final class RitualLayoutPolicyTest {
         check("exactly one calcite crown", calcite == 1);
         check("crown is at y+7", cells.stream().filter(RitualLayoutPolicy.ObeliskCell::calcite)
                 .allMatch(cell -> cell.y() == 64 + 7));
-        check("composition sits beside the lore stone, not on it",
-                RitualLayoutPolicy.OBELISK_Z_OFFSET == 2);
-        check("no obelisk cell occupies the lore-stone column",
-                cells.stream().noneMatch(cell -> cell.x() == 10 && cell.z() == 20));
+        check("composition is centered over the hidden lore core",
+                RitualLayoutPolicy.OBELISK_Z_OFFSET == 0);
+        check("base is centered over the lore column",
+                cells.stream().anyMatch(cell -> cell.x() == 10 && cell.y() == 65 && cell.z() == 20));
+        check("all x cells stay inside the 3x3 centered base footprint",
+                cells.stream().allMatch(cell -> cell.x() >= 9 && cell.x() <= 11));
+        check("all z cells stay inside the 3x3 centered base footprint",
+                cells.stream().allMatch(cell -> cell.z() >= 19 && cell.z() <= 21));
+        check("legacy layout preserved at z+2 for migration",
+                RitualLayoutPolicy.LEGACY_OBELISK_Z_OFFSET == 2
+                        && RitualLayoutPolicy.obeliskCells(10, 64, 20, 2).stream()
+                        .anyMatch(cell -> cell.x() == 10 && cell.z() == 22));
         check("base has 18 cells", cells.stream().filter(cell -> cell.y() == 65 || cell.y() == 66).count() == 18);
         check("body has 6 cells above base", cells.stream().filter(cell -> cell.y() >= 67 && cell.y() <= 72).count() == 6);
         check("crown and top are the last two cells", cells.stream().filter(cell -> cell.y() == 71 || cell.y() == 72).count() == 2);

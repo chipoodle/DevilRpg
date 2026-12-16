@@ -46,16 +46,16 @@ public final class RitualStoneInteractionSubscriber {
     }
 
     /**
-     * Finds the LoreStone whose obelisk contains {@code clicked}. The obelisk is anchored at
-     * {@code center.y} and offset z+2: x in [center.x-1, center.x+1], y in [center.y+1,
-     * center.y+8], z in [center.z+1, center.z+3]. Bounded to that small neighborhood.
+     * Finds the hidden LoreStone core whose centered obelisk contains {@code clicked}: x in
+     * [center.x-1, center.x+1], y in [center.y+1, center.y+8], z in [center.z-1, center.z+1].
+     * Bounded to that small neighborhood.
      */
     private static BlockPos findRitualCenter(Level level, BlockPos clicked) {
         for (int cx = -1; cx <= 1; cx++) {
             for (int cz = -1; cz <= 1; cz++) {
                 for (int yOff = 1; yOff <= 8; yOff++) {
                     BlockPos center = new BlockPos(clicked.getX() - cx, clicked.getY() - yOff,
-                            clicked.getZ() - 2 - cz);
+                            clicked.getZ() - cz);
                     if (!level.getBlockState(center).is(ModBlocks.LORE_STONE_BLOCK.get())) {
                         continue;
                     }

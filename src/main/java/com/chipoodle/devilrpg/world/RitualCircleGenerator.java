@@ -1,101 +1,94 @@
 package com.chipoodle.devilrpg.world;
 
+import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.init.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
- * Genera el círculo ritual de invocación del druida en el punto de inicio del mundo (el "ancla").
+ * Ritual de invocación del druida en el punto de inicio del mundo (el "ancla").
  * <p>
- * Consiste en un anillo de piedras (estilo Stonehenge), la {@link com.chipoodle.devilrpg.block.LoreStoneBlock}
- * en el centro y una composición decorativa de amatista/calcita junto a ella. No hay bloques de hueso.
- * Se genera una sola vez por mundo; los rituales antiguos se reconcilian sin regenerar el anillo.
+ * El anillo de piedras y el obelisco de amatista/calcita se construyen a una cota común sobre una
+ * explanada local leveled (disco interior y transición suave hacia el terreno natural). El obelisco
+ * está centrado sobre el ritual y la {@link com.chipoodle.devilrpg.block.LoreStoneBlock} queda como
+ * núcleo oculto bajo la base: visualmente no queda la piedra gris antigua y toda la estructura
+ * funciona como una sola piedra (ver {@code RitualStoneInteractionSubscriber}).
  */
 public final class RitualCircleGenerator {
+
+    private static final int RING_RADIUS = 12;
+    private static final int RING_COLUMNS = 24;
+    /** Interior nivelado a la cota del ritual; el borde 13..16 vuelve suavemente al terreno. */
+    private static final int LEVEL_CORE_RADIUS = 12;
+    private static final int LEVEL_BLEND_RADIUS = 16;
 
     private RitualCircleGenerator() {
     }
 
-    /** Genera el círculo en el spawn del mundo si aún no se generó (si la roca ya existe, no hace nada). */
+    /** Genera el círculo en el spawn del mundo si aún no se generó (no toca rituales existentes). */
     public static void generate(ServerLevel level, BlockPos spawn) {
-        // Si la roca de los clérigos ya está puesta, el círculo ya se generó antes.
-        // La propia roca (y el obelisco) son sólidos, así que groundY devuelve la celda de encima:
-        // hay que buscar el lore en la columna, no confiar solo en groundY.
         if (findExistingCenter(level, spawn) != null) {
             return;
         }
-        BlockPos center = new BlockPos(spawn.getX(), groundY(level, spawn.getX(), spawn.getZ()), spawn.getZ());
-
-        // Anillo de piedras alrededor del centro: cada columna se asienta en su propio terreno.
-        int radius = 12;
-        int columns = 24;
-        for (int a = 0; a < columns; a++) {
-            double angle = (a / (double) columns) * Math.PI * 2.0;
-            int x = (int) Math.round(center.getX() + Math.cos(angle) * radius);
-            int z = (int) Math.round(center.getZ() + Math.sin(angle) * radius);
-            net.minecraft.world.level.block.Block block = (a % 2 == 0 ? Blocks.COBBLESTONE : Blocks.MOSSY_COBBLESTONE);
-
-            // Cada 5ª columna se hace un "trilito": columna [hueco] columna, con barra que los cruza.
-            boolean trilithon = (a % 5 == 0);
-            if (trilithon) {
-                // Segundo pilar a 2 bloques en la tangente (-2*sin, 2*cos), dejando un hueco en medio.
-                int tx = x + (int) Math.round(-2 * Math.sin(angle));
-                int tz = z + (int) Math.round(2 * Math.cos(angle));
-                int mx = x + (int) Math.round(-Math.sin(angle));
-                int mz = z + (int) Math.round(Math.cos(angle));
-                // Base común = el más bajo de los dos terrenos, para que la barra quede horizontal y
-                // ambos pilares queden asentados (el del lado más alto queda un poco "encajado").
-                int baseY = Math.min(groundY(level, x, z), groundY(level, tx, tz));
-                for (int h = 0; h < 3; h++) {
-                    level.setBlock(new BlockPos(x, baseY + h, z), block.defaultBlockState(), 3);
-                    level.setBlock(new BlockPos(tx, baseY + h, tz), block.defaultBlockState(), 3);
-                }
-                // Barra horizontal que cruza ambos pilares (y el hueco) por encima.
-                level.setBlock(new BlockPos(x, baseY + 3, z), block.defaultBlockState(), 3);
-                level.setBlock(new BlockPos(mx, baseY + 3, mz), block.defaultBlockState(), 3);
-                level.setBlock(new BlockPos(tx, baseY + 3, tz), block.defaultBlockState(), 3);
-            } else {
-                // Columna simple de 3 bloques asentada en su propio terreno.
-                int baseY = groundY(level, x, z);
-                for (int h = 0; h < 3; h++) {
-                    level.setBlock(new BlockPos(x, baseY + h, z), block.defaultBlockState(), 3);
-                }
-            }
-        }
-
-        // Composición central: obelisco decorativo de amatista con remate de calcita, sin bloques
-        // funcionales ni huesos. Se coloca al lado de la roca de lore para no sustituirla.
-        placeAmethystObelisk(level, center, false);
-
-        // Roca de los clérigos (la que se lee) en el centro, asentada.
-        level.setBlock(center, ModBlocks.LORE_STONE_BLOCK.get().defaultBlockState(), 3);
+        int cx = spawn.getX();
+        int cz = spawn.getZ();
+        int baseY = chooseBaseY(level, cx, cz);
+        shapeTerrain(level, cx, cz, baseY);
+        buildRing(level, cx, cz, baseY);
+        BlockPos core = new BlockPos(cx, baseY - 1, cz);
+        placeAmethystObelisk(level, core, false);
+        level.setBlock(core, ModBlocks.LORE_STONE_BLOCK.get().defaultBlockState(), 3);
+        DevilRpg.LOGGER.info("[Ritual] generado centro={} baseY={}", core.toShortString(), baseY);
     }
 
     /**
-     * Idempotent, bounded reconciliation for rituals generated by older versions. Only the three
-     * exact decorative bone columns are cleared; the outer ring and player builds are untouched.
-     * The amethyst composition is added only into air/replaceable cells (or repaired when it already
-     * has its own expected material); any foreign block is preserved and logged.
+     * Idempotent, bounded reconciliation for rituals generated by older versions.
+     * <ul>
+     *   <li>Retires the three legacy bone columns and the old offset-z+2 amethyst obelisk (only its
+     *       own AMETHYST_BLOCK/CALCITE cells; foreign blocks are preserved).</li>
+     *   <li>Re-centers the obelisk over the ritual and hides the LoreStone as its core, so the old
+     *       visible gray stone disappears.</li>
+     *   <li>Levels the ritual site and rebuilds the ring at the common cota (old ring blocks are
+     *       retired; non-ring player blocks are not touched).</li>
+     * </ul>
+     * A ritual that already has the hidden lore core is left as-is (only missing amethyst cells are
+     * repaired), so repeated calls do not move terrain or duplicate anything.
      */
     public static void reconcile(ServerLevel level, BlockPos spawn) {
-        BlockPos center = spawn == null ? null : findExistingCenter(level, spawn);
-        if (center == null) {
-            return; // no old ritual present: do not build anything during reconciliation
+        if (spawn == null) {
+            return;
         }
+        BlockPos lore = findExistingCenter(level, spawn);
+        if (lore == null) {
+            return; // no ritual present: do not build anything during reconciliation
+        }
+        boolean hiddenCore = isHiddenCore(level, lore);
+        if (hiddenCore) {
+            int repaired = placeAmethystObelisk(level, lore, true);
+            if (repaired > 0) {
+                DevilRpg.LOGGER.info("[Ritual] reconciliación en {}: celdas reparadas={}",
+                        lore.toShortString(), repaired);
+            }
+            return;
+        }
+
+        // --- Legacy visible LoreStone at ground level: migrate to the centered hidden-core form. ---
+        int cx = lore.getX();
+        int cz = lore.getZ();
+        int oldY = lore.getY();
         int removedBones = 0;
         for (int[] offset : RitualLayoutPolicy.LEGACY_BONE_XZ) {
-            int x = center.getX() + offset[0];
-            int z = center.getZ() + offset[1];
-            // Bone columns only existed within the ritual's vertical band; the bone block is
-            // solid, so groundY now points above it. Bounded to the exact legacy X/Z columns.
-            for (int y = center.getY() - 6; y <= center.getY() + 6; y++) {
+            int x = cx + offset[0];
+            int z = cz + offset[1];
+            for (int y = oldY - 6; y <= oldY + 6; y++) {
                 BlockPos bone = new BlockPos(x, y, z);
                 if (level.getBlockState(bone).is(Blocks.BONE_BLOCK)) {
                     level.setBlock(bone, Blocks.AIR.defaultBlockState(), 3);
@@ -103,27 +96,125 @@ public final class RitualCircleGenerator {
                 }
             }
         }
-        int placed = placeAmethystObelisk(level, center, true);
-        if (removedBones > 0 || placed > 0) {
-            com.chipoodle.devilrpg.DevilRpg.LOGGER.info(
-                    "[Ritual] reconciliación en {}: huesos retirados={}, celdas de amatista/calcita colocadas={}",
-                    center.toShortString(), removedBones, placed);
+        int removedLegacy = removeLegacyObelisk(level, cx, oldY, cz);
+        Set<Long> protectedColumns = legacyForeignColumns(level, cx, oldY, cz);
+        int clearedRing = clearLegacyRing(level, cx, cz, oldY);
+        level.setBlock(lore, Blocks.AIR.defaultBlockState(), 3);
+
+        int baseY = chooseBaseY(level, cx, cz);
+        shapeTerrain(level, cx, cz, baseY, protectedColumns);
+        buildRing(level, cx, cz, baseY);
+        BlockPos core = new BlockPos(cx, baseY - 1, cz);
+        int placed = placeAmethystObelisk(level, core, true);
+        level.setBlock(core, ModBlocks.LORE_STONE_BLOCK.get().defaultBlockState(), 3);
+        DevilRpg.LOGGER.info(
+                "[Ritual] migración en {}: huesos={}, celdas legacy={}, anillo recreado={}, baseY={}, celdas nuevas={}",
+                core.toShortString(), removedBones, removedLegacy, clearedRing, baseY, placed);
+    }
+
+    private static boolean isHiddenCore(ServerLevel level, BlockPos lore) {
+        BlockState above = level.getBlockState(lore.offset(0, 1, 0));
+        return above.is(Blocks.AMETHYST_BLOCK) || above.is(Blocks.CALCITE);
+    }
+
+    private static int removeLegacyObelisk(ServerLevel level, int cx, int oldY, int cz) {
+        int removed = 0;
+        for (RitualLayoutPolicy.ObeliskCell cell
+                : RitualLayoutPolicy.obeliskCells(cx, oldY, cz, RitualLayoutPolicy.LEGACY_OBELISK_Z_OFFSET)) {
+            BlockPos pos = new BlockPos(cell.x(), cell.y(), cell.z());
+            BlockState state = level.getBlockState(pos);
+            if (state.is(Blocks.AMETHYST_BLOCK) || state.is(Blocks.CALCITE)) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /** Columns of the retired z+2 obelisk that still hold a non-ritual block (player build/stone). */
+    private static Set<Long> legacyForeignColumns(ServerLevel level, int cx, int oldY, int cz) {
+        Set<Long> columns = new HashSet<>();
+        for (RitualLayoutPolicy.ObeliskCell cell
+                : RitualLayoutPolicy.obeliskCells(cx, oldY, cz, RitualLayoutPolicy.LEGACY_OBELISK_Z_OFFSET)) {
+            BlockPos pos = new BlockPos(cell.x(), cell.y(), cell.z());
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && !state.canBeReplaced()
+                    && !state.is(Blocks.AMETHYST_BLOCK) && !state.is(Blocks.CALCITE)) {
+                columns.add(columnKey(cell.x(), cell.z()));
+            }
+        }
+        return columns;
+    }
+
+    private static int clearLegacyRing(ServerLevel level, int cx, int cz, int centerY) {
+        int removed = 0;
+        for (int a = 0; a < RING_COLUMNS; a++) {
+            double angle = (a / (double) RING_COLUMNS) * Math.PI * 2.0;
+            int x = (int) Math.round(cx + Math.cos(angle) * RING_RADIUS);
+            int z = (int) Math.round(cz + Math.sin(angle) * RING_RADIUS);
+            removed += clearRingColumn(level, x, z, centerY);
+            if (a % 5 == 0) {
+                int tx = x + (int) Math.round(-2 * Math.sin(angle));
+                int tz = z + (int) Math.round(2 * Math.cos(angle));
+                int mx = x + (int) Math.round(-Math.sin(angle));
+                int mz = z + (int) Math.round(Math.cos(angle));
+                removed += clearRingColumn(level, tx, tz, centerY);
+                removed += clearRingColumn(level, mx, mz, centerY);
+            }
+        }
+        return removed;
+    }
+
+    private static int clearRingColumn(ServerLevel level, int x, int z, int centerY) {
+        int removed = 0;
+        for (int y = centerY - 20; y <= centerY + 20; y++) {
+            BlockPos pos = new BlockPos(x, y, z);
+            BlockState state = level.getBlockState(pos);
+            if (state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    private static void buildRing(ServerLevel level, int cx, int cz, int baseY) {
+        for (int a = 0; a < RING_COLUMNS; a++) {
+            double angle = (a / (double) RING_COLUMNS) * Math.PI * 2.0;
+            int x = (int) Math.round(cx + Math.cos(angle) * RING_RADIUS);
+            int z = (int) Math.round(cz + Math.sin(angle) * RING_RADIUS);
+            Block block = (a % 2 == 0 ? Blocks.COBBLESTONE : Blocks.MOSSY_COBBLESTONE);
+            if (a % 5 == 0) {
+                int tx = x + (int) Math.round(-2 * Math.sin(angle));
+                int tz = z + (int) Math.round(2 * Math.cos(angle));
+                int mx = x + (int) Math.round(-Math.sin(angle));
+                int mz = z + (int) Math.round(Math.cos(angle));
+                placeRingPillar(level, x, z, baseY, block);
+                placeRingPillar(level, tx, tz, baseY, block);
+                level.setBlock(new BlockPos(x, baseY + 3, z), block.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(mx, baseY + 3, mz), block.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(tx, baseY + 3, tz), block.defaultBlockState(), 3);
+            } else {
+                placeRingPillar(level, x, z, baseY, block);
+            }
+        }
+    }
+
+    private static void placeRingPillar(ServerLevel level, int x, int z, int baseY, Block block) {
+        int ground = groundY(level, x, z);
+        for (int y = ground; y < baseY; y++) {
+            level.setBlock(new BlockPos(x, y, z), Blocks.COBBLESTONE.defaultBlockState(), 3);
+        }
+        for (int h = 0; h < 3; h++) {
+            level.setBlock(new BlockPos(x, baseY + h, z), block.defaultBlockState(), 3);
         }
     }
 
     private static int placeAmethystObelisk(ServerLevel level, BlockPos center, boolean protectForeign) {
-        int obeliskX = center.getX();
-        int obeliskZ = center.getZ() + RitualLayoutPolicy.OBELISK_Z_OFFSET;
-        // Anchor the composition to the lore stone's Y so it is stable across reconciliations:
-        // the existing obelisk is solid, so recomputing groundY here would climb to its top and
-        // duplicate the obelisk on every join.
         int baseY = center.getY();
         int placed = 0;
-        for (RitualLayoutPolicy.ObeliskCell cell : RitualLayoutPolicy.obeliskCells(obeliskX, baseY, center.getZ())) {
+        for (RitualLayoutPolicy.ObeliskCell cell : RitualLayoutPolicy.obeliskCells(center.getX(), baseY, center.getZ())) {
             BlockPos pos = new BlockPos(cell.x(), cell.y(), cell.z());
-            if (pos.equals(center)) {
-                continue; // LoreStoneBlock always keeps the center
-            }
             BlockState current = level.getBlockState(pos);
             BlockState desired = cell.calcite() ? Blocks.CALCITE.defaultBlockState()
                     : Blocks.AMETHYST_BLOCK.defaultBlockState();
@@ -132,7 +223,7 @@ public final class RitualCircleGenerator {
             }
             if (protectForeign && !current.isAir() && !current.canBeReplaced()
                     && !current.is(Blocks.AMETHYST_BLOCK) && !current.is(Blocks.CALCITE)) {
-                com.chipoodle.devilrpg.DevilRpg.LOGGER.warn(
+                DevilRpg.LOGGER.warn(
                         "[Ritual] conflicto en {}: se conserva el bloque ajeno {} (no se coloca {})",
                         pos.toShortString(), current.getBlock(), desired.getBlock());
                 continue;
@@ -143,7 +234,7 @@ public final class RitualCircleGenerator {
         return placed;
     }
 
-    /** Finds an already generated lore stone in the spawn column, above or below current ground. */
+    /** Finds an already generated lore core in the spawn column (visible legacy or hidden new core). */
     private static BlockPos findExistingCenter(ServerLevel level, BlockPos spawn) {
         int x = spawn.getX();
         int z = spawn.getZ();
@@ -155,6 +246,121 @@ public final class RitualCircleGenerator {
             }
         }
         return null;
+    }
+
+    /** Average natural terrain height around the center, clamped so the terrace is not an earthwork. */
+    private static int chooseBaseY(ServerLevel level, int cx, int cz) {
+        int centerGround = groundY(level, cx, cz);
+        long sum = 0;
+        int count = 0;
+        for (int dx = -8; dx <= 8; dx++) {
+            for (int dz = -8; dz <= 8; dz++) {
+                if (dx * dx + dz * dz > 8 * 8) {
+                    continue;
+                }
+                int x = cx + dx;
+                int z = cz + dz;
+                int g = groundY(level, x, z);
+                BlockState top = level.getBlockState(new BlockPos(x, g - 1, z));
+                if (isNaturalGround(top) && level.getFluidState(new BlockPos(x, g, z)).isEmpty()) {
+                    sum += g;
+                    count++;
+                }
+            }
+        }
+        if (count == 0) {
+            return centerGround;
+        }
+        int average = (int) Math.round(sum / (double) count);
+        return Math.max(centerGround - 4, Math.min(centerGround + 4, average));
+    }
+
+    /**
+     * Levels a gentle terrace: the inner disk is at the ritual cota and the 12..16 ring blends back
+     * into natural terrain (never a world-wide flat plane). Columns with trees, player builds or
+     * fluids are skipped; only natural soil/stone and replaceable plants are changed.
+     */
+    private static void shapeTerrain(ServerLevel level, int cx, int cz, int targetY) {
+        shapeTerrain(level, cx, cz, targetY, Set.of());
+    }
+
+    private static void shapeTerrain(ServerLevel level, int cx, int cz, int targetY,
+                                     Set<Long> protectedColumns) {
+        for (int dx = -LEVEL_BLEND_RADIUS; dx <= LEVEL_BLEND_RADIUS; dx++) {
+            for (int dz = -LEVEL_BLEND_RADIUS; dz <= LEVEL_BLEND_RADIUS; dz++) {
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist > LEVEL_BLEND_RADIUS) {
+                    continue;
+                }
+                int x = cx + dx;
+                int z = cz + dz;
+                if (protectedColumns.contains(columnKey(x, z))) {
+                    continue; // do not move player/foreign blocks in retired obelisk cells
+                }
+                int g = groundY(level, x, z);
+                double blend = dist <= LEVEL_CORE_RADIUS ? 1.0
+                        : (LEVEL_BLEND_RADIUS - dist) / (LEVEL_BLEND_RADIUS - LEVEL_CORE_RADIUS);
+                int newY = (int) Math.round(targetY + (g - targetY) * (1.0 - blend));
+                if (newY == g) {
+                    continue;
+                }
+                applyTerrainColumn(level, x, z, g, newY);
+            }
+        }
+    }
+
+    private static void applyTerrainColumn(ServerLevel level, int x, int z, int g, int newY) {
+        BlockPos topPos = new BlockPos(x, g - 1, z);
+        BlockState top = level.getBlockState(topPos);
+        if (!isNaturalGround(top)) {
+            return;
+        }
+        if (!level.getFluidState(new BlockPos(x, g, z)).isEmpty()) {
+            return;
+        }
+        if (newY < g) {
+            for (int y = newY - 1; y <= g + 2; y++) {
+                BlockPos pos = new BlockPos(x, y, z);
+                BlockState state = level.getBlockState(pos);
+                if (!level.getFluidState(pos).isEmpty()) {
+                    return;
+                }
+                if (!state.isAir() && !state.canBeReplaced() && !isNaturalGround(state)) {
+                    return; // tree/player block above the cut: leave this column alone
+                }
+            }
+            for (int y = g + 2; y >= g; y--) {
+                level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+            }
+            for (int y = g - 1; y >= newY; y--) {
+                if (isNaturalGround(level.getBlockState(new BlockPos(x, y, z)))) {
+                    level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+            level.setBlock(new BlockPos(x, newY - 1, z), top.getBlock().defaultBlockState(), 3);
+            return;
+        }
+        for (int y = g; y <= newY - 1; y++) {
+            BlockPos pos = new BlockPos(x, y, z);
+            BlockState state = level.getBlockState(pos);
+            if (!level.getFluidState(pos).isEmpty() || (!state.isAir() && !state.canBeReplaced())) {
+                return;
+            }
+        }
+        for (int y = g; y <= newY - 2; y++) {
+            level.setBlock(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState(), 3);
+        }
+        level.setBlock(new BlockPos(x, newY - 1, z), top.getBlock().defaultBlockState(), 3);
+    }
+
+    private static boolean isNaturalGround(BlockState state) {
+        return state.is(BlockTags.DIRT) || state.is(BlockTags.BASE_STONE_OVERWORLD)
+                || state.is(BlockTags.SAND) || state.is(BlockTags.SNOW)
+                || state.is(Blocks.GRAVEL) || state.is(Blocks.CLAY) || state.is(Blocks.MOSS_BLOCK);
+    }
+
+    private static long columnKey(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
     }
 
     /**
