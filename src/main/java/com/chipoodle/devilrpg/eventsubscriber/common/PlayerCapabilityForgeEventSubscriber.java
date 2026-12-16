@@ -41,6 +41,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -66,6 +68,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -82,6 +86,11 @@ public class PlayerCapabilityForgeEventSubscriber {
 
     /** Cambio de dimensión pendiente: UUID -> tick del servidor en que se restaura/trae a los minions. */
     private static final Map<UUID, Integer> MINION_TRANSFER_DUE = new ConcurrentHashMap<>();
+    /** Chunks del nivel origen que se mantienen cargados con ticket temporal durante el viaje. */
+    private static final Map<UUID, ForcedChunks> MINION_FORCED_CHUNKS = new ConcurrentHashMap<>();
+
+    private record ForcedChunks(ServerLevel level, List<ChunkPos> chunks) {
+    }
 
     /** Fraccion de XP que se conserva al morir: 0.95 = se pierde un 5%. */
     private static final double XP_KEPT = 0.95;
@@ -267,6 +276,8 @@ public class PlayerCapabilityForgeEventSubscriber {
                     minionCap.bringMinionsToPlayer(player);
                 } catch (Exception e) {
                     DevilRpg.LOGGER.error("[Minion] error restaurando minions tras cambiar de dimensión", e);
+                } finally {
+                    releaseMinionChunkTickets(player.getUUID());
                 }
             }
         }
@@ -380,6 +391,7 @@ public class PlayerCapabilityForgeEventSubscriber {
             return;
         }
         MINION_TRANSFER_DUE.remove(player.getUUID());
+        releaseMinionChunkTickets(player.getUUID());
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
@@ -473,9 +485,63 @@ public class PlayerCapabilityForgeEventSubscriber {
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
             minionCap.captureMinions(player, false);
+            if (player.level() instanceof ServerLevel fromLevel) {
+                holdMinionChunksForTravel(fromLevel, player, minionCap);
+            }
             DevilRpg.LOGGER.info("[Minion] viaje de {} a {}: {} minion(es) en listas; copia previa capturada",
                     player.getName().getString(), event.getDimension().location(),
                     minionCap.getAllMinions().size());
+        }
+    }
+
+    /**
+     * Mantiene cargados con un ticket temporal (no persistente) los chunks del nivel origen que
+     * contienen a los minions y al jugador mientras dura el cambio de dimensión. Sin esto, al salir
+     * el Overworld se descarga el chunk del oso/wisp y el restore de 4 ticks después no los encuentra
+     * ("no encuentro ... dim=overworld").
+     */
+    private static void holdMinionChunksForTravel(ServerLevel fromLevel, Player player,
+                                                  PlayerMinionCapabilityInterface minionCap) {
+        releaseMinionChunkTickets(player.getUUID());
+        List<ChunkPos> chunks = new ArrayList<>();
+        java.util.Set<ChunkPos> seen = new java.util.HashSet<>();
+        BlockPos center = player.blockPosition();
+        int playerCx = center.getX() >> 4;
+        int playerCz = center.getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                ChunkPos cp = new ChunkPos(playerCx + dx, playerCz + dz);
+                if (seen.add(cp)) {
+                    chunks.add(cp);
+                }
+            }
+        }
+        for (UUID id : minionCap.getAllMinions()) {
+            Entity entity = fromLevel.getEntity(id);
+            if (entity != null) {
+                ChunkPos cp = entity.chunkPosition();
+                if (seen.add(cp)) {
+                    chunks.add(cp);
+                }
+            }
+        }
+        for (ChunkPos cp : chunks) {
+            BlockPos key = new BlockPos(cp.getMinBlockX(), 0, cp.getMinBlockZ());
+            fromLevel.getChunkSource().addRegionTicket(TicketType.PORTAL, cp, 2, key, true);
+        }
+        if (!chunks.isEmpty()) {
+            MINION_FORCED_CHUNKS.put(player.getUUID(), new ForcedChunks(fromLevel, chunks));
+        }
+    }
+
+    private static void releaseMinionChunkTickets(UUID playerId) {
+        ForcedChunks forced = MINION_FORCED_CHUNKS.remove(playerId);
+        if (forced == null) {
+            return;
+        }
+        for (ChunkPos cp : forced.chunks()) {
+            BlockPos key = new BlockPos(cp.getMinBlockX(), 0, cp.getMinBlockZ());
+            forced.level().getChunkSource().removeRegionTicket(TicketType.PORTAL, cp, 2, key, true);
         }
     }
 
@@ -574,6 +640,7 @@ public class PlayerCapabilityForgeEventSubscriber {
             return;
         }
         MINION_TRANSFER_DUE.remove(player.getUUID());
+        releaseMinionChunkTickets(player.getUUID());
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
         if (minionCap != null) {
