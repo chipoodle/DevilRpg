@@ -244,6 +244,14 @@ Corregido: `onPlayerTravelToDimension` (después de capturar) mantiene con `Tick
 
 **Evidencia (cliente+servidor aislado, 00:45, simulando descarga del chunk origen):** `TRAVEL to the_nether`, `TRAVEL to overworld`, `CLIENT_CHECK ... bearPresent=true wispPresent=true`, `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación normal OK.
 
+### 10.8 01:31: servidor mueve y guarda en Overworld, cliente sigue sin verlos
+
+Log real del usuario (01:31): al volver del Nether, el servidor adoptó y trajo al oso y al wisp (`devuelto ADOPTADO ... dim=minecraft:the_nether`, `traigo ... destino overworld`) y los guardó en Overworld a las 01:32:01; aun así el cliente no los mostraba. El laboratorio aislado sí los veía, porque su mundo carga instantáneamente; en el mundo real el cliente puede tardar más que los 4 ticks del viaje y descartar los add-packets iniciales.
+
+Corregido: tras el restore (y tras login) se programa `resyncMinionTracking` a +20 y +50 ticks. Para cada UUID de las listas presente en el nivel actual llama a `ServerChunkCache.removeEntity` y `addEntity`, lo que reenvía spawn + metadata al tracker del cliente. Es un re-sync puntual de tracking, sin cargar chunks ni escanear dimensiones.
+
+**Evidencia:** sonda cliente+servidor aislada con `removeEntity/addEntity`: `CLIENT_CHECK ... bearPresent=true wispPresent=true`, `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)` y compilación normal OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:

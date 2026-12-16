@@ -144,6 +144,12 @@ Consecuencias que no se deben romper:
   temporal `TicketType.PORTAL` (radio 2, `forceTicks=true`, no persistente) los chunks del jugador
   (3×3) y de los minions cargados; se liberan en el `finally` del restore de +4 ticks, en login y en
   logout. No cargar chunks por tick ni reintentar cada 10 s.
+- **Re-sync de tracking al cliente (fix 01:31):** en un mundo real el cliente puede seguir cargando
+  cuando se envían los add-packets del restore (+4 ticks) y descartarlos; el servidor tiene al
+  minion, lo guarda en Overworld, pero el cliente solo muestra el icono. Tras el restore (y tras el
+  login) se programa `resyncMinionTracking` a +20 y +50 ticks: para cada UUID de las listas en el
+  nivel actual se hace `chunkSource.removeEntity` + `addEntity` (quita/añade al tracker, reenvía
+  spawn+metadata). No carga chunks ni escanea dimensiones; no reemplaza al restore.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
