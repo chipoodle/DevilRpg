@@ -99,6 +99,14 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
 
     private Integer warBear = 0;
     private Integer mountBear = 0;
+    /**
+     * True cuando esta entidad ya trae su inventario desde su propio NBT (chunk, Stored_Minions,
+     * restoreFrom...). En ese caso el capability del jugador NO debe sobrescribirlo; el capability
+     * solo es respaldo para un oso nuevo/re-invocado tras morir.
+     */
+    private boolean hasInventoryData;
+    /** Slots leídos de NBT que aún no caben en el contenedor; se aplican al redimensionar (updateLevel). */
+    private ListTag pendingInventoryItems;
 
     // True mientras el jugador tiene abierto el inventario/cofre del oso: el oso no se mueve.
     private boolean inventoryOpen;
@@ -195,27 +203,6 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
             if (mountPoint != null) this.setMountBear(mountPoint);
             if (warPoint != null) this.setWarBear(warPoint);
 
-            PlayerMinionCapabilityInterface minion = IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerMinionCapability.INSTANCE);
-            CompoundTag soulBearInventory = minion.getSoulBearInventory();
-
-            if (soulBearInventory == null) {
-                soulBearInventory = new CompoundTag();
-                addAdditionalSaveData(soulBearInventory);
-                // Use the owner passed to updateLevel: getOwner() is null when the owner is in
-                // another dimension (the exact case of travelling to the Nether/End).
-                minion.setSoulBearInventory(soulBearInventory, owner);
-            }
-
-            if (!soulBearInventory.isEmpty()) {
-                if (!soulBearInventory.isEmpty()) {
-                    readAdditionalSaveData(soulBearInventory);
-                } else {
-                    addAdditionalSaveData(soulBearInventory);
-                    minion.setSoulBearInventory(soulBearInventory, owner);
-                }
-                this.removeAllEffects();
-                this.equipSaddle(ItemStack.EMPTY, SoundSource.NEUTRAL);
-            }
         }
         //tame(owner);
 
@@ -236,6 +223,21 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
         if (this.getMountBearLevel() > 0) {
             this.createInventory();
         }
+        this.applyPendingInventoryItems();
+        // A: el NBT de la entidad es la autoridad (inventario/vida/efectos ya vienen en el chunk o en
+        // Stored_Minions). Solo un oso NUEVO (sin datos de inventario propios) toma el respaldo del
+        // capability, que se sincroniza al morir. Nunca se pisa el inventario de la entidad adoptada.
+        if (!this.hasInventoryData) {
+            PlayerMinionCapabilityInterface minion =
+                    IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerMinionCapability.INSTANCE);
+            if (minion != null) {
+                CompoundTag savedInventory = minion.getSoulBearInventory();
+                if (savedInventory != null) {
+                    this.applyInventoryTag(savedInventory);
+                }
+            }
+            this.hasInventoryData = true;
+        }
         // Auto-equipar montura (Riding Bear) y armadura (War Bear) tras fijar los niveles.
         this.applyRidingGear();
         setHealth((float) saludMaxima);
@@ -245,6 +247,10 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
     @Override // create
     public void readAdditionalSaveData(@NotNull CompoundTag compound) {
         super.readAdditionalSaveData(compound);
+        this.hasInventoryData = compound.contains("SoulBearItems", 9)
+                || compound.contains("ArmorItem", 10)
+                || compound.contains("MountBear")
+                || compound.contains("WarBear");
 
         this.orderedToSit = compound.getBoolean("Sitting");
 
@@ -258,16 +264,12 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
             this.setWarBear(compound.getInt("WarBear"));
         }
 
-        // Restaurar TODOS los items (montura slot 0, armadura slot 1, almacenamiento 2+).
+        // Restaurar TODOS los items (montura slot 0, armadura slot 1, almacenamiento 2+). Si el
+        // contenedor aún es pequeño (MountBear se redimensiona en updateLevel), se guardan como
+        // pendientes y updateLevel los aplica tras createInventory.
         if (compound.contains("SoulBearItems", 9)) {
-            ListTag listtag = compound.getList("SoulBearItems", 10);
-            for (int i = 0; i < listtag.size(); ++i) {
-                CompoundTag slotTag = listtag.getCompound(i);
-                int slot = slotTag.getByte("Slot") & 255;
-                if (slot >= 0 && slot < this.inventory.getContainerSize()) {
-                    this.inventory.setItem(slot, ItemStack.parse(this.level().registryAccess(), slotTag).orElse(ItemStack.EMPTY));
-                }
-            }
+            this.pendingInventoryItems = compound.getList("SoulBearItems", 10).copy();
+            this.applyPendingInventoryItems();
         }
 
         //this.setTypeVariant(compound.getInt("Variant"));
@@ -279,11 +281,13 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
         }
 
         this.updateContainerEquipment();
+        this.hasInventoryData = true;
     }
 
     @Override // pause menu, dead
     public void addAdditionalSaveData(@NotNull CompoundTag compound) {
         super.addAdditionalSaveData(compound);
+        this.hasInventoryData = true;
         // No escribir "Owner"/"OwnerUUID" como texto vacio: machacaba el UUID del dueno y el oso recargado
         // (adoptado o tras un reinicio) se quedaba sin dueno.
 
@@ -312,10 +316,66 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
             compound.put("ArmorItem", armorStack.save(this.level().registryAccess(), new CompoundTag()));
         }
 
-        PlayerMinionCapabilityInterface minion = IGenericCapability.getUnwrappedPlayerCapability((Player) getOwner(), PlayerMinionCapability.INSTANCE);
-        if (minion != null) {
-            minion.setSoulBearInventory(compound, (Player) getOwner());
+    }
+
+    /** Aplica solo el inventario de un tag (respaldo de un oso nuevo); no toca vida/efectos/dueño. */
+    private void applyInventoryTag(CompoundTag compound) {
+        if (compound == null || compound.isEmpty()) {
+            return;
         }
+        if (compound.contains("SoulBearItems", 9)) {
+            this.pendingInventoryItems = compound.getList("SoulBearItems", 10).copy();
+            this.applyPendingInventoryItems();
+            this.hasInventoryData = true;
+        }
+        if (compound.contains("ArmorItem", 10)) {
+            ItemStack itemstack = ItemStack.parse(this.level().registryAccess(), compound.getCompound("ArmorItem"))
+                    .orElse(ItemStack.EMPTY);
+            if (!itemstack.isEmpty()) {
+                this.getBodyArmorAccess().setItem(0, itemstack);
+            }
+        }
+    }
+
+    private void applyPendingInventoryItems() {
+        if (this.pendingInventoryItems == null) {
+            return;
+        }
+        boolean complete = true;
+        for (int i = 0; i < this.pendingInventoryItems.size(); ++i) {
+            CompoundTag slotTag = this.pendingInventoryItems.getCompound(i);
+            int slot = slotTag.getByte("Slot") & 255;
+            if (slot < 0 || slot >= this.inventory.getContainerSize()) {
+                complete = false;
+                continue;
+            }
+            this.inventory.setItem(slot,
+                    ItemStack.parse(this.level().registryAccess(), slotTag).orElse(ItemStack.EMPTY));
+        }
+        if (complete) {
+            this.pendingInventoryItems = null;
+        }
+    }
+
+    /**
+     * Respaldo del inventario en el capability del jugador SOLO al morir el oso. El NBT de la
+     * entidad/chunk/Stored_Minions es la autoridad; el capability se usa únicamente para que un oso
+     * nuevo re-invocado tras morir pueda recuperar montura/armadura/almacenamiento.
+     */
+    private void saveInventoryToCapability(Player owner) {
+        if (owner == null || owner.level().isClientSide) {
+            return;
+        }
+        PlayerMinionCapabilityInterface minion =
+                IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerMinionCapability.INSTANCE);
+        if (minion == null) {
+            return;
+        }
+        CompoundTag inventoryTag = new CompoundTag();
+        // addAdditionalSaveData escribe el inventario actual en el tag; applyInventoryTag solo leerá
+        // las claves de inventario cuando se re-invoque un oso nuevo.
+        addAdditionalSaveData(inventoryTag);
+        minion.setSoulBearInventory(inventoryTag, owner);
     }
 
     @Override
@@ -472,6 +532,9 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
         // del oso se quedaba en la lista para siempre.
         Player owner = resolveOwnerForRemoval();
         if (owner != null) {
+            // A: el NBT de la entidad es la autoridad; al morir guardamos una copia de respaldo del
+            // inventario para un oso nuevo re-invocado. No se usa para pisar osos adoptados.
+            saveInventoryToCapability(owner);
             PlayerMinionCapabilityInterface minionCap = owner.getData(PlayerMinionCapability.INSTANCE);
             if (minionCap != null) {
                 minionCap.removeSoulBear(owner, this);
@@ -490,11 +553,6 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
     }
 
     private void customOnDeath() {
-        if (getOwner() != null) {
-            CompoundTag c = new CompoundTag();
-            addAdditionalSaveData(c);
-        }
-
         level().broadcastEntityEvent(this, (byte) 3);
         this.dead = true;
         this.remove(RemovalReason.DISCARDED);
@@ -620,11 +678,7 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
         if (this.tickCount > 20 && !itemstack1.isEmpty() && itemstack != itemstack1) {
             this.playSound(SoundEvents.HORSE_ARMOR, 0.5F, 1.0F);
         }
-        // Al colocar/quitar un item, persiste el inventario en el capability del jugador (por usuario),
-        // para que los items se recuperen al volver a invocar el oso aunque este muera o desaparezca.
-        if (this.tickCount > 20 && !this.level().isClientSide && this.getOwner() != null) {
-            addAdditionalSaveData(new CompoundTag());
-        }
+        this.hasInventoryData = true;
 
     }
 
