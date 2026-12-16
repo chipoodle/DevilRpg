@@ -129,8 +129,15 @@ Consecuencias que no se deben romper:
   (ese evento salta dentro de `ServerPlayer.changeDimension`, antes de que el jugador quede
   registrado en el chunk/tracking del nivel destino; los add-packets se pierden y el cliente solo
   conserva el icono). El login usa `PlayerLoggedInEvent`; el cambio de dimensión usa
-  `PlayerChangedDimensionEvent` y difiere `restoreStoredMinions`/`bringMinionsToPlayer` 4 ticks con
-  `TickTask`. La captura previa al viaje sigue en `EntityTravelToDimensionEvent`.
+  `PlayerChangedDimensionEvent` y difiere `restoreStoredMinions`/`bringMinionsToPlayer` 4 ticks reales
+  con `MINION_TRANSFER_DUE` en `onPlayerTick` (no `TickTask`, ver abajo). La captura previa al viaje
+  sigue en `EntityTravelToDimensionEvent`.
+- **Ventana de transferencia (fix 00:12):** `server.tell(TickTask)` NO garantiza retraso:
+  `MinecraftServer.shouldRun` ejecuta la tarea antes si `haveTime()`. El retraso real se lleva con
+  `MINION_TRANSFER_DUE` (UUID -> `server.getTickCount()+4`) y se procesa en `onPlayerTick`. Mientras
+  hay transferencia pendiente NO corren `recallStrayMinions` ni la captura periódica; al vencer se
+  hace una sola restauración/traída. No reintentar `restoreStoredMinions` cada 10 s tras entrar:
+  durante un viaje buscaba las copias viejas del nivel origen (`no encuentro ... dim=old`).
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.

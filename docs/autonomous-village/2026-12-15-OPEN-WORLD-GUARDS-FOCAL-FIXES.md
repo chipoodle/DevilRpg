@@ -221,6 +221,19 @@ RESULT PASS
 
 La sonda corre `runClient` con quickPlay aislado, crea oso y wisp, cruza Nether↔Overworld con `changeDimension`, y verifica en `ClientLevel` que las entidades existen junto al jugador (no solo el icono). Compilación y `SKILL_CAPABILITY_INTEGRATION_TEST` previos OK.
 
+### 10.6 Regresión 00:12: rescate y retry de 10 s atropellan el viaje (oso no vuelve, wisp sí)
+
+Log real del usuario (00:12:14): al volver del Nether se ejecutó `rescate de ... soul_bear` en el mismo tick del cambio (00:12:14.446), y a las 00:12:14.452 el retry de `restoreStoredMinions` buscó las copias viejas (`no encuentro a ... dim=minecraft:the_nether`). Ambos mecanismos competían con la restauración diferida; además `server.tell(TickTask(+4))` se ejecutó antes de tiempo porque `MinecraftServer.shouldRun` usa `haveTime()`.
+
+Corregido:
+
+- `MINION_TRANSFER_DUE` guarda el tick real (`server.getTickCount()+4`) y `onPlayerTick` ejecuta una sola restauración/traída al vencer.
+- Mientras hay transferencia pendiente se saltan `recallStrayMinions` y la captura periódica.
+- Eliminado el retry de `restoreStoredMinions` cada 10 s durante los primeros 90 s (buscaba dimensiones viejas durante el viaje).
+- `onPlayerLoggedIn` limpia pendientes; login sigue restaurando al entrar.
+
+**Evidencia (cliente+servidor aislado, `build/minion-client-lab-20261216`, 00:15):** `SETUP`, `TRAVEL to the_nether`, `TRAVEL to overworld`, `CLIENT_CHECK ... bearPresent=true wispPresent=true`, `RESULT PASS`; la restauración ocurrió ~4 ticks después del cambio y sin `no encuentro`. `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
