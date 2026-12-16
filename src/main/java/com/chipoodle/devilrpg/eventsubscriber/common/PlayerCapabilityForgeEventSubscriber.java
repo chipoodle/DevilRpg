@@ -38,7 +38,9 @@ import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -52,6 +54,7 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerSetSpawnEvent;
@@ -396,6 +399,13 @@ public class PlayerCapabilityForgeEventSubscriber {
         // y restoreStoredMinions fuerza la carga de ese chunk para adoptarlo y traerlo. Solo llamar a
         // bringMinionsToPlayer dejaba atrás justo a los lobos cuyo chunk ya no estaba cargado (el wisp de salud
         // solía estar cerca del jugador y sí cargado).
+        // Cinturón extra: captura también aquí (el jugador ya está en el destino, pero el mundo origen puede
+        // seguir cargado este instante); la captura previa al viaje (onPlayerTravelToDimension) es la principal.
+        PlayerMinionCapabilityInterface immediateCap =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
+        if (immediateCap != null) {
+            immediateCap.captureMinions(player, false);
+        }
         MinecraftServer server = player.getServer();
         if (server != null) {
             server.execute(() -> {
@@ -406,6 +416,37 @@ public class PlayerCapabilityForgeEventSubscriber {
                     minionCap.bringMinionsToPlayer(player);
                 }
             });
+        }
+    }
+
+    /**
+     * Antes de que el jugador cambie de dimensión, guarda una copia de sus minions mientras el mundo origen
+     * todavía está cargado. Además fuerza la carga de los chunks inmediatos del jugador: si un minion quedó en
+     * un chunk que se descargó (aunque siga en tus listas/icono), se carga, se captura con su posición real y
+     * el cambio de dimensión ya puede traerlo con su NBT (vida, stats, efectos).
+     */
+    @SubscribeEvent
+    public static void onPlayerTravelToDimension(EntityTravelToDimensionEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide) {
+            return;
+        }
+        if (event.isCanceled()) {
+            return;
+        }
+        if (player.level() instanceof ServerLevel fromLevel) {
+            BlockPos center = player.blockPosition();
+            int chunkX = center.getX() >> 4;
+            int chunkZ = center.getZ() >> 4;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    fromLevel.getChunk(chunkX + dx, chunkZ + dz);
+                }
+            }
+        }
+        PlayerMinionCapabilityInterface minionCap =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
+        if (minionCap != null) {
+            minionCap.captureMinions(player, false);
         }
     }
 
