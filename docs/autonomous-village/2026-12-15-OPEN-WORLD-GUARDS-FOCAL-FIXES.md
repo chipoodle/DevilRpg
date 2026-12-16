@@ -209,7 +209,17 @@ El log mostró al oso y al wisp movidos al Overworld a las 00:02:37 y guardados 
 
 Corregido: la restauración de login se movió a `PlayerLoggedInEvent`; en `PlayerChangedDimensionEvent` se programa `restoreStoredMinions`/`bringMinionsToPlayer` con `TickTask` a +4 ticks; se quitó la captura inmediata post-cambio (la captura previa al viaje sigue en `EntityTravelToDimensionEvent`), para no guardar copias viejas del nivel origen.
 
-**Evidencia:** compilación `build/openworld-minion-deferred-restore-compile-20261216.log`; pendiente prueba visual del viaje repetido y `SKILL_CAPABILITY_INTEGRATION_TEST`.
+**Evidencia cliente+servidor (mundo aislado `build/minion-client-lab-20261216`, sin tocar el mundo del usuario):** `build/minion-client-lab-20261216/minion-client-result.txt`:
+
+```text
+SETUP bear=a5b526a4... wisp=eda2b38d...
+TRAVEL to minecraft:the_nether playerNow=minecraft:the_nether
+TRAVEL to minecraft:overworld playerNow=minecraft:overworld
+CLIENT_CHECK phase=3 dim=minecraft:overworld player=0, 101, 0 bearPresent=true wispPresent=true bearPos=0, 101, 0 wispPos=0, 101, 0
+RESULT PASS
+```
+
+La sonda corre `runClient` con quickPlay aislado, crea oso y wisp, cruza Nether↔Overworld con `changeDimension`, y verifica en `ClientLevel` que las entidades existen junto al jugador (no solo el icono). Compilación y `SKILL_CAPABILITY_INTEGRATION_TEST` previos OK.
 
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
