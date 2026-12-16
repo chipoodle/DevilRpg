@@ -99,4 +99,12 @@ Se neutralizaron para que las estructuras antiguas sean inertes sin desregistrar
 - W4 se ejecutó en cliente real sobre copia del mundo antiguo: 3 `AggressiveZombieEntity` nuevos dentro de la aldea antigua con `estaProtegida=false`; Vex no tuvo intento en la ventana.
 - La reducción de daño por escudo no se cuantificó; sí se observó `blocking=true`.
 - El mundo original no contiene guardias antiguos (0 entidades); la persistencia NBT se demostró con un fixture con los tags reales.
-- W4 (spawns globales) está respaldado por diff/código, sin sonda runtime de conteo.
+- W4 (spawns globales) se verificó en cliente real sobre copia del mundo antiguo: 3 `AggressiveZombieEntity` nuevos dentro de la aldea con `estaProtegida=false`.
+
+## 6. Ajuste posterior — piedra de invocación: druida y punto gratis
+
+El texto se corrigió a “Eres un druida: los clérigos te invocaron desde otro mundo…”; la primera lectura mantiene el XP de un nivel y ahora **garantiza explícitamente +1 punto de habilidad** (el evento de subida de nivel lo da; si no lo diera, `LoreStoneBlock` lo añade directamente). El aviso dice “La piedra te reconoce como druida: +1 punto de habilidad.”.
+
+Evidencia runtime con jugador de nivel 36: `nivel 36→37`, `puntos 36→37`, XP `0→166`; segunda lectura sin cambios; `loreStoneRead` pasa a true; sin Diario. Log `build/openworld-lore-druid-point-20261215.log`.
+
+La recompensa sigue siendo **única por jugador** (`loreStoneRead`): un save que ya la hubiera recibido no la duplica.
