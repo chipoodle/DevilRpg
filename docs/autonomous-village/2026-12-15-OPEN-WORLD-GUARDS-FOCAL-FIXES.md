@@ -177,6 +177,17 @@ Ese mensaje salía en el **cliente** (`resolveOwnerForRemoval` no tiene servidor
 
 **Evidencia:** compilación normal OK; `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`.
 
+### 10.3 Inventario del oso — decisión A (NBT de entidad autoridad)
+
+Se implementó A: el inventario/montura/armadura del oso vive en su NBT de entidad (chunk, `Stored_Minions`, `restoreFrom`), y el capability del jugador solo se escribe **al morir** como respaldo para un oso nuevo re-invocado.
+
+- `SoulBear.updateLevel` ya no lee `Soulbear_Inventory` para pisar la entidad; si `hasInventoryData` es false (oso nuevo) aplica el respaldo de inventario, y solo las claves de inventario/montura/armadura. No toca salud, efectos ni dueño.
+- Se eliminó `removeAllEffects()` de `updateLevel`: los efectos activos del NBT se conservan, como en lobo/wisp. La salud la preserva `prepareAdoptedMinion` con `MinionHealthPreservationPolicy`.
+- `SoulBearItems` leídos antes de redimensionar se guardan en `pendingInventoryItems` y se aplican tras `createInventory` (nivel de montura), para no perder slots si el contenedor aún era pequeño.
+- `addAdditionalSaveData` y `containerChanged` ya no escriben el capability en cada cambio; al morir, `saveInventoryToCapability` guarda el respaldo. Se eliminó el `customOnDeath` que volvía a serializar.
+
+**Evidencia runtime** (`build/openworld-minion-inventory-effect-probe-20261215.log`): `BEAR_ITEM_SET slot2=3`, `CROSS_BEAR_ITEM slot2=3`, `STOW_BEAR_ITEM slot2=3`, `STOW_BEAR_EFFECT damage_boost=true`, `STOW_RESULT PASS`. El `CROSS_RESULT FAIL` restante es por comparar stats absolutos tras reaplicar pasivos/health_boost (comportamiento compartido con lobo/wisp), no por inventario/efecto. `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación normal OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:

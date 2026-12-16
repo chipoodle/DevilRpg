@@ -132,6 +132,14 @@ Consecuencias que no se deben romper:
   sin colisión alrededor (radio 3), evita portal/lava/fuego y hace `resetFallDistance()`.
 - Los `die()` de minions no deben dejar mensajes engañosos desde el cliente: el aviso de dueño no
   localizable y la causa de muerte se registran en servidor.
+- **Inventario del oso (decisión A):** el NBT de la entidad (chunk / `Stored_Minions` / `restoreFrom`)
+  es la autoridad para inventario, montura/armadura, salud y efectos. `SoulBear.updateLevel` no debe
+  leer/sobrescribir el inventario desde el capability si la entidad ya trae datos; `hasInventoryData`
+  distingue un oso cargado de uno nuevo. El capability solo es respaldo de inventario al **morir**
+  (`saveInventoryToCapability`) para un oso nuevo re-invocado. No llamar a `removeAllEffects()` en
+  `updateLevel`: los efectos del NBT se conservan y `prepareAdoptedMinion` reaplica pasivos y salud.
+  Si el inventario aún no cabe al leer NBT, guardar los slots pendientes y aplicarlos tras
+  `createInventory` (nivel de montura).
 
 ## 5. Diferencias permitidas por especie
 
@@ -263,6 +271,9 @@ Evidencia de referencia: `build/openworld-minion-pretravel-all5-20261215.log` y
   32 intentos + fallback en la columna del dueño + navegación de respaldo + persistencia.
 - **Copias viejas tras `changeDimension`:** filtro `isRemoved()` en búsqueda/adopción, descarte de
   la entidad origen y limpieza de copias cargadas del mismo UUID.
+- **Inventario del oso perdido al adoptar (A):** el capability viejo pisaba el NBT de la entidad y
+  `updateLevel` llamaba a `removeAllEffects()`. Ahora el NBT de la entidad es la autoridad; el
+  capability solo se sincroniza al morir; los slots que no caben al leer se aplican tras redimensionar.
 
 Commits relacionados: `348e8758` (bring stored + reaplicar stats/efectos + owner del oso),
 `73a9d4fd` (captura previa al viaje/contrato icono), `cc857865` y `6310d55d` (evidencia y
