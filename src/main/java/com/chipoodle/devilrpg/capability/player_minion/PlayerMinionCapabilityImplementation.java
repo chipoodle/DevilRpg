@@ -514,7 +514,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         limpiarMinionsHuerfanos(player);
         int count = 0;
         for (UUID id : ids) {
-            Entity entity = findLoadedAnywhere(server, id);
+            Entity entity = findLoadedAnywhere(server, id, player.level());
             if (!(entity instanceof ITamableEntity) || !entity.isAlive()) {
                 continue; // descargado o muerto: se conserva la copia anterior
             }
@@ -733,7 +733,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         }
         int brought = 0;
         for (UUID id : allMinionIds()) {
-            Entity entity = findLoadedAnywhere(server, id);
+            Entity entity = findLoadedAnywhere(server, id, player.level());
             if (entity instanceof ITamableEntity minion) {
                 prepareAdoptedMinion(minion, player);
                 if (bringToPlayer(minion, player, playerLevel)) {
@@ -749,6 +749,39 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         }
         if (brought > 0) {
             DevilRpg.LOGGER.debug("[Minion] {} minion(es) vivos traidos junto a {}", brought, player.getName().getString());
+        }
+    }
+
+    /** Olvida los minions guardados (al morir el jugador, que además los mata). */
+
+    @Override
+    public void recallStrayMinions(Player player) {
+        if (player == null || player.level().isClientSide || !(player.level() instanceof ServerLevel playerLevel)) {
+            return;
+        }
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return;
+        }
+        for (UUID id : allMinionIds()) {
+            ITamableEntity minion = findMinionAnywhere(player, id);
+            if (minion == null || !(minion.getEntity() instanceof Entity entity)) {
+                continue;
+            }
+            discardOtherLoadedCopies(entity, server);
+            boolean wrongLevel = entity.level() != playerLevel;
+            if (!wrongLevel && entity.distanceToSqr(player) <= 24.0D * 24.0D) {
+                continue;
+            }
+            prepareAdoptedMinion(minion, player);
+            if (bringToPlayer(minion, player, playerLevel)) {
+                DevilRpg.LOGGER.debug("[Minion] rescate de {} ({}) en {}; movido junto a {}",
+                        id, EntityType.getKey(entity.getType()), entity.level().dimension().location(),
+                        player.getName().getString());
+            } else {
+                DevilRpg.LOGGER.warn("[Minion] rescate fallido de {} ({}); conservo su copia",
+                        id, EntityType.getKey(entity.getType()));
+            }
         }
     }
 
@@ -770,7 +803,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         if (server == null) {
             return null;
         }
-        Entity entity = findLoadedAnywhere(server, id);
+        Entity entity = findLoadedAnywhere(server, id, player.level());
         if (entity instanceof ITamableEntity minion) {
             return minion;
         }
@@ -829,16 +862,27 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
 
     /** Busca una entidad por UUID en todos los niveles del servidor (solo encuentra las cargadas). */
     private Entity findLoadedAnywhere(MinecraftServer server, UUID id) {
+        return findLoadedAnywhere(server, id, null);
+    }
+
+    /** Busca cargada; si hay copias en varios niveles, prefiere la del nivel indicado. */
+    private Entity findLoadedAnywhere(MinecraftServer server, UUID id, net.minecraft.world.level.Level preferred) {
+        Entity fallback = null;
         for (ServerLevel level : server.getAllLevels()) {
             Entity entity = level.getEntity(id);
             // Una entidad recién cambiada de dimensión puede seguir un instante en el índice del
             // nivel origen con isRemoved()=true. No es una copia viva: no hay que adoptarla, traerla
             // ni guardarla (si no, se guarda la del nivel viejo y se duplican minions).
             if (entity != null && !entity.isRemoved()) {
-                return entity;
+                if (preferred != null && level == preferred) {
+                    return entity;
+                }
+                if (fallback == null) {
+                    fallback = entity;
+                }
             }
         }
-        return null;
+        return fallback;
     }
 
     private ServerLevel levelOf(MinecraftServer server, String dimensionId) {

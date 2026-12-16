@@ -71,6 +71,13 @@ public interface PlayerMinionCapabilityInterface extends IGenericCapability {
     void bringMinionsToPlayer(Player player);
 
     /**
+     * Rescate periódico: si un minion de las listas está en otra dimensión o demasiado lejos
+     * (>24 bloques), lo trae junto al jugador y limpia copias cargadas duplicadas. Cubre al oso
+     * que se atrasa/queda atrás aunque su goal de seguimiento no consiga teletransportarlo.
+     */
+    void recallStrayMinions(Player player);
+
+    /**
      * Busca un minion por UUID sin modificar las listas: primero en cualquier nivel cargado y, si no
      * está cargado, fuerza la carga del chunk de su copia guardada (dimension/posicion). Devuelve null
      * solo si no aparece en ningún nivel ni en la copia. Se usa para no "olvidar" minions vivos que

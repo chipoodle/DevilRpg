@@ -271,6 +271,16 @@ public class PlayerCapabilityForgeEventSubscriber {
                 mana.onPlayerTickEventRegeneration(player, degeneracionMana);
             }
         }
+        // Rescate periódico (cada segundo): si un minion de tus listas se quedó en otra dimensión o
+        // atrasado (>24 bloques), se trae/coloca junto al jugador. Cubre al oso que se atasca aunque
+        // su goal de seguimiento no consiga teletransportarse.
+        if (player.tickCount % 20 == 0) {
+            PlayerMinionCapabilityInterface minionCap =
+                    IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
+            if (minionCap != null) {
+                minionCap.recallStrayMinions(player);
+            }
+        }
         // Copia de seguridad del estado de los minions cada MINION_CAPTURE_INTERVAL_TICKS (10 s). Es lo que
         // hace fiables las dos cosas raras: un corte de luz (no hay evento de salida) y que el guardado al
         // desconectarse llegue tarde (el servidor guarda al jugador ANTES de ese evento).
