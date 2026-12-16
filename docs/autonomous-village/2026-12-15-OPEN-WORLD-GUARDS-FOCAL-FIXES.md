@@ -108,3 +108,9 @@ El texto se corrigió a “Eres un druida: los clérigos te invocaron desde otro
 Evidencia runtime con jugador de nivel 36: `nivel 36→37`, `puntos 36→37`, XP `0→166`; segunda lectura sin cambios; `loreStoneRead` pasa a true; sin Diario. Log `build/openworld-lore-druid-point-20261215.log`.
 
 La recompensa sigue siendo **única por jugador** (`loreStoneRead`): un save que ya la hubiera recibido no la duplica.
+
+## 7. Ajuste posterior — toda la estructura de amatista es una sola piedra
+
+`RitualStoneInteractionSubscriber` intercepta el clic derecho en cualquier celda de `AMETHYST_BLOCK` o `CALCITE` del obelisco, localiza la `LoreStoneBlock` central (vecindad acotada de la layout) y llama a `LoreStoneBlock.activateFromStructure`: mismo texto, mismo sonido y misma recompensa única por jugador que tocar la piedra central. El clic se cancela para que no se coloque un bloque ni se ejecute otra interacción. Un amatista/calcita que no pertenezca a la estructura ritual no se ve afectado.
+
+Evidencia: dos celdas de amatista distintas (`firstCell`/`secondCell`); primer clic cancelado, `loreStoneRead=true`, `nivel 36→37`, `puntos 36→37`; segundo clic cancelado, `puntosAfterSecond=37` (sin duplicado); `diaryCount=0`. Log `build/openworld-ritual-structure-20261215.log`.
