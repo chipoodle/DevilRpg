@@ -40,6 +40,9 @@ Todos los minions comparten estas reglas:
 
 - `despawnsWithoutOwner()` devuelve `false`: no mueren porque el dueño esté desconectado o en otra
   dimensión. Solo mueren si el dueño existe y está muerto, o si los matan.
+- Los persistentes (lobo, oso, wisps) también sobrescriben `requiresCustomPersistence() = true`:
+  el despawn vanilla por lejanía no debe borrar a un minion que se quedó atrás. La persistencia no
+  sustituye al seguimiento/teletransporte, solo evita perderlo.
 - `getOwner()` es **local al nivel**. Con el dueño en otra dimensión o desconectado devuelve `null`.
 - `resolveOwnerForRemoval()` busca al dueño por UUID en **todo el servidor** (`PlayerList`), no solo en
   el nivel actual. Se usa en `die()` para quitar el UUID de la lista.
@@ -105,9 +108,22 @@ Consecuencias que no se deben romper:
 - No llamar a `getOwner()` para construir el inventario/estado de un minion en `updateLevel`; usar el
   `owner` parámetro (puede estar en otra dimensión). El único fallo real del oso era ese: usaba
   `(Player) getOwner()` para guardar su inventario.
+- Al buscar/adoptar minions, ignorar entidades `isRemoved()`: tras `changeDimension` la entidad
+  origen puede seguir un instante en el índice del nivel viejo. Si no se filtra, se adopta/guarda
+  la copia del nivel origen y se duplican minions entre dimensiones. `bringToPlayer` descarta la
+  entidad origen si sigue viva y limpia copias cargadas sobrantes del mismo UUID.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
+- **Nunca olvidar un UUID porque “no aparece” en el nivel actual.** Antes `SkillSummonSoulBear` hacía
+  `getTamableByUUID(key, player.level())` y, si el oso estaba en otro nivel o en un chunk descargado,
+  lo borraba de la lista (`el oso mas viejo no aparece: lo olvido`); el oso seguía vivo y al cerrar
+  se eliminaba como huérfano. Usar `findMinionAnywhere(player, id)` (todos los niveles cargados +
+  copia guardada con carga de chunk); si aun así no aparece, conservar la lista y no invocar otro.
+- El oso usa `TamablePetFollowOwnerGoal`: si el teletransporte de rescate falla (por tamaño/colisión),
+  debe seguir intentando navegar y reintentar; su `teleportToOwner` amplía intentos y tiene fallback
+  en la columna del dueño. No dejar el `if (lejos) teleport(); else navigation` sin else: un oso
+  atorado se queda atrás para siempre.
 
 ## 5. Diferencias permitidas por especie
 
@@ -173,12 +189,18 @@ Antes de commitear un cambio de comportamiento de minions:
 - [ ] ¿`despawnsWithoutOwner()` sigue en `false` para persistentes y `Tamed`/`Owner` sobreviven al
   NBT?
 - [ ] ¿El viaje mantiene `EntityTravelToDimensionEvent` → captura previa + carga 3×3 →
-  `restoreStoredMinions` → `bringMinionsToPlayer` → `prepareAdoptedMinion` tras `changeDimension`?
+  `restoreStoredMinions` → `bringMinionsToPlayer` → `prepareAdoptedMinion` tras `changeDimension`,
+  ignorando `isRemoved()` y limpiando copias viejas?
 - [ ] ¿Añadir un minion nuevo actualizó lista, `allMinionIds`, huérfanos, `prepareAdoptedMinion`,
   recreación y sincronización cliente?
 - [ ] ¿La sonda cubre **todos** los tipos afectados (lobo, oso, wisp salud, arquero, ranger), con
   stats/efectos comparados antes/después y guardado/recarga?
 - [ ] ¿La sonda usa el evento previo al viaje, no una captura manual, y un save limpio?
+- [ ] ¿Los minions que el jugador invocó en el nivel actual se crearon con `create(level)` de ese
+  mismo nivel? Una entidad creada en Nether y añadida al Overworld guarda `Dimension=the_nether` y
+  falsea toda la prueba (nos pasó en la sonda).
+- [ ] ¿El test de invocación/oso comprueba que un oso en otro nivel/carga no se olvida de la lista y
+  que `requiresCustomPersistence=true`?
 - [ ] ¿Se ejecutó `skillCapabilityTest` y la compilación normal, y quedaron 0 `*Probe*.class` en
   `build/classes/java/main`?
 
@@ -200,6 +222,13 @@ STOW_RESULT PASS
 RESULT PASS
 ```
 
+Para el caso del oso, la sonda ampliada debe reportar además:
+
+```text
+FIND_ACROSS_LEVELS bear=minecraft:overworld
+BEAR_PERSISTENCE requiresCustomPersistence=true
+```
+
 Evidencia de referencia: `build/openworld-minion-pretravel-all5-20261215.log` y
 `build/openworld-minion-dim-lab-20261215/minion-dim-result.txt`.
 
@@ -217,6 +246,15 @@ Evidencia de referencia: `build/openworld-minion-pretravel-all5-20261215.log` y
   pertenencia. El oso comparte `ITamableEntity`/`ISoulEntity` con lobo y wisps.
 - **Regla de no tocar minions en `EntityLeaveLevelEvent`:** ya estaba documentada en el código; se
   mantiene para no reintroducir la pérdida de minions al salir/entrar.
+- **Oso olvidado al invocar de nuevo (20:06:41 del log del usuario):** `SkillSummonSoulBear` buscaba
+  solo en `player.level()`, borraba el UUID del oso que estaba en otro nivel/chunk y luego
+  `limpiarMinionsHuerfanos` lo mataba. Ahora usa `findMinionAnywhere`, no lo olvida y no invoca otro
+  si no lo localiza.
+- **Oso atorado que se queda atrás:** `TamablePetFollowOwnerGoal` solo hacía 10 intentos de
+  teletransporte y, si fallaban, no navegaba; además faltaba `requiresCustomPersistence`. Ahora hay
+  32 intentos + fallback en la columna del dueño + navegación de respaldo + persistencia.
+- **Copias viejas tras `changeDimension`:** filtro `isRemoved()` en búsqueda/adopción, descarte de
+  la entidad origen y limpieza de copias cargadas del mismo UUID.
 
 Commits relacionados: `348e8758` (bring stored + reaplicar stats/efectos + owner del oso),
 `73a9d4fd` (captura previa al viaje/contrato icono), `cc857865` y `6310d55d` (evidencia y

@@ -149,3 +149,15 @@ Evidencia: mundo nuevo `RESULT PASS` con `[Ritual] generado centro=0,69,32 baseY
 **Límite:** falta la pasada visual en cliente con un oso real montado; el cruce de los cinco quedó medido en servidor.
 
 **Guía permanente:** [`MINION-BEHAVIOR-CONTRACT.md`](MINION-BEHAVIOR-CONTRACT.md) recoge la invariante de pertenencia (icono/lista), el flujo obligatorio de viaje y persistencia, las diferencias permitidas por especie, los pitfalls de las sondas y la checklist mínima para cualquier cambio futuro de minions.
+
+## 10. Ajuste 20:0x — oso perdido/atascado y copias viejas en el viaje
+
+El log real del usuario (`run/logs/debug.log`) mostró dos fallos distintos:
+
+- **Oso olvidado de la lista:** a las 20:06:41 `SkillSummonSoulBear` registró `el oso mas viejo (...) no aparece: lo olvido de la lista`; el oso seguía vivo y a las 20:07:45 se eliminó como huérfano. Causa: `getTamableByUUID(key, player.level())` solo miraba el nivel actual. Ahora `findMinionAnywhere(player, id)` busca en todos los niveles cargados y en la copia guardada (con carga de chunk); si no lo encuentra, conserva la lista y no invoca otro oso.
+- **Oso que se atrasa y no vuelve:** `TamablePetFollowOwnerGoal` intentaba teletransportar solo 10 veces y, si fallaban (oso grande), no navegaba; además el oso no tenía `requiresCustomPersistence`. Ahora hay 32 intentos, fallback en la columna del dueño, navegación de respaldo si el rescate falla y persistencia custom para lobo/oso/wisps.
+- **Cruce de dimensión:** si `changeDimension` devolvía null se daba por traído (`brought++` y log) y se quitaba la copia; ahora `bringToPlayer` devuelve boolean, avisa con WARN y conserva la copia. Se filtran entidades `isRemoved()` en búsqueda/adopción, se descarta la entidad origen si sigue viva y se limpian copias cargadas del mismo UUID. La captura previa al viaje sigue activa y ahora deja un log INFO `[Minion] viaje de ...` y `[Minion] cambio de dimensión...`.
+
+**Observación del log:** a las 20:04:28, al invocar el oso, el código existente `min.removeAllSoulWolf(player)` eliminó los 3 lobos (es una regla previa del oso, no el cruce de dimensión). Si se quiere que lobo y oso convivan, hay que cambiar esa regla aparte.
+
+**Evidencia:** `build/openworld-minion-bearfix-probe-20261215.log` (`FIND_ACROSS_LEVELS bear=overworld`, `BEAR_PERSISTENCE requiresCustomPersistence=true`, `STOW_RESULT PASS`; el cruce con `FakePlayer` sigue teniendo artefactos de índice de entidades en el mismo tick, por eso no se usa como PASS del cruce visual). `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`; compilación normal OK.
