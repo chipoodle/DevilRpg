@@ -194,13 +194,14 @@ Se implementó A: el inventario/montura/armadura del oso vive en su NBT de entid
 
 El log de las 23:39 mostró que el oso y el wisp se adoptaban/movían en cada regreso, pero quedaban copias viejas: al cerrar, el wisp se guardó en Nether y el oso en Overworld en una posición vieja. Además, el oso podía quedarse atrás (>24 bloques) sin que su goal lo rescatara.
 
-Corregido:
+Corregido y afinado para evitar lag (el primer intento hacía `findMinionAnywhere` cada segundo y podía cargar chunks):
 
-- `recallStrayMinions` se ejecuta cada 20 ticks: busca cada UUID de las listas en cualquier nivel o en su copia guardada; si está en otra dimensión o a >24 bloques, lo trae/coloca junto al jugador, reaplica stats y descarta copias cargadas del mismo UUID.
-- `findLoadedAnywhere` prefiere la copia del nivel actual si hay varias; `captureMinions` y `bringMinionsToPlayer` usan esa preferencia.
-- Se mantiene `discardOtherLoadedCopies` + `markChunkUnsaved` para no resucitar copias viejas del disco.
+- **Autoseguimiento event-driven:** cada minion persistente cargado se mueve a la dimensión del dueño desde `ISoulEntity.addToAiStep` (`resolveOwnerForRemoval` + `changeDimension`), como un goal vanilla; no hay escaneo global ni carga de chunks por tick.
+- **Rescate ligero:** `recallStrayMinions` (cada 20 ticks) solo consulta `playerLevel.getEntity(id)` y coloca junto al jugador si está a >24 bloques; sin recorrer dimensiones ni cargar chunks. Los goals de seguimiento siguen siendo la primera línea.
+- Se mantiene `discardOtherLoadedCopies` + `markChunkUnsaved` y la preferencia de nivel actual en `findLoadedAnywhere`, `captureMinions` y `bringMinionsToPlayer`.
+- La recuperación de minions descargados queda para los eventos de dimensión/entrada (`EntityTravelToDimensionEvent`, `restoreStoredMinions`), no para el tick periódico.
 
-**Evidencia:** `build/openworld-minion-recall-gates-20261215.log`, `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`, compilación normal OK; pendiente de confirmación en cliente con el viaje repetido Nether↔Overworld.
+**Evidencia:** `build/openworld-minion-self-follow-compile-20261215.log`, `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`, compilación normal OK; pendiente de confirmación en cliente con el viaje repetido Nether↔Overworld.
 
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
