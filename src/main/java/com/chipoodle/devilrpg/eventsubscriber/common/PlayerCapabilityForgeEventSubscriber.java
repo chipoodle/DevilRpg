@@ -271,9 +271,9 @@ public class PlayerCapabilityForgeEventSubscriber {
                 mana.onPlayerTickEventRegeneration(player, degeneracionMana);
             }
         }
-        // Rescate ligero (cada segundo, solo nivel actual y sin cargar chunks): si un minion cargado
-        // se quedó a >24 bloques, se coloca junto al jugador. El cruce de dimensión lo hace el propio
-        // minion cargado desde ISoulEntity.addToAiStep o los eventos de dimensión/Stored_Minions.
+        // Rescate ligero (cada segundo, solo entidades ya cargadas y sin cargar chunks): si un minion
+        // cargado quedó en otra dimensión o a >24 bloques, se trae/coloca junto al jugador. El cruce
+        // de dimensión de los descargados lo hacen los eventos de dimensión/Stored_Minions.
         if (player.tickCount % 20 == 0) {
             PlayerMinionCapabilityInterface minionCap =
                     IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);

@@ -764,14 +764,15 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             return;
         }
         for (UUID id : allMinionIds()) {
-            // Barato: solo mira el nivel actual y NO carga chunks. El cambio de dimensión lo resuelve
-            // el propio minion cargado en ISoulEntity.addToAiStep (autoseguimiento) o los eventos de
-            // dimensión/Stored_Minions si estaba descargado.
-            Entity entity = playerLevel.getEntity(id);
+            // Barato: solo entidades YA cargadas (getEntity en los niveles), sin cargar chunks ni
+            // consultar Stored_Minions. Cubre copias cargadas que quedaron en otra dimensión y al
+            // oso atrasado; los descargados los recuperan los eventos de dimensión/entrada.
+            Entity entity = findLoadedAnywhere(server, id, player.level());
             if (!(entity instanceof ITamableEntity minion)) {
                 continue;
             }
-            if (entity.distanceToSqr(player) <= 24.0D * 24.0D) {
+            boolean wrongLevel = entity.level() != playerLevel;
+            if (!wrongLevel && entity.distanceToSqr(player) <= 24.0D * 24.0D) {
                 continue;
             }
             discardOtherLoadedCopies(entity, server);
