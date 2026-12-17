@@ -270,7 +270,7 @@ Corregido: se eliminó el `active.update` manual y se deja que `entity.addEffect
 
 Tras el fix de sync del cliente los iconos ya aparecían, pero la salud no subía. Causa: `recallStrayMinions` llamaba a `refreshHealthWispAuras` en **cada** tick de rescate (cada 20 ticks), reiniciando la duración de `regeneration` a 120 ticks antes de que alcanzara los múltiplos de 25 (amplificador 1: 100, 75, 50, 25) en que Minecraft cura. El efecto quedaba activo e iconado, pero no curaba nunca.
 
-Corregido: `recallStrayMinions` solo refresca el aura si `movedAny` (un minion se movió de verdad); login, cambio de dimensión y rescate real conservan el refresco inmediato.
+Corregido: `recallStrayMinions` ya no refresca el aura; el refresco inmediato queda solo en login y cambio de dimensión, y después manda la cadencia original de 80 ticks.
 
 **Evidencia (cliente+servidor aislado, 23:50):** se dañaron jugador, lobo, wisp de salud, arquero y oso al 50%; tras ~5 s: `HEAL_CHECK player=17.0 wolf=16.8333 wisp=11.1 archer=11.1 bear=28.1 regenerated=true`, `RESULT PASS`; `CLIENT_CHECK ... auraReapplied=true`. `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
 

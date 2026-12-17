@@ -153,7 +153,7 @@ Consecuencias que no se deben romper:
 - **Aura del wisp de salud al entrar/viajar (fix 10:25):** el aura normal se aplica en
   `gameTime % 80 == 0` y dura 120 ticks; tras login o cambio de dimensión los aliados podían quedar
   sin `health_boost`/`regeneration` hasta el siguiente múltiplo de 80 (hueco visible de hasta 4 s).
-  `restoreStoredMinions`, `bringMinionsToPlayer` y `recallStrayMinions` llaman a
+  `restoreStoredMinions` y `bringMinionsToPlayer` llaman a
   `refreshHealthWispAuras`, que ejecuta `SoulWispHealth.refreshAuraNow()` una vez con todos los
   minions ya colocados. No cambia la cadencia normal ni los efectos/alcance del aura. El aura debe
   tolerar `getOwner() == null` (wisp cargado en el nivel origen durante la ventana de viaje): no
@@ -164,13 +164,13 @@ Consecuencias que no se deben romper:
   duración y pierde regeneración/health_boost a los 120 ticks aunque el servidor siga curando.
   Dejar que `addEffect` haga la actualización y la sincronización; la sonda debe comprobar el aura
   en lobo, arquero, el propio wisp de salud y el jugador **después** de >120 ticks (8 s).
-- **No refrescar el aura cada segundo (fix 23:50):** `recallStrayMinions` solo debe llamar a
-  `refreshHealthWispAuras` si realmente movió un minion. Llamarla cada segundo reiniciaba la
-  duración de `regeneration` a 120 ticks antes de que llegara a los múltiplos de 25/50 en que
-  Minecraft cura (con amplificador 1: 100, 75, 50, 25): el icono seguía visible pero ni el jugador
-  ni los minions ganaban salud. El refresco inmediato se conserva en login, cambio de dimensión y
-  rescate real, no en cada tick del rescate. La prueba debe dañar a todos y comprobar que la salud
-  sube tras varios segundos.
+- **No refrescar el aura cada segundo (fix 23:50):** `recallStrayMinions` **no** debe llamar a
+  `refreshHealthWispAuras`; eso reiniciaba la duración de `regeneration` a 120 ticks antes de que
+  llegara a los múltiplos de 25/50 en que Minecraft cura (con amplificador 1: 100, 75, 50, 25):
+  el icono seguía visible pero ni el jugador ni los minions ganaban salud. El refresco inmediato
+  queda solo en login y cambio de dimensión (`restoreStoredMinions`/`bringMinionsToPlayer`); después
+  manda la cadencia original de 80 ticks. La prueba debe dañar a todos y comprobar que la salud sube
+  tras varios segundos.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
