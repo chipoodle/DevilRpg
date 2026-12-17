@@ -617,7 +617,7 @@ public class SoulWispWorkerGoal extends Goal {
             int quota = wisp.getSaplingQuota(saplingItem);
             boolean darkOak = saplingItem == Items.DARK_OAK_SAPLING;
             int needed = darkOak ? 4 : 1;
-            if (quota < needed || stack.getCount() < needed) {
+            if (quota < needed || wisp.countWorkerItem(saplingItem) < needed) {
                 continue;
             }
             BlockPos spot = findSaplingSpot(level, owner, blockItem.getBlock().defaultBlockState(), darkOak);
@@ -632,12 +632,23 @@ public class SoulWispWorkerGoal extends Goal {
                 continue;
             }
             if (darkOak) {
-                place(level, spot, stack, blockItem.getBlock().defaultBlockState());
-                place(level, spot.east(), stack, blockItem.getBlock().defaultBlockState());
-                place(level, spot.south(), stack, blockItem.getBlock().defaultBlockState());
-                place(level, spot.south().east(), stack, blockItem.getBlock().defaultBlockState());
+                ItemStack taken = wisp.takeWorkerItem(saplingItem, 4);
+                if (taken.getCount() < 4) {
+                    wisp.storeWorkerItem(taken);
+                    continue;
+                }
+                BlockState saplingState = blockItem.getBlock().defaultBlockState();
+                level.setBlock(spot, saplingState, 3);
+                level.setBlock(spot.east(), saplingState, 3);
+                level.setBlock(spot.south(), saplingState, 3);
+                level.setBlock(spot.south().east(), saplingState, 3);
                 wisp.consumeSaplingQuota(saplingItem, 4);
-            } else if (place(level, spot, stack, blockItem.getBlock().defaultBlockState())) {
+            } else {
+                ItemStack taken = wisp.takeWorkerItem(saplingItem, 1);
+                if (taken.isEmpty()) {
+                    continue;
+                }
+                level.setBlock(spot, blockItem.getBlock().defaultBlockState(), 3);
                 wisp.consumeSaplingQuota(saplingItem, 1);
             }
             cooldown = 6;
@@ -674,17 +685,6 @@ public class SoulWispWorkerGoal extends Goal {
             return false;
         }
         return saplingState.canSurvive(level, pos);
-    }
-
-    private boolean place(ServerLevel level, BlockPos pos, ItemStack stack, BlockState state) {
-        if (stack.isEmpty() || !level.getBlockState(pos).isAir()) {
-            return false;
-        }
-        if (level.setBlock(pos, state, 3)) {
-            stack.shrink(1);
-            return true;
-        }
-        return false;
     }
 
     // ---------------------------------------------------------------------
@@ -883,6 +883,11 @@ public class SoulWispWorkerGoal extends Goal {
 
     private boolean isMatureHarvestable(BlockState state) {
         Block block = state.getBlock();
+        // El cultivo de antorcha usa AGE_1 (0..1); su getMaxAge() vanilla devuelve 2, así que
+        // isMaxAge() nunca sería true. Se considera maduro en su única etapa final (age 1).
+        if (state.is(Blocks.TORCHFLOWER_CROP)) {
+            return state.getValue(net.minecraft.world.level.block.TorchflowerCropBlock.AGE) >= 1;
+        }
         if (block instanceof CropBlock crop) {
             return crop.isMaxAge(state);
         }
