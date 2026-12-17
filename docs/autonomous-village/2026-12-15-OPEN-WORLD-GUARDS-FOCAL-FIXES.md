@@ -310,6 +310,21 @@ La producción automática ya suelta la cosecha; la recolección manual permití
 
 **Evidencia:** sonda `build/plant-yield-lab-20261217` con clic derecho de prueba sobre plantas maduras: `MANUAL_HARVEST manaDropped=0 arcaneDropped=0`; `YIELD arcane1=3 arcane20=8 mana1=3 mana20=8`; `RESULT PASS`. Compilación OK.
 
+### 10.17 16:52: Ranger Wisp pasa a Worker Wisp con tres oficios por herramienta
+
+Renombrado visiblemente a **Worker Wisp** (se conserva el ID de entidad `wisp_ranger` para no romper entidades ya invocadas). Se fusionaron `WISP_LOG_COLLECTOR` y `WISP_SEED_COLLECTOR` en un único pasivo `WISP_COLLECTOR` ("Wisp Collector", 1 rango): la fusión usa el árbol actual, sin cambiar el formato de guardado de skills. Esta decisión elimina los dos IDs viejos del enum: una partida de laboratorio vieja falló al deserializar `WISP_SEED_COLLECTOR`; el usuario autorizó borrar la partida actual si queda corrupta.
+
+Implementación en `SoulWispWorkerGoal` (reemplaza los cuatro goals viejos de fases):
+- **Sin herramienta:** no trabaja; sigue al dueño y conserva la reacción al daño.
+- **Hacha:** detecta un árbol conectado natural (troncos + hojas + base de tierra), tala troncos, poda hojas, añade cuota de **2 saplings reales** por árbol (4 para roble oscuro, plantados solo en conjunto 2×2); los parciales de roble oscuro se liberan tras 72,000 ticks (3 días de Minecraft).
+- **Pico:** busca menas dentro de un radio seguro de 8 y una profundidad ≤12 del jugador, solo si `isCorrectToolForDrops`; cava a través de roca, respeta Fortuna/Toque de Seda/Eficiencia/Unbreaking (herramienta real), consume durabilidad y otorga XP al jugador.
+- **Azada:** cosecha cultivos maduros (trigo, zanahoria, patata, remolacha, cacao, sandía, calabaza, sweet berry, nether wart, torchflower y pitcher con sus condiciones vanilla), replanta usando una semilla disponible y amplía la plantación en huecos fértiles. Convierte tierra/grama o farmland seco en farmland hidratado si tiene al menos dos vecinos fértiles ortogonales (sin diagonales), hay agua a ≤4 bloques y el bloque tiene aire encima. Obtiene semillas de la cosecha, del suelo, de lanzadas por el jugador o de cofres de almacenamiento cercanos; excluye cofres con loot (`getLootTable() != null`).
+- **Wisp Collector:** solo recoge productos del propio wisp; los saplings reservados para la cuota no se entregan. Entrega primero al jugador, luego al Soul Bear del dueño con Riding Bear (`MOUNT_BEAR`; 7 o 15 slots) y, si ambos están llenos, deja el sobrante en el suelo. Los ítems se guardan en un inventario interno NBT del wisp (9 slots) y la puerta de herramienta ya no se sobrescribe con saplings/semillas.
+- **Mina:** los bloques de piedra/dirt cavados no se recogen como productos; solo las menas y sus drops (materia prima) entran al recolector.
+
+**Evidencia sonda cliente+servidor real (`build/wisp-worker-lab-20261217`, `run7`):**
+`AXE treeGone=true standaloneKept=true axeHeld=true ... ownerLogs=3`; `SAPLINGS planted=2`; `FARMER wheatAge0=true ownerProduce=true converted=true dirtNow=block.minecraft.farmland`; `BEAR storedWheatOrSeeds=1`; `MINER pickHeld=true oreMined=13 rawIron=13 xpGained=69`; `RESULT PASS`. `SKILL_CAPABILITY_INTEGRATION_TEST OK (430 assertions)`; compilación normal OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
