@@ -4,6 +4,7 @@ import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import com.chipoodle.devilrpg.blockentity.ManaBerryBlockEntity;
 import com.chipoodle.devilrpg.init.ModEntityBlocks;
+import com.chipoodle.devilrpg.init.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -82,7 +83,7 @@ public class ManaBerryBushBlock extends BushBlock implements EntityBlock {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         } else if (i > 1) {
             int j = 1 + level.random.nextInt(2);
-            popResource(level, blockPos, new ItemStack(Items.SWEET_BERRIES, j + (flag ? 1 : 0)));
+            popResource(level, blockPos, new ItemStack(ModItems.MANA_BERRY.get(), j + (flag ? 1 : 0)));
             level.playSound((Player) null, blockPos, SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES, SoundSource.BLOCKS, 1.0F, 0.8F + level.random.nextFloat() * 0.4F);
             BlockState blockstate = blockState.setValue(AGE, 1);
             level.setBlock(blockPos, blockstate, 2);

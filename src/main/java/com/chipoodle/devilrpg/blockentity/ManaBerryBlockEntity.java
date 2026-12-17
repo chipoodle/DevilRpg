@@ -44,7 +44,8 @@ public class ManaBerryBlockEntity extends BlockEntity {
         Integer currentAge = state.getValue(AGE);
         int skillLevel = state.getValue(LEVEL);
         int currentDecay = state.getValue(DECAY_STAGE);
-        Integer duration = skillLevel * TICK_FACTOR + 80;
+        // Nivel 1: 195 ticks (9.75 s) -> 3 cosechas; nivel 20: 480 ticks (24 s) -> 8 cosechas.
+        Integer duration = 180 + skillLevel * 15;
         /*boolean hasChildren = state.getValue(HAS_CHILDREN);*/
 
         //DevilRpg.LOGGER.info("-------->tick. Age {} ", currentAge);

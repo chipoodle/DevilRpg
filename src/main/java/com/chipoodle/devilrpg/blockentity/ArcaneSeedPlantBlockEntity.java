@@ -46,7 +46,8 @@ public class ArcaneSeedPlantBlockEntity extends BlockEntity {
         int age = state.getValue(AGE);
         int skillLevel = state.getValue(LEVEL);
         int currentDecay = state.getValue(DECAY_STAGE);
-        int duration = skillLevel * TICK_FACTOR + 80;
+        // Nivel 1: 195 ticks (9.75 s) -> 3 cosechas; nivel 20: 480 ticks (24 s) -> 8 cosechas.
+        int duration = 180 + skillLevel * 15;
         long elapsed = PlantLifetimePolicy.elapsedTicks(gameNow, timeOfCreation, realNow, realTimeOfCreation);
         int nextDecay = PlantLifetimePolicy.decayStage(elapsed, duration);
 
