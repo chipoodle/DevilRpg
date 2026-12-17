@@ -260,6 +260,12 @@ Corregido: `SoulWisp.refreshAuraNow()` reaplica el aura inmediatamente; `restore
 
 **Evidencia (cliente+servidor aislado, `build/minion-client-lab-20261216`, 10:38):** al aparecer los minions tras volver del Nether, `wolfPresent=true archerPresent=true auraReapplied=true` (`HEALTH_BOOST`+`REGENERATION` en lobo y arquero), `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
 
+### 10.10 23:39: el aura deja de regenerar a minions y al propio wisp (solo al jugador)
+
+El log del usuario mostraba `[Wisp] aura ... secundario=regeneration aliados=6`, pero la regeneración no se percibía en minions ni en el propio wisp. Causa: `applyPrimaryEffect`/`applySecondaryEffect` mutaban el efecto existente con `active.update(nuevo)` y justo después llamaban a `entity.addEffect(nuevo)`. Al estar ya actualizado, `addEffect` devolvía `false` y no emitía `onEffectUpdated`; el cliente no recibía el refresco de duración y el efecto expiraba a los 120 ticks (6 s) aunque el servidor siguiera aplicándolo.
+
+Corregido: se eliminó el `active.update` manual y se deja que `entity.addEffect(...)` actualice y sincronice. Sonda cliente+servidor ampliada a 8 s (> duración del efecto) verificando lobo, arquero, el propio wisp de salud y el jugador: `CLIENT_CHECK ... auraReapplied=true`, `RESULT PASS`.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:

@@ -158,6 +158,12 @@ Consecuencias que no se deben romper:
   minions ya colocados. No cambia la cadencia normal ni los efectos/alcance del aura. El aura debe
   tolerar `getOwner() == null` (wisp cargado en el nivel origen durante la ventana de viaje): no
   aplicar a nadie en vez de lanzar NPE.
+- **Refresco del aura y sync al cliente (fix 23:39):** no mutar el `MobEffectInstance` activo con
+  `active.update(...)` antes de `entity.addEffect(...)`. Si se hace, `addEffect` ve que ya no hay
+  cambio, devuelve `false` y no llama a `onEffectUpdated`; el cliente nunca recibe el refresco de
+  duración y pierde regeneración/health_boost a los 120 ticks aunque el servidor siga curando.
+  Dejar que `addEffect` haga la actualización y la sincronización; la sonda debe comprobar el aura
+  en lobo, arquero, el propio wisp de salud y el jugador **después** de >120 ticks (8 s).
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
