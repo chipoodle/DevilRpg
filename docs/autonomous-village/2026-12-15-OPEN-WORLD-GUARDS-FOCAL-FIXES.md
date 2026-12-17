@@ -290,6 +290,12 @@ Corregido en `MobEffectEntangling`: si el cadáver tiene `VINE_FLESH_PUPPET`, `s
 
 **Evidencia runtime aislada (`build/lichen-mushroom-lab-20261217`, 12 ticks del efecto):** `WITH_MUSHROOM groundLichen=false sideLichen=true headAny=false side=-1,101,-1` (anillo del suelo sí, capa de la cabeza vacía); `WITHOUT_MUSHROOM exactLichen=true side=1,101,-1`; `RESULT PASS`. Compilación OK.
 
+### 10.14 10:41: Arcane Seed no podía plantar con su propia semilla
+
+`SkillArcaneSeed` sobrescribía `canConsumeArcaneSeed()` devolviendo `false`; el productor solo aceptaba semillas vanilla y no podía usar las Semillas Arcanas cosechadas para plantar más. Corregido: el productor usa ahora Arcane Seed primero y semillas vanilla como respaldo, igual que las demás skills de plantas. Sin cambios en la prioridad de las otras skills.
+
+**Evidencia:** `SKILL_CAPABILITY_INTEGRATION_TEST OK (440 assertions)` (incluye comprobación explícita de que `SkillArcaneSeed` acepta Arcane Seed); `PLANT_SEED_CONSUMPTION_POLICY_TEST PASS checks=5`; compilación OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
