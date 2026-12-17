@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import static com.chipoodle.devilrpg.block.SoulLichenBlock.*;
 
@@ -71,29 +72,33 @@ public class MobEffectEntangling extends MobEffect {
     }
 
 
-    private void applySoulLichenEffects(@NotNull Level level, @NotNull Entity entity, Player owner, float percentage) {
+    private void applySoulLichenEffects(@NotNull Level level, @NotNull LivingEntity entity, Player owner, float percentage) {
         double slowDown = 1.0 - percentage;
         entity.setDeltaMovement(entity.getDeltaMovement().multiply(-slowDown, 0.0, -slowDown).add(0.0,-0.1,0.0));
         entity.hurt(level.damageSources().playerAttack(owner), 1.0F);
         if (!entity.isAlive()) {
             BlockPos blockPos = entity.blockPosition();
+            // Si el pasivo del hongo también infectó al enemigo, el SunflowerShulker nace en
+            // blockPos; no colocar el liquen encima/en la misma celda del mushroom.
+            BlockPos mushroomPos = entity.hasEffect(ModEffects.VINE_FLESH_PUPPET.getDelegate()) ? blockPos : null;
             PlayerSkillCapabilityInterface unwrappedPlayerCapability = IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerSkillCapability.INSTANCE);
             if (entity.onGround() || (entity.getY() % 1.0 == 0 && entity.getDeltaMovement().y > 0)) {
                 // Si la entidad objetivo está en el suelo o volando, coloca SoulLichen
-                setLichen(level, owner, blockPos, unwrappedPlayerCapability);
+                setLichen(level, owner, blockPos, unwrappedPlayerCapability, mushroomPos);
             } else {
                 // Encuentra la posición del primer bloque sólido debajo de la entidad
                 BlockPos groundPos = TargetUtils.findSolidGroundBelow(level, blockPos);
 
                 if (groundPos != null) {
                     // Coloca el bloque de SoulLichen en la posición encontrada
-                    setLichen(level, owner, groundPos, unwrappedPlayerCapability);
+                    setLichen(level, owner, groundPos, unwrappedPlayerCapability, mushroomPos);
                 }
             }
         }
     }
 
-    private void setLichen(Level levelIn, Player player, BlockPos entityBlockPos, PlayerSkillCapabilityInterface skillCap) {
+    private void setLichen(Level levelIn, Player player, BlockPos entityBlockPos,
+                           PlayerSkillCapabilityInterface skillCap, @Nullable BlockPos mushroomPos) {
         SoulLichenBlock createdLichenBlock = ModBlocks.SOUL_LICHEN_BLOCK.get();
         //BlockState blockState = levelIn.getBlockState(entityBlockPos);
         // BlockHitResult playerBlockRayResult = TargetUtils.getPlayerBlockRayResult();
@@ -110,6 +115,9 @@ public class MobEffectEntangling extends MobEffect {
                     int zOffset0 = zOffset == 2 ? -1 : zOffset;
 
                     BlockPos airBlockPos = entityBlockPos.offset(xOffset0, yOffset0, zOffset0);
+                    if (SoulLichenPlacementPolicy.shouldSkip(airBlockPos, mushroomPos)) {
+                        continue;
+                    }
                     //levelIn.getBlockState(airBlockPos).isAir()
                     if (SoulLichenBlock.stateCanBeReplaced(levelIn.getBlockState(airBlockPos), createdLichenBlock)) {
                         // Se encontró un bloque de aire, coloca el SoulLichenBlock
