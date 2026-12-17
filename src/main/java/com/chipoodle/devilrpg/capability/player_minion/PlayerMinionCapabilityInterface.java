@@ -85,6 +85,12 @@ public interface PlayerMinionCapabilityInterface extends IGenericCapability {
      */
     ITamableEntity findMinionAnywhere(Player player, UUID id);
 
+    /**
+     * Reenvía el spawn/metadatos de los minions cargados en el nivel actual al cliente. Se usa tras
+     * un rescate que cambia de dimensión/posición fuera de la ventana fija de re-sync del viaje.
+     */
+    void resyncMinionTracking(Player player);
+
     /** Olvida los minions guardados (al morir el jugador, que además los mata). */
     void clearStoredMinions(Player player);
 

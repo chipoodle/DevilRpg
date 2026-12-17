@@ -578,18 +578,10 @@ public class PlayerCapabilityForgeEventSubscriber {
         if (player.connection == null) {
             return;
         }
-        ServerLevel level = player.serverLevel();
         PlayerMinionCapabilityInterface minionCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
-        if (minionCap == null) {
-            return;
-        }
-        for (UUID id : minionCap.getAllMinions()) {
-            Entity entity = level.getEntity(id);
-            if (entity != null && !entity.isRemoved()) {
-                level.getChunkSource().removeEntity(entity);
-                level.getChunkSource().addEntity(entity);
-            }
+        if (minionCap != null) {
+            minionCap.resyncMinionTracking(player);
         }
     }
 

@@ -783,6 +783,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         if (server == null) {
             return;
         }
+        boolean movedAny = false;
         for (UUID id : allMinionIds()) {
             // Barato: solo entidades YA cargadas (getEntity en los niveles), sin cargar chunks ni
             // consultar Stored_Minions. Cubre copias cargadas que quedaron en otra dimensión y al
@@ -798,6 +799,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             discardOtherLoadedCopies(entity, server);
             prepareAdoptedMinion(minion, player);
             if (bringToPlayer(minion, player, playerLevel)) {
+                movedAny = true;
                 DevilRpg.LOGGER.debug("[Minion] rescate de {} ({}); movido junto a {}",
                         id, EntityType.getKey(entity.getType()),
                         player.getName().getString());
@@ -806,9 +808,29 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                         id, EntityType.getKey(entity.getType()));
             }
         }
+        if (movedAny) {
+            // El re-sync programado del viaje puede haber pasado ya cuando el rescate mueve a un
+            // minion (p. ej. wisps rescatados 2-4 s después del portal). Reenviar el tracking ahora
+            // para que el cliente no se quede con el icono pero sin entidad.
+            resyncMinionTracking(player);
+        }
         // No refrescar el aura aquí: esto corre cada segundo y reiniciar la duración impedía que la
         // regeneración alcanzara sus múltiplos de curación. El aura inmediata se aplica solo al
         // entrar o cambiar de dimensión; el resto lo hace el tick normal cada 80 ticks.
+    }
+
+    @Override
+    public void resyncMinionTracking(Player player) {
+        if (player == null || !(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        for (UUID id : allMinionIds()) {
+            Entity entity = level.getEntity(id);
+            if (entity != null && !entity.isRemoved()) {
+                level.getChunkSource().removeEntity(entity);
+                level.getChunkSource().addEntity(entity);
+            }
+        }
     }
 
     /** Olvida los minions guardados (al morir el jugador, que además los mata). */
