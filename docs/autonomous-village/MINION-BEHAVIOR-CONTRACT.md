@@ -171,6 +171,11 @@ Consecuencias que no se deben romper:
   queda solo en login y cambio de dimensión (`restoreStoredMinions`/`bringMinionsToPlayer`); después
   manda la cadencia original de 80 ticks. La prueba debe dañar a todos y comprobar que la salud sube
   tras varios segundos.
+- **Re-sync tras rescate real (fix 00:35):** los re-sync programados a +20/+50 ticks del viaje
+  pueden haber pasado antes de que `recallStrayMinions` mueva a un wisp rezagado (2–4 s después del
+  portal). Si el rescate movió (`movedAny`), llamar a `resyncMinionTracking(player)` al terminar
+  para reenviar spawn/metadatos al cliente; si no movió nada, no tocar tracking. El oso podía
+  quedar visible porque se rescató antes del re-sync; los wisps quedaban con icono y sin entidad.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.

@@ -274,6 +274,14 @@ Corregido: `recallStrayMinions` ya no refresca el aura; el refresco inmediato qu
 
 **Evidencia (cliente+servidor aislado, 23:50):** se dañaron jugador, lobo, wisp de salud, arquero y oso al 50%; tras ~5 s: `HEAL_CHECK player=17.0 wolf=16.8333 wisp=11.1 archer=11.1 bear=28.1 regenerated=true`, `RESULT PASS`; `CLIENT_CHECK ... auraReapplied=true`. `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
 
+### 10.12 00:35: sale el oso del Nether pero los wisps quedan con icono y sin entidad
+
+Log real: tras el portal al Overworld, el servidor adoptó a los 3 (oso, wisp sanitario, wisp arquero) y los guardó en Overworld a las 00:35:46; sin embargo el cliente solo mostraba al oso. Los `rescate de ...` de los wisps ocurrieron a las 00:35:28.55 y 00:35:30.56, **después** de los re-sync fijos +20/+50 ticks del viaje (~00:35:27.4 y ~00:35:28.9). El oso se rescató antes y sí entró en un re-sync; los wisps no.
+
+Corregido: `recallStrayMinions` marca `movedAny`; si movió algún minion llama a `resyncMinionTracking(player)` al terminar (quita/añade solo los minions cargados del nivel actual al tracker). Si no movió nada no toca el tracking. `resyncMinionTracking` se movió a la capability compartida para usarlo desde el rescate y desde los re-sync diferidos.
+
+**Evidencia:** sonda cliente+servidor tras el cambio (`minion-recall-resync-probe.log`): `CLIENT_CHECK ... wolfPresent=true archerPresent=true auraReapplied=true`, `HEAL_CHECK ... regenerated=true`, `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
