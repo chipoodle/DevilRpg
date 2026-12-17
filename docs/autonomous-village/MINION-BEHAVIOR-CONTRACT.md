@@ -164,6 +164,13 @@ Consecuencias que no se deben romper:
   duración y pierde regeneración/health_boost a los 120 ticks aunque el servidor siga curando.
   Dejar que `addEffect` haga la actualización y la sincronización; la sonda debe comprobar el aura
   en lobo, arquero, el propio wisp de salud y el jugador **después** de >120 ticks (8 s).
+- **No refrescar el aura cada segundo (fix 23:50):** `recallStrayMinions` solo debe llamar a
+  `refreshHealthWispAuras` si realmente movió un minion. Llamarla cada segundo reiniciaba la
+  duración de `regeneration` a 120 ticks antes de que llegara a los múltiplos de 25/50 en que
+  Minecraft cura (con amplificador 1: 100, 75, 50, 25): el icono seguía visible pero ni el jugador
+  ni los minions ganaban salud. El refresco inmediato se conserva en login, cambio de dimensión y
+  rescate real, no en cada tick del rescate. La prueba debe dañar a todos y comprobar que la salud
+  sube tras varios segundos.
 - No añadir ramas `if (esLobo) ... else if (esOso) ...` en el viaje o en la persistencia. El viaje
   recorre `allMinionIds()`; cualquier excepción por especie debe ir en `prepareAdoptedMinion` o en la
   lógica propia de la entidad, nunca en la pertenencia.
