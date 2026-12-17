@@ -20,7 +20,7 @@ public final class PlantSeedConsumptionPolicyTest {
                 "wheat".equals(PlantSeedConsumptionPolicy.firstAvailable(
                         true, arcane, vanilla, Set.of("wheat", "pumpkin")::contains)));
 
-        check("Arcane Seed producer can exclude its own output from consumption",
+        check("a producer that opts out still falls back to vanilla",
                 "wheat".equals(PlantSeedConsumptionPolicy.firstAvailable(
                         false, arcane, vanilla, Set.of("arcane", "wheat")::contains)));
 

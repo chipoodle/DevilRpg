@@ -8,6 +8,8 @@ import com.chipoodle.devilrpg.util.PowerEnum;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import com.chipoodle.devilrpg.skillsystem.AbstractSkillExecutor;
 import com.chipoodle.devilrpg.skillsystem.SkillCastPolicy;
+import com.chipoodle.devilrpg.skillsystem.AbstractSkillSeedsInInventoryExecutor;
+import com.chipoodle.devilrpg.skillsystem.skillinstance.SkillArcaneSeed;
 import com.google.gson.JsonObject;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
@@ -87,6 +89,15 @@ public final class SkillCapabilityIntegrationTest {
         PlayerSkillCapabilityImplementation capability = new PlayerSkillCapabilityImplementation();
         var builder = capability.getClientSkillBuilder();
         check(builder.getAll().size() == 37, "arbol: 34 skills + 3 raices, hay " + builder.getAll().size());
+        try {
+            java.lang.reflect.Method canConsume = AbstractSkillSeedsInInventoryExecutor.class
+                    .getDeclaredMethod("canConsumeArcaneSeed");
+            canConsume.setAccessible(true);
+            check(Boolean.TRUE.equals(canConsume.invoke(new SkillArcaneSeed(capability))),
+                    "semillas: el productor Arcane Seed acepta su propia semilla");
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no se pudo verificar la semilla del productor Arcane Seed", e);
+        }
         int roots = 0;
         for (SkillElement ignored : builder.getRoots()) {
             roots++;

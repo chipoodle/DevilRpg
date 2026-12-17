@@ -17,7 +17,7 @@ public abstract class AbstractSkillSeedsInInventoryExecutor extends AbstractSkil
 
     /**
      * Existing plant skills accept Arcane Seeds first and keep vanilla seeds as fallback.
-     * Arcane Seed itself overrides this to preserve its output for the other plant skills.
+     * This includes the Arcane Seed producer itself, which can use its own output to grow more.
      */
     protected boolean canConsumeArcaneSeed() {
         return true;

@@ -21,7 +21,8 @@ import java.util.HashMap;
 
 /**
  * Mana Berry's planting mechanic, producing non-plantable Arcane Seeds instead of berries.
- * The producer itself continues to use ordinary seeds; its own output is reserved for the other plant skills.
+ * It can be planted using Arcane Seeds (preferred) or ordinary seeds as fallback, so the producer
+ * can use its own output to grow more Arcane Seeds.
  */
 public class SkillArcaneSeed extends AbstractSkillSeedsInInventoryExecutor {
     public SkillArcaneSeed(PlayerSkillCapabilityImplementation parentCapability) {
@@ -31,11 +32,6 @@ public class SkillArcaneSeed extends AbstractSkillSeedsInInventoryExecutor {
     @Override
     public SkillEnum getSkillEnum() {
         return SkillEnum.ARCANE_SEED;
-    }
-
-    @Override
-    protected boolean canConsumeArcaneSeed() {
-        return false;
     }
 
     @Override
@@ -71,7 +67,6 @@ public class SkillArcaneSeed extends AbstractSkillSeedsInInventoryExecutor {
             return;
         }
 
-        // The producer is the only plant skill that does not consume its own Arcane Seed output.
         consumeSeed(player);
 
         int skillLevel = Mth.clamp(skillCap.getSkillsPoints(SkillEnum.ARCANE_SEED), 0, 30);
