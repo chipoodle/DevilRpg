@@ -304,6 +304,12 @@ También corregido: la recolección manual de Mana Berry (`ManaBerryBushBlock.us
 
 **Evidencia runtime aislada (`build/plant-yield-lab-20261217`):** `YIELD arcane1=3 arcane20=8 mana1=3 mana20=8`; `RESULT PASS`. Compilación OK.
 
+### 10.16 13:13: recolección manual eliminada en Mana Berry y Arcane Seed
+
+La producción automática ya suelta la cosecha; la recolección manual permitía adelantarse en `AGE=2` y reiniciar el crecimiento, duplicando producción. Eliminados los `useItemOn` de cosecha de `ManaBerryBushBlock` y `ArcaneSeedPlantBlock`; ambos bloques conservan solo crecimiento, producción automática y decadencia. El pick-block de Mana Berry devuelve `ModItems.MANA_BERRY`. Sin cambios en las demás plantas/lianas.
+
+**Evidencia:** sonda `build/plant-yield-lab-20261217` con clic derecho de prueba sobre plantas maduras: `MANUAL_HARVEST manaDropped=0 arcaneDropped=0`; `YIELD arcane1=3 arcane20=8 mana1=3 mana20=8`; `RESULT PASS`. Compilación OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
