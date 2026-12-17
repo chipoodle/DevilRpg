@@ -282,11 +282,13 @@ Corregido: `recallStrayMinions` marca `movedAny`; si movió algún minion llama 
 
 **Evidencia:** sonda cliente+servidor tras el cambio (`minion-recall-resync-probe.log`): `CLIENT_CHECK ... wolfPresent=true archerPresent=true auraReapplied=true`, `HEAL_CHECK ... regenerated=true`, `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
 
-### 10.13 01:56: Soul Lichen sobre el sunflower/mushroom al morir un enemigo con ambos efectos
+### 10.13 01:56/02:32: Soul Lichen en la cabeza del mushroom al morir un enemigo con ambos efectos
 
-Cuando un enemigo moría con `ENTANGLING` (Soul Lichen) y el pasivo `VINE_FLESH_PUPPET` (Parasyte mushroom), el hongo creaba el `SunflowerShulker` en `entity.blockPosition()` y el lichen también brotaba en esa celda, encima o en las de alrededor. La primera corrección dejaba el anillo lateral; el usuario confirmó que tampoco debe aparecer ahí. Corregido en `MobEffectEntangling`: si el cadáver tiene `VINE_FLESH_PUPPET`, **no se coloca ningún Soul Lichen**; el liquen solo brota cuando el enemigo muere sin el pasivo del hongo, con el comportamiento original.
+Cuando un enemigo moría con `ENTANGLING` (Soul Lichen) y el pasivo `VINE_FLESH_PUPPET` (Parasyte mushroom), el hongo creaba el `SunflowerShulker` en `entity.blockPosition()`. El liquen debía seguir brotando **a ras del suelo alrededor**, pero el efecto (que sigue ticking mientras el cadáver está presente) también llenaba una segunda capa un bloque más arriba, a la altura de la cabeza del hongo, quedando flotando en el aire. Aclaración del usuario: el anillo del suelo es correcto y debe conservarse; solo se elimina la capa superior.
 
-**Evidencia runtime aislada (`build/lichen-mushroom-lab-20261217`):** `WITH_MUSHROOM exactFree=true aboveFree=true sideLichen=false anyNear=false side=none`; `WITHOUT_MUSHROOM exactLichen=true side=2,101,0`; `RESULT PASS`. Compilación OK.
+Corregido en `MobEffectEntangling`: si el cadáver tiene `VINE_FLESH_PUPPET`, `setLichen` recibe `onlyY` y solo considera celdas de la capa del suelo (para cadáver en suelo: `blockPos.getY()`; para cadáver en aire: `groundPos.getY()+1`). Sin el pasivo del hongo no se restringe nada y la mecánica original no cambia.
+
+**Evidencia runtime aislada (`build/lichen-mushroom-lab-20261217`, 12 ticks del efecto):** `WITH_MUSHROOM groundLichen=false sideLichen=true headAny=false side=-1,101,-1` (anillo del suelo sí, capa de la cabeza vacía); `WITHOUT_MUSHROOM exactLichen=true side=1,101,-1`; `RESULT PASS`. Compilación OK.
 
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
