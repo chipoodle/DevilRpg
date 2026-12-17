@@ -783,6 +783,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
         if (server == null) {
             return;
         }
+        boolean movedAny = false;
         for (UUID id : allMinionIds()) {
             // Barato: solo entidades YA cargadas (getEntity en los niveles), sin cargar chunks ni
             // consultar Stored_Minions. Cubre copias cargadas que quedaron en otra dimensión y al
@@ -798,6 +799,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
             discardOtherLoadedCopies(entity, server);
             prepareAdoptedMinion(minion, player);
             if (bringToPlayer(minion, player, playerLevel)) {
+                movedAny = true;
                 DevilRpg.LOGGER.debug("[Minion] rescate de {} ({}); movido junto a {}",
                         id, EntityType.getKey(entity.getType()),
                         player.getName().getString());
@@ -806,7 +808,12 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                         id, EntityType.getKey(entity.getType()));
             }
         }
-        refreshHealthWispAuras(player);
+        // Solo adelantar el aura si de verdad se movió algún minion. Llamarla cada segundo reiniciaba
+        // la duración de la regeneración a 120 ticks antes de que llegara a los múltiplos de 50 en
+        // que Minecraft cura (100, 50): el icono seguía visible pero la salud no subía.
+        if (movedAny) {
+            refreshHealthWispAuras(player);
+        }
     }
 
     /** Olvida los minions guardados (al morir el jugador, que además los mata). */
