@@ -413,10 +413,9 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
     private void applyPrimaryEffect(Holder<MobEffect> primaryEffect, int amplifierIn, List<LivingEntity> alliesList) {
         for (LivingEntity entity : alliesList) {
             MobEffectInstance pri = new MobEffectInstance(primaryEffect, DURATION_TICKS, amplifierIn, true, true);
-            MobEffectInstance active = entity.getEffect(primaryEffect);
-            if (!(active == null || pri.getAmplifier() > active.getAmplifier())) {
-                active.update(pri);
-            }
+            // No mutar antes el MobEffectInstance activo: si se hace, addEffect ve que no hay cambio y
+            // no llama a onEffectUpdated, por lo que el cliente nunca recibe el refresco de duración
+            // y el efecto desaparece en el cliente a los 120 ticks aunque el servidor siga aplicándolo.
             entity.addEffect(pri);
         }
     }
@@ -424,10 +423,7 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
     private void applySecondaryEffect(Holder<MobEffect> secondaryEffect, List<LivingEntity> alliesList) {
         for (LivingEntity entity : alliesList) {
             MobEffectInstance sec = new MobEffectInstance(secondaryEffect, DURATION_TICKS, 0, true, true);
-            MobEffectInstance active = entity.getEffect(secondaryEffect);
-            if (!(active == null || sec.getAmplifier() > active.getAmplifier())) {
-                active.update(sec);
-            }
+            // Mismo motivo que en applyPrimaryEffect: dejar que addEffect actualice y sincronice.
             entity.addEffect(sec);
         }
     }
