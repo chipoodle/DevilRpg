@@ -296,6 +296,14 @@ Corregido en `MobEffectEntangling`: si el cadáver tiene `VINE_FLESH_PUPPET`, `s
 
 **Evidencia:** `SKILL_CAPABILITY_INTEGRATION_TEST OK (440 assertions)` (incluye comprobación explícita de que `SkillArcaneSeed` acepta Arcane Seed); `PLANT_SEED_CONSUMPTION_POLICY_TEST PASS checks=5`; compilación OK.
 
+### 10.15 11:48: balance de Mana Berry / Arcane Seed a nivel 1 y recolección manual
+
+Con la vida anterior `level*20+80`, el nivel 1 duraba 100 ticks y solo alcanzaba una producción (a los 60 ticks); el nivel 20 duraba 480 ticks y producía 8. Cambiado a `duration = 180 + level * 15`: nivel 1 = 195 ticks (9.75 s, 3 producciones), nivel 20 = 480 ticks (24 s, 8 producciones, sin cambio). La cadencia de producción sigue siendo 1 unidad cada 60 ticks.
+
+También corregido: la recolección manual de Mana Berry (`ManaBerryBushBlock.useItemOn`) soltaba `Items.SWEET_BERRIES` (vanilla); ahora suelta `ModItems.MANA_BERRY`.
+
+**Evidencia runtime aislada (`build/plant-yield-lab-20261217`):** `YIELD arcane1=3 arcane20=8 mana1=3 mana20=8`; `RESULT PASS`. Compilación OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
