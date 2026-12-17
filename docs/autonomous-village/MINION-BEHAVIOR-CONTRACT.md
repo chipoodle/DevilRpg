@@ -9,6 +9,12 @@ Este documento es la referencia obligatoria antes de cambiar comportamiento de m
 contradice una regla de aquí, primero se actualiza el contrato y se justifica en el PR/commit; no se
 introduce una excepción silenciosa por especie.
 
+**Worker Wisp (17-dic-2026):** el antiguo “Ranger Wisp” es ahora el **Worker Wisp**. Su nuevo oficio,
+inventario interno NBT, pasivo recolector y entrega al oso están especificados en
+[`WORKER-WISP-CONTRACT.md`](WORKER-WISP-CONTRACT.md). Este documento sigue siendo la autoridad para
+pertenencia, viaje y persistencia de minions; si un cambio del Worker Wisp toca NBT/equipo/viaje/restauración,
+aplican las mismas reglas y la matriz completa de minions.
+
 ## 1. Invariante principal
 
 Para un minion persistente (lobo, oso, wisp de salud, wisp arquero, wisp ranger):

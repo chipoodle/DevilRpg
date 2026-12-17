@@ -325,6 +325,8 @@ Implementación en `SoulWispWorkerGoal` (reemplaza los cuatro goals viejos de fa
 **Evidencia sonda cliente+servidor real (`build/wisp-worker-lab-20261217`, `run7`):**
 `AXE treeGone=true standaloneKept=true axeHeld=true ... ownerLogs=3`; `SAPLINGS planted=2`; `FARMER wheatAge0=true ownerProduce=true converted=true dirtNow=block.minecraft.farmland`; `BEAR storedWheatOrSeeds=1`; `MINER pickHeld=true oreMined=13 rawIron=13 xpGained=69`; `RESULT PASS`. `SKILL_CAPABILITY_INTEGRATION_TEST OK (430 assertions)`; compilación normal OK.
 
+**Contrato y prueba ampliada (17-dic 17:00):** detalle completo en `docs/autonomous-village/WORKER-WISP-CONTRACT.md`. Sonda `build/wisp-worker-contract-lab-20261217` (mundo limpio, jugador real): intercambio hacha/pico/azada y devolución OK; sin herramienta el árbol quedó intacto; roble oscuro exigió 4 saplings (no plantó con 3), plantó 4 en 2×2, cuota 4 y expiración a 72,001 ticks OK; 10 cultivos (trigo, zanahoria, patata, remolacha, torchflower, pitcher, cacao, nether wart, sweet berry, sandía/calabaza con tallo conservado) replantados y con producción; cofre normal usado, cofre con loot intacto (`lootLootTableKept=true`), semillas tiradas recogidas; pico de madera no pudo con diamante, pico de hierro minó 14 menas, 14 diamantes, +81 XP y desgastó la herramienta; `RESULT PASS`. La sonda obligó a corregir: suma de saplings en varios stacks para roble oscuro, madurez de torchflower (`AGE_1`, madura en 1), inserción parcial de semillas sin duplicar, y la prueba de cofre con loot (no abrir el contenedor antes de comprobar `getLootTable`).
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
