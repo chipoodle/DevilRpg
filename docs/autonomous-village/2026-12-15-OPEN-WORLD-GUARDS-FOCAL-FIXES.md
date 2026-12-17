@@ -282,6 +282,12 @@ Corregido: `recallStrayMinions` marca `movedAny`; si movió algún minion llama 
 
 **Evidencia:** sonda cliente+servidor tras el cambio (`minion-recall-resync-probe.log`): `CLIENT_CHECK ... wolfPresent=true archerPresent=true auraReapplied=true`, `HEAL_CHECK ... regenerated=true`, `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST` y compilación OK.
 
+### 10.13 01:56: Soul Lichen sobre el sunflower/mushroom al morir un enemigo con ambos efectos
+
+Cuando un enemigo moría con `ENTANGLING` (Soul Lichen) y el pasivo `VINE_FLESH_PUPPET` (Parasyte mushroom), el hongo creaba el `SunflowerShulker` en `entity.blockPosition()` y el lichen también intentaba poner su bloque en esa celda o en la de encima. Corregido con `SoulLichenPlacementPolicy`: si el cadáver tiene `VINE_FLESH_PUPPET`, se excluyen la celda del cadáver y la superior; el liquen se coloca solo en celdas laterales/a ras del suelo. Sin el pasivo del hongo, el comportamiento original no cambia.
+
+**Evidencia runtime aislada (`build/lichen-mushroom-lab-20261217`):** `WITH_MUSHROOM exactFree=true aboveFree=true sideLichen=true side=0,101,1`; `WITHOUT_MUSHROOM exactLichen=true side=2,101,0`; `RESULT PASS`. `SOUL_LICHEN_PLACEMENT_POLICY_TEST PASS checks=7`; compilación OK.
+
 ### 10.2 El oso desaparece al entrar al Nether y reaparece 2–3 s después (22:02)
 
 El log de las 22:02 muestra la secuencia exacta:
