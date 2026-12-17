@@ -71,7 +71,7 @@
     {
         "id": "nature:arcane_seed",
         "display": {
-            "description": "Transmute an ordinary seed into a mana-fed Arcane Seed Plant. Its magical seeds cannot be planted; they are imbued with mana and form the foundation of the druid's other plant arts. All other plant skills consume Arcane Seeds before ordinary seeds when both are available. Consumes an ordinary seed.",
+            "description": "Transmute a seed into a mana-fed Arcane Seed Plant. Its magical seeds are imbued with mana and form the foundation of the druid's other plant arts; Arcane Seeds are planted first when available, with ordinary seeds as fallback. Consumes a seed.",
             "icon": {
                 "item": "devilrpg:arcane_seed_plant"
             },
@@ -693,11 +693,11 @@
     {
         "id": "summoning:wispranger",
         "display": {
-            "description": "Summon a ranger wisp that fells trees (needs an axe), plants saplings, and gathers wood and seeds, alternating between tasks.",
+            "description": "Summon a worker wisp that takes on the trade of the tool you give it: an axe fells trees and replants saplings, a pickaxe seeks ores around its master, and a hoe tends and harvests crops. With no tool it only follows you. Its Collector passive delivers the products of its work.",
             "icon": {
                 "item": "devilrpg:item_summon"
             },
-            "title": "Ranger wisp",
+            "title": "Worker Wisp",
             "image": "devilrpg:textures/gui/skill/stump-regrowth.png",
             "frame": "task"
         },
@@ -711,39 +711,18 @@
         "parent": "summoning:wisparmy"
     },
     {
-        "id": "summoning:wisplogcollector",
+        "id": "summoning:wispcollector",
         "display": {
-            "description": "The wisp gathers felled logs and carries them to its master.",
+            "description": "The wisp gathers the products of whichever trade it is working and carries them to its master. If your inventory is full, it places them in your Soul Bear's pouches (Riding Bear); if those are full too, they are left on the ground.",
             "icon": {
                 "item": "minecraft:glass_pane",
                 "minecraft:glass_panenbt": 1
             },
-            "title": "Log Collector",
-            "image": "devilrpg:textures/gui/skill/log.png",
-            "frame": "goal"
-        },
-        "capability": "wisp_log_collector",
-        "skillmanacost":{
-            "maxskilllevel":"1",
-            "manacost":"0",
-            "resourcetype":"mana"
-        },
-        "rewards": {},
-        "parent": "summoning:wispranger"
-    },
-    {
-        "id": "summoning:wispseedcollector",
-        "display": {
-            "description": "The wisp harvests grass, gathering seeds to bring to its master.",
-            "icon": {
-                "item": "minecraft:glass_pane",
-                "minecraft:glass_panenbt": 1
-            },
-            "title": "Seed Collector",
+            "title": "Wisp Collector",
             "image": "devilrpg:textures/gui/skill/sesame.png",
             "frame": "goal"
         },
-        "capability": "wisp_seed_collector",
+        "capability": "wisp_collector",
         "skillmanacost":{
             "maxskilllevel":"1",
             "manacost":"0",

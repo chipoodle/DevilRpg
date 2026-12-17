@@ -1,10 +1,14 @@
 package com.chipoodle.devilrpg.entity;
 
-import com.chipoodle.devilrpg.entity.goal.SoulWispChopLogsGoal;
 import com.chipoodle.devilrpg.entity.goal.SoulWispFollowOwnerGoal;
-import com.chipoodle.devilrpg.entity.goal.SoulWispPlantSaplingsGoal;
+import com.chipoodle.devilrpg.entity.goal.SoulWispWorkerGoal;
 import com.chipoodle.devilrpg.init.ModEntities;
 import com.chipoodle.devilrpg.util.SkillEnum;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -15,71 +19,160 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
- * Wisp de la arboleda: unión del leñador (corta árboles y recoge la madera) y del guardabosque
- * (planta saplings y cosecha césped/semillas). Sus dos pasivos (recoger madera y recoger semillas) se
- * activan al subir {@code WISP_LOG_COLLECTOR} y {@code WISP_SEED_COLLECTOR}.
+ * Wisp trabajador: el oficio depende de la herramienta que lleva en la mano principal (hacha,
+ * pico o azada). Sin herramienta no trabaja. Su inventario interno guarda semillas/saplings y
+ * productos; la entrega al dueño, al oso y al suelo la gestiona {@link SoulWispWorkerGoal}.
  */
 public class SoulWispRanger extends SoulWisp {
+    private static final int WORKER_INVENTORY_SIZE = 9;
+    private static final String WORKER_INVENTORY_TAG = "WispWorkerInventory";
+    private static final String SAPLING_QUOTA_TAG = "WispSaplingQuota";
+    private static final String SAPLING_QUOTA_SINCE_TAG = "WispSaplingQuotaSince";
 
-    /** Si true está en la fase de "plantar/recolectar"; si false, en la de "cortar". */
-    private boolean plantingPhase = false;
-    /** Ticks transcurridos en la fase actual (para alternar cuando termina el ciclo). */
-    private int phaseTicks = 0;
-    /** Duración de cada ciclo de fase (cortar <-> plantar) antes de alternar (8 s). */
-    private static final int PHASE_TIMEOUT_TICKS = 160;
+    private final NonNullList<ItemStack> workerInventory =
+            NonNullList.withSize(WORKER_INVENTORY_SIZE, ItemStack.EMPTY);
+    /** Saplings que debe plantar por cada árbol talado (2 normal, 4 roble oscuro). */
+    private final Map<Item, Integer> saplingQuota = new HashMap<>();
+    private final Map<Item, Long> saplingQuotaSince = new HashMap<>();
 
     public SoulWispRanger(EntityType<? extends SoulWispRanger> type, Level worldIn) {
         super(type, worldIn);
     }
 
-    public boolean isPlantingPhase() {
-        return plantingPhase;
+    public WispWorkerProfession getProfession() {
+        return WispWorkerProfession.fromTool(this.getItemInHand(InteractionHand.MAIN_HAND));
     }
 
-    public void setPlantingPhase(boolean plantingPhase) {
-        this.plantingPhase = plantingPhase;
-        this.phaseTicks = 0;
-    }
-
-    /** true si la entidad lleva un hacha en la mano principal (necesario para cortar). */
     public boolean hasAxe() {
-        return this.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof AxeItem;
+        return getProfession() == WispWorkerProfession.LUMBERJACK;
     }
 
-    @Override
-    public void aiStep() {
-        super.aiStep();
-        this.phaseTicks++;
-        // Alternar: si la fase actual se estanca demasiado, pasar a la otra.
-        if (this.phaseTicks > PHASE_TIMEOUT_TICKS) {
-            setPlantingPhase(!this.plantingPhase);
+    public NonNullList<ItemStack> getWorkerInventory() {
+        return workerInventory;
+    }
+
+    /** Guarda un stack en el inventario del wisp. Devuelve true si cupo entero. */
+    public boolean storeWorkerItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return true;
         }
-        // Si se supone que debe cortar pero no tiene hacha -> pasar a plantar (que puede hacer).
-        if (!this.plantingPhase && !this.hasAxe()) {
-            setPlantingPhase(true);
+        // Primero completar stacks existentes del mismo item.
+        for (int i = 0; i < workerInventory.size() && !stack.isEmpty(); i++) {
+            ItemStack slot = workerInventory.get(i);
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, stack)) {
+                int room = slot.getMaxStackSize() - slot.getCount();
+                if (room > 0) {
+                    int move = Math.min(room, stack.getCount());
+                    slot.grow(move);
+                    stack.shrink(move);
+                }
+            }
         }
+        for (int i = 0; i < workerInventory.size() && !stack.isEmpty(); i++) {
+            if (workerInventory.get(i).isEmpty()) {
+                workerInventory.set(i, stack.copy());
+                stack.setCount(0);
+            }
+        }
+        return stack.isEmpty();
+    }
+
+    public int countWorkerItem(Item item) {
+        int count = 0;
+        for (ItemStack stack : workerInventory) {
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /** Extrae hasta {@code count} unidades del item indicado del inventario interno. */
+    public ItemStack takeWorkerItem(Item item, int count) {
+        ItemStack result = ItemStack.EMPTY;
+        for (int i = 0; i < workerInventory.size() && count > 0; i++) {
+            ItemStack slot = workerInventory.get(i);
+            if (slot.is(item) && !slot.isEmpty()) {
+                int take = Math.min(count, slot.getCount());
+                ItemStack part = slot.copyWithCount(take);
+                if (result.isEmpty()) {
+                    result = part;
+                } else {
+                    result.grow(take);
+                }
+                slot.shrink(take);
+                if (slot.isEmpty()) {
+                    workerInventory.set(i, ItemStack.EMPTY);
+                }
+                count -= take;
+            }
+        }
+        return result;
+    }
+
+    /** Busca el primer stack no vacío de inventario que cumpla el predicado (para entregar/plantar). */
+    @Nullable
+    public ItemStack findWorkerItem(java.util.function.Predicate<ItemStack> predicate) {
+        for (ItemStack stack : workerInventory) {
+            if (!stack.isEmpty() && predicate.test(stack)) {
+                return stack;
+            }
+        }
+        return null;
+    }
+
+    public void addSaplingQuota(Item sapling, int amount, long gameTime) {
+        saplingQuota.merge(sapling, amount, Integer::sum);
+        saplingQuotaSince.putIfAbsent(sapling, gameTime);
+    }
+
+    public int getSaplingQuota(Item sapling) {
+        return saplingQuota.getOrDefault(sapling, 0);
+    }
+
+    public long getSaplingQuotaSince(Item sapling) {
+        return saplingQuotaSince.getOrDefault(sapling, 0L);
+    }
+
+    public void consumeSaplingQuota(Item sapling, int amount) {
+        int remaining = getSaplingQuota(sapling) - amount;
+        if (remaining > 0) {
+            saplingQuota.put(sapling, remaining);
+        } else {
+            saplingQuota.remove(sapling);
+            saplingQuotaSince.remove(sapling);
+        }
+    }
+
+    /** Libera reservas parciales (roble oscuro) que llevan demasiados días esperando. */
+    public void releaseExpiredSaplingQuota(long now, long timeoutTicks) {
+        saplingQuota.keySet().removeIf(item -> {
+            long since = saplingQuotaSince.getOrDefault(item, now);
+            if (now - since >= timeoutTicks) {
+                saplingQuotaSince.remove(item);
+                return true;
+            }
+            return false;
+        });
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new PanicGoal(this, 1.25D));
-        // Seguir al dueño: empieza a seguirlo cuando se aleja MÁS de 16 bloques, y deja de seguirlo al
-        // acercarse a 12. Como los goals de trabajo ya declaran el flag MOVE, esta prioridad 1 es real: si el
-        // dueño se aleja 16+ bloques el ranger ABANDONA su tarea y vuelve; al llegar cerca, retoma el trabajo.
         this.goalSelector.addGoal(1, new SoulWispFollowOwnerGoal(this, 1.0D, 16.0F, 12.0F, true));
-        this.goalSelector.addGoal(2, new SoulWispPlantSaplingsGoal(this));
-        this.goalSelector.addGoal(3, new SoulWispChopLogsGoal(this));
+        this.goalSelector.addGoal(2, new SoulWispWorkerGoal(this));
         this.goalSelector.addGoal(4, new FloatGoal(this));
         this.targetSelector.addGoal(3, new HurtByTargetGoal(this));
     }
@@ -99,27 +192,23 @@ public class SoulWispRanger extends SoulWisp {
         if (this.getOwner() != null && player == this.getOwner() && hand == InteractionHand.MAIN_HAND) {
             if (this.isOwnedBy(player) || this.isTame()) {
                 ItemStack playerItemStack = player.getItemInHand(hand);
-
-                // Mano vacía: devolver el hacha al jugador.
+                // Mano vacía: devolver la herramienta que lleve, sea hacha, pico o azada.
                 if (playerItemStack.isEmpty()) {
                     ItemStack wispItemStack = this.getItemInHand(InteractionHand.MAIN_HAND);
-                    if (wispItemStack.getItem() instanceof AxeItem) {
+                    if (!wispItemStack.isEmpty()) {
                         player.setItemInHand(hand, wispItemStack.copy());
                         this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                         this.level().playSound(player, this, SoundEvents.ALLAY_ITEM_GIVEN, SoundSource.NEUTRAL, 2.0F, 1.0F);
                         return InteractionResult.SUCCESS;
                     }
                 }
-
-                // Darle el hacha al wisp (solo el que no se quema/el que corta usa el hacha).
-                if (playerItemStack.getItem() instanceof AxeItem) {
-                    dropPreviousItem(hand);
+                // Acepta cualquier herramienta de trabajo (etiquetas de item, no solo AxeItem).
+                if (WispWorkerProfession.fromTool(playerItemStack) != WispWorkerProfession.NONE) {
+                    returnToolTo(player);
                     ItemStack itemstack = playerItemStack.copy();
                     itemstack.setCount(1);
                     this.setItemInHand(InteractionHand.MAIN_HAND, itemstack);
                     this.removeInteractionItem(player, playerItemStack);
-                    // Al recibir el hacha, pasa a priorizar el corte.
-                    this.setPlantingPhase(false);
                     this.level().playSound(player, this, SoundEvents.ALLAY_ITEM_GIVEN, SoundSource.NEUTRAL, 2.0F, 1.0F);
                     return InteractionResult.SUCCESS;
                 }
@@ -128,12 +217,78 @@ public class SoulWispRanger extends SoulWisp {
         return super.mobInteract(player, hand);
     }
 
-    private void dropPreviousItem(@NotNull InteractionHand hand) {
-        ItemStack mobItemStack = this.getItemInHand(hand);
-        Item item = mobItemStack.getItem();
-        if (!item.equals(Items.AIR)) {
-            ItemEntity itementity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), mobItemStack);
-            this.level().addFreshEntity(itementity);
+    private void returnToolTo(Player player) {
+        ItemStack current = this.getItemInHand(InteractionHand.MAIN_HAND);
+        if (current.isEmpty()) {
+            return;
+        }
+        ItemStack copy = current.copy();
+        this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        if (!player.getInventory().add(copy)) {
+            this.spawnAtLocation(copy);
         }
     }
+
+    @Override
+    public void addAdditionalSaveData(@NotNull CompoundTag compound) {
+        super.addAdditionalSaveData(compound);
+        ListTag items = new ListTag();
+        for (int i = 0; i < workerInventory.size(); i++) {
+            ItemStack stack = workerInventory.get(i);
+            if (!stack.isEmpty()) {
+                CompoundTag slotTag = (CompoundTag) stack.save(this.level().registryAccess(), new CompoundTag());
+                slotTag.putByte("Slot", (byte) i);
+                items.add(slotTag);
+            }
+        }
+        compound.put(WORKER_INVENTORY_TAG, items);
+
+        ListTag quotas = new ListTag();
+        for (Map.Entry<Item, Integer> entry : saplingQuota.entrySet()) {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Item", BuiltInRegistries.ITEM.getKey(entry.getKey()).toString());
+            tag.putInt("Count", entry.getValue());
+            tag.putLong("Since", saplingQuotaSince.getOrDefault(entry.getKey(), 0L));
+            quotas.add(tag);
+        }
+        compound.put(SAPLING_QUOTA_TAG, quotas);
+    }
+
+    @Override
+    public void readAdditionalSaveData(@NotNull CompoundTag compound) {
+        super.readAdditionalSaveData(compound);
+        for (int i = 0; i < workerInventory.size(); i++) {
+            workerInventory.set(i, ItemStack.EMPTY);
+        }
+        if (compound.contains(WORKER_INVENTORY_TAG, Tag.TAG_LIST)) {
+            ListTag items = compound.getList(WORKER_INVENTORY_TAG, Tag.TAG_COMPOUND);
+            for (int i = 0; i < items.size(); i++) {
+                CompoundTag slotTag = items.getCompound(i);
+                int slot = slotTag.getByte("Slot") & 255;
+                if (slot >= 0 && slot < workerInventory.size()) {
+                    workerInventory.set(slot,
+                            ItemStack.parse(this.level().registryAccess(), slotTag).orElse(ItemStack.EMPTY));
+                }
+            }
+        }
+        saplingQuota.clear();
+        saplingQuotaSince.clear();
+        if (compound.contains(SAPLING_QUOTA_TAG, Tag.TAG_LIST)) {
+            ListTag quotas = compound.getList(SAPLING_QUOTA_TAG, Tag.TAG_COMPOUND);
+            for (int i = 0; i < quotas.size(); i++) {
+                CompoundTag tag = quotas.getCompound(i);
+                ResourceLocation id = ResourceLocation.tryParse(tag.getString("Item"));
+                if (id == null) {
+                    continue;
+                }
+                Item item = BuiltInRegistries.ITEM.get(id);
+                int count = tag.getInt("Count");
+                if (count > 0) {
+                    saplingQuota.put(item, count);
+                    saplingQuotaSince.put(item, tag.getLong("Since"));
+                }
+            }
+        }
+    }
+
 }

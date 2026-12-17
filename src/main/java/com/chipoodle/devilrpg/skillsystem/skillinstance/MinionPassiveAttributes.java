@@ -7,8 +7,6 @@ import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
 import com.chipoodle.devilrpg.entity.*;
-import com.chipoodle.devilrpg.entity.goal.SoulWispGatherLogItemsGoal;
-import com.chipoodle.devilrpg.entity.goal.SoulWispHarvestGrassGoal;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -143,14 +141,6 @@ public class MinionPassiveAttributes {
                 soulWispHealth.setSecondaryEffect(points, MobEffects.REGENERATION);
         }
 
-        if (entity instanceof SoulWispRanger ranger) {
-            int logPoints = skillPoint(SkillEnum.WISP_LOG_COLLECTOR);
-            if (logPoints > 0)
-                ranger.goalSelector.addGoal(2, new SoulWispGatherLogItemsGoal(ranger));
-            int seedPoints = skillPoint(SkillEnum.WISP_SEED_COLLECTOR);
-            if (seedPoints > 0)
-                ranger.goalSelector.addGoal(3, new SoulWispHarvestGrassGoal(ranger));
-        }
     }
 
     /** El shulker girasol no lleva pasivos propios (los suyos van por {@link #apply}); el marcador se fue con los demás. */

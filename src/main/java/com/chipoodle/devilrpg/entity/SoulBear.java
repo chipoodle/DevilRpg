@@ -1014,6 +1014,11 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
         return level >= 2 ? 15 : 7;
     }
 
+    /** Contenedor real del oso para que el wisp trabajador entregue productos en sus alforjas. */
+    public net.minecraft.world.SimpleContainer getWorkerStorage() {
+        return this.inventory;
+    }
+
     private int getMountBearLevel() {
         Level lvl = this.level();
         if (lvl != null && lvl.isClientSide) {

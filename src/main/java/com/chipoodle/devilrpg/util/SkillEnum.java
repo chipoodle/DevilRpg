@@ -21,8 +21,7 @@ public enum SkillEnum {
     WAR_BEAR("WarBear","War Bear","war_bear",true,true),
     MOUNT_BEAR("MountBear","Mount Bear","mount_bear",true,true),
     WISP_REGENERATION("WispRegeneration","Wisp Regeneration" ,"wisp_regeneration" ,false , true ),
-    WISP_LOG_COLLECTOR("WispLogCollector","Wisp Log Collector" ,"wisp_log_collector" ,false , true ),
-    WISP_SEED_COLLECTOR("WispSeedCollector","Wisp Seed Collector" ,"wisp_seed_collector" ,false , true ),
+    WISP_COLLECTOR("WispCollector","Wisp Collector" ,"wisp_collector" ,false , true ),
     /** Pasivo del wisp arquero: probabilidad de lanzar 3 lanzas de hielo explosivas que persiguen enemigos. */
     WISP_ICE_SPEAR("WispIceSpear","Ice Spear Volley" ,"wisp_ice_spear" ,false , true ),
     //FROSTBALL("Frostball","Frostball","frostball",true,false),

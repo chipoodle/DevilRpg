@@ -82,13 +82,13 @@ public final class SkillCapabilityIntegrationTest {
 
     private static void catalogoYArbol() {
         System.out.println("[1] Catalogo y arbol JSON");
-        check(SKILLS.size() == 34, "catalogo: 34 skills reales (sin EMPTY), hay " + SKILLS.size());
+        check(SKILLS.size() == 33, "catalogo: 33 skills reales (sin EMPTY), hay " + SKILLS.size());
         check(SkillEnum.getActiveSkills().size() == 19, "catalogo: 19 activas");
-        check(SkillEnum.getPassiveSkills().size() == 16, "catalogo: 15 pasivas reales + EMPTY");
+        check(SkillEnum.getPassiveSkills().size() == 15, "catalogo: 14 pasivas reales + EMPTY");
 
         PlayerSkillCapabilityImplementation capability = new PlayerSkillCapabilityImplementation();
         var builder = capability.getClientSkillBuilder();
-        check(builder.getAll().size() == 37, "arbol: 34 skills + 3 raices, hay " + builder.getAll().size());
+        check(builder.getAll().size() == 36, "arbol: 33 skills + 3 raices, hay " + builder.getAll().size());
         try {
             java.lang.reflect.Method canConsume = AbstractSkillSeedsInInventoryExecutor.class
                     .getDeclaredMethod("canConsumeArcaneSeed");
@@ -162,19 +162,19 @@ public final class SkillCapabilityIntegrationTest {
         PlayerSkillCapabilityImplementation capability = new PlayerSkillCapabilityImplementation();
 
         Map<SkillEnum, Integer> points = capability.getSkillsPoints();
-        check(points != null && points.size() == SKILLS.size(), "capability: puntos de las 34 skills");
+        check(points != null && points.size() == SKILLS.size(), "capability: puntos de las 33 skills");
         for (SkillEnum skill : SKILLS) {
             check(Integer.valueOf(0).equals(points.get(skill)), "capability: " + skill + " empieza a 0");
         }
 
         Map<SkillEnum, Integer> max = capability.getMaxSkillsPoints();
-        check(max != null && max.size() == SKILLS.size(), "capability: maximos de las 34 skills");
+        check(max != null && max.size() == SKILLS.size(), "capability: maximos de las 33 skills");
         Map<SkillEnum, Integer> costs = capability.getResourceCostPoints();
-        check(costs != null && costs.size() == SKILLS.size(), "capability: costes de las 34 skills");
+        check(costs != null && costs.size() == SKILLS.size(), "capability: costes de las 33 skills");
         Map<SkillEnum, ResourceType> types = capability.getResourceType();
-        check(types != null && types.size() == SKILLS.size(), "capability: tipos de las 34 skills");
+        check(types != null && types.size() == SKILLS.size(), "capability: tipos de las 33 skills");
         Map<SkillEnum, ResourceLocation> images = capability.getImagesOfSkills();
-        check(images != null && images.size() == SKILLS.size(), "capability: iconos de las 34 skills");
+        check(images != null && images.size() == SKILLS.size(), "capability: iconos de las 33 skills");
 
         Map<PowerEnum, SkillEnum> powers = capability.getSkillsNameOfPowers();
         check(powers != null && powers.size() == PowerEnum.values().length,
@@ -270,7 +270,7 @@ public final class SkillCapabilityIntegrationTest {
         check(migrated.getImagesOfSkills().get(SkillEnum.ARCANE_SEED) != null,
                 "compatibilidad: se agrega el icono de ARCANE_SEED");
         check(migrated.getSkillsPoints().size() == SKILLS.size(),
-                "compatibilidad: el mapa migrado vuelve a tener 34 skills");
+                "compatibilidad: el mapa migrado vuelve a tener 33 skills");
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -414,3 +414,5 @@ public final class SkillCapabilityIntegrationTest {
         }
     }
 }
+
+

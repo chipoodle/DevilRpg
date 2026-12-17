@@ -1,0 +1,1172 @@
+package com.chipoodle.devilrpg.entity.goal;
+
+import com.chipoodle.devilrpg.capability.IGenericCapability;
+import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapability;
+import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapabilityInterface;
+import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
+import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
+import com.chipoodle.devilrpg.entity.SoulBear;
+import com.chipoodle.devilrpg.entity.SoulWispRanger;
+import com.chipoodle.devilrpg.entity.WispWorkerProfession;
+import com.chipoodle.devilrpg.util.SkillEnum;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.PitcherCropBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Controlador de las tres profesiones del wisp trabajador. Un solo goal evita que los antiguos
+ * objetivos de fases (cortar/plantar/recoger) se pisen entre sí. La herramienta de la mano
+ * principal decide el oficio; el pasivo Wisp Collector decide si el excedente se entrega.
+ */
+public class SoulWispWorkerGoal extends Goal {
+    private static final double SPEED = 1.0D;
+    private static final int WORK_RADIUS = 8;
+    private static final double MAX_WORK_DISTANCE_SQ = 12.0D * 12.0D;
+    private static final int DARK_OAK_QUOTA_TIMEOUT = 72_000;
+
+    private final SoulWispRanger wisp;
+    private WispWorkerProfession lastProfession = WispWorkerProfession.NONE;
+    private int cooldown;
+    private int scanCooldown;
+
+    // Árbol conectado actual.
+    private final Set<BlockPos> treeLogs = new HashSet<>();
+    private final List<BlockPos> treeLeaves = new ArrayList<>();
+    private Item treeSapling;
+    private boolean treeFelled;
+
+    // Mina actual.
+    private BlockPos minePos;
+    private int mineRetries;
+
+    public SoulWispWorkerGoal(SoulWispRanger wisp) {
+        this.wisp = wisp;
+        this.setFlags(EnumSet.of(Flag.MOVE));
+    }
+
+    @Override
+    public boolean canUse() {
+        return workAllowed();
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return workAllowed();
+    }
+
+    private boolean workAllowed() {
+        return wisp.getProfession() != WispWorkerProfession.NONE
+                && wisp.getOwner() instanceof Player
+                && !wisp.isOrderedToSit()
+                && !wisp.isPassenger()
+                && !wisp.isLeashed();
+    }
+
+    private Player owner() {
+        return wisp.getOwner() instanceof Player p ? p : null;
+    }
+
+    private ServerLevel serverLevel() {
+        return wisp.level() instanceof ServerLevel s ? s : null;
+    }
+
+    @Override
+    public void start() {
+        lastProfession = wisp.getProfession();
+    }
+
+    @Override
+    public void stop() {
+        wisp.getNavigation().stop();
+        clearTree();
+        minePos = null;
+    }
+
+    @Override
+    public void tick() {
+        ServerLevel level = serverLevel();
+        Player owner = owner();
+        if (level == null || owner == null) {
+            return;
+        }
+        WispWorkerProfession profession = wisp.getProfession();
+        if (profession != lastProfession) {
+            lastProfession = profession;
+            clearTree();
+            minePos = null;
+            cooldown = 0;
+        }
+        if (profession == WispWorkerProfession.NONE) {
+            return;
+        }
+        wisp.releaseExpiredSaplingQuota(level.getGameTime(), DARK_OAK_QUOTA_TIMEOUT);
+        if (cooldown > 0) {
+            cooldown--;
+        }
+        if (tryDeliver(owner)) {
+            return;
+        }
+        if (scanCooldown > 0) {
+            scanCooldown--;
+            return;
+        }
+        switch (profession) {
+            case LUMBERJACK -> tickLumberjack(level, owner);
+            case MINER -> tickMiner(level, owner);
+            case FARMER -> tickFarmer(level, owner);
+            default -> {
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Inventario, recogida y entrega (jugador -> oso -> suelo)
+    // ---------------------------------------------------------------------
+
+    private boolean hasCollector(Player owner) {
+        PlayerSkillCapabilityInterface skill =
+                IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerSkillCapability.INSTANCE);
+        return skill != null && skill.getSkillsPoints() != null
+                && skill.getSkillsPoints().getOrDefault(SkillEnum.WISP_COLLECTOR, 0) > 0;
+    }
+
+    private boolean inventoryFull() {
+        for (ItemStack stack : wisp.getWorkerInventory()) {
+            if (stack.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isPlantingResource(ItemStack stack) {
+        return isSapling(stack) || isSeed(stack);
+    }
+
+    private boolean isSapling(ItemStack stack) {
+        return stack.is(ItemTags.SAPLINGS);
+    }
+
+    private boolean isSeed(ItemStack stack) {
+        return stack.is(Items.WHEAT_SEEDS) || stack.is(Items.BEETROOT_SEEDS)
+                || stack.is(Items.CARROT) || stack.is(Items.POTATO)
+                || stack.is(Items.MELON_SEEDS) || stack.is(Items.PUMPKIN_SEEDS)
+                || stack.is(Items.COCOA_BEANS) || stack.is(Items.NETHER_WART)
+                || stack.is(Items.TORCHFLOWER_SEEDS) || stack.is(Items.PITCHER_POD)
+                || stack.is(Items.SWEET_BERRIES);
+    }
+
+    /** true si el stack participa del pasivo recolector y ya puede entregarse. */
+    private boolean isDeliverable(ItemStack stack, Player owner, boolean force) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (!hasCollector(owner)) {
+            return false;
+        }
+        if (isSapling(stack)) {
+            return wisp.getSaplingQuota(stack.getItem()) <= 0 || force;
+        }
+        if (isSeed(stack)) {
+            // Las semillas se guardan para replantar/ampliar; solo salen cuando ya no caben.
+            return force;
+        }
+        return true;
+    }
+
+    private boolean tryDeliver(Player owner) {
+        if (!hasCollector(owner)) {
+            return false;
+        }
+        boolean any = false;
+        for (ItemStack stack : wisp.getWorkerInventory()) {
+            if (isDeliverable(stack, owner, inventoryFull())) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return false;
+        }
+        if (wisp.distanceToSqr(owner) > 9.0D) {
+            if (wisp.distanceToSqr(owner) <= 256.0D || inventoryFull()) {
+                wisp.getNavigation().moveTo(owner, SPEED);
+                return true;
+            }
+            return false;
+        }
+        boolean moved = false;
+        for (int i = 0; i < wisp.getWorkerInventory().size(); i++) {
+            ItemStack stack = wisp.getWorkerInventory().get(i);
+            if (!isDeliverable(stack, owner, inventoryFull())) {
+                continue;
+            }
+            ItemStack remainder = giveToOwnerOrBear(stack.copy(), owner);
+            if (remainder.getCount() == stack.getCount()) {
+                // Ni el jugador ni el oso aceptaron nada: dejarlo en el suelo.
+                Block.popResource(serverLevel(), wisp.blockPosition(), remainder.copy());
+                wisp.getWorkerInventory().set(i, ItemStack.EMPTY);
+            } else if (remainder.isEmpty()) {
+                wisp.getWorkerInventory().set(i, ItemStack.EMPTY);
+            } else {
+                stack.setCount(remainder.getCount());
+            }
+            moved = true;
+            break;
+        }
+        return moved;
+    }
+
+    private ItemStack giveToOwnerOrBear(ItemStack stack, Player owner) {
+        stack = insertInto(owner.getInventory(), 0, Math.min(36, owner.getInventory().getContainerSize()), stack);
+        if (owner instanceof ServerPlayer sp) {
+            sp.getInventory().setChanged();
+            sp.inventoryMenu.broadcastChanges();
+        }
+        if (stack.isEmpty()) {
+            return stack;
+        }
+        SoulBear bear = findOwnerBear(owner);
+        if (bear != null) {
+            int capacity = bear.getMountStorageCapacity();
+            if (capacity > 0) {
+                var storage = bear.getWorkerStorage();
+                int end = Math.min(storage.getContainerSize(), 1 + capacity);
+                stack = insertInto(storage, 1, end, stack);
+                storage.setChanged();
+                bear.containerChanged(storage);
+            }
+        }
+        return stack;
+    }
+
+    private SoulBear findOwnerBear(Player owner) {
+        MinecraftServer server = owner.getServer();
+        if (server == null) {
+            return null;
+        }
+        PlayerMinionCapabilityInterface minions =
+                IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerMinionCapability.INSTANCE);
+        if (minions == null) {
+            return null;
+        }
+        SoulBear best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (var id : minions.getSoulBearMinions()) {
+            for (ServerLevel level : server.getAllLevels()) {
+                var entity = level.getEntity(id);
+                if (entity instanceof SoulBear bear && bear.isAlive() && bear.isTame()
+                        && owner.getUUID().equals(bear.getOwnerUUID())
+                        && bear.getMountStorageCapacity() > 0) {
+                    double d = bear.distanceToSqr(owner);
+                    if (d < bestDistance) {
+                        bestDistance = d;
+                        best = bear;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static ItemStack insertInto(Container container, int from, int to, ItemStack stack) {
+        for (int i = from; i < to && !stack.isEmpty(); i++) {
+            ItemStack slot = container.getItem(i);
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, stack)) {
+                int room = Math.min(slot.getMaxStackSize(), container.getMaxStackSize()) - slot.getCount();
+                if (room > 0) {
+                    int move = Math.min(room, stack.getCount());
+                    slot.grow(move);
+                    stack.shrink(move);
+                }
+            }
+        }
+        for (int i = from; i < to && !stack.isEmpty(); i++) {
+            if (container.getItem(i).isEmpty()) {
+                container.setItem(i, stack.copy());
+                stack.setCount(0);
+            }
+        }
+        return stack;
+    }
+
+    private void collectDrops(List<ItemStack> drops, Player owner, BlockPos dropPos) {
+        boolean collector = hasCollector(owner);
+        for (ItemStack drop : drops) {
+            if (drop.isEmpty()) {
+                continue;
+            }
+            boolean keep = collector || isPlantingResource(drop);
+            if (keep) {
+                ItemStack copy = drop.copy();
+                if (!wisp.storeWorkerItem(copy)) {
+                    spill(copy, owner, dropPos);
+                }
+            } else {
+                Block.popResource(serverLevel(), dropPos, drop.copy());
+            }
+        }
+    }
+
+    private void spill(ItemStack stack, Player owner, BlockPos pos) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        if (hasCollector(owner) && wisp.distanceToSqr(owner) <= 9.0D) {
+            ItemStack rest = giveToOwnerOrBear(stack.copy(), owner);
+            if (!rest.isEmpty()) {
+                Block.popResource(serverLevel(), pos, rest);
+            }
+            return;
+        }
+        Block.popResource(serverLevel(), pos, stack.copy());
+    }
+
+    // ---------------------------------------------------------------------
+    // Rotura de bloques con herramienta real (durabilidad, encantamientos, XP)
+    // ---------------------------------------------------------------------
+
+    private List<ItemStack> breakBlock(BlockPos pos, Player owner, boolean xp) {
+        ServerLevel level = serverLevel();
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            return List.of();
+        }
+        BlockEntity be = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
+        ItemStack tool = wisp.getMainHandItem();
+        List<ItemStack> drops = Block.getDrops(state, level, pos, be, wisp, tool);
+        int exp = 0;
+        if (xp) {
+            exp = state.getBlock().getExpDrop(state, level, pos, be, wisp, tool);
+        }
+        if (!level.destroyBlock(pos, false, wisp)) {
+            return List.of();
+        }
+        if (xp && exp > 0 && owner != null) {
+            owner.giveExperiencePoints(exp);
+        }
+        if (tool.isDamageableItem()) {
+            tool.hurtAndBreak(1, wisp, EquipmentSlot.MAINHAND);
+        }
+        return drops;
+    }
+
+    private void damageTool() {
+        ItemStack tool = wisp.getMainHandItem();
+        if (tool.isDamageableItem()) {
+            tool.hurtAndBreak(1, wisp, EquipmentSlot.MAINHAND);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Leñador
+    // ---------------------------------------------------------------------
+
+    private void tickLumberjack(ServerLevel level, Player owner) {
+        if (!treeLogs.isEmpty()) {
+            tickTreeLogs(level, owner);
+            return;
+        }
+        if (!treeLeaves.isEmpty()) {
+            tickTreeLeaves(level, owner);
+            return;
+        }
+        if (tryPlantSapling(level, owner)) {
+            return;
+        }
+        if (treeFelled) {
+            clearTree();
+        }
+        if (findTree(level, owner)) {
+            return;
+        }
+        scanCooldown = 10;
+    }
+
+    private void clearTree() {
+        treeLogs.clear();
+        treeLeaves.clear();
+        treeSapling = null;
+        treeFelled = false;
+    }
+
+    private boolean findTree(ServerLevel level, Player owner) {
+        BlockPos center = owner.blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int dx = -WORK_RADIUS; dx <= WORK_RADIUS; dx++) {
+            for (int dy = -4; dy <= 7; dy++) {
+                for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
+                    BlockPos pos = center.offset(dx, dy, dz);
+                    BlockState state = level.getBlockState(pos);
+                    if (!state.is(BlockTags.LOGS)) {
+                        continue;
+                    }
+                    Item sapling = saplingForLog(state.getBlock());
+                    if (sapling == null) {
+                        continue;
+                    }
+                    double d = pos.distSqr(center);
+                    if (d < bestDistance && d <= MAX_WORK_DISTANCE_SQ * 2) {
+                        bestDistance = d;
+                        best = pos;
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        BlockState rootState = level.getBlockState(best);
+        Set<BlockPos> component = collectConnectedLogs(level, best, rootState.getBlock());
+        if (component.isEmpty() || component.size() > 128 || !looksLikeNaturalTree(level, component)) {
+            return false;
+        }
+        treeLogs.addAll(component);
+        treeSapling = saplingForLog(rootState.getBlock());
+        treeFelled = false;
+        treeLeaves.addAll(findTreeLeaves(level, component));
+        return true;
+    }
+
+    private Set<BlockPos> collectConnectedLogs(ServerLevel level, BlockPos start, Block block) {
+        Set<BlockPos> result = new HashSet<>();
+        ArrayList<BlockPos> queue = new ArrayList<>();
+        queue.add(start);
+        result.add(start);
+        int[] ox = {1, -1, 0, 0, 0, 0};
+        int[] oy = {0, 0, 1, -1, 0, 0};
+        int[] oz = {0, 0, 0, 0, 1, -1};
+        for (int i = 0; i < queue.size() && result.size() <= 128; i++) {
+            BlockPos p = queue.get(i);
+            for (int k = 0; k < 6; k++) {
+                BlockPos q = p.offset(ox[k], oy[k], oz[k]);
+                if (!result.contains(q) && level.getBlockState(q).getBlock() == block) {
+                    result.add(q);
+                    queue.add(q);
+                }
+            }
+        }
+        return result;
+    }
+
+    private boolean looksLikeNaturalTree(ServerLevel level, Set<BlockPos> logs) {
+        boolean hasSoilBase = false;
+        boolean hasLeaves = false;
+        BlockPos min = logs.iterator().next();
+        BlockPos max = min;
+        for (BlockPos p : logs) {
+            min = new BlockPos(Math.min(min.getX(), p.getX()), Math.min(min.getY(), p.getY()), Math.min(min.getZ(), p.getZ()));
+            max = new BlockPos(Math.max(max.getX(), p.getX()), Math.max(max.getY(), p.getY()), Math.max(max.getZ(), p.getZ()));
+            BlockState below = level.getBlockState(p.below());
+            if (below.is(BlockTags.DIRT) || below.is(Blocks.MUD) || below.is(Blocks.MOSS_BLOCK)) {
+                hasSoilBase = true;
+            }
+        }
+        for (int dx = min.getX() - 3; dx <= max.getX() + 3 && !hasLeaves; dx++) {
+            for (int dy = min.getY(); dy <= max.getY() + 3 && !hasLeaves; dy++) {
+                for (int dz = min.getZ() - 3; dz <= max.getZ() + 3 && !hasLeaves; dz++) {
+                    if (level.getBlockState(new BlockPos(dx, dy, dz)).is(BlockTags.LEAVES)) {
+                        hasLeaves = true;
+                    }
+                }
+            }
+        }
+        return hasSoilBase && hasLeaves;
+    }
+
+    private List<BlockPos> findTreeLeaves(ServerLevel level, Set<BlockPos> logs) {
+        List<BlockPos> result = new ArrayList<>();
+        Set<BlockPos> seen = new HashSet<>();
+        for (BlockPos log : logs) {
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dy = -1; dy <= 3; dy++) {
+                    for (int dz = -3; dz <= 3; dz++) {
+                        BlockPos p = log.offset(dx, dy, dz);
+                        if (seen.add(p) && level.getBlockState(p).is(BlockTags.LEAVES)) {
+                            result.add(p);
+                            if (result.size() >= 96) {
+                                return result;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private void tickTreeLogs(ServerLevel level, Player owner) {
+        treeLogs.removeIf(p -> !level.getBlockState(p).is(BlockTags.LOGS));
+        if (treeLogs.isEmpty()) {
+            markTreeFelledIfNeeded(level);
+            return;
+        }
+        if (cooldown > 0) {
+            return;
+        }
+        BlockPos target = treeLogs.stream()
+                .min(Comparator.comparingDouble(p -> p.distSqr(wisp.blockPosition())))
+                .orElse(null);
+        if (target == null) {
+            return;
+        }
+        if (wisp.distanceToSqr(Vec3.atCenterOf(target)) > 16.0D) {
+            wisp.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, SPEED);
+            return;
+        }
+        BlockState state = level.getBlockState(target);
+        List<ItemStack> drops = breakBlock(target, owner, false);
+        collectDrops(drops, owner, target);
+        treeLogs.remove(target);
+        markTreeFelledIfNeeded(level);
+        cooldown = 8;
+    }
+
+    private void markTreeFelledIfNeeded(ServerLevel level) {
+        if (treeFelled || !treeLogs.isEmpty()) {
+            return;
+        }
+        treeFelled = true;
+        boolean darkOak = treeSapling == Items.DARK_OAK_SAPLING;
+        if (treeSapling != null) {
+            wisp.addSaplingQuota(treeSapling, darkOak ? 4 : 2, level.getGameTime());
+        }
+        treeLeaves.removeIf(p -> !level.getBlockState(p).is(BlockTags.LEAVES));
+    }
+
+    private void tickTreeLeaves(ServerLevel level, Player owner) {
+        treeLeaves.removeIf(p -> !level.getBlockState(p).is(BlockTags.LEAVES));
+        if (treeLeaves.isEmpty()) {
+            clearTree();
+            return;
+        }
+        if (cooldown > 0) {
+            return;
+        }
+        BlockPos target = treeLeaves.stream()
+                .min(Comparator.comparingDouble(p -> p.distSqr(wisp.blockPosition())))
+                .orElse(null);
+        if (target == null) {
+            return;
+        }
+        if (wisp.distanceToSqr(Vec3.atCenterOf(target)) > 16.0D) {
+            wisp.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, SPEED);
+            return;
+        }
+        List<ItemStack> drops = breakBlock(target, owner, false);
+        collectDrops(drops, owner, target);
+        treeLeaves.remove(target);
+        cooldown = 2;
+    }
+
+    private Item saplingForLog(Block block) {
+        if (block == Blocks.OAK_LOG || block == Blocks.OAK_WOOD || block == Blocks.STRIPPED_OAK_LOG || block == Blocks.STRIPPED_OAK_WOOD) return Items.OAK_SAPLING;
+        if (block == Blocks.BIRCH_LOG || block == Blocks.BIRCH_WOOD || block == Blocks.STRIPPED_BIRCH_LOG || block == Blocks.STRIPPED_BIRCH_WOOD) return Items.BIRCH_SAPLING;
+        if (block == Blocks.SPRUCE_LOG || block == Blocks.SPRUCE_WOOD || block == Blocks.STRIPPED_SPRUCE_LOG || block == Blocks.STRIPPED_SPRUCE_WOOD) return Items.SPRUCE_SAPLING;
+        if (block == Blocks.JUNGLE_LOG || block == Blocks.JUNGLE_WOOD || block == Blocks.STRIPPED_JUNGLE_LOG || block == Blocks.STRIPPED_JUNGLE_WOOD) return Items.JUNGLE_SAPLING;
+        if (block == Blocks.ACACIA_LOG || block == Blocks.ACACIA_WOOD || block == Blocks.STRIPPED_ACACIA_LOG || block == Blocks.STRIPPED_ACACIA_WOOD) return Items.ACACIA_SAPLING;
+        if (block == Blocks.DARK_OAK_LOG || block == Blocks.DARK_OAK_WOOD || block == Blocks.STRIPPED_DARK_OAK_LOG || block == Blocks.STRIPPED_DARK_OAK_WOOD) return Items.DARK_OAK_SAPLING;
+        if (block == Blocks.CHERRY_LOG || block == Blocks.CHERRY_WOOD || block == Blocks.STRIPPED_CHERRY_LOG || block == Blocks.STRIPPED_CHERRY_WOOD) return Items.CHERRY_SAPLING;
+        if (block == Blocks.MANGROVE_LOG || block == Blocks.MANGROVE_WOOD || block == Blocks.STRIPPED_MANGROVE_LOG || block == Blocks.STRIPPED_MANGROVE_WOOD) return Items.MANGROVE_PROPAGULE;
+        return null;
+    }
+
+    private boolean tryPlantSapling(ServerLevel level, Player owner) {
+        for (ItemStack stack : wisp.getWorkerInventory()) {
+            if (!isSapling(stack) || !(stack.getItem() instanceof BlockItem blockItem)) {
+                continue;
+            }
+            Item saplingItem = stack.getItem();
+            int quota = wisp.getSaplingQuota(saplingItem);
+            boolean darkOak = saplingItem == Items.DARK_OAK_SAPLING;
+            int needed = darkOak ? 4 : 1;
+            if (quota < needed || stack.getCount() < needed) {
+                continue;
+            }
+            BlockPos spot = findSaplingSpot(level, owner, blockItem.getBlock().defaultBlockState(), darkOak);
+            if (spot == null) {
+                continue;
+            }
+            if (wisp.distanceToSqr(Vec3.atCenterOf(spot)) > 16.0D) {
+                wisp.getNavigation().moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, SPEED);
+                return true;
+            }
+            if (!level.getBlockState(spot).isAir()) {
+                continue;
+            }
+            if (darkOak) {
+                place(level, spot, stack, blockItem.getBlock().defaultBlockState());
+                place(level, spot.east(), stack, blockItem.getBlock().defaultBlockState());
+                place(level, spot.south(), stack, blockItem.getBlock().defaultBlockState());
+                place(level, spot.south().east(), stack, blockItem.getBlock().defaultBlockState());
+                wisp.consumeSaplingQuota(saplingItem, 4);
+            } else if (place(level, spot, stack, blockItem.getBlock().defaultBlockState())) {
+                wisp.consumeSaplingQuota(saplingItem, 1);
+            }
+            cooldown = 6;
+            return true;
+        }
+        return false;
+    }
+
+    private BlockPos findSaplingSpot(ServerLevel level, Player owner, BlockState saplingState, boolean darkOak) {
+        BlockPos center = owner.blockPosition();
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                for (int dy = -3; dy <= 3; dy++) {
+                    BlockPos p = center.offset(dx, dy, dz);
+                    if (darkOak) {
+                        BlockPos p2 = p.east();
+                        BlockPos p3 = p.south();
+                        BlockPos p4 = p.south().east();
+                        if (isSaplingSpot(level, saplingState, p) && isSaplingSpot(level, saplingState, p2)
+                                && isSaplingSpot(level, saplingState, p3) && isSaplingSpot(level, saplingState, p4)) {
+                            return p;
+                        }
+                    } else if (isSaplingSpot(level, saplingState, p) && wisp.distanceToSqr(Vec3.atCenterOf(p)) <= 400.0D) {
+                        return p;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isSaplingSpot(ServerLevel level, BlockState saplingState, BlockPos pos) {
+        if (!level.getBlockState(pos).isAir()) {
+            return false;
+        }
+        return saplingState.canSurvive(level, pos);
+    }
+
+    private boolean place(ServerLevel level, BlockPos pos, ItemStack stack, BlockState state) {
+        if (stack.isEmpty() || !level.getBlockState(pos).isAir()) {
+            return false;
+        }
+        if (level.setBlock(pos, state, 3)) {
+            stack.shrink(1);
+            return true;
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Minero
+    // ---------------------------------------------------------------------
+
+    private void tickMiner(ServerLevel level, Player owner) {
+        if (cooldown > 0 || wisp.getMainHandItem().isEmpty()) {
+            return;
+        }
+        BlockPos ownerPos = owner.blockPosition();
+        if (minePos == null || minePos.distSqr(wisp.blockPosition()) > 400.0D) {
+            minePos = chooseMineStart(level, owner);
+            if (minePos == null) {
+                scanCooldown = 10;
+                return;
+            }
+        }
+        // Antes de bajar, buscar minerales alrededor de la posición actual.
+        BlockPos ore = findNearbyOre(level, minePos);
+        if (ore != null) {
+            if (!withinSafeRange(owner, ore) || wisp.distanceToSqr(Vec3.atCenterOf(ore)) > 20.0D) {
+                if (withinSafeRange(owner, ore)) {
+                    wisp.getNavigation().moveTo(ore.getX() + 0.5D, ore.getY(), ore.getZ() + 0.5D, SPEED);
+                    return;
+                }
+            } else {
+                if (wisp.distanceToSqr(Vec3.atCenterOf(ore)) > 16.0D) {
+                    wisp.getNavigation().moveTo(ore.getX() + 0.5D, ore.getY(), ore.getZ() + 0.5D, SPEED);
+                    return;
+                }
+                List<ItemStack> drops = breakBlock(ore, owner, true);
+                collectDrops(drops, owner, ore);
+                cooldown = 6;
+                return;
+            }
+        }
+        if (minePos.getY() < ownerPos.getY() - 12 || !withinSafeRange(owner, minePos)) {
+            resetMine(owner);
+            return;
+        }
+        BlockState state = level.getBlockState(minePos);
+        if (state.isAir()) {
+            minePos = minePos.below();
+            return;
+        }
+        if (isOre(state)) {
+            if (!wisp.getMainHandItem().isCorrectToolForDrops(state)) {
+                resetMine(owner);
+                return;
+            }
+        } else if (!isMineableRock(state) || state.hasBlockEntity() || !state.getFluidState().isEmpty()
+                || !level.getFluidState(minePos.above()).isEmpty()) {
+            resetMine(owner);
+            return;
+        }
+        if (wisp.distanceToSqr(Vec3.atCenterOf(minePos)) > 16.0D) {
+            wisp.getNavigation().moveTo(minePos.getX() + 0.5D, minePos.getY(), minePos.getZ() + 0.5D, SPEED);
+            return;
+        }
+        if (isOre(state)) {
+            List<ItemStack> drops = breakBlock(minePos, owner, true);
+            collectDrops(drops, owner, minePos);
+        } else {
+            level.destroyBlock(minePos, false, wisp);
+            damageTool();
+        }
+        minePos = minePos.below();
+        cooldown = 4;
+    }
+
+    private BlockPos chooseMineStart(ServerLevel level, Player owner) {
+        BlockPos origin = owner.blockPosition();
+        for (int attempt = 0; attempt < 24; attempt++) {
+            Direction dir = Direction.Plane.HORIZONTAL.getRandomDirection(wisp.getRandom());
+            int dist = 2 + wisp.getRandom().nextInt(3);
+            BlockPos pos = origin.relative(dir, dist).below();
+            if (!withinSafeRange(owner, pos)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir() || state.getFluidState().isEmpty() && (isMineableRock(state) || isOre(state))) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    private void resetMine(Player owner) {
+        mineRetries++;
+        minePos = chooseMineStart(serverLevel(), owner);
+        if (mineRetries > 8) {
+            minePos = null;
+            mineRetries = 0;
+            scanCooldown = 20;
+        }
+        cooldown = 4;
+    }
+
+    private boolean withinSafeRange(Player owner, BlockPos pos) {
+        return Vec3.atCenterOf(pos).distanceToSqr(owner.position()) <= MAX_WORK_DISTANCE_SQ;
+    }
+
+    private BlockPos findNearbyOre(ServerLevel level, BlockPos center) {
+        ItemStack tool = wisp.getMainHandItem();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    BlockPos p = center.offset(dx, dy, dz);
+                    BlockState state = level.getBlockState(p);
+                    if (!isOre(state) || !tool.isCorrectToolForDrops(state)) {
+                        continue;
+                    }
+                    double d = p.distSqr(center);
+                    if (d < bestDistance) {
+                        bestDistance = d;
+                        best = p;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean isOre(BlockState state) {
+        return state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES)
+                || state.is(BlockTags.GOLD_ORES) || state.is(BlockTags.DIAMOND_ORES)
+                || state.is(BlockTags.REDSTONE_ORES) || state.is(BlockTags.LAPIS_ORES)
+                || state.is(BlockTags.EMERALD_ORES) || state.is(BlockTags.COPPER_ORES)
+                || state.is(Blocks.NETHER_QUARTZ_ORE) || state.is(Blocks.NETHER_GOLD_ORE)
+                || state.is(Blocks.ANCIENT_DEBRIS);
+    }
+
+    private boolean isMineableRock(BlockState state) {
+        return state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.STONE_ORE_REPLACEABLES)
+                || state.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES) || state.is(BlockTags.BASE_STONE_NETHER)
+                || state.is(BlockTags.DIRT) || state.is(BlockTags.SAND)
+                || state.is(Blocks.GRAVEL) || state.is(Blocks.TUFF) || state.is(Blocks.CALCITE)
+                || state.is(Blocks.NETHERRACK) || state.is(Blocks.END_STONE);
+    }
+
+    // ---------------------------------------------------------------------
+    // Granjero
+    // ---------------------------------------------------------------------
+
+    private void tickFarmer(ServerLevel level, Player owner) {
+        if (cooldown > 0) {
+            return;
+        }
+        BlockPos mature = findMatureCrop(level, owner);
+        if (mature != null) {
+            if (wisp.distanceToSqr(Vec3.atCenterOf(mature)) > 16.0D) {
+                wisp.getNavigation().moveTo(mature.getX() + 0.5D, mature.getY(), mature.getZ() + 0.5D, SPEED);
+                return;
+            }
+            harvestCrop(level, owner, mature);
+            cooldown = 8;
+            return;
+        }
+        if (tryPlantSeed(level, owner)) {
+            return;
+        }
+        if (tryConvertFertile(level, owner)) {
+            return;
+        }
+        if (tryTakeSeed(level, owner)) {
+            return;
+        }
+        scanCooldown = 8;
+    }
+
+    private BlockPos findMatureCrop(ServerLevel level, Player owner) {
+        BlockPos center = owner.blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int dx = -WORK_RADIUS; dx <= WORK_RADIUS; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
+                    BlockPos p = center.offset(dx, dy, dz);
+                    BlockState state = level.getBlockState(p);
+                    if (!isMatureHarvestable(state)) {
+                        continue;
+                    }
+                    double d = p.distSqr(center);
+                    if (d < bestDistance) {
+                        bestDistance = d;
+                        best = p;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean isMatureHarvestable(BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof CropBlock crop) {
+            return crop.isMaxAge(state);
+        }
+        if (state.is(Blocks.PITCHER_CROP)) {
+            return state.getValue(PitcherCropBlock.HALF) == DoubleBlockHalf.LOWER
+                    && state.getValue(PitcherCropBlock.AGE) >= PitcherCropBlock.MAX_AGE;
+        }
+        if (state.is(Blocks.COCOA)) {
+            return state.getValue(CocoaBlock.AGE) >= 2;
+        }
+        if (state.is(Blocks.NETHER_WART)) {
+            return state.getValue(NetherWartBlock.AGE) >= 3;
+        }
+        if (state.is(Blocks.SWEET_BERRY_BUSH)) {
+            return state.getValue(SweetBerryBushBlock.AGE) >= 3;
+        }
+        if (state.is(Blocks.MELON) || state.is(Blocks.PUMPKIN)) {
+            return true;
+        }
+        return false;
+    }
+
+    private Item seedForCrop(BlockState state) {
+        Block block = state.getBlock();
+        if (block == Blocks.WHEAT) return Items.WHEAT_SEEDS;
+        if (block == Blocks.CARROTS) return Items.CARROT;
+        if (block == Blocks.POTATOES) return Items.POTATO;
+        if (block == Blocks.BEETROOTS) return Items.BEETROOT_SEEDS;
+        if (block == Blocks.TORCHFLOWER_CROP) return Items.TORCHFLOWER_SEEDS;
+        if (block == Blocks.PITCHER_CROP) return Items.PITCHER_POD;
+        if (block == Blocks.COCOA) return Items.COCOA_BEANS;
+        if (block == Blocks.NETHER_WART) return Items.NETHER_WART;
+        return null;
+    }
+
+    private void harvestCrop(ServerLevel level, Player owner, BlockPos pos) {
+        BlockState original = level.getBlockState(pos);
+        if (original.is(Blocks.SWEET_BERRY_BUSH)) {
+            int count = 2 + wisp.getRandom().nextInt(2);
+            level.setBlock(pos, original.setValue(SweetBerryBushBlock.AGE, 1), 3);
+            collectDrops(List.of(new ItemStack(Items.SWEET_BERRIES, count)), owner, pos);
+            return;
+        }
+        Item seedItem = seedForCrop(original);
+        if (seedItem != null && isSeedHarvestRequired(original)
+                && wisp.countWorkerItem(seedItem) == 0 && !dropsGuaranteeSeed(original)) {
+            return;
+        }
+        boolean upperHalf = original.is(Blocks.PITCHER_CROP);
+        List<ItemStack> drops = new ArrayList<>(breakBlock(pos, owner, true));
+        if (upperHalf && level.getBlockState(pos.above()).is(Blocks.PITCHER_CROP)) {
+            drops.addAll(breakBlock(pos.above(), owner, false));
+        }
+        collectDrops(drops, owner, pos);
+        if (seedItem != null) {
+            ItemStack seed = wisp.takeWorkerItem(seedItem, 1);
+            if (!seed.isEmpty()) {
+                BlockState replant;
+                if (original.is(Blocks.COCOA)) {
+                    replant = original.setValue(CocoaBlock.AGE, 0);
+                } else if (original.is(Blocks.PITCHER_CROP)) {
+                    replant = Blocks.PITCHER_CROP.defaultBlockState();
+                    if (replant.hasProperty(PitcherCropBlock.HALF)) {
+                        replant = replant.setValue(PitcherCropBlock.HALF, DoubleBlockHalf.LOWER);
+                    }
+                } else if (original.is(Blocks.NETHER_WART)) {
+                    replant = Blocks.NETHER_WART.defaultBlockState();
+                } else if (seed.getItem() instanceof BlockItem blockItem) {
+                    replant = blockItem.getBlock().defaultBlockState();
+                } else {
+                    replant = null;
+                }
+                if (replant != null && level.getBlockState(pos).isAir()) {
+                    level.setBlock(pos, replant, 3);
+                    if (original.is(Blocks.PITCHER_CROP) && replant.hasProperty(PitcherCropBlock.HALF)) {
+                        BlockPos upper = pos.above();
+                        if (level.getBlockState(upper).isAir()) {
+                            level.setBlock(upper, replant.setValue(PitcherCropBlock.HALF, DoubleBlockHalf.UPPER), 3);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean isSeedHarvestRequired(BlockState state) {
+        return !(state.is(Blocks.CARROTS) || state.is(Blocks.POTATOES) || state.is(Blocks.NETHER_WART)
+                || state.is(Blocks.COCOA) || state.is(Blocks.TORCHFLOWER_CROP) || state.is(Blocks.PITCHER_CROP));
+    }
+
+    private boolean dropsGuaranteeSeed(BlockState state) {
+        return state.is(Blocks.WHEAT) || state.is(Blocks.BEETROOTS);
+    }
+
+    // ---------------------------------------------------------------------
+    // Siembra, semillas del suelo/cofres y conversión de tierra
+    // ---------------------------------------------------------------------
+
+    private boolean tryPlantSeed(ServerLevel level, Player owner) {
+        for (int i = 0; i < wisp.getWorkerInventory().size(); i++) {
+            ItemStack stack = wisp.getWorkerInventory().get(i);
+            if (stack.isEmpty() || !isSeed(stack) || !(stack.getItem() instanceof BlockItem blockItem)) {
+                continue;
+            }
+            BlockPos spot = findPlantSpot(level, owner, stack.getItem());
+            if (spot == null) {
+                continue;
+            }
+            if (wisp.distanceToSqr(Vec3.atCenterOf(spot)) > 16.0D) {
+                wisp.getNavigation().moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, SPEED);
+                return true;
+            }
+            BlockState state = placementForSeed(level, spot, stack.getItem());
+            if (state == null) {
+                continue;
+            }
+            if (level.setBlock(spot, state, 3)) {
+                stack.shrink(1);
+                cooldown = 6;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private BlockPos findPlantSpot(ServerLevel level, Player owner, Item seedItem) {
+        BlockPos center = owner.blockPosition();
+        for (int dx = -WORK_RADIUS; dx <= WORK_RADIUS; dx++) {
+            for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
+                for (int dy = -2; dy <= 2; dy++) {
+                    BlockPos p = center.offset(dx, dy, dz);
+                    if (!level.getBlockState(p).isAir()) {
+                        continue;
+                    }
+                    if (placementForSeed(level, p, seedItem) != null) {
+                        return p;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private BlockState placementForSeed(ServerLevel level, BlockPos pos, Item seedItem) {
+        if (!(seedItem instanceof BlockItem blockItem)) {
+            return null;
+        }
+        Block block = blockItem.getBlock();
+        BlockState base = block.defaultBlockState();
+        if (level.getBlockState(pos).isAir() == false) {
+            return null;
+        }
+        if (block == Blocks.COCOA) {
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos log = pos.relative(dir);
+                if (level.getBlockState(log).is(BlockTags.JUNGLE_LOGS)) {
+                    BlockState cocoa = base.setValue(CocoaBlock.FACING, dir);
+                    if (cocoa.canSurvive(level, pos)) {
+                        return cocoa;
+                    }
+                }
+            }
+            return null;
+        }
+        if (block instanceof CropBlock || block == Blocks.MELON_STEM || block == Blocks.PUMPKIN_STEM
+                || block == Blocks.TORCHFLOWER_CROP || block == Blocks.PITCHER_CROP) {
+            BlockState soil = level.getBlockState(pos.below());
+            if (!soil.is(Blocks.FARMLAND) || soil.getValue(FarmBlock.MOISTURE) <= 0) {
+                return null;
+            }
+        }
+        if (block == Blocks.PITCHER_CROP && !level.getBlockState(pos.above()).isAir()) {
+            return null;
+        }
+        if (block instanceof CropBlock || block == Blocks.MELON_STEM || block == Blocks.PUMPKIN_STEM
+                || block == Blocks.TORCHFLOWER_CROP || block == Blocks.PITCHER_CROP
+                || block == Blocks.NETHER_WART || block == Blocks.SWEET_BERRY_BUSH) {
+            return base.canSurvive(level, pos) ? base : null;
+        }
+        return null;
+    }
+
+    private boolean tryTakeSeed(ServerLevel level, Player owner) {
+        BlockPos center = wisp.blockPosition();
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class,
+                wisp.getBoundingBox().inflate(WORK_RADIUS), e -> isSeed(e.getItem()))) {
+            ItemStack original = item.getItem();
+            int before = original.getCount();
+            ItemStack copy = original.copy();
+            wisp.storeWorkerItem(copy);
+            int moved = before - copy.getCount();
+            if (moved > 0) {
+                original.shrink(moved);
+                if (original.isEmpty()) {
+                    item.discard();
+                } else {
+                    item.setItem(original);
+                }
+                return true;
+            }
+        }
+        BlockPos ownerPos = owner.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(ownerPos.offset(-WORK_RADIUS, -3, -WORK_RADIUS),
+                ownerPos.offset(WORK_RADIUS, 3, WORK_RADIUS))) {
+            BlockEntity be = level.getBlockEntity(p);
+            if (!(be instanceof ChestBlockEntity) && !(be instanceof BarrelBlockEntity)) {
+                continue;
+            }
+            if (be instanceof RandomizableContainerBlockEntity r && r.getLootTable() != null) {
+                continue;
+            }
+            Container container = (Container) be;
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                ItemStack stack = container.getItem(i);
+                if (!stack.isEmpty() && isSeed(stack)) {
+                    int before = stack.getCount();
+                    ItemStack copy = stack.copy();
+                    wisp.storeWorkerItem(copy);
+                    int moved = before - copy.getCount();
+                    if (moved > 0) {
+                        stack.shrink(moved);
+                        container.setItem(i, stack.isEmpty() ? ItemStack.EMPTY : stack);
+                        container.setChanged();
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean tryConvertFertile(ServerLevel level, Player owner) {
+        BlockPos center = owner.blockPosition();
+        for (int dx = -WORK_RADIUS; dx <= WORK_RADIUS; dx++) {
+            for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
+                for (int dy = -2; dy <= 2; dy++) {
+                    BlockPos p = center.offset(dx, dy, dz);
+                    BlockState state = level.getBlockState(p);
+                    boolean dryFarmland = state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) == 0;
+                    boolean soil = (state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)) && level.getBlockState(p.above()).isAir();
+                    if (!dryFarmland && !soil) {
+                        continue;
+                    }
+                    if (!level.getBlockState(p.above()).isAir()) {
+                        continue;
+                    }
+                    if (countFertileNeighbors(level, p) < 2 || !isNearWater(level, p)) {
+                        continue;
+                    }
+                    if (wisp.distanceToSqr(Vec3.atCenterOf(p)) > 16.0D) {
+                        wisp.getNavigation().moveTo(p.getX() + 0.5D, p.getY(), p.getZ() + 0.5D, SPEED);
+                        return true;
+                    }
+                    BlockState farmland = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
+                    level.setBlock(p, farmland, 3);
+                    cooldown = 6;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private int countFertileNeighbors(ServerLevel level, BlockPos pos) {
+        int count = 0;
+        for (Direction dir : Direction.values()) {
+            BlockState state = level.getBlockState(pos.relative(dir));
+            if (state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) > 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private boolean isNearWater(ServerLevel level, BlockPos center) {
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                for (int dy = 0; dy <= 1; dy++) {
+                    if (level.getFluidState(center.offset(dx, dy, dz)).is(FluidTags.WATER)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+}
