@@ -1,5 +1,6 @@
 package com.chipoodle.devilrpg.entity.goal;
 
+import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapability;
 import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapabilityInterface;
@@ -45,8 +46,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -74,6 +77,9 @@ public class SoulWispWorkerGoal extends Goal {
     // Mina actual.
     private BlockPos minePos;
     private int mineRetries;
+    private BlockPos navTarget;
+    private int navStallTicks;
+    private final Map<BlockPos, Long> blockedUntil = new HashMap<>();
 
     public SoulWispWorkerGoal(SoulWispRanger wisp) {
         this.wisp = wisp;
@@ -106,6 +112,78 @@ public class SoulWispWorkerGoal extends Goal {
         return wisp.level() instanceof ServerLevel s ? s : null;
     }
 
+    /**
+     * Acerca al wisp a un objetivo. Devuelve 0 si ya está en alcance, 1 si está navegando y 2 si
+     * se ha detectado un atasco: en ese caso devuelve al wisp junto al dueño y descarta el
+     * objetivo temporalmente para que el oficio no se quede esperando para siempre.
+     */
+    private int approach(Player owner, BlockPos target, double reachSq) {
+        if (wisp.distanceToSqr(Vec3.atCenterOf(target)) <= reachSq) {
+            navTarget = null;
+            navStallTicks = 0;
+            return 0;
+        }
+        BlockPos immutable = target.immutable();
+        if (!immutable.equals(navTarget)) {
+            navTarget = immutable;
+            navStallTicks = 0;
+        }
+        if (++navStallTicks > 100) {
+            blockedUntil.put(immutable, serverLevel().getGameTime() + 400L);
+            DevilRpg.LOGGER.debug("[WorkerWisp] atascado yendo a {}; vuelvo junto al dueño", immutable);
+            teleportNearOwner(owner);
+            navTarget = null;
+            navStallTicks = 0;
+            clearTree();
+            minePos = null;
+            cooldown = 0;
+            return 2;
+        }
+        wisp.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, SPEED);
+        return 1;
+    }
+
+    private void teleportNearOwner(Player owner) {
+        ServerLevel level = serverLevel();
+        if (level == null || owner == null) {
+            return;
+        }
+        wisp.getNavigation().stop();
+        BlockPos base = owner.blockPosition();
+        for (int radius = 0; radius <= 3; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    for (int dy = 0; dy <= 2; dy++) {
+                        BlockPos p = base.offset(dx, dy, dz);
+                        if (!level.getBlockState(p).isAir() || !level.getBlockState(p.above()).isAir()) {
+                            continue;
+                        }
+                        double tx = p.getX() + 0.5D;
+                        double ty = p.getY();
+                        double tz = p.getZ() + 0.5D;
+                        if (level.noCollision(wisp, wisp.getBoundingBox().move(
+                                tx - wisp.getX(), ty - wisp.getY(), tz - wisp.getZ()))) {
+                            wisp.moveTo(tx, ty, tz, wisp.getYRot(), wisp.getXRot());
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean isBlocked(BlockPos pos) {
+        Long until = blockedUntil.get(pos);
+        if (until == null) {
+            return false;
+        }
+        if (serverLevel() != null && serverLevel().getGameTime() >= until) {
+            blockedUntil.remove(pos);
+            return false;
+        }
+        return true;
+    }
+
     @Override
     public void start() {
         lastProfession = wisp.getProfession();
@@ -116,6 +194,8 @@ public class SoulWispWorkerGoal extends Goal {
         wisp.getNavigation().stop();
         clearTree();
         minePos = null;
+        navTarget = null;
+        navStallTicks = 0;
     }
 
     @Override
@@ -130,7 +210,13 @@ public class SoulWispWorkerGoal extends Goal {
             lastProfession = profession;
             clearTree();
             minePos = null;
+            navTarget = null;
+            navStallTicks = 0;
+            blockedUntil.clear();
             cooldown = 0;
+            // Al cambiar de oficio, salir de cualquier pozo 1x1 en el que haya quedado el
+            // oficio anterior: la navegación no siempre encuentra ruta vertical.
+            teleportNearOwner(owner);
         }
         if (profession == WispWorkerProfession.NONE) {
             return;
@@ -226,10 +312,16 @@ public class SoulWispWorkerGoal extends Goal {
         }
         if (wisp.distanceToSqr(owner) > 9.0D) {
             if (wisp.distanceToSqr(owner) <= 256.0D || inventoryFull()) {
-                wisp.getNavigation().moveTo(owner, SPEED);
+                int reached = approach(owner, owner.blockPosition(), 4.0D);
+                if (reached != 0) {
+                    return true;
+                }
+            } else {
+                return false;
+            }
+            if (wisp.distanceToSqr(owner) > 9.0D) {
                 return true;
             }
-            return false;
         }
         boolean moved = false;
         for (int i = 0; i < wisp.getWorkerInventory().size(); i++) {
@@ -434,6 +526,9 @@ public class SoulWispWorkerGoal extends Goal {
             for (int dy = -4; dy <= 7; dy++) {
                 for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
                     BlockPos pos = center.offset(dx, dy, dz);
+                    if (isBlocked(pos)) {
+                        continue;
+                    }
                     BlockState state = level.getBlockState(pos);
                     if (!state.is(BlockTags.LOGS)) {
                         continue;
@@ -533,7 +628,7 @@ public class SoulWispWorkerGoal extends Goal {
     }
 
     private void tickTreeLogs(ServerLevel level, Player owner) {
-        treeLogs.removeIf(p -> !level.getBlockState(p).is(BlockTags.LOGS));
+        treeLogs.removeIf(p -> isBlocked(p) || !level.getBlockState(p).is(BlockTags.LOGS));
         if (treeLogs.isEmpty()) {
             markTreeFelledIfNeeded(level);
             return;
@@ -547,8 +642,7 @@ public class SoulWispWorkerGoal extends Goal {
         if (target == null) {
             return;
         }
-        if (wisp.distanceToSqr(Vec3.atCenterOf(target)) > 16.0D) {
-            wisp.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, SPEED);
+        if (approach(owner, target, 16.0D) != 0) {
             return;
         }
         BlockState state = level.getBlockState(target);
@@ -568,7 +662,7 @@ public class SoulWispWorkerGoal extends Goal {
         if (treeSapling != null) {
             wisp.addSaplingQuota(treeSapling, darkOak ? 4 : 2, level.getGameTime());
         }
-        treeLeaves.removeIf(p -> !level.getBlockState(p).is(BlockTags.LEAVES));
+        treeLeaves.removeIf(p -> isBlocked(p) || !level.getBlockState(p).is(BlockTags.LEAVES));
     }
 
     private void tickTreeLeaves(ServerLevel level, Player owner) {
@@ -586,8 +680,7 @@ public class SoulWispWorkerGoal extends Goal {
         if (target == null) {
             return;
         }
-        if (wisp.distanceToSqr(Vec3.atCenterOf(target)) > 16.0D) {
-            wisp.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, SPEED);
+        if (approach(owner, target, 16.0D) != 0) {
             return;
         }
         List<ItemStack> drops = breakBlock(target, owner, false);
@@ -624,8 +717,7 @@ public class SoulWispWorkerGoal extends Goal {
             if (spot == null) {
                 continue;
             }
-            if (wisp.distanceToSqr(Vec3.atCenterOf(spot)) > 16.0D) {
-                wisp.getNavigation().moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, SPEED);
+            if (approach(owner, spot, 16.0D) != 0) {
                 return true;
             }
             if (!level.getBlockState(spot).isAir()) {
@@ -659,25 +751,35 @@ public class SoulWispWorkerGoal extends Goal {
 
     private BlockPos findSaplingSpot(ServerLevel level, Player owner, BlockState saplingState, boolean darkOak) {
         BlockPos center = owner.blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
         for (int dx = -10; dx <= 10; dx++) {
             for (int dz = -10; dz <= 10; dz++) {
                 for (int dy = -3; dy <= 3; dy++) {
                     BlockPos p = center.offset(dx, dy, dz);
+                    if (isBlocked(p)) {
+                        continue;
+                    }
+                    double distance = wisp.distanceToSqr(Vec3.atCenterOf(p));
                     if (darkOak) {
                         BlockPos p2 = p.east();
                         BlockPos p3 = p.south();
                         BlockPos p4 = p.south().east();
                         if (isSaplingSpot(level, saplingState, p) && isSaplingSpot(level, saplingState, p2)
-                                && isSaplingSpot(level, saplingState, p3) && isSaplingSpot(level, saplingState, p4)) {
-                            return p;
+                                && isSaplingSpot(level, saplingState, p3) && isSaplingSpot(level, saplingState, p4)
+                                && distance <= 400.0D && distance < bestDistance) {
+                            bestDistance = distance;
+                            best = p;
                         }
-                    } else if (isSaplingSpot(level, saplingState, p) && wisp.distanceToSqr(Vec3.atCenterOf(p)) <= 400.0D) {
-                        return p;
+                    } else if (isSaplingSpot(level, saplingState, p) && distance <= 400.0D
+                            && distance < bestDistance) {
+                        bestDistance = distance;
+                        best = p;
                     }
                 }
             }
         }
-        return null;
+        return best;
     }
 
     private boolean isSaplingSpot(ServerLevel level, BlockState saplingState, BlockPos pos) {
@@ -705,22 +807,19 @@ public class SoulWispWorkerGoal extends Goal {
         }
         // Antes de bajar, buscar minerales alrededor de la posición actual.
         BlockPos ore = findNearbyOre(level, minePos);
-        if (ore != null) {
-            if (!withinSafeRange(owner, ore) || wisp.distanceToSqr(Vec3.atCenterOf(ore)) > 20.0D) {
-                if (withinSafeRange(owner, ore)) {
-                    wisp.getNavigation().moveTo(ore.getX() + 0.5D, ore.getY(), ore.getZ() + 0.5D, SPEED);
-                    return;
-                }
-            } else {
-                if (wisp.distanceToSqr(Vec3.atCenterOf(ore)) > 16.0D) {
-                    wisp.getNavigation().moveTo(ore.getX() + 0.5D, ore.getY(), ore.getZ() + 0.5D, SPEED);
-                    return;
-                }
-                List<ItemStack> drops = breakBlock(ore, owner, true);
-                collectDrops(drops, owner, ore);
-                cooldown = 6;
+        if (ore != null && withinSafeRange(owner, ore)) {
+            int reached = approach(owner, ore, 16.0D);
+            if (reached != 0) {
                 return;
             }
+            List<ItemStack> drops = breakBlock(ore, owner, true);
+            collectDrops(drops, owner, ore);
+            if (ore.equals(minePos)) {
+                descendInto(level, ore);
+                minePos = ore.below();
+            }
+            cooldown = 6;
+            return;
         }
         if (minePos.getY() < ownerPos.getY() - 12 || !withinSafeRange(owner, minePos)) {
             resetMine(owner);
@@ -741,26 +840,44 @@ public class SoulWispWorkerGoal extends Goal {
             resetMine(owner);
             return;
         }
-        if (wisp.distanceToSqr(Vec3.atCenterOf(minePos)) > 16.0D) {
-            wisp.getNavigation().moveTo(minePos.getX() + 0.5D, minePos.getY(), minePos.getZ() + 0.5D, SPEED);
+        int reached = approach(owner, minePos, 16.0D);
+        if (reached != 0) {
             return;
         }
+        BlockPos dug = minePos;
         if (isOre(state)) {
-            List<ItemStack> drops = breakBlock(minePos, owner, true);
-            collectDrops(drops, owner, minePos);
+            List<ItemStack> drops = breakBlock(dug, owner, true);
+            collectDrops(drops, owner, dug);
         } else {
-            level.destroyBlock(minePos, false, wisp);
+            level.destroyBlock(dug, false, wisp);
             damageTool();
         }
-        minePos = minePos.below();
+        // El wisp ocupa la celda recién excavada: así no depende del pathfinding para avanzar
+        // por un pozo 1x1 (que es lo que lo dejaba atascado a 2 bloques de profundidad).
+        descendInto(level, dug);
+        minePos = dug.below();
         cooldown = 4;
+    }
+
+    private void descendInto(ServerLevel level, BlockPos dug) {
+        if (!level.getBlockState(dug).isAir()) {
+            return;
+        }
+        if (wisp.distanceToSqr(Vec3.atCenterOf(dug)) > 64.0D) {
+            return;
+        }
+        wisp.getNavigation().stop();
+        wisp.moveTo(dug.getX() + 0.5D, dug.getY(), dug.getZ() + 0.5D,
+                wisp.getYRot(), wisp.getXRot());
+        navTarget = null;
+        navStallTicks = 0;
     }
 
     private BlockPos chooseMineStart(ServerLevel level, Player owner) {
         BlockPos origin = owner.blockPosition();
         for (int attempt = 0; attempt < 24; attempt++) {
             Direction dir = Direction.Plane.HORIZONTAL.getRandomDirection(wisp.getRandom());
-            int dist = 2 + wisp.getRandom().nextInt(3);
+            int dist = 1 + wisp.getRandom().nextInt(2);
             BlockPos pos = origin.relative(dir, dist).below();
             if (!withinSafeRange(owner, pos)) {
                 continue;
@@ -797,7 +914,7 @@ public class SoulWispWorkerGoal extends Goal {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos p = center.offset(dx, dy, dz);
                     BlockState state = level.getBlockState(p);
-                    if (!isOre(state) || !tool.isCorrectToolForDrops(state)) {
+                    if (!isOre(state) || !tool.isCorrectToolForDrops(state) || isBlocked(p)) {
                         continue;
                     }
                     double d = p.distSqr(center);
@@ -838,8 +955,7 @@ public class SoulWispWorkerGoal extends Goal {
         }
         BlockPos mature = findMatureCrop(level, owner);
         if (mature != null) {
-            if (wisp.distanceToSqr(Vec3.atCenterOf(mature)) > 16.0D) {
-                wisp.getNavigation().moveTo(mature.getX() + 0.5D, mature.getY(), mature.getZ() + 0.5D, SPEED);
+            if (approach(owner, mature, 16.0D) != 0) {
                 return;
             }
             harvestCrop(level, owner, mature);
@@ -867,7 +983,7 @@ public class SoulWispWorkerGoal extends Goal {
                 for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
                     BlockPos p = center.offset(dx, dy, dz);
                     BlockState state = level.getBlockState(p);
-                    if (!isMatureHarvestable(state)) {
+                    if (!isMatureHarvestable(state) || isBlocked(p)) {
                         continue;
                     }
                     double d = p.distSqr(center);
@@ -996,8 +1112,7 @@ public class SoulWispWorkerGoal extends Goal {
             if (spot == null) {
                 continue;
             }
-            if (wisp.distanceToSqr(Vec3.atCenterOf(spot)) > 16.0D) {
-                wisp.getNavigation().moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, SPEED);
+            if (approach(owner, spot, 16.0D) != 0) {
                 return true;
             }
             BlockState state = placementForSeed(level, spot, stack.getItem());
@@ -1015,20 +1130,26 @@ public class SoulWispWorkerGoal extends Goal {
 
     private BlockPos findPlantSpot(ServerLevel level, Player owner, Item seedItem) {
         BlockPos center = owner.blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
         for (int dx = -WORK_RADIUS; dx <= WORK_RADIUS; dx++) {
             for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
                 for (int dy = -2; dy <= 2; dy++) {
                     BlockPos p = center.offset(dx, dy, dz);
-                    if (!level.getBlockState(p).isAir()) {
+                    if (!level.getBlockState(p).isAir() || isBlocked(p)) {
                         continue;
                     }
                     if (placementForSeed(level, p, seedItem) != null) {
-                        return p;
+                        double distance = wisp.distanceToSqr(Vec3.atCenterOf(p));
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            best = p;
+                        }
                     }
                 }
             }
         }
-        return null;
+        return best;
     }
 
     private BlockState placementForSeed(ServerLevel level, BlockPos pos, Item seedItem) {
@@ -1121,10 +1242,15 @@ public class SoulWispWorkerGoal extends Goal {
 
     private boolean tryConvertFertile(ServerLevel level, Player owner) {
         BlockPos center = owner.blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
         for (int dx = -WORK_RADIUS; dx <= WORK_RADIUS; dx++) {
             for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
                 for (int dy = -2; dy <= 2; dy++) {
                     BlockPos p = center.offset(dx, dy, dz);
+                    if (isBlocked(p)) {
+                        continue;
+                    }
                     BlockState state = level.getBlockState(p);
                     boolean dryFarmland = state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) == 0;
                     boolean soil = (state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)) && level.getBlockState(p.above()).isAir();
@@ -1137,18 +1263,24 @@ public class SoulWispWorkerGoal extends Goal {
                     if (countFertileNeighbors(level, p) < 2 || !isNearWater(level, p)) {
                         continue;
                     }
-                    if (wisp.distanceToSqr(Vec3.atCenterOf(p)) > 16.0D) {
-                        wisp.getNavigation().moveTo(p.getX() + 0.5D, p.getY(), p.getZ() + 0.5D, SPEED);
-                        return true;
+                    double distance = wisp.distanceToSqr(Vec3.atCenterOf(p));
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = p;
                     }
-                    BlockState farmland = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
-                    level.setBlock(p, farmland, 3);
-                    cooldown = 6;
-                    return true;
                 }
             }
         }
-        return false;
+        if (best == null) {
+            return false;
+        }
+        if (approach(owner, best, 16.0D) != 0) {
+            return true;
+        }
+        BlockState farmland = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
+        level.setBlock(best, farmland, 3);
+        cooldown = 6;
+        return true;
     }
 
     private int countFertileNeighbors(ServerLevel level, BlockPos pos) {

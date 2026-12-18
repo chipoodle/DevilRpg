@@ -134,6 +134,13 @@ Reglas:
   Si el bloque del pozo es roca minable lo rompe silenciosamente (sin drops) y gasta 1 de durabilidad; si es
   mena, la rompe con drops. No mina a través de líquidos, bloques con BlockEntity, ni si la roca no está en la
   lista segura; `resetMine` cambia de pozo.
+- **Descenso activo y recuperación (fix 18:30):** tras romper la celda del pozo, `descendInto` mueve al wisp
+  dentro de la celda recién excavada (dentro de 8 bloques del bloque); así no depende del pathfinding para
+  bajar por un pozo 1×1, que era lo que lo dejaba atascado a 2 bloques de profundidad. El pozo inicial se elige
+  a 1–2 bloques horizontales del dueño (antes 2–4) para que el primer bloque quede en alcance. Si el wisp no
+  llega a un objetivo en 100 ticks, `approach` devuelve al wisp a un hueco libre junto al dueño, descarta el
+  objetivo 400 ticks y limpia el estado del pozo/árbol; al cambiar de oficio también se le recoloca junto al
+  dueño para sacarlo de pozos estrechos.
 - **Mena:** `BlockTags.COAL/IRON/GOLD/DIAMOND/REDSTONE/LAPIS/EMERALD/COPPER_ORES`, `NETHER_QUARTZ_ORE`,
   `NETHER_GOLD_ORE`, `ANCIENT_DEBRIS`. Solo si `tool.isCorrectToolForDrops(state)`; si la mena exige mejor
   pico, no se rompe y se reinicia el pozo. No incluye menas de mods sin añadir su tag/excepción aquí.
@@ -149,6 +156,12 @@ Reglas:
 
 - Radio 8 del dueño. Escanea cultivos maduros, luego intenta sembrar, luego conversión de tierra, luego obtener
   semillas del suelo/cofres. Lleva `cooldown` de 6–8 ticks entre acciones para no barrer el mundo cada tick.
+- **Objetivos y atascos (fix 18:30):** `findPlantSpot`, `findSaplingSpot`, `findMatureCrop` y
+  `tryConvertFertile` eligen el objetivo **más cercano** al wisp entre los válidos (antes devolvían el primero en
+  orden de escaneo, que podía estar al otro lado de agua o ser inalcanzable). `approach` controla la navegación:
+  a los 100 ticks sin llegar, marca el objetivo como bloqueado 400 ticks, devuelve al wisp junto al dueño y
+  permite probar otro objetivo; los finders ignoran los bloqueados. Esto evita que `tryPlantSeed` quede
+  reintentando eternamente un hueco imposible y deje de convertir/plantar el resto de la tierra.
 - **Cultivos maduros incluidos** y cómo se reponen:
   - `CropBlock` genéricos: trigo (AGE 7), zanahoria (7), patata (7), remolacha (3). Replanta con
     `WHEAT_SEEDS`, `CARROT`, `POTATO`, `BEETROOT_SEEDS` usando el `BlockItem` del seed.
@@ -260,6 +273,11 @@ Sondas aisladas (ignoradas por Git; no usan el mundo del usuario):
   intervención. **No usar el GameDir del usuario.** Si la sonda no encuentra el mundo o el dueño, revisar
   `options.txt`/`Data.LevelName`; si una partida lab vieja tiene enums antiguos, copiar el mundo limpio de
   `build/plant-yield-lab-20261217/game/New World` (sin playerdata con skills viejas).
+- `build/wisp-worker-stuck-lab-20261217` (`WispWorkerStuckProbe`, mundo limpio): reproduce el atasco reportado
+  (terreno de tierra maciza, pico, excavación profunda sin menas, cambio a azada en el pozo). Salida:
+  `MINER lowestY=86 ownerY=101 depth=15 nowY=91`; `HOE given=true wispY=91`; `HOE escaped=true wispPos=6, 101, 2`;
+  `HOE converted=true planted=true`; `RESULT PASS`. Comando:
+  `.\gradlew.bat -I build/wisp-worker-stuck-lab-20261217-init.gradle runClient --console=plain`.
 
 Salida `run2` de la sonda contractual (17-dic-2026):
 
@@ -275,10 +293,13 @@ SEED_SOURCES setup chestPotato=3 lootSeeds=5 groundWheat=2
 SEED_SOURCES chestPotatoLeft=0 lootLootTableKept=true planted=true groundGone=true
 PICK setup woodenPick=true
 PICK woodenPickBlocked=true ironPick=true
-PICK diamondOreLeft=107 mined=true diamonds=14 xpGained=81 pickHeld=true pickDamaged=true
+PICK diamondOreLeft=102 mined=true diamonds=19 xpGained=92 pickHeld=true pickDamaged=true
 VERDICT DONE
 RESULT PASS
 ```
+
+La corrida `run3` (18:33) tras las correcciones de navegación/atasco volvió a dar `RESULT PASS` con la misma
+sonda contractual; el número de diamantes/XP varía con el azar de la mina (19 menas, +92 XP en esa corrida).
 
 Gates no-cliente: `.\gradlew.bat -Pa2nDiagnostics=true compileJava skillCapabilityTest --console=plain`
 → `SKILL_CAPABILITY_INTEGRATION_TEST: OK (430 assertions)`; después `.\gradlew.bat compileJava --console=plain`
