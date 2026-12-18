@@ -107,8 +107,7 @@ public class SoulWispWorkerGoal extends Goal {
     }
 
     private boolean workAllowed() {
-        return wisp.getProfession() != WispWorkerProfession.NONE
-                && wisp.getOwner() instanceof Player
+        return wisp.getOwner() instanceof Player
                 && !wisp.isOrderedToSit()
                 && !wisp.isPassenger()
                 && !wisp.isLeashed();
@@ -120,6 +119,21 @@ public class SoulWispWorkerGoal extends Goal {
 
     private ServerLevel serverLevel() {
         return wisp.level() instanceof ServerLevel s ? s : null;
+    }
+
+    /**
+     * Mientras no hay tarea (esperando cultivos, semillas, sin herramienta, sin minerales
+     * cercanos...), el wisp se acerca al dueño como los demás wisps; no se queda aparcado en la
+     * última parcela/pozo.
+     */
+    private void followOwnerWhileIdle(Player owner) {
+        if (wisp.distanceToSqr(owner) > 9.0D) {
+            approach(owner, owner.blockPosition(), 4.0D);
+        } else {
+            navTarget = null;
+            navStallTicks = 0;
+            wisp.getNavigation().stop();
+        }
     }
 
     /**
@@ -232,6 +246,7 @@ public class SoulWispWorkerGoal extends Goal {
             teleportNearOwner(owner);
         }
         if (profession == WispWorkerProfession.NONE) {
+            followOwnerWhileIdle(owner);
             return;
         }
         wisp.releaseExpiredSaplingQuota(level.getGameTime(), DARK_OAK_QUOTA_TIMEOUT);
@@ -541,6 +556,7 @@ public class SoulWispWorkerGoal extends Goal {
             return;
         }
         scanCooldown = 10;
+        followOwnerWhileIdle(owner);
     }
 
     private void clearTree() {
@@ -870,6 +886,7 @@ public class SoulWispWorkerGoal extends Goal {
             minePos = chooseMineStart(level, owner);
             if (minePos == null) {
                 scanCooldown = 10;
+                followOwnerWhileIdle(owner);
                 return;
             }
         }
@@ -966,6 +983,9 @@ public class SoulWispWorkerGoal extends Goal {
             mineRetries = 0;
             scanCooldown = 20;
         }
+        if (minePos == null) {
+            followOwnerWhileIdle(owner);
+        }
         cooldown = slower(4);
     }
 
@@ -1040,6 +1060,7 @@ public class SoulWispWorkerGoal extends Goal {
             return;
         }
         scanCooldown = 8;
+        followOwnerWhileIdle(owner);
     }
 
     private BlockPos findMatureCrop(ServerLevel level, Player owner) {
@@ -1321,14 +1342,15 @@ public class SoulWispWorkerGoal extends Goal {
                     }
                     BlockState state = level.getBlockState(p);
                     boolean dryFarmland = state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) == 0;
-                    boolean soil = (state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)) && level.getBlockState(p.above()).isAir();
+                    boolean soil = isTillableSoil(state) && level.getBlockState(p.above()).isAir();
                     if (!dryFarmland && !soil) {
                         continue;
                     }
                     if (!level.getBlockState(p.above()).isAir()) {
                         continue;
                     }
-                    if (countFertileNeighbors(level, p) < 2 || !isNearWater(level, p)) {
+                    if ((countFertileNeighbors(level, p) < 2 && !hasHorizontalFertileNeighbor(level, p))
+                            || !isNearWater(level, p)) {
                         continue;
                     }
                     double distance = wisp.distanceToSqr(Vec3.atCenterOf(p));
@@ -1360,6 +1382,22 @@ public class SoulWispWorkerGoal extends Goal {
             }
         }
         return count;
+    }
+
+    private boolean hasHorizontalFertileNeighbor(ServerLevel level, BlockPos pos) {
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockState state = level.getBlockState(pos.relative(dir));
+            if (state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Bloques que la azada vanilla puede labrar (incluye camino de tierra, tierra gruesa y raíces). */
+    private boolean isTillableSoil(BlockState state) {
+        return state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT_PATH)
+                || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ROOTED_DIRT);
     }
 
     private boolean isNearWater(ServerLevel level, BlockPos center) {

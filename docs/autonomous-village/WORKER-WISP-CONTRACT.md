@@ -47,8 +47,9 @@ prioridad 0 `PanicGoal`, 1 `SoulWispFollowOwnerGoal(16,12,true)`, 2 `SoulWispWor
 - **Dar herramienta:** si el wisp ya tenía una, la devuelve al inventario del jugador o la suelta; guarda una
   copia de stack de tamaño 1 (durabilidad/NBT/encantamientos intactos); shrinks la mano del jugador salvo
   creativo.
-- **Sin herramienta:** `SoulWispWorkerGoal.canUse()` es falso. No trabaja, no recoge, no compra semillas; solo
-  sigue al dueño (goal 1) y mantiene `PanicGoal`/`HurtByTargetGoal` como antes.
+- **Sin herramienta:** `SoulWispWorkerGoal` sigue activo pero entra en modo pasivo: no trabaja, no recoge,
+  no compra semillas; se acerca al dueño con `followOwnerWhileIdle` (a ≤2 bloques del centro de su bloque,
+  aun estando a menos de 16) y mantiene `PanicGoal`/`HurtByTargetGoal` como antes.
 - **Cambio de herramienta:** al cambiar de profesión se limpian estado de árbol/mina en curso; el inventario
   interno y las cuotas de saplings se conservan.
 - **Romper el árbol** no requiere herramienta en vanilla pero el goal solo chopará si hay hacha; sin hacha no
@@ -203,17 +204,19 @@ Reglas:
   tronco de jungla con `FACING` hacia el tronco; nether wart sobre soul sand; sweet berry sobre suelo válido.
   Pitcher exige dos bloques de aire. No se planta en tierra seca.
 - **Conversión de tierra (regla del usuario):**
-  - “Fértil” = `Blocks.FARMLAND` con `FarmBlock.MOISTURE > 0`; “infertil” = farmland `MOISTURE == 0` o
-    `DIRT`/`GRASS_BLOCK` (solo si tiene aire encima).
+  - “Fértil” = `Blocks.FARMLAND` con `FarmBlock.MOISTURE > 0`; “infertil” = farmland `MOISTURE == 0` o suelo
+    labrable con azada vanilla: `DIRT`, `GRASS_BLOCK`, `DIRT_PATH`, `COARSE_DIRT`, `ROOTED_DIRT` (siempre con
+    aire encima).
   - Un bloque se convierte si tiene **al menos dos vecinos fértiles ortogonales** (las 6 caras: arriba/abajo/
-    norte/sur/este/oeste; **las diagonales NO cuentan**) y **hay agua** en el área vanilla de 4 bloques
-    horizontales (mismo y o nivel +1, `FluidTags.WATER`). Ejemplo: centro en (0,64,0); no cuentan (1,64,1)
-    ni (1,65,1); sí cuentan los seis `pos.relative(direction)`.
+    norte/sur/este/oeste; **las diagonales NO cuentan**) **o** al menos un vecino fértil horizontal (expansión
+    de la parcela; añadido 20:22 para el hueco de tierra junto a los cultivos) y **hay agua** en el área vanilla
+    de 4 bloques horizontales (mismo y o nivel +1, `FluidTags.WATER`). Ejemplo: centro en (0,64,0); no cuentan
+    (1,64,1) ni (1,65,1); sí cuentan los seis `pos.relative(direction)`.
   - Solo se convierten bloques que puedan alojar un cultivo: **deben tener aire encima**. No se convierten
     bloques enterrados ni tapados por otra farmland (el patrón “fértil arriba / infertil en medio” no se
     convierte si el centro queda tapado). Un centro con fértil abajo/laterales y aire arriba sí es válido.
-  - Si era `FARMLAND` seco se pone `MOISTURE=7`; si era `DIRT`/`GRASS_BLOCK` se reemplaza por
-    `FarmBlock` con `MOISTURE=7`. No se tilla tierra seca ni sin agua.
+  - Si era `FARMLAND` seco se pone `MOISTURE=7`; si era suelo labrable se reemplaza por `FarmBlock` con
+    `MOISTURE=7`. Se exige agua (hidratación) para convertir; no se tilla tierra sin agua.
 - **No recolección manual:** los bloques de cultivo no se cosechan a mano; el único camino es la azada del
   wisp.
 
@@ -239,15 +242,16 @@ solo `WORK_SPEED_FACTOR` y actualizar esta tabla.
 ### Inactividad del granjero (19:58)
 
 - **Inactividad esperada:** si no hay ningún cultivo maduro, no hay semillas en inventario/suelo/cofre, no hay
-  tierra convertible y no hay semilla que sembrar, el wisp espera (y sigue al dueño si se aleja). Es el
-  comportamiento pedido: no inventa semillas.
+  tierra convertible y no hay semilla que sembrar, el wisp espera **siguiendo al dueño** (a ≤2 bloques del
+  centro de su bloque) con `followOwnerWhileIdle`, no se queda parado en la última parcela. Esto aplica también
+  sin herramienta y en los demás oficios cuando no hay tarea/minerales/árboles. No inventa semillas.
 - **Correcciones para reducir pausas anómalas:** (1) al llenarse el inventario, `tryDeliver` ya no entrega
   pilas de semillas reservadas: primero entrega productos no-semilla; si solo quedan semillas, entrega el
   excedente de una pila **dejando 1 semilla**. (2) Los saplings con cuota pendiente nunca se entregan por
   llenura. (3) La búsqueda de cofres/barriles con semillas se amplió de radio 8 a **12** alrededor del dueño.
   (4) Un objetivo marcado por atasco queda bloqueado **100 ticks** (antes 400), para reintentar antes.
 - Si el dueño está lejos (>8) de la parcela, `findMatureCrop`/`findPlantSpot` no ven cultivos fuera de su
-  radio de 8; el wisp sigue al dueño cuando supera 16. No es un atasco.
+  radio de 8; mientras espera, el wisp lo sigue. No es un atasco.
 
 - El wisp trabaja solo **con herramienta**; si se la quitan, se queda ocioso y sigue al dueño. El pasivo
   Wisp Collector no lo hace trabajar por sí solo.
@@ -355,6 +359,18 @@ La pose `isChopping` se observó durante 74 ticks en la tala del roble oscuro y 
 
 
 **Regresión run10 (20:01, fixes de inactividad):** tras conservar semillas al llenar inventario, bloquear 100 ticks y buscar cofres a radio 12, la sonda contractual volvió a dar `RESULT PASS` (`CROPS` todos true; `SEED_SOURCES chestPotatoLeft=0 lootLootTableKept=true planted=true groundGone=true`; `PICK ... diamonds=13 xpGained=75 pickHeld=true pickDamaged=true`; `ANIMATION choppingObserved=true choppingTicks=74 firstLogInterval=52`).
+**Sonda de inactividad y expansión (20:22):** `build/wisp-idle-lab-20261217` (`WispWorkerIdleProbe`):
+-
+```text
+ONE_NEIGHBOR converted=true block=block.minecraft.farmland
+FOLLOW_WAIT_HOE near=true distSq=1 wispPos=11, 101, 0 owner=12, 101, 0
+RETURN_TOOL ownerHandEmpty=false wispHandEmpty=true
+FOLLOW_WAIT_NO_TOOL near=true emptyHand=true distSq=0 wispPos=5, 101, 0
+RESULT PASS
+```
+-
+La tierra con un solo vecino fértil (con agua) se convirtió; al alejar al dueño 12 bloques el wisp lo siguió con azada; al devolver la azada (mano vacía) el wisp quedó sin herramienta y volvió a seguirlo. `ownerHandEmpty=false` es correcto: la azada devuelta queda en la mano del dueño.
+
 Gates no-cliente: `.\gradlew.bat -Pa2nDiagnostics=true compileJava skillCapabilityTest --console=plain`
 → `SKILL_CAPABILITY_INTEGRATION_TEST: OK (430 assertions)`; después `.\gradlew.bat compileJava --console=plain`
 deja `probe_classes=0` y `BUILD SUCCESSFUL`.
