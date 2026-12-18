@@ -202,7 +202,7 @@ public class SoulWispRanger extends SoulWisp {
                         return InteractionResult.SUCCESS;
                     }
                 }
-                // Acepta cualquier herramienta de trabajo (etiquetas de item, no solo AxeItem).
+                // Acepta herramientas de trabajo (hachas, picos, azadas, espadas) y TNT.
                 if (WispWorkerProfession.fromTool(playerItemStack) != WispWorkerProfession.NONE) {
                     returnToolTo(player);
                     ItemStack itemstack = playerItemStack.copy();

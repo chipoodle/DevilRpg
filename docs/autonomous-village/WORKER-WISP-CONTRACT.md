@@ -41,7 +41,8 @@ prioridad 0 `PanicGoal`, 1 `SoulWispFollowOwnerGoal(16,12,true)`, 2 `SoulWispWor
 ## 3. Herramientas y estado inactivo
 
 - **Mano principal manda.** `WispWorkerProfession.fromTool` acepta cualquier item de `ItemTags.AXES`,
-  `PICKAXES` o `HOES` (incluye herramientas de mods correctamente etiquetadas).
+  `PICKAXES`, `HOES` o `SWORDS`, además de `Items.TNT` (los tres últimos: oficios `SWORD` y `TNT`, ver
+  `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md`).
 - **Mano vacía:** `mobInteract` devuelve la herramienta actual al jugador (si el inventario del jugador está
   lleno, la suelta en el suelo).
 - **Dar herramienta:** si el wisp ya tenía una, la devuelve al inventario del jugador o la suelta; guarda una
@@ -137,21 +138,18 @@ Reglas:
   bloques y teletransporta a los 32; el margen de 12 evita que el wisp abandone la mina o se teletransporte a
   mitad del túnel. `requiresCustomPersistence()` evita despawn vanilla. Si el dueño se aleja, el goal deja de
   trabajar y el wisp lo sigue.
-- Empieza un pozo a 1–2 bloques horizontales del dueño y una capa debajo (no directamente bajo sus pies),
-  desciende; busca menas en un cubo ±4 horizontal / ±2 vertical alrededor de la posición actual, pero **solo
-  ataca una mena si ya está dentro de `INTERACT_DISTANCE_SQ`** (≈1.6 bloques). Si la mena está enterrada,
-  primero cava el bloque del pozo y se mete en él (`descendInto`) para acercarse; no intenta navegar a través
-  de la piedra. Antes (hasta 20:36) podía minar desde 4 bloques; ahora debe estar cerca también para minar.
-  Si el bloque del pozo es roca minable lo rompe silenciosamente (sin drops) y gasta 1 de durabilidad; si es
-  mena, la rompe con drops. No mina a través de líquidos, bloques con BlockEntity, ni si la roca no está en la
-  lista segura; `resetMine` cambia de pozo.
-- **Descenso activo y recuperación (fix 18:30):** tras romper la celda del pozo, `descendInto` mueve al wisp
-  dentro de la celda recién excavada (dentro de 8 bloques del bloque); así no depende del pathfinding para
-  bajar por un pozo 1×1, que era lo que lo dejaba atascado a 2 bloques de profundidad. El pozo inicial se elige
-  a 1–2 bloques horizontales del dueño (antes 2–4) para que el primer bloque quede en alcance. Si el wisp no
-  llega a un objetivo en 100 ticks, `approach` devuelve al wisp a un hueco libre junto al dueño, descarta el
-  objetivo 100 ticks y limpia el estado del pozo/árbol; al cambiar de oficio también se le recoloca junto al
-  dueño para sacarlo de pozos estrechos.
+- **Minado en espiral (18-dic):** desde esta fecha cava una **escalera en espiral 3×3** (columna central
+  intacta, anillo de 8 bloques, un escalón por bloque y cabecera de 2 de alto) en vez del pozo recto 1×1.
+  El jugador puede bajar caminando un bloque por escalón sin caer al vacío. Cada bloque se rompe con el loot
+  real de la herramienta (`breakBlock`/`Block.getDrops`) y **todos** los drops se recogen/entregan (la piedra
+  suelta cobblestone; ya no se destruye silenciosamente). No se excava hacia menas fuera del recorrido: las
+  menas que aparecen en los escalones/cabeceras se rompen con su drop y XP. Detalle completo, geometría,
+  límites y evidencia en `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md`.
+- **Descenso activo y recuperación:** tras romper un escalón, `descendInto` mueve al wisp dentro de la celda
+  recién excavada (dentro de 8 bloques del bloque); así no depende del pathfinding para avanzar por la
+  escalera. Si el wisp no llega a un objetivo en 100 ticks, `approach` devuelve al wisp a un hueco libre
+  junto al dueño, descarta el objetivo 100 ticks y limpia el estado del pozo/árbol; al cambiar de oficio
+  también se le recoloca junto al dueño.
 - **Mena:** `BlockTags.COAL/IRON/GOLD/DIAMOND/REDSTONE/LAPIS/EMERALD/COPPER_ORES`, `NETHER_QUARTZ_ORE`,
   `NETHER_GOLD_ORE`, `ANCIENT_DEBRIS`. Solo si `tool.isCorrectToolForDrops(state)`; si la mena exige mejor
   pico, no se rompe y se reinicia el pozo. No incluye menas de mods sin añadir su tag/excepción aquí.
@@ -159,9 +157,10 @@ Reglas:
   Seda/Eficiencia se respetan; `ItemStack.hurtAndBreak(1, wisp, MAINHAND)` consume durabilidad. La XP se
   calcula con `state.getBlock().getExpDrop(state, level, pos, be, wisp, tool)` y se entrega con
   `owner.giveExperiencePoints(exp)`. (El hierro puede soltar 0 XP: es vanilla, no es fallo.)
-- La piedra/deepslate/tierra cavada **no entra al recolector**; solo menas y sus drops. No se cuentan como
-  productos la roca estéril. No se rompen bloques de jugador a propósito (solo naturales por lista segura),
-  aunque Minecraft no distingue un bloque natural de uno colocado del mismo tipo.
+- La piedra/deepslate/tierra cavada **sí entra al recolector** ahora: todos los bloques usan `Block.getDrops`
+  y `collectDrops` (con Wisp Collector se entregan; sin él caen al suelo). La tierra con pico no suelta drop,
+  igual que vanilla. No se rompen bloques de jugador a propósito (solo naturales por lista segura), aunque
+  Minecraft no distingue un bloque natural de uno colocado del mismo tipo.
 
 ## 8. Azada — granjero
 
@@ -264,11 +263,9 @@ Los `scanCooldown` de escaneo/reintento no se tocan. Para cambiar el ritmo gener
   entrada de siembra, no una entrega). Las semillas de los cofres se extraen solo si son semillas plantables.
 - Capacidad del oso = **Riding Bear** (`MOUNT_BEAR`), 7 slots (nivel 1) o 15 (nivel 2); sin Riding Bear no hay
   almacenamiento. El wisp no monta al oso.
-- La minería respeta distancia/seguridad y solo busca menas; no hay opción aún de configurar radio/profundidad
-  ni lista blanca de menas de mods.
-- La minería de roca estéril no deja cobble/dirt (se rompe sin drops). Si en el futuro se quiere que el
-  recolector también acoja piedra, hay que ampliar `isMineableRock`/`collectDrops` y el contrato de balance:
-  llenaría rápidamente el inventario del jugador/oso.
+- La minería respeta distancia/seguridad y hace la espiral; no hay opción aún de configurar radio/profundidad
+  ni lista blanca de menas de mods. La piedra estéril ahora deja cobble/dirt (vanilla `getDrops`) y puede
+  llenar rápidamente el inventario del jugador/oso; es el comportamiento pedido.
 - `findOwnerBear` busca osos cargados en todos los niveles del servidor mediante `getSoulBearMinions()`;
   no fuerza la carga de chunks. Si el oso está descargado o en otra dimensión no cargada, no se entrega y el
   ítem puede caer al suelo.

@@ -13,21 +13,36 @@ import com.chipoodle.devilrpg.entity.WispWorkerProfession;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.FlyingMob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CocoaBlock;
@@ -54,7 +69,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Controlador de las tres profesiones del wisp trabajador. Un solo goal evita que los antiguos
+ * Controlador de las profesiones del wisp trabajador (leñador, minero, granjero, espada y TNT). Un solo goal evita que los antiguos
  * objetivos de fases (cortar/plantar/recoger) se pisen entre sí. La herramienta de la mano
  * principal decide el oficio; el pasivo Wisp Collector decide si el excedente se entrega.
  */
@@ -68,6 +83,12 @@ public class SoulWispWorkerGoal extends Goal {
     private static final int SEED_SOURCE_RADIUS = 12;
     private static final double MAX_WORK_DISTANCE_SQ = 12.0D * 12.0D;
     private static final int DARK_OAK_QUOTA_TIMEOUT = 72_000;
+    /** Anillo 3x3 (centro intacto) recorrido en espiral, en orden ortogonal. */
+    private static final int[] SPIRAL_DX = {-1, 0, 1, 1, 1, 0, -1, -1};
+    private static final int[] SPIRAL_DZ = {-1, -1, -1, 0, 1, 1, 1, 0};
+    private static final double COMBAT_SEARCH_RADIUS = 16.0D;
+    private static final double COMBAT_REACH_SQ = 4.0D;
+    private static final double TNT_TRIGGER_DISTANCE_SQ = 9.0D;
 
     private final SoulWispRanger wisp;
     private WispWorkerProfession lastProfession = WispWorkerProfession.NONE;
@@ -84,7 +105,11 @@ public class SoulWispWorkerGoal extends Goal {
     private int chopAnimRemaining;
 
     // Mina actual.
-    private BlockPos minePos;
+    private BlockPos mineCenter;
+    private int mineStartY;
+    private int mineRingStart;
+    private int mineStep;
+    private int minePhase; // 0 = cabeza del escalón, 1 = escalón
     private int mineRetries;
     private BlockPos navTarget;
     private int navStallTicks;
@@ -161,7 +186,7 @@ public class SoulWispWorkerGoal extends Goal {
             navTarget = null;
             navStallTicks = 0;
             clearTree();
-            minePos = null;
+            clearMineState();
             cooldown = 0;
             return 2;
         }
@@ -219,7 +244,7 @@ public class SoulWispWorkerGoal extends Goal {
     public void stop() {
         wisp.getNavigation().stop();
         clearTree();
-        minePos = null;
+        clearMineState();
         navTarget = null;
         navStallTicks = 0;
     }
@@ -235,7 +260,7 @@ public class SoulWispWorkerGoal extends Goal {
         if (profession != lastProfession) {
             lastProfession = profession;
             clearTree();
-            minePos = null;
+            clearMineState();
             navTarget = null;
             navStallTicks = 0;
             blockedUntil.clear();
@@ -263,6 +288,8 @@ public class SoulWispWorkerGoal extends Goal {
             case LUMBERJACK -> tickLumberjack(level, owner);
             case MINER -> tickMiner(level, owner);
             case FARMER -> tickFarmer(level, owner);
+            case SWORD -> tickSword(level, owner);
+            case TNT -> tickTnt(level, owner);
             default -> {
             }
         }
@@ -880,35 +907,37 @@ public class SoulWispWorkerGoal extends Goal {
         if (cooldown > 0 || wisp.getMainHandItem().isEmpty()) {
             return;
         }
-        BlockPos ownerPos = owner.blockPosition();
-        if (minePos == null || minePos.distSqr(wisp.blockPosition()) > 400.0D) {
-            minePos = chooseMineStart(level, owner);
-            if (minePos == null) {
-                scanCooldown = 10;
-                followOwnerWhileIdle(owner);
-                return;
-            }
-        }
-        // Antes de bajar, buscar minerales alrededor de la posición actual.
-        BlockPos ore = findNearbyOre(level, minePos);
-        if (ore != null && withinSafeRange(owner, ore)
-                && wisp.distanceToSqr(Vec3.atCenterOf(ore)) <= INTERACT_DISTANCE_SQ) {
-            List<ItemStack> drops = breakBlock(ore, owner, true);
-            collectDrops(drops, owner, ore);
-            if (ore.equals(minePos)) {
-                descendInto(level, ore);
-                minePos = ore.below();
-            }
-            cooldown = WORK_ACTION_TICKS;
+        if (mineCenter == null && !chooseMineSpiral(level, owner)) {
+            scanCooldown = 10;
+            followOwnerWhileIdle(owner);
             return;
         }
-        if (minePos.getY() < ownerPos.getY() - 12 || !withinSafeRange(owner, minePos)) {
+        BlockPos step = spiralStepPos();
+        if (step.getY() < owner.blockPosition().getY() - 12 || !withinSafeRange(owner, step)) {
             resetMine(owner);
             return;
         }
-        BlockState state = level.getBlockState(minePos);
+        BlockPos target = minePhase == 0 ? step.above() : step;
+        BlockState state = level.getBlockState(target);
+        if (minePhase == 0 && (state.isAir() || state.canBeReplaced())) {
+            if (!state.isAir()) {
+                if (!state.getFluidState().isEmpty()) {
+                    resetMine(owner);
+                    return;
+                }
+                // Hierba alta/flores en la cabecera del escalón: se limpian sin drop ni desgaste.
+                level.destroyBlock(target, false, wisp);
+            }
+            minePhase = 1;
+            return;
+        }
         if (state.isAir()) {
-            minePos = minePos.below();
+            if (minePhase == 1) {
+                descendInto(level, step);
+                advanceMineStep();
+            } else {
+                minePhase = 1;
+            }
             return;
         }
         if (isOre(state)) {
@@ -917,27 +946,45 @@ public class SoulWispWorkerGoal extends Goal {
                 return;
             }
         } else if (!isMineableRock(state) || state.hasBlockEntity() || !state.getFluidState().isEmpty()
-                || !level.getFluidState(minePos.above()).isEmpty()) {
+                || !level.getFluidState(target.above()).isEmpty()) {
             resetMine(owner);
             return;
         }
-        int reached = approach(owner, minePos, INTERACT_DISTANCE_SQ);
+        int reached = approach(owner, target, INTERACT_DISTANCE_SQ);
         if (reached != 0) {
             return;
         }
-        BlockPos dug = minePos;
-        if (isOre(state)) {
-            List<ItemStack> drops = breakBlock(dug, owner, true);
-            collectDrops(drops, owner, dug);
+        // Todos los bloques usan el loot real de la herramienta: piedra -> cobblestone, menas -> su drop.
+        List<ItemStack> drops = breakBlock(target, owner, true);
+        collectDrops(drops, owner, target);
+        if (minePhase == 0) {
+            minePhase = 1;
         } else {
-            level.destroyBlock(dug, false, wisp);
-            damageTool();
+            // El wisp ocupa el escalón recién excavado; la columna central queda intacta y el
+            // siguiente escalón está a un bloque horizontal y uno abajo.
+            descendInto(level, step);
+            advanceMineStep();
         }
-        // El wisp ocupa la celda recién excavada: así no depende del pathfinding para avanzar
-        // por un pozo 1x1 (que es lo que lo dejaba atascado a 2 bloques de profundidad).
-        descendInto(level, dug);
-        minePos = dug.below();
         cooldown = WORK_ACTION_TICKS;
+    }
+
+    private void advanceMineStep() {
+        mineStep++;
+        minePhase = 0;
+    }
+
+    private void clearMineState() {
+        mineCenter = null;
+        mineStartY = 0;
+        mineRingStart = 0;
+        mineStep = 0;
+        minePhase = 0;
+    }
+
+    private BlockPos spiralStepPos() {
+        int idx = Math.floorMod(mineRingStart + mineStep, SPIRAL_DX.length);
+        return new BlockPos(mineCenter.getX() + SPIRAL_DX[idx], mineStartY - mineStep,
+                mineCenter.getZ() + SPIRAL_DZ[idx]);
     }
 
     private void descendInto(ServerLevel level, BlockPos dug) {
@@ -954,62 +1001,178 @@ public class SoulWispWorkerGoal extends Goal {
         navStallTicks = 0;
     }
 
-    private BlockPos chooseMineStart(ServerLevel level, Player owner) {
+    /** Elige un centro 3x3 con columna central intacta y un anillo de 8 bloques sólidos arriba. */
+    private boolean chooseMineSpiral(ServerLevel level, Player owner) {
         BlockPos origin = owner.blockPosition();
+        int startY = origin.getY() - 1;
         for (int attempt = 0; attempt < 24; attempt++) {
             Direction dir = Direction.Plane.HORIZONTAL.getRandomDirection(wisp.getRandom());
-            int dist = 1 + wisp.getRandom().nextInt(2);
-            BlockPos pos = origin.relative(dir, dist).below();
-            if (!withinSafeRange(owner, pos)) {
+            int dist = 2 + wisp.getRandom().nextInt(2);
+            int cx = origin.getX() + dir.getStepX() * dist;
+            int cz = origin.getZ() + dir.getStepZ() * dist;
+            BlockPos center = new BlockPos(cx, startY, cz);
+            if (!withinSafeRange(owner, center)) {
                 continue;
             }
-            BlockState state = level.getBlockState(pos);
-            if (state.isAir() || state.getFluidState().isEmpty() && (isMineableRock(state) || isOre(state))) {
-                return pos;
+            BlockState centerState = level.getBlockState(center);
+            if (centerState.isAir() || !centerState.getFluidState().isEmpty() || centerState.hasBlockEntity()) {
+                continue;
             }
+            boolean valid = true;
+            for (int i = 0; i < SPIRAL_DX.length; i++) {
+                BlockPos top = new BlockPos(cx + SPIRAL_DX[i], startY, cz + SPIRAL_DZ[i]);
+                BlockState topState = level.getBlockState(top);
+                if (topState.isAir() || !topState.getFluidState().isEmpty() || topState.hasBlockEntity()
+                        || !(isMineableRock(topState) || isOre(topState))
+                        || (isOre(topState) && !wisp.getMainHandItem().isCorrectToolForDrops(topState))) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (!valid) {
+                continue;
+            }
+            // Empezar por el bloque del anillo más cercano al dueño para que la entrada sea cómoda.
+            int ringStart = 0;
+            double best = Double.MAX_VALUE;
+            BlockPos ownerFeet = owner.blockPosition();
+            for (int i = 0; i < SPIRAL_DX.length; i++) {
+                double d = ownerFeet.distSqr(new BlockPos(cx + SPIRAL_DX[i], startY + 1, cz + SPIRAL_DZ[i]));
+                if (d < best) {
+                    best = d;
+                    ringStart = i;
+                }
+            }
+            mineCenter = center;
+            mineStartY = startY;
+            mineRingStart = ringStart;
+            mineStep = 0;
+            minePhase = 0;
+            mineRetries = 0;
+            return true;
         }
-        return null;
+        return false;
     }
 
     private void resetMine(Player owner) {
         mineRetries++;
-        minePos = chooseMineStart(serverLevel(), owner);
+        clearMineState();
         if (mineRetries > 8) {
-            minePos = null;
             mineRetries = 0;
             scanCooldown = 20;
-        }
-        if (minePos == null) {
+            followOwnerWhileIdle(owner);
+        } else if (!chooseMineSpiral(serverLevel(), owner)) {
             followOwnerWhileIdle(owner);
         }
         cooldown = WORK_ACTION_TICKS;
     }
 
-    private boolean withinSafeRange(Player owner, BlockPos pos) {
-        return Vec3.atCenterOf(pos).distanceToSqr(owner.position()) <= MAX_WORK_DISTANCE_SQ;
-    }
+    // ---------------------------------------------------------------------
+    // Combate a melee (espada) y TNT
+    // ---------------------------------------------------------------------
 
-    private BlockPos findNearbyOre(ServerLevel level, BlockPos center) {
-        ItemStack tool = wisp.getMainHandItem();
-        BlockPos best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (int dx = -4; dx <= 4; dx++) {
-            for (int dy = -2; dy <= 2; dy++) {
-                for (int dz = -4; dz <= 4; dz++) {
-                    BlockPos p = center.offset(dx, dy, dz);
-                    BlockState state = level.getBlockState(p);
-                    if (!isOre(state) || !tool.isCorrectToolForDrops(state) || isBlocked(p)) {
-                        continue;
-                    }
-                    double d = p.distSqr(center);
-                    if (d < bestDistance) {
-                        bestDistance = d;
-                        best = p;
-                    }
+    /** Enemigo más cercano: primero los voladores dentro del radio; si no, el más cercano a pie. */
+    private LivingEntity findCombatTarget(ServerLevel level) {
+        LivingEntity bestFlying = null;
+        LivingEntity bestGround = null;
+        double bestFlyingDist = Double.MAX_VALUE;
+        double bestGroundDist = Double.MAX_VALUE;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
+                wisp.getBoundingBox().inflate(COMBAT_SEARCH_RADIUS),
+                e -> e instanceof Enemy && e.isAlive() && !e.isSpectator()
+                        && e != wisp && !wisp.isAlliedTo(e) && !(e instanceof Player))) {
+            double d = wisp.distanceToSqr(e);
+            if (isFlyingThreat(e)) {
+                if (d < bestFlyingDist) {
+                    bestFlyingDist = d;
+                    bestFlying = e;
                 }
+            } else if (d < bestGroundDist) {
+                bestGroundDist = d;
+                bestGround = e;
             }
         }
-        return best;
+        return bestFlying != null ? bestFlying : bestGround;
+    }
+
+    private boolean isFlyingThreat(Entity e) {
+        return e instanceof FlyingMob || e instanceof Vex || e instanceof Phantom || e instanceof Ghast
+                || e instanceof EnderDragon;
+    }
+
+    private double swordAttackDamage(ItemStack weapon) {
+        ItemAttributeModifiers modifiers = weapon.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS,
+                ItemAttributeModifiers.EMPTY);
+        return modifiers.compute(wisp.getAttributeValue(Attributes.ATTACK_DAMAGE), EquipmentSlot.MAINHAND);
+    }
+
+    private void tickSword(ServerLevel level, Player owner) {
+        if (cooldown > 0 || wisp.getMainHandItem().isEmpty()) {
+            return;
+        }
+        LivingEntity target = findCombatTarget(level);
+        if (target == null) {
+            scanCooldown = 10;
+            followOwnerWhileIdle(owner);
+            return;
+        }
+        if (wisp.distanceToSqr(target) > COMBAT_REACH_SQ) {
+            int reached = approach(owner, target.blockPosition(), COMBAT_REACH_SQ);
+            if (reached != 0 || wisp.distanceToSqr(target) > 9.0D) {
+                return;
+            }
+        }
+        ItemStack weapon = wisp.getMainHandItem();
+        if (!weapon.is(ItemTags.SWORDS)) {
+            return;
+        }
+        wisp.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        boolean hurt = target.hurt(level.damageSources().mobAttack(wisp), (float) swordAttackDamage(weapon));
+        if (hurt) {
+            target.setLastHurtByMob(wisp);
+            wisp.setLastHurtMob(target);
+        }
+        wisp.swing(InteractionHand.MAIN_HAND);
+        level.playSound(null, wisp.getX(), wisp.getY(), wisp.getZ(), SoundEvents.PLAYER_ATTACK_STRONG,
+                SoundSource.HOSTILE, 1.0F, 0.9F + wisp.getRandom().nextFloat() * 0.2F);
+        if (weapon.isDamageableItem()) {
+            weapon.hurtAndBreak(1, wisp, EquipmentSlot.MAINHAND);
+        }
+        cooldown = WORK_ACTION_TICKS;
+    }
+
+    private void tickTnt(ServerLevel level, Player owner) {
+        if (cooldown > 0 || wisp.getMainHandItem().isEmpty()) {
+            return;
+        }
+        LivingEntity target = findCombatTarget(level);
+        if (target == null) {
+            scanCooldown = 10;
+            followOwnerWhileIdle(owner);
+            return;
+        }
+        if (wisp.distanceToSqr(target) > TNT_TRIGGER_DISTANCE_SQ) {
+            int reached = approach(owner, target.blockPosition(), COMBAT_REACH_SQ);
+            if (reached != 0 || wisp.distanceToSqr(target) > TNT_TRIGGER_DISTANCE_SQ) {
+                return;
+            }
+        }
+        ItemStack tnt = wisp.getMainHandItem();
+        if (!tnt.is(Items.TNT)) {
+            return;
+        }
+        wisp.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        tnt.shrink(1);
+        PrimedTnt primed = new PrimedTnt(level, target.getX(), target.getY(), target.getZ(), wisp);
+        primed.setFuse(0);
+        level.addFreshEntity(primed);
+        level.playSound(null, wisp.getX(), wisp.getY(), wisp.getZ(), SoundEvents.TNT_PRIMED,
+                SoundSource.NEUTRAL, 1.0F, 1.0F);
+        cooldown = WORK_ACTION_TICKS;
+    }
+
+    private boolean withinSafeRange(Player owner, BlockPos pos) {
+        return Vec3.atCenterOf(pos).distanceToSqr(owner.position()) <= MAX_WORK_DISTANCE_SQ;
     }
 
     private boolean isOre(BlockState state) {
@@ -1130,6 +1293,7 @@ public class SoulWispWorkerGoal extends Goal {
             int count = 2 + wisp.getRandom().nextInt(2);
             level.setBlock(pos, original.setValue(SweetBerryBushBlock.AGE, 1), 3);
             collectDrops(List.of(new ItemStack(Items.SWEET_BERRIES, count)), owner, pos);
+            damageTool();
             return;
         }
         Item seedItem = seedForCrop(original);
@@ -1352,6 +1516,7 @@ public class SoulWispWorkerGoal extends Goal {
         }
         if (FarmlandFertilityPolicy.fertilize(level, best, false)) {
             cooldown = WORK_ACTION_TICKS;
+            damageTool();
         }
         return true;
     }

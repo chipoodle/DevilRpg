@@ -3,12 +3,14 @@ package com.chipoodle.devilrpg.entity;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 
-/** Oficio del wisp trabajador, determinado únicamente por la herramienta de su mano principal. */
+/** Oficio del wisp trabajador, determinado únicamente por lo que lleva en la mano principal. */
 public enum WispWorkerProfession {
     NONE,
     LUMBERJACK,
     MINER,
-    FARMER;
+    FARMER,
+    SWORD,
+    TNT;
 
     public static WispWorkerProfession fromTool(ItemStack stack) {
         if (stack.isEmpty()) {
@@ -22,6 +24,12 @@ public enum WispWorkerProfession {
         }
         if (stack.is(ItemTags.HOES)) {
             return FARMER;
+        }
+        if (stack.is(ItemTags.SWORDS)) {
+            return SWORD;
+        }
+        if (stack.is(net.minecraft.world.item.Items.TNT)) {
+            return TNT;
         }
         return NONE;
     }
