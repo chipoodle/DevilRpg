@@ -80,9 +80,11 @@ Reglas:
   antes de romper; no se escanea el suelo para recoger productos de otros.
 - Se guardan en el inventario interno. **Los recursos de plantación (semillas y saplings) se reservan**; los
   saplings reservados por cuota no se entregan.
-- **Semillas:** se usan para replantar y ampliar huecos. Solo se entregan cuando el inventario está lleno
-  (`force`), porque antes se reservan para plantar. Los saplings amplían la siembra de huecos de árboles; el
-  exceso de saplings se entrega cuando no hay cuota pendiente.
+- **Semillas:** se usan para replantar y ampliar huecos. Nunca se entregan como una pila normal: mientras haya
+  productos no-semilla, esos se entregan primero. Solo si el inventario está lleno de semillas se entrega el
+  excedente de una pila, **conservando siempre 1 semilla** para poder plantar/replantar. Los saplings
+  reservados por una cuota pendiente **no se entregan ni con el inventario lleno**; el exceso de saplings se
+  entrega cuando no hay cuota pendiente.
 - **Orden de entrega:** jugador → **Soul Bear del mismo dueño** → suelo.
   - Jugador: slots 0..35 de `owner.getInventory()` (inserción manual con stacks parciales).
   - Oso: solo si `getMountStorageCapacity() > 0` (pasivo **Riding Bear** / `MOUNT_BEAR`); 1 punto = 7 slots,
@@ -143,7 +145,7 @@ Reglas:
   bajar por un pozo 1×1, que era lo que lo dejaba atascado a 2 bloques de profundidad. El pozo inicial se elige
   a 1–2 bloques horizontales del dueño (antes 2–4) para que el primer bloque quede en alcance. Si el wisp no
   llega a un objetivo en 100 ticks, `approach` devuelve al wisp a un hueco libre junto al dueño, descarta el
-  objetivo 400 ticks y limpia el estado del pozo/árbol; al cambiar de oficio también se le recoloca junto al
+  objetivo 100 ticks y limpia el estado del pozo/árbol; al cambiar de oficio también se le recoloca junto al
   dueño para sacarlo de pozos estrechos.
 - **Mena:** `BlockTags.COAL/IRON/GOLD/DIAMOND/REDSTONE/LAPIS/EMERALD/COPPER_ORES`, `NETHER_QUARTZ_ORE`,
   `NETHER_GOLD_ORE`, `ANCIENT_DEBRIS`. Solo si `tool.isCorrectToolForDrops(state)`; si la mena exige mejor
@@ -163,7 +165,7 @@ Reglas:
 - **Objetivos y atascos (fix 18:30):** `findPlantSpot`, `findSaplingSpot`, `findMatureCrop` y
   `tryConvertFertile` eligen el objetivo **más cercano** al wisp entre los válidos (antes devolvían el primero en
   orden de escaneo, que podía estar al otro lado de agua o ser inalcanzable). `approach` controla la navegación:
-  a los 100 ticks sin llegar, marca el objetivo como bloqueado 400 ticks, devuelve al wisp junto al dueño y
+  a los 100 ticks sin llegar, marca el objetivo como bloqueado 100 ticks, devuelve al wisp junto al dueño y
   permite probar otro objetivo; los finders ignoran los bloqueados. Esto evita que `tryPlantSeed` quede
   reintentando eternamente un hueco imposible y deje de convertir/plantar el resto de la tierra.
 - **Cultivos maduros incluidos** y cómo se reponen:
@@ -188,13 +190,14 @@ Reglas:
   torchflower y pitcher, más sweet berries. Fuentes:
   1. La propia cosecha (se guarda en inventario; se reserva para replantar).
   2. Ítems `ItemEntity` de semilla dentro de radio 8 del wisp (el jugador puede arrojarlas cerca).
-  3. Cofres/barriles de almacenamiento dentro de radio 8 del dueño: `ChestBlockEntity`/`BarrelBlockEntity`;
+  3. Cofres/barriles de almacenamiento dentro de radio 12 del dueño: `ChestBlockEntity`/`BarrelBlockEntity`;
      **se excluyen** si `instanceof RandomizableContainerBlockEntity` y `getLootTable() != null` (cofres con
      loot generado). Importante: no llamar `getItem`/`setItem` en un contenedor con loot durante pruebas porque
      `RandomizableContainerBlockEntity` desempaqueta el loot y borra la marca; la prueba comprueba
      `getLootTable() != null` sin abrirlo.
   4. Semillas sobrantes se usan también para ampliar la plantación en huecos válidos; si no hay tierra
-     disponible quedan en stock hasta que el inventario se llene y se entreguen.
+     disponible quedan en stock. Si el inventario se llena, el excedente de una pila de semillas se entrega
+     dejando 1 semilla (nunca se arriesga la última semilla de una especie).
 - **Siembra en hueco:** `placementForSeed` acepta únicamente los bloques soportados y condiciones vanilla:
   cultivos/stems/torchflower/pitcher sobre **farmland hidratado** (`MOISTURE > 0`) con aire encima; cocoa sobre
   tronco de jungla con `FACING` hacia el tronco; nether wart sobre soul sand; sweet berry sobre suelo válido.
@@ -232,6 +235,19 @@ lo pedido). Se aplica a la cadencia de trabajo de todos los oficios:
 
 Los `scanCooldown` de escaneo/reintento y la velocidad de vuelo no se tocan. Si se quiere otro ritmo, cambiar
 solo `WORK_SPEED_FACTOR` y actualizar esta tabla.
+
+### Inactividad del granjero (19:58)
+
+- **Inactividad esperada:** si no hay ningún cultivo maduro, no hay semillas en inventario/suelo/cofre, no hay
+  tierra convertible y no hay semilla que sembrar, el wisp espera (y sigue al dueño si se aleja). Es el
+  comportamiento pedido: no inventa semillas.
+- **Correcciones para reducir pausas anómalas:** (1) al llenarse el inventario, `tryDeliver` ya no entrega
+  pilas de semillas reservadas: primero entrega productos no-semilla; si solo quedan semillas, entrega el
+  excedente de una pila **dejando 1 semilla**. (2) Los saplings con cuota pendiente nunca se entregan por
+  llenura. (3) La búsqueda de cofres/barriles con semillas se amplió de radio 8 a **12** alrededor del dueño.
+  (4) Un objetivo marcado por atasco queda bloqueado **100 ticks** (antes 400), para reintentar antes.
+- Si el dueño está lejos (>8) de la parcela, `findMatureCrop`/`findPlantSpot` no ven cultivos fuera de su
+  radio de 8; el wisp sigue al dueño cuando supera 16. No es un atasco.
 
 - El wisp trabaja solo **con herramienta**; si se la quitan, se queda ocioso y sigue al dueño. El pasivo
   Wisp Collector no lo hace trabajar por sí solo.
@@ -337,6 +353,8 @@ RESULT PASS
 
 La pose `isChopping` se observó durante 74 ticks en la tala del roble oscuro y el intervalo medido entre el primer tick de animación y la rotura del tronco fue 46 ticks (incluye el desplazamiento); confirma que la animación existe y que la cadencia es más lenta. Con `slower(2)` las hojas tardan 3 ticks cada una; por eso la espera de granja se amplió a 700 ticks y la comprobación de cultivos pasó a exigir que el cultivo restablecido siga presente (algunos vuelven a crecer en la espera larga).
 
+
+**Regresión run10 (20:01, fixes de inactividad):** tras conservar semillas al llenar inventario, bloquear 100 ticks y buscar cofres a radio 12, la sonda contractual volvió a dar `RESULT PASS` (`CROPS` todos true; `SEED_SOURCES chestPotatoLeft=0 lootLootTableKept=true planted=true groundGone=true`; `PICK ... diamonds=13 xpGained=75 pickHeld=true pickDamaged=true`; `ANIMATION choppingObserved=true choppingTicks=74 firstLogInterval=52`).
 Gates no-cliente: `.\gradlew.bat -Pa2nDiagnostics=true compileJava skillCapabilityTest --console=plain`
 → `SKILL_CAPABILITY_INTEGRATION_TEST: OK (430 assertions)`; después `.\gradlew.bat compileJava --console=plain`
 deja `probe_classes=0` y `BUILD SUCCESSFUL`.

@@ -62,6 +62,7 @@ public class SoulWispWorkerGoal extends Goal {
     /** 23% slower than the first Worker Wisp controller, rounded up to whole ticks. */
     private static final double WORK_SPEED_FACTOR = 0.77D;
     private static final int WORK_RADIUS = 8;
+    private static final int SEED_SOURCE_RADIUS = 12;
     private static final double MAX_WORK_DISTANCE_SQ = 12.0D * 12.0D;
     private static final int DARK_OAK_QUOTA_TIMEOUT = 72_000;
 
@@ -141,7 +142,7 @@ public class SoulWispWorkerGoal extends Goal {
             navStallTicks = 0;
         }
         if (++navStallTicks > 100) {
-            blockedUntil.put(immutable, serverLevel().getGameTime() + 400L);
+            blockedUntil.put(immutable, serverLevel().getGameTime() + 100L);
             DevilRpg.LOGGER.debug("[WorkerWisp] atascado yendo a {}; vuelvo junto al dueño", immutable);
             teleportNearOwner(owner);
             navTarget = null;
@@ -299,11 +300,14 @@ public class SoulWispWorkerGoal extends Goal {
             return false;
         }
         if (isSapling(stack)) {
-            return wisp.getSaplingQuota(stack.getItem()) <= 0 || force;
+            // Un sapling reservado para una cuota pendiente no se entrega ni aunque el
+            // inventario esté lleno; perderlo dejaría árboles empezados sin replantar.
+            return wisp.getSaplingQuota(stack.getItem()) <= 0;
         }
         if (isSeed(stack)) {
-            // Las semillas se guardan para replantar/ampliar; solo salen cuando ya no caben.
-            return force;
+            // Las semillas nunca se entregan como una pila normal: el excedente se maneja
+            // aparte cuando el inventario está lleno, conservando siempre una semilla.
+            return false;
         }
         return true;
     }
@@ -312,14 +316,25 @@ public class SoulWispWorkerGoal extends Goal {
         if (!hasCollector(owner)) {
             return false;
         }
-        boolean any = false;
-        for (ItemStack stack : wisp.getWorkerInventory()) {
-            if (isDeliverable(stack, owner, inventoryFull())) {
-                any = true;
+        int slot = -1;
+        boolean seedOverflow = false;
+        for (int i = 0; i < wisp.getWorkerInventory().size(); i++) {
+            if (isDeliverable(wisp.getWorkerInventory().get(i), owner, false)) {
+                slot = i;
                 break;
             }
         }
-        if (!any) {
+        if (slot < 0 && inventoryFull()) {
+            for (int i = 0; i < wisp.getWorkerInventory().size(); i++) {
+                ItemStack stack = wisp.getWorkerInventory().get(i);
+                if (isSeed(stack) && stack.getCount() > 1) {
+                    slot = i;
+                    seedOverflow = true;
+                    break;
+                }
+            }
+        }
+        if (slot < 0) {
             return false;
         }
         if (wisp.distanceToSqr(owner) > 9.0D) {
@@ -337,26 +352,29 @@ public class SoulWispWorkerGoal extends Goal {
                 return true;
             }
         }
-        boolean moved = false;
-        for (int i = 0; i < wisp.getWorkerInventory().size(); i++) {
-            ItemStack stack = wisp.getWorkerInventory().get(i);
-            if (!isDeliverable(stack, owner, inventoryFull())) {
-                continue;
+        ItemStack stack = wisp.getWorkerInventory().get(slot);
+        if (seedOverflow) {
+            // Entregar solo el excedente y conservar una semilla para poder plantar/replantar.
+            int deliverCount = stack.getCount() - 1;
+            ItemStack give = stack.copyWithCount(deliverCount);
+            ItemStack remainder = giveToOwnerOrBear(give, owner);
+            int delivered = deliverCount - remainder.getCount();
+            if (delivered > 0) {
+                stack.shrink(delivered);
             }
-            ItemStack remainder = giveToOwnerOrBear(stack.copy(), owner);
-            if (remainder.getCount() == stack.getCount()) {
-                // Ni el jugador ni el oso aceptaron nada: dejarlo en el suelo.
-                Block.popResource(serverLevel(), wisp.blockPosition(), remainder.copy());
-                wisp.getWorkerInventory().set(i, ItemStack.EMPTY);
-            } else if (remainder.isEmpty()) {
-                wisp.getWorkerInventory().set(i, ItemStack.EMPTY);
-            } else {
-                stack.setCount(remainder.getCount());
-            }
-            moved = true;
-            break;
+            return delivered > 0;
         }
-        return moved;
+        ItemStack remainder = giveToOwnerOrBear(stack.copy(), owner);
+        if (remainder.getCount() == stack.getCount()) {
+            // Ni el jugador ni el oso aceptaron nada: dejarlo en el suelo.
+            Block.popResource(serverLevel(), wisp.blockPosition(), remainder.copy());
+            wisp.getWorkerInventory().set(slot, ItemStack.EMPTY);
+        } else if (remainder.isEmpty()) {
+            wisp.getWorkerInventory().set(slot, ItemStack.EMPTY);
+        } else {
+            stack.setCount(remainder.getCount());
+        }
+        return true;
     }
 
     private ItemStack giveToOwnerOrBear(ItemStack stack, Player owner) {
@@ -1261,8 +1279,8 @@ public class SoulWispWorkerGoal extends Goal {
             }
         }
         BlockPos ownerPos = owner.blockPosition();
-        for (BlockPos p : BlockPos.betweenClosed(ownerPos.offset(-WORK_RADIUS, -3, -WORK_RADIUS),
-                ownerPos.offset(WORK_RADIUS, 3, WORK_RADIUS))) {
+        for (BlockPos p : BlockPos.betweenClosed(ownerPos.offset(-SEED_SOURCE_RADIUS, -3, -SEED_SOURCE_RADIUS),
+                ownerPos.offset(SEED_SOURCE_RADIUS, 3, SEED_SOURCE_RADIUS))) {
             BlockEntity be = level.getBlockEntity(p);
             if (!(be instanceof ChestBlockEntity) && !(be instanceof BarrelBlockEntity)) {
                 continue;
