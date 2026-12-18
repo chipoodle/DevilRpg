@@ -1,9 +1,11 @@
 # Worker Wisp — contrato y guía de extensión
 
-**Estado:** implementado y verificado el 17-dic-2026 (rama `refactor/open-world-guards`, commits `0f05c9d9` y posteriores).
-**Alcance:** el antiguo **Worker Wisp** pasó a ser **Worker Wisp**. El nombre visible cambió; el ID interno de la
-entidad (`devilrpg:wisp_worker`), la clase `SoulWispWorker` y la skill `SUMMON_WISP_WORKER` se conservaron para no
-romper entidades ya invocadas ni el registro de la skill.
+**Estado:** implementado y verificado del 17-dic al 18-dic-2026 (rama `refactor/open-world-guards`, commits
+`0f05c9d9` y posteriores; §13 al día con `24ab02dc`).
+**Alcance:** el antiguo **Wisp Ranger** pasó a ser **Worker Wisp** (18-dic). El nombre visible cambió; el ID
+interno de la entidad es `devilrpg:wisp_worker`, la clase `SoulWispWorker` y la skill `SUMMON_WISP_WORKER`.
+Los IDs antiguos (`wisp_ranger`, `SUMMON_WISP_RANGER`, spawn egg viejo) se conservan solo como alias legacy
+para cargar partidas existentes; ver §13.8 y `WISP-WORKER-RENAME.md`.
 
 ## 1. Regla de guardado — leer antes de tocar skills
 
@@ -27,9 +29,9 @@ Los tests del árbol están ajustados al árbol fusionado: **36 nodos = 33 skill
 
 | Archivo | Responsabilidad |
 |---|---|
-| `src/main/java/com/chipoodle/devilrpg/entity/WispWorkerProfession.java` | Enum `NONE/LUMBERJACK/MINER/FARMER`; `fromTool` usa las tags `ItemTags.AXES/PICKAXES/HOES`. |
-| `src/main/java/com/chipoodle/devilrpg/entity/SoulWispWorker.java` | Entidad; `getProfession()`; inventario interno de 9 slots y cuotas de saplings con NBT; intercambio de herramientas en `mobInteract`. |
-| `src/main/java/com/chipoodle/devilrpg/entity/goal/SoulWispWorkerGoal.java` | Único goal de trabajo: despacha los tres oficios, colecciona y entrega. Antiguos `SoulWispChopLogsGoal`, `SoulWispPlantSaplingsGoal`, `SoulWispGatherLogItemsGoal` y `SoulWispHarvestGrassGoal` fueron borrados. |
+| `src/main/java/com/chipoodle/devilrpg/entity/WispWorkerProfession.java` | Enum `NONE/LUMBERJACK/MINER/FARMER/SWORD/TNT`; `fromTool` usa `ItemTags.AXES/PICKAXES/HOES/SWORDS` e `Items.TNT`. |
+| `src/main/java/com/chipoodle/devilrpg/entity/SoulWispWorker.java` | Entidad; `getProfession()`; inventario interno de 9 slots y cuotas de saplings con NBT; intercambio de herramientas en `mobInteract`; mano secundaria como vista (`syncOffhandDisplay`); pasivo Stiletto. |
+| `src/main/java/com/chipoodle/devilrpg/entity/goal/SoulWispWorkerGoal.java` | Único goal de trabajo: despacha los cinco oficios (leñador, minero, granjero, espada, TNT), recoge del suelo y entrega. Antiguos `SoulWispChopLogsGoal`, `SoulWispPlantSaplingsGoal`, `SoulWispGatherLogItemsGoal` y `SoulWispHarvestGrassGoal` fueron borrados. |
 | `src/main/java/com/chipoodle/devilrpg/entity/SoulBear.java` | `getWorkerStorage()` expone el `SimpleContainer` real del oso para la entrega (antes el wisp no podía acceder a él). |
 | `src/main/java/com/chipoodle/devilrpg/skillsystem/skillinstance/MinionPassiveAttributes.java` | Ya no añade goals de recolector al spawn; `WISP_COLLECTOR` se consulta dinámicamente en `SoulWispWorkerGoal`. |
 | `src/main/java/com/chipoodle/devilrpg/util/SkillEnum.java` y `src/main/resources/assets/devilrpg/skills/root_complete.json` | Skill `WISP_COLLECTOR` / nodo `summoning:wispcollector`; título “Worker Wisp”. |
@@ -43,13 +45,19 @@ wisp conserva `requiresCustomPersistence() == true`.
 ## 3. Herramientas y estado inactivo
 
 - **Mano principal manda.** `WispWorkerProfession.fromTool` acepta cualquier item de `ItemTags.AXES`,
-  `PICKAXES`, `HOES` o `SWORDS`, además de `Items.TNT` (los tres últimos: oficios `SWORD` y `TNT`, ver
-  `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md`).
+  `PICKAXES`, `HOES` o `SWORDS`, además de `Items.TNT` (`SWORDS` → `SWORD`; `TNT` → `TNT`; ambos requieren
+  el pasivo **Stiletto**, ver `WISP-STILETTO-PASSIVE.md` y `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md`).
 - **Mano vacía:** `mobInteract` devuelve la herramienta actual al jugador (si el inventario del jugador está
-  lleno, la suelta en el suelo).
+  lleno, la suelta en el suelo). Si el wisp no lleva nada, la interacción se consume sin efecto.
 - **Dar herramienta:** si el wisp ya tenía una, la devuelve al inventario del jugador o la suelta; guarda una
   copia de stack de tamaño 1 (durabilidad/NBT/encantamientos intactos); shrinks la mano del jugador salvo
-  creativo.
+  creativo. TNT también se copia de tamaño 1: **un TNT por interacción**.
+- **Rechazo de mano principal:** espada/TNT sin Stiletto (o cualquier ítem que no sea herramienta) no se
+  acepta: el ítem se queda en la mano del jugador, el wisp conserva su herramienta y la acción se consume
+  (`InteractionResult.sidedSuccess`) para que el juego **no pruebe la mano secundaria**; sin esto el
+  `SoulWisp.mobInteract` base mata al wisp al recibir `OFF_HAND`. En mano secundaria el Worker devuelve PASS
+  (es solo la vista de lo recogido) y para no-dueños devuelve PASS; nunca llama al `super.mobInteract` que
+  mata por `OFF_HAND`.
 - **Sin herramienta:** `SoulWispWorkerGoal` sigue activo pero entra en modo pasivo: no trabaja, no recoge,
   no compra semillas; se acerca al dueño con `followOwnerWhileIdle` (a ≤2 bloques del centro de su bloque,
   aun estando a menos de 16) y mantiene `PanicGoal`/`HurtByTargetGoal` como antes.
@@ -61,11 +69,15 @@ wisp conserva `requiresCustomPersistence() == true`.
 ## 4. Inventario interno y persistencia
 
 `SoulWispWorker` tiene `NonNullList<ItemStack>` de **9 slots** (`WispWorkerInventory` en NBT) y mapas
-`WispSaplingQuota` / `WispSaplingQuotaSince`. Nada de esto se guarda en las manos: **la mano principal es solo
-la herramienta y nunca se sobrescribe con saplings/semillas** (el bug viejo de los goals anteriores, que
-podían escribir saplings en MAIN_HAND y perder el hacha, queda eliminado).
+`WispSaplingQuota` / `WispSaplingQuotaSince`. **La mano principal es solo la herramienta** y nunca se
+sobrescribe con saplings/semillas (el bug viejo de los goals anteriores, que podían escribir saplings en
+MAIN_HAND y perder el hacha, queda eliminado). **La mano secundaria es una copia visible** de la primera
+pila no vacía del inventario interno (`syncOffhandDisplay`), no la autoridad: el jugador ve en la otra mano
+lo que lleva; se actualiza al guardar/recoger/gastar/entregar/cargar y se limpia en `dropEquipment` para no
+duplicar ítems al morir.
 
-Helpers: `storeWorkerItem`, `countWorkerItem`, `takeWorkerItem`, `findWorkerItem`, `addSaplingQuota`,
+Helpers: `storeWorkerItem`, `countWorkerItem`, `takeWorkerItem`, `findWorkerItem`, `syncOffhandDisplay`,
+`addSaplingQuota`,
 `getSaplingQuota`, `consumeSaplingQuota`, `releaseExpiredSaplingQuota`. El inventario se serializa en
 `addAdditionalSaveData`/`readAdditionalSaveData` con `ItemStack.save/parse` y `registryAccess()`; las cuotas
 con IDs de item y `Since` (gameTime). Debe conservarse a través de guardar/recargar y viaje de dimensión; si se
@@ -146,10 +158,10 @@ Reglas:
 ## 7. Pico — minero
 
 - Radio de trabajo 8 alrededor del dueño; **nunca se trabaja a más de 12 bloques euclidianos del dueño**
-  (`MAX_WORK_DISTANCE_SQ = 12²`), y no se baja de `owner.y - 12`. El goal de seguimiento empieza a los 16
-  bloques y teletransporta a los 32; el margen de 12 evita que el wisp abandone la mina o se teletransporte a
-  mitad del túnel. `requiresCustomPersistence()` evita despawn vanilla. Si el dueño se aleja, el goal deja de
-  trabajar y el wisp lo sigue.
+  (`MAX_WORK_DISTANCE_SQ = 12²`), y no se baja de `owner.y - 12`. `requiresCustomPersistence()` evita
+  despawn vanilla. **La tarea manda:** si el dueño se aleja, el wisp NO abandona la mina/árbol/cultivo
+  (`SoulWispWorkerGoal` prioridad 1; `SoulWispFollowOwnerGoal` prioridad 2 como respaldo); cuando no tiene
+  tarea, `followOwnerWhileIdle` lo acerca al dueño.
 - **Minado en espiral (18-dic):** desde esta fecha cava una **escalera en espiral 3×3** (columna central
   intacta, anillo de 8 bloques, un escalón por bloque y cabecera de 2 de alto) en vez del pozo recto 1×1.
   El jugador puede bajar caminando un bloque por escalón sin caer al vacío. Cada bloque se rompe con el loot
@@ -177,7 +189,8 @@ Reglas:
 ## 8. Azada — granjero
 
 - Radio 8 del dueño. Escanea cultivos maduros, luego intenta sembrar, luego conversión de tierra, luego obtener
-  semillas del suelo/cofres. Lleva `cooldown` de 6–8 ticks entre acciones para no barrer el mundo cada tick.
+  semillas del suelo/cofres. Lleva `cooldown` uniforme de **20 ticks** entre acciones (el mismo
+  `WORK_ACTION_TICKS` de todos los oficios) para no barrer el mundo cada tick.
 - **Objetivos y atascos (fix 18:30):** `findPlantSpot`, `findSaplingSpot`, `findMatureCrop` y
   `tryConvertFertile` eligen el objetivo **más cercano** al wisp entre los válidos (antes devolvían el primero en
   orden de escaneo, que podía estar al otro lado de agua o ser inalcanzable). `approach` controla la navegación:
@@ -401,7 +414,7 @@ RESULT PASS
 `firstLogInterval=38` incluye el vuelo hasta quedar a distancia de interacción; cada tronco/hoja tarda exactamente 20 ticks de animación (`WORK_ACTION_TICKS`). La sonda comprueba `isChopping`, que solo se activa cuando `approach` ha llegado a `INTERACT_DISTANCE_SQ` (≈1.6 bloques del centro del bloque).
 
 Gates no-cliente: `.\gradlew.bat -Pa2nDiagnostics=true compileJava skillCapabilityTest --console=plain`
-→ `SKILL_CAPABILITY_INTEGRATION_TEST: OK (430 assertions)`; después `.\gradlew.bat compileJava --console=plain`
+→ `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443 assertions)`; después `.\gradlew.bat compileJava --console=plain`
 deja `probe_classes=0` y `BUILD SUCCESSFUL`.
 
 ## 12. Deuda conocida / próximos pasos
@@ -410,7 +423,7 @@ deja `probe_classes=0` y `BUILD SUCCESSFUL`.
   Si en el futuro se decide migrar, mantenerlo fuera del rediseño de mecánicas.
 - Las semillas (y sweet berries tratadas como semilla) solo se entregan al llenarse el inventario; si se quiere
   entrega inmediata del excedente cuando no hay tierra fértil, refinar `isDeliverable`/prioridad de siembra.
-- `findTree`/`findTreeLeaves`/`findMatureCrop`/`findNearbyOre`/`findPlantSpot`/`tryConvertFertile` hacen
+- `findTree`/`findTreeLeaves`/`findMatureCrop`/`findPlantSpot`/`tryConvertFertile` hacen
   búsquedas acotadas por radio; si se amplía el radio o se añaden más wisp, medir rendimiento antes de subir
   límites.
 - La minería solo reconoce las menas vanilla listadas en `isOre`; añadir menas de mods requiere ampliar
@@ -418,3 +431,222 @@ deja `probe_classes=0` y `BUILD SUCCESSFUL`.
 - `findOwnerBear` no fuerza chunks ni entrega a un oso descargado; el excedente cae al suelo.
 - Si se cambia `SoulWispFollowOwnerGoal` o la persistencia/viaje de minions, leer
   `MINION-BEHAVIOR-CONTRACT.md` y ejecutar la matriz completa de minions.
+
+## 13. Reglas vigentes consolidadas (18-dic-2026)
+
+Esta sección resume el comportamiento **actual**; si alguna sección anterior difiere, manda esta y el código.
+Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3715080` (Stiletto/mobInteract),
+`f0adc3c9` (Stiletto), `d11a9ae7` (árboles/Collector) y `24ab02dc` (prioridad/mano secundaria).
+
+### 13.1 Goals, orden de tick y prioridad
+
+- `goalSelector`: **0 `PanicGoal`**, **1 `SoulWispWorkerGoal`**, **2 `SoulWispFollowOwnerGoal(16,12,true)`
+  (respaldo)**, 4 `FloatGoal`; targetSelector: 3 `HurtByTargetGoal`.
+- `WorkerGoal.canUse/continue`: dueño `Player`, no sentado (`isOrderedToSit`), no pasajero, no atado. Si deja
+  de cumplirse, el goal se detiene (el `FollowOwnerGoal` de respaldo puede seguir).
+- `tick()` en orden exacto:
+  1. Si cambió la profesión respecto a `lastProfession`: `clearTree()` + `clearMineState()` + limpia
+     `navTarget/navStallTicks/blockedUntil`, `cooldown=0` y `teleportNearOwner(owner)`.
+  2. `NONE` → `followOwnerWhileIdle` y fin.
+  3. `SWORD`/`TNT` sin `WISP_STILETTO` → `followOwnerWhileIdle` y fin (defensa; `mobInteract` ya lo rechaza).
+  4. `releaseExpiredSaplingQuota(now, 72000)`.
+  5. Si `cooldown>0`, `cooldown--` (no bloquea entrega; sí bloquea la acción del oficio).
+  6. `tryDeliver(owner)` → si devuelve true, fin del tick (entrega/moverse hacia el dueño).
+  7. `if (scanCooldown>0) { scanCooldown--; return; }`
+  8. `tryCollectProfessionGroundItems(level, owner)` → si recoge algo, fin del tick.
+  9. `switch` del oficio (`tickLumberjack`, `tickMiner`, `tickFarmer`, `tickSword`, `tickTnt`).
+- **Mover al dueño no interrumpe la tarea:** `SoulWispFollowOwnerGoal` es prioridad 2; el `WorkerGoal` de
+  prioridad 1 sigue trabajando aunque el dueño se aleje >16. Cuando el oficio no tiene tarea, llama a
+  `followOwnerWhileIdle`: si `distanceToSqr(owner)>9` (más de 3 bloques) usa `approach(owner, owner.blockPosition(),
+  4.0)` (se detiene a ≤2 bloques del centro del bloque del dueño); si ya está cerca, detiene la navegación.
+  Los oficios llaman a `followOwnerWhileIdle` en sus ramas sin tarea. `FollowOwnerGoal` de prioridad 2 es solo
+  respaldo.
+- **`approach(owner, target, reachSq)`:** si está dentro de `reachSq` (cuadrado de distancia al centro del
+  bloque) devuelve 0, detiene navegación y resetea `navStallTicks`; si no, navega y devuelve 1; si pasan
+  **100 ticks** sin cambiar de objetivo (devuelve 2): `blockedUntil[target] = now + 100`, log de atasco,
+  `teleportNearOwner(owner)`, limpia estado de árbol/mina, `navTarget=null`, `navStallTicks=0`, `cooldown=0`.
+  `isBlocked(pos)` salta objetivos bloqueados hasta que `now >= blockedUntil`.
+- **`teleportNearOwner`:** busca en radios 0..3 alrededor del bloque del dueño, dy 0..2, el primer bloque con
+  dos celdas de aire y sin colisión para el wisp; `moveTo` centro del bloque.
+- **Escaneo/reintento:** `scanCooldown` = 10 tras no encontrar árbol/mina/objetivo de combate; 8 tras plantar,
+  recoger del suelo o granjero sin tarea; 20 tras 9 fallos de mina. `blockedUntil` se limpia al cambiar de
+  oficio; `stop()` detiene navegación y limpia árbol/mina/nav (no cambia prioridad).
+
+### 13.2 Interacción con el dueño (`mobInteract`, mano principal)
+
+- Solo dueño + `MAIN_HAND` + (`isOwnedBy` o `isTame`) pueden intercambiar herramienta.
+- **Mano vacía:** si el wisp tiene main hand, devuelve una copia al jugador y vacía su mano (sonido
+  `ALLAY_ITEM_GIVEN`); si no tiene nada, consume la acción sin efecto. No se pierde durabilidad/NBT.
+- **Dar herramienta:** acepta `ItemTags.AXES/PICKAXES/HOES` siempre; `ItemTags.SWORDS` y `Items.TNT` **solo si
+  el dueño tiene `WISP_STILETTO` ≥1**. Devuelve la anterior al inventario del jugador o la suelta
+  (`returnToolTo`), copia el stack con **count 1** conservando durabilidad/NBT/encantamientos, y descuenta 1
+  de la mano del jugador salvo creativo. TNT: **un TNT por interacción**; el resto queda en la mano.
+- **Rechazo:** espada/TNT sin Stiletto, o cualquier ítem no-herramienta, no se acepta: el jugador conserva su
+  ítem, el wisp conserva su herramienta actual y se devuelve `InteractionResult.sidedSuccess(level.isClientSide)`
+  (acción consumida) para que Minecraft **no pruebe la mano secundaria**. No se llama a `super.mobInteract`.
+- **Mano secundaria:** el Worker devuelve `PASS` para el dueño en `OFF_HAND` y para no-dueños; **nunca** cae al
+  `SoulWisp.mobInteract` base que mata al wisp al interactuar con `OFF_HAND`. La mano secundaria es solo una
+  copia visual del inventario (ver 13.3), no se acepta ni se devuelve como herramienta.
+- **Cambio de herramienta:** limpia estado de árbol/mina/nav/blocked y teletoloca junto al dueño; conserva
+  inventario interno y cuotas de saplings.
+
+### 13.3 Inventario, mano secundaria, Collector y entrega
+
+- `SoulWispWorker` tiene 9 slots (`WispWorkerInventory`) + `WispSaplingQuota`/`WispSaplingQuotaSince` en NBT.
+  La **mano principal es solo la herramienta**; nunca se sobrescribe con semillas/saplings. La **mano
+  secundaria** es una copia visible de la primera pila no vacía del inventario (`syncOffhandDisplay`,
+  `ItemInHandLayer` + `ArmedModel`); se actualiza en `storeWorkerItem`/`takeWorkerItem`, al cargar NBT y en
+  `tryDeliver`; `dropEquipment` vacía la copia antes de soltar equipo para no duplicar. El inventario interno
+  sigue siendo la autoridad.
+- `storeWorkerItem`: completa stacks del mismo ítem+componentes y luego usa slots vacíos; devuelve true si
+  cupo todo; el sobrante se devuelve al caller (`spill`/pop). `takeWorkerItem`: extrae hasta `count` unidades
+  repartidas en stacks; `countWorkerItem`/`findWorkerItem` cuentan/buscan en esos 9 slots.
+- **Recogida del suelo (Wisp Collector ≥1, `tryCollectProfessionGroundItems`):** con `scanCooldown<=0`, busca
+  `ItemEntity` vivos dentro de 8 bloques del wisp; una pila por llamada (luego `scanCooldown=8`); categorías:
+  - Leñador: `ItemTags.LOGS`, `ItemTags.SAPLINGS`, `ItemTags.LEAVES`, `stick`, `apple`.
+  - Minero: `raw_iron`, `raw_gold`, `raw_copper`, `coal`, `diamond`, `emerald`, `lapis_lazuli`, `redstone`,
+    `quartz`, `ancient_debris`, `netherite_scrap`, y `BlockItem` cuyo bloque `isOre` o `isMineableRock`.
+  - Granjero: `isSeed(...)`, `wheat`, `beetroot`, `melon_slice`, `melon`, `pumpkin`.
+  - Espada: `ItemTags.SWORDS`; TNT: `Items.TNT`.
+  - Otro oficio/ítem no listado (p. ej. `dirt` para leñador) se ignora. Se guarda y se entrega como cualquier
+    producto; si no cabe se intenta en el siguiente ítem; no duplica ni borra.
+- **Recogida de semillas por el granjero (`tryTakeSeed`)** sigue existiendo sin Collector: semillas en
+  `ItemEntity` dentro de 8 bloques del wisp; cofres/barriles dentro de **12** del dueño (±3 en Y), excluyendo
+  `RandomizableContainerBlockEntity.getLootTable()!=null`; extrae una pila por llamada.
+- **`collectDrops`:** con Collector guarda todos los drops (los que no caben → `spill`: da al jugador/oso si
+  está a ≤3 bloques; si no, `Block.popResource`); sin Collector solo guarda `isPlantingResource` (semillas y
+  saplings), el resto cae al suelo en `dropPos`.
+- **`isDeliverable`/entrega:** solo con Collector; saplings son entregables si su cuota ≤0; las semillas no se
+  entregan como pila normal (`false`); el resto de productos sí. Si el inventario está lleno y hay una pila de
+  semillas con count>1, entrega `count-1` de esa pila **dejando 1 semilla** (una pila por tick). La entrega
+  exige acercarse al bloque del dueño con `approach(owner, owner.blockPosition(), 1.0)` cuando está a >3
+  bloques (y solo si está a ≤16 bloques o el inventario está lleno; si no, no entrega aún). A ≤3 bloques:
+  jugador (slots 0..35) → Soul Bear del dueño con Riding Bear (`getMountStorageCapacity>0`, slots 1..capacity;
+  7 por nivel 1, 15 por nivel 2) → suelo. Sobrantes parciales se conservan; nunca duplica. Si ni jugador ni oso
+  aceptan, el resto se suelta en el suelo (`Block.popResource`).
+- `tryDeliver` corre **antes** que la tarea del oficio; si hay algo entregable, puede acercarse al dueño y
+  entregar, y luego retoma la tarea. `scanCooldown` no bloquea entrega; la recogida del suelo sí espera a que
+  `scanCooldown` llegue a 0.
+
+### 13.4 Hacha / leñador (reglas añadidas tras la espiral)
+
+- `findTree`: candidatos `BlockTags.LOGS` con sapling real dentro de **radio 12** del dueño (dy -4..+7),
+  ordenados por distancia; para cada uno `collectConnectedLogs` (conectado 6-dir, mismo `Block`, máx 128),
+  `looksLikeNaturalTree` (algún tronco con base `BlockTags.DIRT`/`MUD`/`MOSS_BLOCK` y hojas en caja ±3);
+  componentes inválidos se añaden a `rejected` y se prueba el siguiente. No bloquea por un tocón/tronco
+  colocado. Solo troncos con `saplingForLog` conocido (roble, abedul, abeto, jungla, acacia, roble oscuro,
+  cerezo, mangle; incluye pelados/wood); tallos carmesí no. `treeLeaves` hasta 96.
+- Tala/poda: 20 ticks (`WORK_ACTION_TICKS`) por bloque; `setChopping(true)` y `destroyBlockProgress(0..9)`; al
+  salir de alcance se pausa la pose sin perder progreso; cada bloque usa `breakBlock` con `Block.getDrops`,
+  XP y `hurtAndBreak(1)`; `clearChopAnimation` al terminar/cambiar. Cuota: **2 saplings por árbol**, **4 para
+  roble oscuro** (requiere 4 saplings en total, repartidos en stacks; coloca 2×2 con `canSurvive`); cuota
+  expira a 72,000 ticks; radios de siembra de saplings 10 alrededor del dueño; saplings de cuota no se
+  entregan; no se crean saplings.
+- Tras la tala: si no hay árbol/hoja/cuota → `scanCooldown=10` y `followOwnerWhileIdle`; la recogida de suelo y
+  entrega ocurre por el orden global de 13.1. Ver también `WISP-WORKER-LUMBERJACK-COLLECTOR.md`.
+
+### 13.5 Pico / minero (espiral)
+
+- `tickMiner` (no hay `findNearbyOre`): si `mineCenter==null`, `chooseMineSpiral` prueba hasta 24 candidatos:
+  centro 2–3 bloques horizontales del dueño, `startY=owner.y-1`, anillo 3×3 de 8 offsets ortogonales, centro
+  1×1 intacto; exige centro no aire/sin fluido/sin BlockEntity, los 8 bloques superiores del anillo no aire,
+  sin fluido/BlockEntity, `isMineableRock||isOre` (mena con herramienta correcta). `mineRingStart` = índice
+  del anillo más cercano al dueño; `spiralStepPos` = `(center.x+DX[(ringStart+step)%8], startY-step,
+  center.z+DZ[...])`.
+- Por escalón: fase 0 cabecera (`step.above()`), fase 1 escalón. Cabecera con `canBeReplaced` se limpia sin
+  drop ni desgaste; cabecera/escalón con fluido → `resetMine`. Aire: fase 0 pasa a 1; fase 1
+  `descendInto(step)`, avanza step y fase=0. Bloque: si `isOre` y herramienta incorrecta → reset; si no
+  `isMineableRock`/BlockEntity/fluido/fluido encima → reset; `approach(owner,target,INTERACT_DISTANCE_SQ)`;
+  `breakBlock(target, owner, true)` + `collectDrops`; tras el escalón `descendInto(owner)`, avanza y
+  `cooldown=20`.
+- Límites: `step.y < owner.y-12` o `!withinSafeRange(owner, step)` (`MAX_WORK_DISTANCE_SQ=12²`) → `resetMine`.
+  `resetMine`: `mineRetries++`, limpia estado, reintenta `chooseMineSpiral`; si `mineRetries>8` → reset a 0,
+  `scanCooldown=20`, `followOwnerWhileIdle`; `cooldown=20`. Al agotar herramienta (`isEmpty`) no mina.
+  `breakBlock` da drops reales (piedra→cobblestone/deepslate, menas con Fortuna/Seda, XP al dueño) y
+  `hurtAndBreak(1)` por bloque; tier incorrecto no rompe mena. La tierra con pico no suelta drop (vanilla).
+  Ver `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md` para geometría/evidencia.
+
+### 13.6 Azada / granjero
+
+- Radio 8 del dueño. `tickFarmer`: cosecha maduro (más cercano) → `tryPlantSeed` → `tryConvertFertile` →
+  `tryTakeSeed` (suelo/cofre) → `scanCooldown=8` + `followOwnerWhileIdle`. Cooldown uniforme 20 ticks.
+- Maduros: `CropBlock.isMaxAge`, trigo/remolacha/zanahoria/patata; `torchflower` AGE≥1 (usa AGE_1);
+  `pitcher` mitad inferior AGE=máx; cocoa AGE≥2; nether wart AGE≥3; sweet berry AGE≥3; melón/calabaza
+  (tallo se conserva). Sweet berry: `AGE=1`, suelta 2–3 bayas y **gasta 1 de azada**; resto de cultivos via
+  `breakBlock` (durabilidad 1) y replantación si hay semilla. Semillas: no se cosecha trigo/remolacha/etc. si
+  no hay semilla y el drop no la garantiza (`dropsGuaranteeSeed`); al plantar consume 1 semilla; no se
+  recoge a mano.
+- `tryPlantSeed`: semillas del inventario (`isSeed` incluye wheat, beetroot, carrot, potato, melon, pumpkin,
+  cocoa, nether wart, torchflower, pitcher, sweet berries); `findPlantSpot`/`placementForSeed` exige las
+  condiciones vanilla y suelo hidratado (`MOISTURE>0`), cacao sobre tronco de jungla, nether wart sobre soul
+  sand, sweet berry sobre suelo válido, etc.; aire/agua/luz/altura según vanilla.
+- Conversión: `FarmlandFertilityPolicy.canFertilize(level,pos,false)` (ver 13.8 y `FLORAS-VIGOR-CONTRACT`);
+  tierras labrables (`dirt`, `grass_block`, `dirt_path`, `coarse_dirt`, `rooted_dirt`) o farmland seco; agua
+  a ≤4 bloques; ≥2 vecinos fértiles ortogonales **o** ≥1 vecino fértil horizontal; aire encima; pone
+  `Farmland MOISTURE=7`; **gasta 1 de azada** (`damageTool`) al convertir. No convierte tierra tapada.
+- `tryTakeSeed`: ver 13.3; además del Collector del suelo, el granjero busca semillas del suelo (8 del wisp)
+  y cofres/barriles (12 del dueño) para plantar; el granjero recoge del suelo con Collector las semillas y
+  cosecha listadas en 13.3.
+
+### 13.7 Espada y TNT (pasivo Stiletto)
+
+- Sin `WISP_STILETTO` ≥1: `mobInteract` no acepta espada/TNT; si un wisp viejo ya la trajera, `tick` igualmente
+  solo sigue al dueño. Con Stiletto: `SWORD` o `TNT`. El pasivo se aplica dinámicamente (no hace falta
+  re-invocar); se puede comprar con el wisp ya en el mundo.
+- Objetivo (`findCombatTarget`): `Enemy` vivos (no jugadores, no aliados) dentro de **16 bloques del wisp**;
+  **prioridad a voladores** (`FlyingMob`, `Vex`, `Phantom`, `Ghast`, `EnderDragon`): el volador más cercano;
+  si no hay, el terrestre más cercano. Sin objetivo: `scanCooldown=10` y `followOwnerWhileIdle`.
+- Espada: se acerca con `approach(owner, target.blockPosition(), 4.0)`; golpea si el objetivo real está a ≤3;
+  daño = `ItemAttributeModifiers.compute(wisp ATTACK_DAMAGE, MAINHAND)` (2 base + modificadores de la espada,
+  p. ej. hierro ≈7); `target.hurt(mobAttack(wisp))`; `setLastHurtByMob`, `swing`, sonido;
+  `hurtAndBreak(1)` por golpe; `cooldown=20`. Al romperse queda `NONE` y sigue al dueño.
+- TNT: mismo selector; se acerca con `approach(..., 4.0)`; con el objetivo a ≤3 (`TNT_TRIGGER_DISTANCE_SQ=9`)
+  consume 1 TNT, crea `PrimedTnt` en la posición del objetivo con `fuse=0` y owner=wisp, suena `TNT_PRIMED`;
+  `cooldown=20`; la explosión es TNT vanilla real (rompe bloques, daña entidades) y **puede matar al wisp**
+  (kamikaze). Un TNT por interacción; si no queda, siguiente tick sigue al dueño.
+- `mobInteract`/OFF_HAND y durabilidad: ver 13.2 y `WISP-STILETTO-PASSIVE.md`. El pasivo Stiletto agrupa
+  espada y TNT; su icono es `textures/gui/skill/stiletto.png` (128×128); nodo `summoning:wispstiletto`, hijo de
+  `summoning:wispworker`, max 1, coste 0. Descripciones cortas en `root_complete.json` (Worker Wisp, Wisp
+  Collector, Stiletto, Ice Spear Volley, Wisp Regeneration) y tooltip del spawn egg; no hay claves wisp en
+  `es_es.json`.
+- Durabilidad: hacha/pico/azada de granjero vía `breakBlock` (1/bloque o cultivo); azada además `damageTool`
+  al cosechar sweet berries y convertir tierra; espada 1/golpe; TNT se consume; sembrar semillas/saplings no
+  gasta durabilidad (vanilla). `breakBlock` solo daña si `tool.isDamageableItem()`; al romperse la mano queda
+  vacía y pasa a `NONE` (sigue al dueño).
+
+### 13.8 Renombrado, migración y otros contratos
+
+- **Wisp Worker** (antes Wisp Ranger): `SoulWispWorker`, `SoulWispWorkerRenderer`, `SkillSummonWispWorker`,
+  `SUMMON_WISP_WORKER`, `WISP_WORKER`/`wisp_worker`, `soulwisp_worker_spawn_egg`, nodo
+  `summoning:wispworker`, capability/skill `summon_wisp_worker`; `RANGER_LAYER_LOCATION` →
+  `WORKER_LAYER_LOCATION`, `soulwispranger` → `soulwispworker`. Todo el lang/modelos/tests/docs dicen Worker.
+- Compatibilidad: `SkillEnumLegacyMigration` reemplaza `SUMMON_WISP_RANGER`→`SUMMON_WISP_WORKER` en los
+  `byte[]` NBT de skills antes de deserializar (mismo largo; conserva puntos); `ModEntities.WISP_RANGER_LEGACY`
+  (`devilrpg:wisp_ranger`) registra el mismo `SoulWispWorker` con atributos+renderer; el spawn egg antiguo
+  `soulwisp_ranger_spawn_egg` se conserva oculto del creativo. Únicos strings con `ranger` que quedan; ver
+  `WISP-WORKER-RENAME.md`.
+- **Plantas propias y suelos:** Mana Berry Bush y Planta de semillas arcanas (`ArcaneSeedPlantBlock`) aceptan
+  `BlockTags.DIRT`, farmland, `NETHERRACK`, `SOUL_SAND`, `BlockTags.SAND` (sand/red_sand/suspicious_sand) en
+  `PlantSoilPolicy` (bloques `mayPlaceOn` + `SkillManaBerry`/`SkillArcaneSeed`); `stone` rechazado. Ver
+  `PLANT-SOIL-CONTRACT.md`.
+- **Flora's Vigor / Nature's Favor:** Blooming Sanctuary, en cada oportunidad: (1) bone meal al cultivo/planta
+  `targetPos.above()`, (2) `FarmlandFertilityPolicy.fertilize(world, targetPos, true)` (hidrata farmland seco
+  bajo cultivo o convierte tierra labrable), (3) bone meal al suelo original; coste extra de maná por acción,
+  probabilidad `0.5 + puntos*0.166666667` (3 rangos = 1.0), ticker cada 20 ticks. Ver
+  `FLORAS-VIGOR-CONTRACT.md`.
+- **Grupo creativo Devil RPG (`ModCreativeTabs`):** contiene `MANA_BERRY` y `ARCANE_SEED`; excluye
+  `PORTÓN` (`PORTON_DOBLE_BLOCK`), `LAIR_CORE_BLOCK`, `SCULK_SEAL_BLOCK`, `VILLAGE_CORE_BLOCK` y
+  `SCULK_CULTIVATOR_SPAWN_EGG` (registros conservados para mundos viejos). Activos: plantas/lianas,
+  `lore_stone` del ritual, `blooming_sanctuary`, spawn eggs de lobo/oso/wisps/agresivos y `huevo_estrellado`
+  (receta). Ver `CREATIVE-TAB-CLEANUP.md`.
+- Índice de contratos: `WISP-WORKER-LUMBERJACK-COLLECTOR.md` (árbol/Collector/prioridad/mano secundaria),
+  `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md` (espiral/espada/TNT/durabilidad), `WISP-STILETTO-PASSIVE.md`,
+  `WISP-WORKER-RENAME.md`, `FLORAS-VIGOR-CONTRACT.md`, `PLANT-SOIL-CONTRACT.md`, `CREATIVE-TAB-CLEANUP.md`,
+  `MINION-BEHAVIOR-CONTRACT.md`.
+- **Evidencia vigente:** `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443 assertions)`; sonda
+  `wisp-spiral-combat-20261218` PASS; `wisp-worker-lumberjack-20261218` PASS (incluye
+  `ownerMovedWhileChopping=true`, `offhandVisible=true`, `followedAfterTask=true distSqOwner=0`); sonda
+  contractual antigua PASS (`DARKOAK planted=4`, 10 `CROPS`, `diamondOreLeft=119 diamonds=2 xpGained=12
+  pickDamaged=true`). Histórico: `WISP-WORKER-LUMBERJACK-COLLECTOR.md`, `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md`.
+
+> **Actualización 18-dic 14:40:** §13 consolida las reglas vigentes; prevalecen sobre secciones históricas si hay contradicción. Cubre prioridades/tick, interacción y rechazo sin matar, mano secundaria visible, Collector del suelo, entrega, hacha/leñador, pico/espiral, azada/granjero, espada/TNT, Stiletto, rename/migración, plantas/Flora/creativo y evidencia.

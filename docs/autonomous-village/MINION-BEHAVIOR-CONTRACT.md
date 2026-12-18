@@ -9,11 +9,24 @@ Este documento es la referencia obligatoria antes de cambiar comportamiento de m
 contradice una regla de aquí, primero se actualiza el contrato y se justifica en el PR/commit; no se
 introduce una excepción silenciosa por especie.
 
-**Worker Wisp (17-dic-2026):** el antiguo “Worker Wisp” es ahora el **Worker Wisp**. Su nuevo oficio,
-inventario interno NBT, pasivo recolector y entrega al oso están especificados en
-[`WORKER-WISP-CONTRACT.md`](WORKER-WISP-CONTRACT.md). Este documento sigue siendo la autoridad para
-pertenencia, viaje y persistencia de minions; si un cambio del Worker Wisp toca NBT/equipo/viaje/restauración,
-aplican las mismas reglas y la matriz completa de minions.
+**Worker Wisp (17-dic-2026):** el antiguo **Wisp Ranger** pasó a ser **Worker Wisp**. Su oficio,
+inventario interno NBT, pasivo recolector, mano secundaria visible y entrega al oso están especificados en
+[`WORKER-WISP-CONTRACT.md`](WORKER-WISP-CONTRACT.md) y [`WISP-WORKER-RENAME.md`](WISP-WORKER-RENAME.md).
+La compatibilidad conserva `devilrpg:wisp_ranger` (`WISP_RANGER_LEGACY`) como alias del mismo Worker y
+migra `SUMMON_WISP_RANGER` → `SUMMON_WISP_WORKER` en NBT de skills antes de deserializar. Este documento
+sigue siendo la autoridad para pertenencia, viaje y persistencia de minions; si un cambio del Worker Wisp
+toca NBT/equipo/viaje/restauración, aplican las mismas reglas y la matriz completa de minions.
+
+**Regla de mano secundaria (18-dic):** en el Worker, `OFF_HAND` es una **copia visual** de la primera
+pila no vacía del inventario interno (`syncOffhandDisplay`), no la autoridad. Al viajar/guardar/recargar no
+debe duplicarse: el inventario NBT (`WispWorkerInventory`) manda; `readAdditionalSaveData` resincroniza la
+copia y `dropEquipment` la limpia antes de soltar equipo. No contar el ítem de la mano secundaria como
+inventario real ni añadirlo dos veces en pruebas de viaje/restauración.
+**Excepción de prioridad en Worker:** a diferencia de los goals de seguimiento genéricos, el Worker tiene
+`WorkerGoal` en prioridad 1 (tarea/recogida/entrega) y `FollowOwnerGoal` en prioridad 2 como respaldo; solo
+`followOwnerWhileIdle` sigue al dueño cuando no hay tarea. No “arreglar” esto devolviendo el follow a
+prioridad 1 (rompería tala/cosecha/minería al mover el jugador). El detalle está en `WORKER-WISP-CONTRACT.md`
+§13.1.
 
 ## 1. Invariante principal
 
@@ -130,7 +143,8 @@ Consecuencias que no se deben romper:
   `Stored_Minions`); si un minion cargado está en otra dimensión o a >24 bloques, lo trae/coloca y
   descarta copias cargadas del mismo UUID. Si estaba descargado, no se fuerza nada por tick; lo
   recuperan los eventos de dimensión. `findLoadedAnywhere` prefiere la copia del nivel actual. Los
-  goals de seguimiento (lobo, wisp, oso con fallback) siguen siendo la primera línea.
+  goals de seguimiento (lobo, wisp, oso con fallback) siguen siendo la primera línea; el Worker Wisp es
+  la excepción de prioridad tarea→follow descrita arriba.
 - **Timing de entrada/cambio de dimensión:** no restaurar minions dentro de `onPlayerJoinLevelEvent`
   (ese evento salta dentro de `ServerPlayer.changeDimension`, antes de que el jugador quede
   registrado en el chunk/tracking del nivel destino; los add-packets se pierden y el cliente solo
