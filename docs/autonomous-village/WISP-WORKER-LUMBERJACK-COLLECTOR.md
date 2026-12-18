@@ -87,3 +87,21 @@ COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected
 VERDICT DONE
 RESULT PASS
 ``
+
+## 18-dic 14:57 — árboles con el tronco inferior ya cortado
+
+El guardado de la partida del usuario tenía los árboles cercanos **sin el tronco de abajo**: en (99,104) grass_block y=62, **aire y=63**, oak_log desde y=64; en (95,109) ground y=62, hueco y=63-64, logs desde y=65. looksLikeNaturalTree exigía dirt directamente bajo un tronco, así que rechazaba todos los árboles cercanos (los válidos estaban a 24+ bloques, fuera de radio 12); no era la prioridad ni el hacha.
+
+Fix: hasNaturalGroundBeneath acepta un componente con hojas y suelo natural (BlockTags.DIRT/MUD/MOSS_BLOCK) a **≤4 bloques** por debajo del tronco más bajo, atravesando solo aire/hojas/saplings. Sigue rechazando cabañas/troncos sobre piedra o planchas. Actualizado WORKER-WISP-CONTRACT.md §6 y §13.4.
+
+Sonda uild/wisp-worker-lumberjack-lab-20261218 cambiada al caso real (gap en y=101 sobre dirt, troncos y hojas flotando) + señuelo + Collector + movimiento del dueño:
+
+``text
+SETUP axe=true collector=true decoy=2 tree=6 truncated=true
+OFFHAND visible=minecraft:birch_log count=1
+PRIORITY ownerMovedWhileChopping=true wispStillChopping=true atTick=218
+LUMBERJACK decoyKept=true truncatedTree=true treeChopped=true axeDamaged=true axeDurability=7 ownerMovedWhileChopping=true taskPriority=true
+COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected=true offhandVisible=true followedAfterTask=true distSqOwner=0
+VERDICT DONE
+RESULT PASS
+``

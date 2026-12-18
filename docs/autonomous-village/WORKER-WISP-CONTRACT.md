@@ -126,10 +126,12 @@ Reglas:
 - Detecta un **árbol conectado natural** dentro de **radio 12** del dueño: prueba los troncos candidatos
   ordenados por cercanía y **salta los componentes inválidos** (un tocón o tronco colocado cerca ya no bloquea
   los árboles válidos que haya detrás). Componente conectado 6-direccional de troncos del mismo `Block`,
-  máximo 128 troncos; exige al menos una base sobre `BlockTags.DIRT`, `MUD` o `MOSS_BLOCK` y hojas
-  (`BlockTags.LEAVES`) cerca. Esto evita talar una cabaña de troncos del jugador y evita talar un tronco
-  suelto. El componente se cuenta como **un árbol**. (Solo búsqueda; el límite de seguridad de trabajo sigue
-  siendo 12 bloques euclidianos.)
+  máximo 128 troncos; exige hojas (`BlockTags.LEAVES`) cerca y **una base natural**: o bien algún tronco
+  directamente sobre `BlockTags.DIRT`, `MUD` o `MOSS_BLOCK`, **o** (18-dic, árbol a medio talar) el tronco
+  más bajo tiene a ≤4 bloques por debajo suelo natural (`BlockTags.DIRT`/`MUD`/`MOSS_BLOCK`) atravesando
+  aire, hojas o saplings. Así se aceptan árboles cuyo tronco inferior ya fue cortado (gap sobre la hierba) y
+  se siguen rechazando cabañas/troncos sueltos sobre piedra o planchas. El componente se cuenta como
+  **un árbol**. (Solo búsqueda; el límite de seguridad de trabajo sigue siendo 12 bloques euclidianos.)
 - Mapeo de especie a sapling real: roble, abedul, abeto, jungla, acacia, roble oscuro, cerezo y mangle
   (incluye troncos pelados y wood). Si no hay sapling real asociado (p. ej. tallos carmesí), no se tala.
 - Tala los troncos con el hacha real (`Block.getDrops` con tool + `destroyBlock(false)`; durabilidad con
@@ -532,8 +534,9 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
 
 - `findTree`: candidatos `BlockTags.LOGS` con sapling real dentro de **radio 12** del dueño (dy -4..+7),
   ordenados por distancia; para cada uno `collectConnectedLogs` (conectado 6-dir, mismo `Block`, máx 128),
-  `looksLikeNaturalTree` (algún tronco con base `BlockTags.DIRT`/`MUD`/`MOSS_BLOCK` y hojas en caja ±3);
-  componentes inválidos se añaden a `rejected` y se prueba el siguiente. No bloquea por un tocón/tronco
+  `looksLikeNaturalTree` (hojas en caja ±3 y base natural directa **o** tronco a medio talar con suelo
+  natural a ≤4 por debajo vía `hasNaturalGroundBeneath`, atravesando aire/hojas/saplings); componentes
+  inválidos se añaden a `rejected` y se prueba el siguiente. No bloquea por un tocón/tronco
   colocado. Solo troncos con `saplingForLog` conocido (roble, abedul, abeto, jungla, acacia, roble oscuro,
   cerezo, mangle; incluye pelados/wood); tallos carmesí no. `treeLeaves` hasta 96.
 - Tala/poda: 20 ticks (`WORK_ACTION_TICKS`) por bloque; `setChopping(true)` y `destroyBlockProgress(0..9)`; al

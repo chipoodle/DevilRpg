@@ -802,7 +802,37 @@ public class SoulWispWorkerGoal extends Goal {
                 }
             }
         }
-        return hasSoilBase && hasLeaves;
+        if (hasSoilBase && hasLeaves) {
+            return true;
+        }
+        if (!hasLeaves) {
+            return false;
+        }
+        // Árbol natural con el tronco inferior ya cortado: el componente puede quedar flotando
+        // unos bloques sobre la hierba. Si sigue teniendo hojas y hay suelo natural a ≤4 bloques
+        // por debajo del tronco más bajo, es un árbol a medio talar (no una cabaña ni un tronco
+        // suelto sobre piedra/planchas): se acepta para que el Worker termine de talarlo.
+        for (BlockPos p : logs) {
+            if (p.getY() == min.getY() && hasNaturalGroundBeneath(level, p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Busca suelo natural (dirt/grass/podzol/…, mud o moss) hasta 4 bloques bajo un tronco. */
+    private boolean hasNaturalGroundBeneath(ServerLevel level, BlockPos lowestLog) {
+        BlockPos q = lowestLog.below();
+        for (int i = 0; i < 4; i++, q = q.below()) {
+            BlockState state = level.getBlockState(q);
+            if (state.is(BlockTags.DIRT) || state.is(Blocks.MUD) || state.is(Blocks.MOSS_BLOCK)) {
+                return true;
+            }
+            if (!state.isAir() && !state.is(BlockTags.LEAVES) && !state.is(BlockTags.SAPLINGS)) {
+                return false;
+            }
+        }
+        return false;
     }
 
     private List<BlockPos> findTreeLeaves(ServerLevel level, Set<BlockPos> logs) {
