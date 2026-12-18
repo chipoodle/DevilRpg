@@ -10,9 +10,10 @@ habilidades de combate del Worker Wisp:
 - **Espada** (`ItemTags.SWORDS`): melee al enemigo más cercano, con prioridad a voladores.
 - **TNT** (`Items.TNT`): se acerca al enemigo y detona como bomba viviente al contacto.
 
-Sin el pasivo, darle una espada o TNT al wisp **no lo hace atacar**: el wisp solo sigue al dueño
-(`SoulWispWorkerGoal.tick` comprueba `hasStiletto(owner)` antes de `tickSword`/`tickTnt`). El objeto
-se puede entregar/recuperar igual que cualquier herramienta.
+Sin el pasivo, `SoulWispWorker.mobInteract` **rechaza la interacción**: no acepta la espada ni el TNT,
+no se la quita al jugador y el wisp conserva la herramienta que tuviera. Si ya llevaba espada/TNT de
+antes, `SoulWispWorkerGoal.tick` también lo frena y solo sigue al dueño. Con Stiletto aprendido se
+aceptan y se habilitan `tickSword`/`tickTnt`.
 
 ## Datos del nodo
 
@@ -61,3 +62,7 @@ se puede entregar/recuperar igual que cualquier herramienta.
   herramienta, usar el mismo método en `tick()`.
 - No tocar el registro NBT: el pasivo nuevo se añade con nivel 0 a partidas viejas mediante
   `addMissingSkills` (probado en `SKILL_CAPABILITY_INTEGRATION_TEST`).
+
+## Gate en la mano (18-dic 13:18)
+
+`SoulWispWorker.mobInteract` rechaza la espada/TNT si `hasStilettoPassive(player)` es false: el item se queda en la mano del jugador y el wisp conserva su herramienta. Sonda `build/wisp-spiral-combat-lab-20261218`: `SWORD started=false swordRejected=true`; al conceder el pasivo, `STILETTO granted=true passiveBlocked=true swordAccepted=true`; luego `firstHurtFlying=1096 firstHurtGround=1182 ... flyingFirst=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`. Si un wisp viejo ya traía espada/TNT sin el pasivo, el gate de `tick` lo frena y solo sigue al dueño (y se la puedes devolver con mano vacía).

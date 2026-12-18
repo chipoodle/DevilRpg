@@ -2,6 +2,9 @@ package com.chipoodle.devilrpg.entity;
 
 import com.chipoodle.devilrpg.entity.goal.SoulWispFollowOwnerGoal;
 import com.chipoodle.devilrpg.entity.goal.SoulWispWorkerGoal;
+import com.chipoodle.devilrpg.capability.IGenericCapability;
+import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
+import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
 import com.chipoodle.devilrpg.init.ModEntities;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.core.NonNullList;
@@ -31,8 +34,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Wisp trabajador: el oficio depende de la herramienta que lleva en la mano principal (hacha,
- * pico o azada). Sin herramienta no trabaja. Su inventario interno guarda semillas/saplings y
+ * Wisp trabajador: el oficio depende de lo que lleva en la mano principal (hacha, pico, azada;
+ * espada o TNT con el pasivo Stiletto). Sin herramienta no trabaja. Su inventario interno guarda semillas/saplings y
  * productos; la entrega al dueño, al oso y al suelo la gestiona {@link SoulWispWorkerGoal}.
  */
 public class SoulWispWorker extends SoulWisp {
@@ -53,6 +56,17 @@ public class SoulWispWorker extends SoulWisp {
 
     public WispWorkerProfession getProfession() {
         return WispWorkerProfession.fromTool(this.getItemInHand(InteractionHand.MAIN_HAND));
+    }
+
+    /** Stiletto desbloquea espada/TNT; sin el pasivo ni siquiera se aceptan en la mano. */
+    public static boolean hasStilettoPassive(Player owner) {
+        if (owner == null) {
+            return false;
+        }
+        PlayerSkillCapabilityInterface skill =
+                IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerSkillCapability.INSTANCE);
+        return skill != null && skill.getSkillsPoints() != null
+                && skill.getSkillsPoints().getOrDefault(SkillEnum.WISP_STILETTO, 0) > 0;
     }
 
     public boolean hasAxe() {
@@ -202,8 +216,10 @@ public class SoulWispWorker extends SoulWisp {
                         return InteractionResult.SUCCESS;
                     }
                 }
-                // Acepta herramientas de trabajo (hachas, picos, azadas, espadas) y TNT.
-                if (WispWorkerProfession.fromTool(playerItemStack) != WispWorkerProfession.NONE) {
+                // Acepta hachas, picos y azadas. Espada y TNT requieren el pasivo Stiletto.
+                WispWorkerProfession profession = WispWorkerProfession.fromTool(playerItemStack);
+                boolean combat = profession == WispWorkerProfession.SWORD || profession == WispWorkerProfession.TNT;
+                if (profession != WispWorkerProfession.NONE && (!combat || hasStilettoPassive(player))) {
                     returnToolTo(player);
                     ItemStack itemstack = playerItemStack.copy();
                     itemstack.setCount(1);

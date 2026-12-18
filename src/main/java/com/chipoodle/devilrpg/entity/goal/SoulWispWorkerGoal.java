@@ -313,10 +313,7 @@ public class SoulWispWorkerGoal extends Goal {
     }
 
     private boolean hasStiletto(Player owner) {
-        PlayerSkillCapabilityInterface skill =
-                IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerSkillCapability.INSTANCE);
-        return skill != null && skill.getSkillsPoints() != null
-                && skill.getSkillsPoints().getOrDefault(SkillEnum.WISP_STILETTO, 0) > 0;
+        return SoulWispWorker.hasStilettoPassive(owner);
     }
 
     private boolean inventoryFull() {

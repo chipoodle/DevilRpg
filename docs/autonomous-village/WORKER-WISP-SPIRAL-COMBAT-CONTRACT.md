@@ -81,7 +81,7 @@ interno de 9 slots y las cuotas de saplings se conservan.
 - Daño: `ItemAttributeModifiers.compute(wisp.getAttributeValue(ATTACK_DAMAGE), MAINHAND)` del arma
   (2.0 base del wisp + modificadores de la espada; espada de hierro ≈7). Se aplica
   `target.hurt(level.damageSources().mobAttack(wisp), daño)`, `setLastHurtByMob`, `swing`, sonido.
-- **Requiere el pasivo Stiletto** (`WISP_STILETTO`); sin él `tick` solo sigue al dueño.
+- **Requiere el pasivo Stiletto** (`WISP_STILETTO`); sin él `mobInteract` rechaza la espada y `tick` solo sigue al dueño.
 - **Durabilidad:** `weapon.hurtAndBreak(1, wisp, EquipmentSlot.MAINHAND)` por cada golpe. Al romperse,
   la mano queda vacía → siguiente tick `fromTool=NONE` → sigue al dueño con `followOwnerWhileIdle`.
 - **Cadencia:** `cooldown = WORK_ACTION_TICKS = 20` ticks (1 s) por golpe; misma cadencia que el resto
@@ -90,7 +90,7 @@ interno de 9 slots y las cuotas de saplings se conservan.
 
 ## 4. TNT — `tickTnt`
 
-- **Requiere el pasivo Stiletto** (`WISP_STILETTO`), igual que la espada.
+- **Requiere el pasivo Stiletto** (`WISP_STILETTO`), igual que la espada: `mobInteract` rechaza el TNT sin él.
 - Mismo selector de objetivo y misma prioridad de voladores que la espada.
 - Se acerca al objetivo; cuando la entidad está a `TNT_TRIGGER_DISTANCE_SQ = 9.0` (≤3 bloques),
   consume **1 TNT** de la mano (`tnt.shrink(1)`), crea
@@ -184,3 +184,6 @@ desgaste). Al conceder el pasivo, Vex (volador, más lejano) recibe el primer go
 en 1181. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (442 assertions)`; árbol 37 nodos (34 skills, 19
 activas, 16 pasivas incluyendo EMPTY). Descripciones cortas y datos del nodo en
 `WISP-STILETTO-PASSIVE.md`.
+### Gate en mobInteract (18-dic 13:18)
+
+La espada/TNT ni siquiera se aceptan sin Stiletto: `SoulWispWorker.mobInteract` comprueba `hasStilettoPassive` (el mismo método estático que usa `SoulWispWorkerGoal.hasStiletto`). Salida de la sonda: `SWORD started=false swordRejected=true` → `STILETTO granted=true passiveBlocked=true swordAccepted=true` → `firstHurtFlying=1096 firstHurtGround=1182 ... flyingFirst=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`. Un wisp que ya tuviera espada/TNT de antes sin pasivo queda frenado por `tick` y solo sigue al dueño.
