@@ -9,7 +9,7 @@ Este documento es la referencia obligatoria antes de cambiar comportamiento de m
 contradice una regla de aquí, primero se actualiza el contrato y se justifica en el PR/commit; no se
 introduce una excepción silenciosa por especie.
 
-**Worker Wisp (17-dic-2026):** el antiguo “Ranger Wisp” es ahora el **Worker Wisp**. Su nuevo oficio,
+**Worker Wisp (17-dic-2026):** el antiguo “Worker Wisp” es ahora el **Worker Wisp**. Su nuevo oficio,
 inventario interno NBT, pasivo recolector y entrega al oso están especificados en
 [`WORKER-WISP-CONTRACT.md`](WORKER-WISP-CONTRACT.md). Este documento sigue siendo la autoridad para
 pertenencia, viaje y persistencia de minions; si un cambio del Worker Wisp toca NBT/equipo/viaje/restauración,
@@ -17,7 +17,7 @@ aplican las mismas reglas y la matriz completa de minions.
 
 ## 1. Invariante principal
 
-Para un minion persistente (lobo, oso, wisp de salud, wisp arquero, wisp ranger):
+Para un minion persistente (lobo, oso, wisp de salud, wisp arquero, wisp worker):
 
 > Si su UUID sigue en las listas de `PlayerMinionCapability` del jugador (que es lo que alimenta el icono
 > de la parte superior izquierda), el minion debe conservar su pertenencia, sus stats/efectos y su NBT, y
@@ -283,7 +283,7 @@ Antes de commitear un cambio de comportamiento de minions:
   ignorando `isRemoved()` y limpiando copias viejas?
 - [ ] ¿Añadir un minion nuevo actualizó lista, `allMinionIds`, huérfanos, `prepareAdoptedMinion`,
   recreación y sincronización cliente?
-- [ ] ¿La sonda cubre **todos** los tipos afectados (lobo, oso, wisp salud, arquero, ranger), con
+- [ ] ¿La sonda cubre **todos** los tipos afectados (lobo, oso, wisp salud, arquero, worker), con
   stats/efectos comparados antes/después y guardado/recarga?
 - [ ] ¿La sonda usa el evento previo al viaje, no una captura manual, y un save limpio?
 - [ ] ¿Los minions que el jugador invocó en el nivel actual se crearon con `create(level)` de ese

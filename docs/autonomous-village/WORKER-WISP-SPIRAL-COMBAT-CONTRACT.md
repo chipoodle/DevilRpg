@@ -2,7 +2,7 @@
 
 **Estado:** implementado y verificado el 18-dic-2026 (rama `refactor/open-world-guards`).
 Complementa a `WORKER-WISP-CONTRACT.md`. Cambios en `SoulWispWorkerGoal.java` y
-`WispWorkerProfession.java` (interacción en `SoulWispRanger.mobInteract` ya aceptaba cualquier oficio
+`WispWorkerProfession.java` (interacción en `SoulWispWorker.mobInteract` ya aceptaba cualquier oficio
 de `fromTool`). No cambia el formato de guardado.
 
 **Actualización 18-dic — pasivo Stiletto:** espada y TNT están agrupados en el pasivo
@@ -20,7 +20,7 @@ al dueño y no ataca; con él se habilitan ambos oficios. Descripciones y datos 
 4. `ItemTags.SWORDS` → `SWORD`
 5. `Items.TNT` → `TNT`
 
-`SoulWispRanger.mobInteract` acepta el item si `fromTool(...) != NONE` y guarda una copia de tamaño 1
+`SoulWispWorker.mobInteract` acepta el item si `fromTool(...) != NONE` y guarda una copia de tamaño 1
 (para TNT: **un TNT por interacción**; el resto queda en la mano del jugador). Mano vacía devuelve el
 item completo (durabilidad/NBT intactos). Dar otra herramienta devuelve la anterior. El inventario
 interno de 9 slots y las cuotas de saplings se conservan.

@@ -24,7 +24,7 @@ public class SoulWispModel<T extends SoulWisp> extends HierarchicalModel<T> impl
     public static final ModelLayerLocation DEFAULT_LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "soulwisp"), "main");
     public static final ModelLayerLocation ARCHER_LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "soulwisparcher"), "main");
     public static final ModelLayerLocation HEALTH_LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "soulwisphealth"), "main");
-    public static final ModelLayerLocation RANGER_LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "soulwispranger"), "main");
+    public static final ModelLayerLocation WORKER_LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "soulwispworker"), "main");
     private final ModelPart root;
     private final ModelPart body;
     private final ModelPart rightArm;

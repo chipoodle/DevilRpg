@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Arrays;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Skills · <b>primer gate automático del subsistema</b> (24-nov-2026).
@@ -132,7 +133,7 @@ public final class SkillCapabilityIntegrationTest {
                 "arbol: Blooming Sanctuary es hija directa de Mana Berry");
         SkillElement wispStiletto = builder.getSkillElementByEnum(SkillEnum.WISP_STILETTO);
         check(wispStiletto != null && wispStiletto.getParent() != null
-                        && "summoning:wispranger".equals(wispStiletto.getParent().getId().toString()),
+                        && "summoning:wispworker".equals(wispStiletto.getParent().getId().toString()),
                 "arbol: Stiletto cuelga de Worker Wisp");
         check(wispStiletto != null && wispStiletto.getDisplay() != null
                         && wispStiletto.getDisplay().getImage() != null
@@ -280,6 +281,20 @@ public final class SkillCapabilityIntegrationTest {
                 "compatibilidad: se agrega el icono de ARCANE_SEED");
         check(migrated.getSkillsPoints().size() == SKILLS.size(),
                 "compatibilidad: el mapa migrado vuelve a tener 34 skills");
+
+        // Renombrado SUMMON_WISP_RANGER -> SUMMON_WISP_WORKER: un mapa guardado con el nombre
+        // viejo debe deserializar y conservar los puntos del jugador.
+        HashMap<SkillEnum, Integer> legacyPoints = new HashMap<>(capability.getSkillsPoints());
+        legacyPoints.put(SkillEnum.SUMMON_WISP_WORKER, 5);
+        CompoundTag oldEnum = original.copy();
+        oldEnum.putByteArray("Skills", BytesUtil.toByteArray(legacyPoints));
+        String legacyBytes = new String(oldEnum.getByteArray("Skills"), StandardCharsets.ISO_8859_1)
+                .replace("SUMMON_WISP_WORKER", "SUMMON_WISP_RANGER");
+        oldEnum.putByteArray("Skills", legacyBytes.getBytes(StandardCharsets.ISO_8859_1));
+        PlayerSkillCapabilityImplementation legacyMigrated = new PlayerSkillCapabilityImplementation();
+        legacyMigrated.deserializeNBT(RegistryAccess.EMPTY, oldEnum);
+        check(Integer.valueOf(5).equals(legacyMigrated.getSkillsPoints().get(SkillEnum.SUMMON_WISP_WORKER)),
+                "compatibilidad: SUMMON_WISP_RANGER viejo migra a SUMMON_WISP_WORKER=5");
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -423,4 +438,3 @@ public final class SkillCapabilityIntegrationTest {
         }
     }
 }
-

@@ -17,7 +17,7 @@ se puede entregar/recuperar igual que cualquier herramienta.
 ## Datos del nodo
 
 - `SkillEnum.WISP_STILETTO("WispStiletto", "Stiletto", "wisp_stiletto", false, true)` — pasivo de minion.
-- `root_complete.json`: `id = summoning:wispstiletto`, `parent = summoning:wispranger`,
+- `root_complete.json`: `id = summoning:wispstiletto`, `parent = summoning:wispworker`,
   `capability = wisp_stiletto`, `maxskilllevel = 1`, `manacost = 0`, `frame = goal`.
 - Icono: `devilrpg:textures/gui/skill/stiletto.png` (el PNG de 128×128 que pasó el usuario;
   archivo `src/main/resources/assets/devilrpg/textures/gui/skill/stiletto.png`).
@@ -45,7 +45,7 @@ se puede entregar/recuperar igual que cualquier herramienta.
 - Catálogo SkillEnum: **34 skills reales** (19 activas + 16 pasivas incluyendo `EMPTY`); árbol JSON:
   **37 nodos** (34 skills + 3 raíces).
 - `SKILL_CAPABILITY_INTEGRATION_TEST`: **OK (442 assertions)** — incluye 2 aserciones nuevas para el
-  padre `summoning:wispranger` y la imagen `devilrpg:textures/gui/skill/stiletto.png`; los bucles de
+  padre `summoning:wispworker` y la imagen `devilrpg:textures/gui/skill/stiletto.png`; los bucles de
   catálogo/migración ahora cubren las 34 skills.
 - Sonda runtime `build/wisp-spiral-combat-lab-20261218` (actualizada con el gate): sin Stiletto,
   espada/TNT no hacen daño (`passiveBlocked=true`); tras conceder Stiletto, Vex recibe el primer golpe

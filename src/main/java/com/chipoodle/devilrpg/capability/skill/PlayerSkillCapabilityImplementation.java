@@ -22,6 +22,7 @@ import com.chipoodle.devilrpg.network.payload.SkillSetRotatePayload;
 import com.chipoodle.devilrpg.skillsystem.AbstractSkillExecutor;
 import com.chipoodle.devilrpg.skillsystem.SingletonSkillExecutorFactory;
 import com.chipoodle.devilrpg.util.BytesUtil;
+import com.chipoodle.devilrpg.util.SkillEnumLegacyMigration;
 import com.chipoodle.devilrpg.util.PowerEnum;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.core.BlockPos;
@@ -216,7 +217,7 @@ public class PlayerSkillCapabilityImplementation implements PlayerSkillCapabilit
         byte[] data = nbt.getByteArray(SKILL_SETS_KEY);
         if (data != null && data.length > 0) {
             try {
-                Object o = BytesUtil.toObject(data);
+                Object o = SkillEnumLegacyMigration.readObject(data);
                 if (o instanceof List<?> list) {
                     List<HashMap<PowerEnum, SkillEnum>> sets = new ArrayList<>();
                     for (Object el : list) {
@@ -236,7 +237,7 @@ public class PlayerSkillCapabilityImplementation implements PlayerSkillCapabilit
         List<HashMap<PowerEnum, SkillEnum>> sets = new ArrayList<>();
         HashMap<PowerEnum, SkillEnum> existing = null;
         try {
-            existing = (HashMap<PowerEnum, SkillEnum>) BytesUtil.toObject(nbt.getByteArray(POWERS_KEY));
+            existing = (HashMap<PowerEnum, SkillEnum>) SkillEnumLegacyMigration.readObject(nbt.getByteArray(POWERS_KEY));
         } catch (Exception ignored) {
         }
         sets.add(existing == null ? new HashMap<>() : existing);
@@ -260,7 +261,7 @@ public class PlayerSkillCapabilityImplementation implements PlayerSkillCapabilit
     public HashMap<SkillEnum, Integer> getSkillsPoints() {
         if (skillsCache != null) return skillsCache;
         try {
-            skillsCache = (HashMap<SkillEnum, Integer>) BytesUtil.toObject(nbt.getByteArray(SKILLS_KEY));
+            skillsCache = (HashMap<SkillEnum, Integer>) SkillEnumLegacyMigration.readObject(nbt.getByteArray(SKILLS_KEY));
         } catch (ClassNotFoundException | IOException e) {
             DevilRpg.LOGGER.error("Error en getSkillsPoints", e);
             return null;
@@ -307,7 +308,7 @@ public class PlayerSkillCapabilityImplementation implements PlayerSkillCapabilit
 
     private HashMap<SkillEnum, Integer> readStoredSkillsPoints() {
         try {
-            Object stored = BytesUtil.toObject(nbt.getByteArray(SKILLS_KEY));
+            Object stored = SkillEnumLegacyMigration.readObject(nbt.getByteArray(SKILLS_KEY));
             if (stored instanceof HashMap<?, ?> map) {
                 HashMap<SkillEnum, Integer> result = new HashMap<>();
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
@@ -413,7 +414,7 @@ public class PlayerSkillCapabilityImplementation implements PlayerSkillCapabilit
     @Override
     public SkillEnum getSkillFromByteArray(CompoundTag triggeredSkill) {
         try {
-            return (SkillEnum) BytesUtil.toObject(triggeredSkill.getByteArray(SKILL_BYTE_ARRAY_KEY));
+            return (SkillEnum) SkillEnumLegacyMigration.readObject(triggeredSkill.getByteArray(SKILL_BYTE_ARRAY_KEY));
         } catch (ClassNotFoundException | IOException e) {
             DevilRpg.LOGGER.error("Error en getSkillFromByteArray", e);
             return null;
@@ -436,7 +437,7 @@ public class PlayerSkillCapabilityImplementation implements PlayerSkillCapabilit
     @Override
     public HashMap<SkillEnum, ResourceLocation> getImagesOfSkills() {
         try {
-            HashMap<SkillEnum, String> object = (HashMap<SkillEnum, String>) BytesUtil.toObject(nbt.getByteArray(IMAGES_OF_SKILLS_KEY));
+            HashMap<SkillEnum, String> object = (HashMap<SkillEnum, String>) SkillEnumLegacyMigration.readObject(nbt.getByteArray(IMAGES_OF_SKILLS_KEY));
             return object.entrySet()
                     .stream()
                     .collect(Collectors.toMap(
@@ -633,8 +634,8 @@ public class PlayerSkillCapabilityImplementation implements PlayerSkillCapabilit
             return;
         }
         try {
-            HashMap<Object, Object> current = (HashMap<Object, Object>) BytesUtil.toObject(nbt.getByteArray(key));
-            HashMap<Object, Object> defaults = (HashMap<Object, Object>) BytesUtil.toObject(defaultNbt.getByteArray(key));
+            HashMap<Object, Object> current = (HashMap<Object, Object>) SkillEnumLegacyMigration.readObject(nbt.getByteArray(key));
+            HashMap<Object, Object> defaults = (HashMap<Object, Object>) SkillEnumLegacyMigration.readObject(defaultNbt.getByteArray(key));
             if (current == null || defaults == null) {
                 return;
             }

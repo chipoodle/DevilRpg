@@ -37,7 +37,7 @@ public class ModCreativeTabs {
                 populator.accept(ModItems.SOULBEAR_SPAWN_EGG.get());
                 populator.accept(ModItems.SOULWISP_HEALTH_SPAWN_EGG.get());
                 populator.accept(ModItems.SOULWISP_ARCHER_SPAWN_EGG.get());
-                populator.accept(ModItems.SOULWISP_RANGER_SPAWN_EGG.get());
+                populator.accept(ModItems.SOULWISP_WORKER_SPAWN_EGG.get());
                 populator.accept(ModItems.AGGRESSIVE_ZOMBIE_SPAWN_EGG.get());
                 populator.accept(ModItems.AGGRESSIVE_VEX_SPAWN_EGG.get());
                 // SCULK_CULTIVATOR_SPAWN_EGG se omite: SculkCultivatorEntity es legacy NoAI/silencioso

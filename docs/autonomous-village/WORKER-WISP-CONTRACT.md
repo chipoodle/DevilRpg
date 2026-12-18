@@ -1,8 +1,8 @@
 # Worker Wisp — contrato y guía de extensión
 
 **Estado:** implementado y verificado el 17-dic-2026 (rama `refactor/open-world-guards`, commits `0f05c9d9` y posteriores).
-**Alcance:** el antiguo **Ranger Wisp** pasó a ser **Worker Wisp**. El nombre visible cambió; el ID interno de la
-entidad (`devilrpg:wisp_ranger`), la clase `SoulWispRanger` y la skill `SUMMON_WISP_RANGER` se conservaron para no
+**Alcance:** el antiguo **Worker Wisp** pasó a ser **Worker Wisp**. El nombre visible cambió; el ID interno de la
+entidad (`devilrpg:wisp_worker`), la clase `SoulWispWorker` y la skill `SUMMON_WISP_WORKER` se conservaron para no
 romper entidades ya invocadas ni el registro de la skill.
 
 ## 1. Regla de guardado — leer antes de tocar skills
@@ -28,13 +28,13 @@ Los tests del árbol están ajustados al árbol fusionado: **36 nodos = 33 skill
 | Archivo | Responsabilidad |
 |---|---|
 | `src/main/java/com/chipoodle/devilrpg/entity/WispWorkerProfession.java` | Enum `NONE/LUMBERJACK/MINER/FARMER`; `fromTool` usa las tags `ItemTags.AXES/PICKAXES/HOES`. |
-| `src/main/java/com/chipoodle/devilrpg/entity/SoulWispRanger.java` | Entidad; `getProfession()`; inventario interno de 9 slots y cuotas de saplings con NBT; intercambio de herramientas en `mobInteract`. |
+| `src/main/java/com/chipoodle/devilrpg/entity/SoulWispWorker.java` | Entidad; `getProfession()`; inventario interno de 9 slots y cuotas de saplings con NBT; intercambio de herramientas en `mobInteract`. |
 | `src/main/java/com/chipoodle/devilrpg/entity/goal/SoulWispWorkerGoal.java` | Único goal de trabajo: despacha los tres oficios, colecciona y entrega. Antiguos `SoulWispChopLogsGoal`, `SoulWispPlantSaplingsGoal`, `SoulWispGatherLogItemsGoal` y `SoulWispHarvestGrassGoal` fueron borrados. |
 | `src/main/java/com/chipoodle/devilrpg/entity/SoulBear.java` | `getWorkerStorage()` expone el `SimpleContainer` real del oso para la entrega (antes el wisp no podía acceder a él). |
 | `src/main/java/com/chipoodle/devilrpg/skillsystem/skillinstance/MinionPassiveAttributes.java` | Ya no añade goals de recolector al spawn; `WISP_COLLECTOR` se consulta dinámicamente en `SoulWispWorkerGoal`. |
 | `src/main/java/com/chipoodle/devilrpg/util/SkillEnum.java` y `src/main/resources/assets/devilrpg/skills/root_complete.json` | Skill `WISP_COLLECTOR` / nodo `summoning:wispcollector`; título “Worker Wisp”. |
 
-Los goals se registran solo en `SoulWispRanger.registerGoals()`:
+Los goals se registran solo en `SoulWispWorker.registerGoals()`:
 prioridad 0 `PanicGoal`, 1 `SoulWispFollowOwnerGoal(16,12,true)`, 2 `SoulWispWorkerGoal`,
 4 `FloatGoal`, target 3 `HurtByTargetGoal`. El wisp conserva `requiresCustomPersistence() == true`.
 
@@ -58,7 +58,7 @@ prioridad 0 `PanicGoal`, 1 `SoulWispFollowOwnerGoal(16,12,true)`, 2 `SoulWispWor
 
 ## 4. Inventario interno y persistencia
 
-`SoulWispRanger` tiene `NonNullList<ItemStack>` de **9 slots** (`WispWorkerInventory` en NBT) y mapas
+`SoulWispWorker` tiene `NonNullList<ItemStack>` de **9 slots** (`WispWorkerInventory` en NBT) y mapas
 `WispSaplingQuota` / `WispSaplingQuotaSince`. Nada de esto se guarda en las manos: **la mano principal es solo
 la herramienta y nunca se sobrescribe con saplings/semillas** (el bug viejo de los goals anteriores, que
 podían escribir saplings en MAIN_HAND y perder el hacha, queda eliminado).
@@ -292,7 +292,7 @@ Los `scanCooldown` de escaneo/reintento no se tocan. Para cambiar el ritmo gener
 1. Añade el enum en `WispWorkerProfession` y su tag en `fromTool` (usar `ItemTags`, no `instanceof`, para
    incluir mods).
 2. Añade un `tickX` y su despacho en `SoulWispWorkerGoal.tick`.
-3. Si la profesión necesita estado persistente, añádelo a `SoulWispRanger` y a su NBT; no lo guardes en las
+3. Si la profesión necesita estado persistente, añádelo a `SoulWispWorker` y a su NBT; no lo guardes en las
    manos. Respeta radio/distancia del goal de seguimiento.
 4. Define qué drops son “materia prima”, cuáles se reservan y cuáles se entregan con `collectDrops`/`isDeliverable`.
 5. Prueba con cliente real (`build/...`), no solo con `FakePlayer` para `getOwner()`; actualiza contrato,

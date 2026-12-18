@@ -3771,11 +3771,11 @@ Focos de enemigos esparcidos por el mundo que **cambian el terreno** y que el ju
   **asaltar** (ver 3c).
 - ✅ **Objetivos defendidos**: el núcleo de una guarida ya no es un bloque suelto — foso con
   puentes, **sello** que solo cae al matar al cultivador, y el propio núcleo atacando (ver 3c).
-- ✅ **Minions que atienden a su dueño**: el wisp **ranger** abandona su tarea y vuelve cuando el jugador se
+- ✅ **Minions que atienden a su dueño**: el wisp **worker** abandona su tarea y vuelve cuando el jugador se
   aleja **más de 16 bloques** (deja de seguirlo al acercarse a 12; solo se teletransporta si de verdad no
   consigue alcanzarlo, a 32). Para que eso funcione hubo que declarar el flag `MOVE` en sus cuatro goals de
   trabajo (cortar, recoger madera, plantar, cosechar) y quitar un caso especial que **desactivaba** el
-  seguimiento en cuanto el ranger tenía el goal de cortar registrado — o sea que en la práctica nunca seguía
+  seguimiento en cuanto el worker tenía el goal de cortar registrado — o sea que en la práctica nunca seguía
   a su dueño.
 - **Descartado (probado y revertido): que cada enemigo gane rangos por sobrevivir.** Se implementó
   (`VeteranGrowth`: rangos por tiempo vivo + bajas, con más vida/daño/tamaño y más XP) y se **quitó**: la

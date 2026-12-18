@@ -59,8 +59,13 @@ public class ModItems {
             () -> new DeferredSpawnEggItem(ModEntities.WISP_ARCHER, 0x944c7f, 0x6b3636,
                     new Item.Properties().stacksTo(16)));
 
-    public static final DeferredHolder<Item, DeferredSpawnEggItem> SOULWISP_RANGER_SPAWN_EGG = ITEMS.register("soulwisp_ranger_spawn_egg",
-            () -> new DeferredSpawnEggItem(ModEntities.WISP_RANGER, 0x944e7f, 0x8b3636,
+    public static final DeferredHolder<Item, DeferredSpawnEggItem> SOULWISP_WORKER_SPAWN_EGG = ITEMS.register("soulwisp_worker_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.WISP_WORKER, 0x944e7f, 0x8b3636,
+                    new Item.Properties().stacksTo(16)));
+
+    /** Alias del spawn egg antiguo: conserva los ítems de mundos viejos; oculto del creativo. */
+    public static final DeferredHolder<Item, DeferredSpawnEggItem> SOULWISP_RANGER_LEGACY_SPAWN_EGG = ITEMS.register("soulwisp_ranger_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.WISP_RANGER_LEGACY, 0x944e7f, 0x8b3636,
                     new Item.Properties().stacksTo(16)));
 
     public static final DeferredHolder<Item, DeferredSpawnEggItem> AGGRESSIVE_ZOMBIE_SPAWN_EGG = ITEMS.register("aggressive_zombie_spawn_egg",

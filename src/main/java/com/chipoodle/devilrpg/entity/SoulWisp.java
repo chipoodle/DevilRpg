@@ -143,7 +143,7 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
 
     /**
      * Minion persistente: NO muere por no encontrar al dueño (desconectado o en otra dimensión). Solo muere
-     * si el dueño existe y está muerto, o si lo matan. Vale para los tres wisps (salud, arquero y ranger).
+     * si el dueño existe y está muerto, o si lo matan. Vale para los tres wisps (salud, arquero y worker).
      */
     @Override
     public boolean despawnsWithoutOwner() {

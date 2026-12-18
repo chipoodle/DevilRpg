@@ -691,7 +691,7 @@
         "parent": "summoning:wisparmy"
     },
     {
-        "id": "summoning:wispranger",
+        "id": "summoning:wispworker",
         "display": {
             "description": "Worker wisp: axe fells trees, pickaxe mines a safe spiral, hoe farms; sword fights (flyers first), TNT explodes on contact. No tool: follows you. Passives: Collector, Stiletto.",
             "icon": {
@@ -702,7 +702,7 @@
             "frame": "task"
         },
         "rewards": {},
-        "capability": "summon_wisp_ranger",
+        "capability": "summon_wisp_worker",
         "skillmanacost":{
             "maxskilllevel":"20",
             "manacost":"15",
@@ -729,7 +729,7 @@
             "resourcetype":"mana"
         },
         "rewards": {},
-        "parent": "summoning:wispranger"
+        "parent": "summoning:wispworker"
     },
     {
         "id": "summoning:wispstiletto",
@@ -750,7 +750,7 @@
             "resourcetype": "mana"
         },
         "rewards": {},
-        "parent": "summoning:wispranger"
+        "parent": "summoning:wispworker"
     },
     {
         "id": "summoning:wispicespear",

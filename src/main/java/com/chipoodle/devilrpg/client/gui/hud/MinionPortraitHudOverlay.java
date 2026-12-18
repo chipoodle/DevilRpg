@@ -82,8 +82,8 @@ public class MinionPortraitHudOverlay {
                     renderEntityPortrait(guiGraphics, i++, h.getHealth(), h.getMaxHealth(), skillCap.getImagesOfSkills().get(SkillEnum.SUMMON_WISP_HEALTH), h);
                 if (h instanceof SoulWispArcher)
                     renderEntityPortrait(guiGraphics, i++, h.getHealth(), h.getMaxHealth(), skillCap.getImagesOfSkills().get(SkillEnum.SUMMON_WISP_ARCHER), h);
-                if (h instanceof SoulWispRanger)
-                    renderEntityPortrait(guiGraphics, i++, h.getHealth(), h.getMaxHealth(), skillCap.getImagesOfSkills().get(SkillEnum.SUMMON_WISP_RANGER), h);
+                if (h instanceof SoulWispWorker)
+                    renderEntityPortrait(guiGraphics, i++, h.getHealth(), h.getMaxHealth(), skillCap.getImagesOfSkills().get(SkillEnum.SUMMON_WISP_WORKER), h);
             }
         }
     };

@@ -35,7 +35,7 @@ import java.util.Map;
  * pico o azada). Sin herramienta no trabaja. Su inventario interno guarda semillas/saplings y
  * productos; la entrega al dueño, al oso y al suelo la gestiona {@link SoulWispWorkerGoal}.
  */
-public class SoulWispRanger extends SoulWisp {
+public class SoulWispWorker extends SoulWisp {
     private static final int WORKER_INVENTORY_SIZE = 9;
     private static final String WORKER_INVENTORY_TAG = "WispWorkerInventory";
     private static final String SAPLING_QUOTA_TAG = "WispSaplingQuota";
@@ -47,7 +47,7 @@ public class SoulWispRanger extends SoulWisp {
     private final Map<Item, Integer> saplingQuota = new HashMap<>();
     private final Map<Item, Long> saplingQuotaSince = new HashMap<>();
 
-    public SoulWispRanger(EntityType<? extends SoulWispRanger> type, Level worldIn) {
+    public SoulWispWorker(EntityType<? extends SoulWispWorker> type, Level worldIn) {
         super(type, worldIn);
     }
 
@@ -178,13 +178,13 @@ public class SoulWispRanger extends SoulWisp {
     }
 
     public void updateLevel(Player owner) {
-        super.updateLevel(owner, null, null, SkillEnum.SUMMON_WISP_RANGER, true);
+        super.updateLevel(owner, null, null, SkillEnum.SUMMON_WISP_WORKER, true);
     }
 
     @Nullable
     @Override
-    public SoulWispRanger getBreedOffspring(@NotNull ServerLevel level, @NotNull AgeableMob ageableMob) {
-        return ModEntities.WISP_RANGER.get().create(level);
+    public SoulWispWorker getBreedOffspring(@NotNull ServerLevel level, @NotNull AgeableMob ageableMob) {
+        return ModEntities.WISP_WORKER.get().create(level);
     }
 
     @Override

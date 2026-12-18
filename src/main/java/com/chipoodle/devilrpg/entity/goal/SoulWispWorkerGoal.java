@@ -8,7 +8,7 @@ import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapabilityInt
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
 import com.chipoodle.devilrpg.entity.SoulBear;
-import com.chipoodle.devilrpg.entity.SoulWispRanger;
+import com.chipoodle.devilrpg.entity.SoulWispWorker;
 import com.chipoodle.devilrpg.entity.WispWorkerProfession;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.core.BlockPos;
@@ -90,7 +90,7 @@ public class SoulWispWorkerGoal extends Goal {
     private static final double COMBAT_REACH_SQ = 4.0D;
     private static final double TNT_TRIGGER_DISTANCE_SQ = 9.0D;
 
-    private final SoulWispRanger wisp;
+    private final SoulWispWorker wisp;
     private WispWorkerProfession lastProfession = WispWorkerProfession.NONE;
     private int cooldown;
     private int scanCooldown;
@@ -115,7 +115,7 @@ public class SoulWispWorkerGoal extends Goal {
     private int navStallTicks;
     private final Map<BlockPos, Long> blockedUntil = new HashMap<>();
 
-    public SoulWispWorkerGoal(SoulWispRanger wisp) {
+    public SoulWispWorkerGoal(SoulWispWorker wisp) {
         this.wisp = wisp;
         this.setFlags(EnumSet.of(Flag.MOVE));
     }

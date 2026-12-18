@@ -15,7 +15,7 @@ import com.chipoodle.devilrpg.entity.SoulBear;
 import com.chipoodle.devilrpg.entity.SoulWisp;
 import com.chipoodle.devilrpg.entity.SoulWispArcher;
 import com.chipoodle.devilrpg.entity.SoulWispHealth;
-import com.chipoodle.devilrpg.entity.SoulWispRanger;
+import com.chipoodle.devilrpg.entity.SoulWispWorker;
 import com.chipoodle.devilrpg.entity.SoulWolf;
 import com.chipoodle.devilrpg.init.ModDamageTypes;
 import com.chipoodle.devilrpg.init.ModEntities;
@@ -1050,19 +1050,19 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
     private String wispTypeWithMostPoints(Player player) {
         int health = 0;
         int archer = 0;
-        int ranger = 0;
+        int worker = 0;
         PlayerSkillCapabilityInterface skill =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerSkillCapability.INSTANCE);
         if (skill != null && skill.getSkillsPoints() != null) {
             health = skill.getSkillsPoints().getOrDefault(SkillEnum.SUMMON_WISP_HEALTH, 0);
             archer = skill.getSkillsPoints().getOrDefault(SkillEnum.SUMMON_WISP_ARCHER, 0);
-            ranger = skill.getSkillsPoints().getOrDefault(SkillEnum.SUMMON_WISP_RANGER, 0);
+            worker = skill.getSkillsPoints().getOrDefault(SkillEnum.SUMMON_WISP_WORKER, 0);
         }
-        if (archer > health && archer >= ranger) {
+        if (archer > health && archer >= worker) {
             return EntityType.getKey(ModEntities.WISP_ARCHER.get()).toString();
         }
-        if (ranger > health && ranger > archer) {
-            return EntityType.getKey(ModEntities.WISP_RANGER.get()).toString();
+        if (worker > health && worker > archer) {
+            return EntityType.getKey(ModEntities.WISP_WORKER.get()).toString();
         }
         return EntityType.getKey(ModEntities.WISP_HEALTH.get()).toString();
     }
@@ -1101,7 +1101,7 @@ public class PlayerMinionCapabilityImplementation implements PlayerMinionCapabil
                 wisp.updateLevel(player);
             } else if (minion instanceof SoulWispArcher wisp) {
                 wisp.updateLevel(player);
-            } else if (minion instanceof SoulWispRanger wisp) {
+            } else if (minion instanceof SoulWispWorker wisp) {
                 wisp.updateLevel(player);
             } else if (minion instanceof SoulBear bear) {
                 bear.updateLevel(player);

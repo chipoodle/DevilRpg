@@ -26,7 +26,7 @@ public final class ModEntities {
 	private static final String WISP_CURSE_NAME = "wisp_curse";
 	public static final String WISP_BOMB_NAME = "wisp_bomb";
 	public static final String WISP_ARCHER_NAME = "wisp_archer";
-	private static final String WISP_RANGER_NAME = "wisp_ranger"; // guardabosque: fusion de chopper+forester
+	private static final String WISP_WORKER_NAME = "wisp_worker"; // guardabosque: fusion de chopper+forester
 	public static final String SOUL_FROSTBALL_NAME = "soul_frostball";
 	/** Lanza de hielo explosiva del pasivo nuevo del wisp arquero (3 por disparo especial). */
 	public static final String ICE_SPEAR_NAME = "ice_spear";
@@ -61,10 +61,20 @@ public final class ModEntities {
 			.sized(EntityType.ALLAY.getWidth(), EntityType.ALLAY.getHeight())
 			.build(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, WISP_ARCHER_NAME).toString()));
 
-	public static final DeferredHolder<EntityType<?>, EntityType<SoulWispRanger>> WISP_RANGER = ENTITY_TYPES.register(WISP_RANGER_NAME,
-			() -> EntityType.Builder.of(SoulWispRanger::new, MobCategory.CREATURE)
+	public static final DeferredHolder<EntityType<?>, EntityType<SoulWispWorker>> WISP_WORKER = ENTITY_TYPES.register(WISP_WORKER_NAME,
+			() -> EntityType.Builder.of(SoulWispWorker::new, MobCategory.CREATURE)
 					.sized(EntityType.ALLAY.getWidth(), EntityType.ALLAY.getHeight())
-					.build(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, WISP_RANGER_NAME).toString()));
+					.build(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, WISP_WORKER_NAME).toString()));
+
+	/**
+	 * Alias de registro para entidades guardadas antes del renombrado a Worker Wisp. Se carga como
+	 * el mismo {@link SoulWispWorker}; no se reparte en creativo ni se usa para invocaciones nuevas.
+	 */
+	private static final String WISP_RANGER_LEGACY_NAME = "wisp_ranger";
+	public static final DeferredHolder<EntityType<?>, EntityType<SoulWispWorker>> WISP_RANGER_LEGACY = ENTITY_TYPES.register(WISP_RANGER_LEGACY_NAME,
+			() -> EntityType.Builder.of(SoulWispWorker::new, MobCategory.CREATURE)
+					.sized(EntityType.ALLAY.getWidth(), EntityType.ALLAY.getHeight())
+					.build(ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, WISP_RANGER_LEGACY_NAME).toString()));
 
 	public static final DeferredHolder<EntityType<?>, EntityType<FrostBall>> SOUL_FROSTBALL = ENTITY_TYPES.register(SOUL_FROSTBALL_NAME,
 			() -> EntityType.Builder.<FrostBall>of(FrostBall::new, MobCategory.MISC)
