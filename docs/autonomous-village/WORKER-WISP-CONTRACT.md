@@ -35,8 +35,10 @@ Los tests del árbol están ajustados al árbol fusionado: **36 nodos = 33 skill
 | `src/main/java/com/chipoodle/devilrpg/util/SkillEnum.java` y `src/main/resources/assets/devilrpg/skills/root_complete.json` | Skill `WISP_COLLECTOR` / nodo `summoning:wispcollector`; título “Worker Wisp”. |
 
 Los goals se registran solo en `SoulWispWorker.registerGoals()`:
-prioridad 0 `PanicGoal`, 1 `SoulWispFollowOwnerGoal(16,12,true)`, 2 `SoulWispWorkerGoal`,
-4 `FloatGoal`, target 3 `HurtByTargetGoal`. El wisp conserva `requiresCustomPersistence() == true`.
+prioridad 0 `PanicGoal`, **1 `SoulWispWorkerGoal`**, **2 `SoulWispFollowOwnerGoal(16,12,true)` como
+respaldo**, 4 `FloatGoal`, target 3 `HurtByTargetGoal`. El `WorkerGoal` manda: moverse no interrumpe
+la tala/planta/cosecha/combate; cuando no tiene tarea, su `followOwnerWhileIdle` sigue al dueño. El
+wisp conserva `requiresCustomPersistence() == true`.
 
 ## 3. Herramientas y estado inactivo
 
@@ -85,6 +87,10 @@ Reglas:
   Los drops que rompe el wisp se siguen capturando antes de romper, como siempre.
 - Se guardan en el inventario interno. **Los recursos de plantación (semillas y saplings) se reservan**; los
   saplings reservados por cuota no se entregan.
+- **Mano secundaria visible:** el inventario interno de 9 slots es la autoridad, pero la primera pila
+  no vacía se copia a la mano secundaria (`syncOffhandDisplay`) para que el jugador vea lo que lleva;
+  se sincroniza al guardar/recoger/entregar/gastar y se limpia antes de soltar equipo al morir para no
+  duplicar ítems.
 - **Semillas:** se usan para replantar y ampliar huecos. Nunca se entregan como una pila normal: mientras haya
   productos no-semilla, esos se entregan primero. Solo si el inventario está lleno de semillas se entrega el
   excedente de una pila, **conservando siempre 1 semilla** para poder plantar/replantar. Los saplings
@@ -276,8 +282,9 @@ Los `scanCooldown` de escaneo/reintento no se tocan. Para cambiar el ritmo gener
 - `findOwnerBear` busca osos cargados en todos los niveles del servidor mediante `getSoulBearMinions()`;
   no fuerza la carga de chunks. Si el oso está descargado o en otra dimensión no cargada, no se entrega y el
   ítem puede caer al suelo.
-- El seguimiento usa `SoulWispFollowOwnerGoal` con inicio >16 y teletransporte ≥32; por eso el trabajo se limita
-  a 12 bloques reales. Si se cambia ese goal, revisar `MAX_WORK_DISTANCE_SQ` y la profundidad.
+- El seguimiento de respaldo es `SoulWispFollowOwnerGoal` (prioridad 2, inicio >16, teletransporte ≥32),
+  pero el `WorkerGoal` de prioridad 1 manda mientras exista; `followOwnerWhileIdle` se usa solo cuando
+  no hay tarea. Por eso el trabajo se limita a 12 bloques reales (`MAX_WORK_DISTANCE_SQ`).
 - Las pruebas no cubren cada combinación posible de bloques/mods; los cultivos estándar y la minería de
   diamante sí están cubiertos por la sonda actual.
 

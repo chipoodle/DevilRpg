@@ -64,3 +64,26 @@ y el Collector recoge los ítems del leñador tirados en el suelo, ignorando la 
   cobbleDrops=16 pickDamaged=true`; `HOE converted=true hoeDamaged=true`; `SWORD ... flyingFirst=true
   swordDamaged=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`.
 - `SKILL_CAPABILITY_INTEGRATION_TEST OK (443 assertions)`; compilación normal OK.
+
+## Prioridad: tarea > recoger/entregar > seguir (18-dic 14:15)
+
+El historial anterior al Worker (antes de `2d0a352f`) impedía que `SoulWispFollowOwnerGoal` arrancara si el ranger tenía goals de trabajo registrados: la tarea mandaba. Al fusionar los goals en `SoulWispWorkerGoal` se dejó el seguimiento en prioridad 1; si el dueño se alejaba >16 bloques, el follow interrumpía la tala y ya no volvía al árbol.
+
+Ahora `SoulWispWorker.registerGoals` registra `SoulWispWorkerGoal` en **prioridad 1** y `SoulWispFollowOwnerGoal` en **prioridad 2** como respaldo. `SoulWispWorkerGoal.tick` hace: `tryDeliver` (si hay Collector) → recogida del suelo del oficio → tarea del oficio; si no hay tarea, `followOwnerWhileIdle` acerca al dueño a ≤2 bloques. Por tanto moverse no interrumpe tala/planta/cosecha/pelea; al terminar, si no queda nada, sigue al dueño. `PanicGoal` (0) sigue teniendo prioridad por huida.`n
+## Mano secundaria visible
+
+La primera pila no vacía del inventario interno se copia a la mano secundaria con `SoulWispWorker.syncOffhandDisplay()`; se actualiza en `storeWorkerItem`/`takeWorkerItem`, al cargar NBT y tras entregar en `tryDeliver`. `dropEquipment` limpia la mano secundaria antes de soltar equipo para no duplicar la copia visible al morir. El modelo ya es `ArmedModel` y el renderer usa `ItemInHandLayer`, así que el ítem se ve en la otra mano.
+
+## Evidencia 18-dic 14:27 — prioridad y mano secundaria
+
+Sonda `build/wisp-worker-lumberjack-lab-20261218` actualizada: al detectar `wisp.isChopping()` mueve al dueño a x=22 (>16 bloques); luego comprueba que la tala continúa y termina, que el hacha gasta durabilidad, que el ítem recogido se copia a la mano secundaria y que al terminar sigue al dueño. Salida:
+
+``text
+SETUP axe=true collector=true decoy=2 tree=6
+OFFHAND visible=minecraft:birch_log count=1
+PRIORITY ownerMovedWhileChopping=true wispStillChopping=true atTick=233
+LUMBERJACK decoyKept=true treeChopped=true axeDamaged=true axeDurability=2 ownerMovedWhileChopping=true taskPriority=true
+COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected=true offhandVisible=true followedAfterTask=true distSqOwner=0
+VERDICT DONE
+RESULT PASS
+``

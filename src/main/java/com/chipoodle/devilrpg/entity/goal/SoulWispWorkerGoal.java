@@ -488,6 +488,7 @@ public class SoulWispWorkerGoal extends Goal {
             if (delivered > 0) {
                 stack.shrink(delivered);
             }
+            wisp.syncOffhandDisplay();
             return delivered > 0;
         }
         ItemStack remainder = giveToOwnerOrBear(stack.copy(), owner);
@@ -500,6 +501,7 @@ public class SoulWispWorkerGoal extends Goal {
         } else {
             stack.setCount(remainder.getCount());
         }
+        wisp.syncOffhandDisplay();
         return true;
     }
 

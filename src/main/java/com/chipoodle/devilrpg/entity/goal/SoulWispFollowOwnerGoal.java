@@ -61,11 +61,9 @@ public class SoulWispFollowOwnerGoal extends Goal {
         } else if (this.soulWisp.distanceToSqr(owner) < (double) (this.startDistance * this.startDistance)) {
             return false;
         } else {
-            // Antes había aquí un caso especial que devolvía false si el worker tenía los goals de cortar o
-            // recoger madera registrados — y como SIEMPRE tiene el de cortar, en la práctica el worker nunca
-            // seguía a su dueño. Se quitó a propósito: ahora, si el dueño se aleja más allá de startDistance,
-            // suelta la tarea y vuelve (los goals de trabajo declaran el flag MOVE, así que esta prioridad
-            // manda de verdad mientras está activo).
+            // Respaldo de prioridad 2: el WorkerGoal (prioridad 1) manda mientras exista y solo sigue
+            // al dueño con followOwnerWhileIdle cuando no tiene tarea. Así moverse no interrumpe una
+            // tala/planta/cosecha/combate en curso; este goal solo actuaría si el WorkerGoal no corre.
             this.owner = owner;
             return true;
         }

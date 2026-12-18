@@ -77,6 +77,23 @@ public class SoulWispWorker extends SoulWisp {
         return workerInventory;
     }
 
+    /**
+     * El inventario interno es la autoridad; la mano secundaria es solo una vista de lo que lleva
+     * (la primera pila no vacía) para que el jugador vea en la otra mano lo recogido.
+     */
+    public void syncOffhandDisplay() {
+        ItemStack display = ItemStack.EMPTY;
+        for (ItemStack stack : workerInventory) {
+            if (!stack.isEmpty()) {
+                display = stack.copy();
+                break;
+            }
+        }
+        if (!ItemStack.matches(this.getItemInHand(InteractionHand.OFF_HAND), display)) {
+            this.setItemInHand(InteractionHand.OFF_HAND, display);
+        }
+    }
+
     /** Guarda un stack en el inventario del wisp. Devuelve true si cupo entero. */
     public boolean storeWorkerItem(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
@@ -100,6 +117,7 @@ public class SoulWispWorker extends SoulWisp {
                 stack.setCount(0);
             }
         }
+        syncOffhandDisplay();
         return stack.isEmpty();
     }
 
@@ -133,6 +151,7 @@ public class SoulWispWorker extends SoulWisp {
                 count -= take;
             }
         }
+        syncOffhandDisplay();
         return result;
     }
 
@@ -185,8 +204,10 @@ public class SoulWispWorker extends SoulWisp {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new PanicGoal(this, 1.25D));
-        this.goalSelector.addGoal(1, new SoulWispFollowOwnerGoal(this, 1.0D, 16.0F, 12.0F, true));
-        this.goalSelector.addGoal(2, new SoulWispWorkerGoal(this));
+        // La tarea manda: el WorkerGoal (prioridad 1) solo cede cuando no tiene nada que hacer y
+        // su propio followOwnerWhileIdle sigue al dueño. FollowOwnerGoal queda como respaldo.
+        this.goalSelector.addGoal(1, new SoulWispWorkerGoal(this));
+        this.goalSelector.addGoal(2, new SoulWispFollowOwnerGoal(this, 1.0D, 16.0F, 12.0F, true));
         this.goalSelector.addGoal(4, new FloatGoal(this));
         this.targetSelector.addGoal(3, new HurtByTargetGoal(this));
     }
@@ -313,6 +334,15 @@ public class SoulWispWorker extends SoulWisp {
                 }
             }
         }
+        syncOffhandDisplay();
+    }
+
+    @Override
+    protected void dropEquipment() {
+        // La mano secundaria es una copia visible del inventario interno; no debe soltarse como
+        // ítem aparte (duplicaría lo recogido). El inventario interno sigue siendo la autoridad.
+        this.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        super.dropEquipment();
     }
 
 }
