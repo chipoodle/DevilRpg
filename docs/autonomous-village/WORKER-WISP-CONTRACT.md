@@ -546,14 +546,18 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   roble oscuro** (requiere 4 saplings en total, repartidos en stacks; coloca 2×2 con `canSurvive`); cuota
   expira a 72,000 ticks; radios de siembra de saplings 10 alrededor del dueño; saplings de cuota no se
   entregan; no se crean saplings.
-- **Hojas que bloquean el paso a los troncos (18-dic 15:12):** antes de ir a un tronco,
-  `findBlockingLeaf` busca hojas en la línea wisp→tronco o dueño→tronco, o adyacentes al tronco.
-  `tickBlockingLeaves` las tala (20 ticks, drops y durabilidad reales) y las quita de `treeLeaves`.
-  `tickTreeLogs` **no elimina troncos bloqueados** de `treeLogs`; si `approach(..., false)` se atasca
-  100 ticks no hace `clearTree`: añade hojas cercanas (radio 2) a la cola, espera el bloqueo temporal de
-  100 ticks y reintenta. `tickTreeLeaves` también usa `approach(..., false)`. Resultado: se talan TODOS
-  los troncos (incluidos los laterales conectados por hojas) y no quedan troncos flotando. Evidencia en
-  `WISP-WORKER-LUMBERJACK-COLLECTOR.md` (sonda `leafEncased=true`, `allLogsChopped=true`, `leftoverLogs=0`).
+- **Solo hojas que bloquean el acceso a los troncos (16:35, corrige 15:12):** NO se poda el anillo
+  completo de hojas antes de talar. Antes de ir a un tronco, `findBlockingLeaf` busca hojas **solo en
+  la línea wisp→tronco o dueño→tronco**; `tickBlockingLeaves` las tala (20 ticks, drops y durabilidad
+  reales) y las quita de `treeLeaves`. Las hojas adyacentes que no estorban NO se tocan (se eliminó el
+  fallback de adyacentes). `tickTreeLogs` **no elimina troncos bloqueados** de `treeLogs`; si
+  `approach(..., false)` se atasca 100 ticks no hace `clearTree`: como último recurso añade hojas
+  cercanas (radio 2) a la cola, espera el bloqueo temporal de 100 ticks y reintenta. `tickTreeLeaves`
+  también usa `approach(..., false)` y solo poda el resto **después** de talar todos los troncos.
+  Resultado: se talan TODOS los troncos (incluidos los laterales conectados por hojas) sin podar el
+  árbol por delante y sin troncos flotando. Evidencia: sonda `leafEncased=true`, `leavesAtSetup=16`,
+  `leavesWhenLogsDone=7`, `leavesAfter=0`, `allLogsChopped=true`, `leftoverLogs=0`.
+  Ver `WISP-WORKER-LUMBERJACK-COLLECTOR.md`.
 - Tras la tala: si no hay árbol/hoja/cuota → `scanCooldown=10` y `followOwnerWhileIdle`; la recogida de suelo y
   entrega ocurre por el orden global de 13.1. Ver también `WISP-WORKER-LUMBERJACK-COLLECTOR.md`.
 

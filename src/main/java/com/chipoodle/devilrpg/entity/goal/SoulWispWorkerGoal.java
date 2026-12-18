@@ -1000,9 +1000,10 @@ public class SoulWispWorkerGoal extends Goal {
     }
 
     /**
-     * Busca una hoja que impida acercarse al tronco: primero en la línea wisp→tronco y
-     * dueño→tronco, y luego las hojas directamente adyacentes al tronco (el tronco estaba
-     * rodeado por hojas). Devuelve null si el tronco no tiene hojas bloqueantes.
+     * Busca una hoja que impida acercarse al tronco: solo en la línea wisp→tronco o
+     * dueño→tronco. NO se poda el anillo completo de hojas alrededor del tronco: las hojas
+     * que no estorban el acceso se dejan para después de talar los troncos. Si la navegación
+     * se atasca (approach devuelve 2), ahí sí se añaden hojas cercanas como último recurso.
      */
     private BlockPos findBlockingLeaf(ServerLevel level, Player owner, BlockPos log) {
         BlockPos leaf = firstLeafOnLine(level, wisp.blockPosition(), log);
@@ -1013,22 +1014,7 @@ public class SoulWispWorkerGoal extends Goal {
         if (leaf != null && !isBlocked(leaf)) {
             return leaf;
         }
-        BlockPos best = null;
-        double bestDistance = Double.MAX_VALUE;
-        int[] ox = {1, -1, 0, 0, 0, 0};
-        int[] oy = {0, 0, 1, -1, 0, 0};
-        int[] oz = {0, 0, 0, 0, 1, -1};
-        for (int k = 0; k < 6; k++) {
-            BlockPos q = log.offset(ox[k], oy[k], oz[k]);
-            if (level.getBlockState(q).is(BlockTags.LEAVES) && !isBlocked(q)) {
-                double d = q.distSqr(wisp.blockPosition());
-                if (d < bestDistance) {
-                    bestDistance = d;
-                    best = q;
-                }
-            }
-        }
-        return best;
+        return null;
     }
 
     /** Primera hoja muestreando la línea de bloques entre dos posiciones (sin incluir extremos). */

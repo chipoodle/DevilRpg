@@ -127,3 +127,36 @@ COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected
 VERDICT DONE
 RESULT PASS
 ```
+
+## 18-dic 16:35 — corrección: solo hojas bloqueantes, NO podar todo el árbol antes
+
+El usuario corrigió el fix de las 15:12: `findBlockingLeaf` todavía incluía hojas **adyacentes** al
+tronco, así que talaba el anillo completo (en la sonda, 14 de 14 hojas) antes de talar. Eso no es lo
+pedido: solo deben talarse las hojas que **estorban el acceso** al tronco o troncos; el resto se deja
+para después de talar.
+
+Cambio: `findBlockingLeaf` ahora busca **solo** la primera hoja de la línea `wisp→tronco` o
+`dueño→tronco`. Se eliminó el fallback de hojas adyacentes. Si `approach` se atasca 100 ticks,
+`addNearbyLeavesToClear(..., 2)` actúa solo como último recurso y no en el camino normal. El resto de
+la lógica (talar hojas bloqueantes, `treeLogs` sin descartar troncos bloqueados, `collectConnectedLogs`
+a través de hojas, `approach(..., false)`) se mantiene. `tickTreeLeaves` poda las hojas restantes
+**después** de talar todos los troncos, como antes.
+
+Sonda `build/wisp-worker-lumberjack-lab-20261218` (16 hojas: 14 alrededor de troncos + 2 no bloqueantes
+arriba; tronco lateral conectado por hoja; dueño a x=22.5; 2000 ticks):
+
+```text
+SETUP axe=true collector=true decoy=2 tree=6 leafEncased=true leavesAtSetup=16
+OFFHAND visible=minecraft:birch_log count=1
+PRIORITY ownerMovedWhileChopping=true wispStillChopping=true atTick=207
+LUMBERJACK decoyKept=true leafEncased=true allLogsChopped=true leftoverLogs=0 sideLogChopped=true leftoverPositions=[] leavesAtSetup=16 leavesAfter=0 leavesCleared=true leavesWhenLogsDone=7 axeDamaged=true axeDurability=13 ownerMovedWhileChopping=true taskPriority=true
+COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected=true offhandVisible=true followedAfterTask=true distSqOwner=1
+VERDICT DONE
+RESULT PASS
+```
+
+`leavesWhenLogsDone=7` de 16: cuando los 3 troncos ya estaban talados quedaban 7 hojas (solo se talaron
+9 bloqueantes antes); luego se podaron las 7 restantes. No se poda el árbol primero.
+
+Con 1500 ticks el primer intento terminó con 1 hoja restante y sin volver al dueño (aún podando);
+2000 ticks confirma el resultado completo. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443 assertions)`.
