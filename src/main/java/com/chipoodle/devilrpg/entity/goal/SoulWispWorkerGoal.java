@@ -100,6 +100,8 @@ public class SoulWispWorkerGoal extends Goal {
     // Árbol conectado actual.
     private final Set<BlockPos> treeLogs = new HashSet<>();
     private final List<BlockPos> treeLeaves = new ArrayList<>();
+    /** Hojas que estorban la ruta a un tronco: se talan antes de rendirse con ese tronco. */
+    private final Set<BlockPos> blockingLeaves = new HashSet<>();
     private Item treeSapling;
     private boolean treeFelled;
     private BlockPos chopAnimPos;
@@ -168,6 +170,10 @@ public class SoulWispWorkerGoal extends Goal {
      * objetivo temporalmente para que el oficio no se quede esperando para siempre.
      */
     private int approach(Player owner, BlockPos target, double reachSq) {
+        return approach(owner, target, reachSq, true);
+    }
+
+    private int approach(Player owner, BlockPos target, double reachSq, boolean abandonTaskOnStall) {
         if (wisp.distanceToSqr(Vec3.atCenterOf(target)) <= reachSq) {
             navTarget = null;
             navStallTicks = 0;
@@ -187,8 +193,10 @@ public class SoulWispWorkerGoal extends Goal {
             teleportNearOwner(owner);
             navTarget = null;
             navStallTicks = 0;
-            clearTree();
-            clearMineState();
+            if (abandonTaskOnStall) {
+                clearTree();
+                clearMineState();
+            }
             cooldown = 0;
             return 2;
         }
@@ -651,6 +659,10 @@ public class SoulWispWorkerGoal extends Goal {
     // ---------------------------------------------------------------------
 
     private void tickLumberjack(ServerLevel level, Player owner) {
+        if (!blockingLeaves.isEmpty()) {
+            tickBlockingLeaves(level, owner);
+            return;
+        }
         if (!treeLogs.isEmpty()) {
             tickTreeLogs(level, owner);
             return;
@@ -675,6 +687,7 @@ public class SoulWispWorkerGoal extends Goal {
     private void clearTree() {
         treeLogs.clear();
         treeLeaves.clear();
+        blockingLeaves.clear();
         treeSapling = null;
         treeFelled = false;
         clearChopAnimation(serverLevel());
@@ -761,18 +774,30 @@ public class SoulWispWorkerGoal extends Goal {
 
     private Set<BlockPos> collectConnectedLogs(ServerLevel level, BlockPos start, Block block) {
         Set<BlockPos> result = new HashSet<>();
+        Set<BlockPos> visited = new HashSet<>();
         ArrayList<BlockPos> queue = new ArrayList<>();
         queue.add(start);
         result.add(start);
+        visited.add(start);
         int[] ox = {1, -1, 0, 0, 0, 0};
         int[] oy = {0, 0, 1, -1, 0, 0};
         int[] oz = {0, 0, 0, 0, 1, -1};
+        int leavesVisited = 0;
         for (int i = 0; i < queue.size() && result.size() <= 128; i++) {
             BlockPos p = queue.get(i);
             for (int k = 0; k < 6; k++) {
                 BlockPos q = p.offset(ox[k], oy[k], oz[k]);
-                if (!result.contains(q) && level.getBlockState(q).getBlock() == block) {
+                if (!visited.add(q)) {
+                    continue;
+                }
+                BlockState state = level.getBlockState(q);
+                if (state.getBlock() == block) {
                     result.add(q);
+                    queue.add(q);
+                } else if (state.is(BlockTags.LEAVES) && leavesVisited < 512) {
+                    // Los troncos aislados por hojas siguen perteneciendo al mismo árbol: se
+                    // atraviesan las hojas para incluir TODOS los troncos en la tarea de tala.
+                    leavesVisited++;
                     queue.add(q);
                 }
             }
@@ -857,18 +882,37 @@ public class SoulWispWorkerGoal extends Goal {
     }
 
     private void tickTreeLogs(ServerLevel level, Player owner) {
-        treeLogs.removeIf(p -> isBlocked(p) || !level.getBlockState(p).is(BlockTags.LOGS));
+        // Un tronco bloqueado NO se elimina del árbol: se reintenta tras talar las hojas que
+        // estorban. Si se quitara de treeLogs, quedaría flotando y el árbol se daría por terminado.
+        treeLogs.removeIf(p -> !level.getBlockState(p).is(BlockTags.LOGS));
         if (treeLogs.isEmpty()) {
             markTreeFelledIfNeeded(level);
             return;
         }
         BlockPos target = treeLogs.stream()
+                .filter(p -> !isBlocked(p))
                 .min(Comparator.comparingDouble(p -> p.distSqr(wisp.blockPosition())))
                 .orElse(null);
         if (target == null) {
+            wisp.setChopping(false);
             return;
         }
-        if (approach(owner, target, INTERACT_DISTANCE_SQ) != 0) {
+        BlockPos blocker = findBlockingLeaf(level, owner, target);
+        if (blocker != null) {
+            blockingLeaves.add(blocker);
+            treeLeaves.add(blocker);
+            wisp.setChopping(false);
+            return;
+        }
+        int reached = approach(owner, target, INTERACT_DISTANCE_SQ, false);
+        if (reached == 2) {
+            // La navegación no llegó al tronco: no abandonar el árbol; abrir paso talando las
+            // hojas cercanas y reintentar cuando pase el bloqueo temporal de navegación.
+            addNearbyLeavesToClear(level, target, 2);
+            wisp.setChopping(false);
+            return;
+        }
+        if (reached != 0) {
             // Pausar la pose sin perder el progreso: si la inercia lo saca un instante del
             // radio, al volver debe continuar el mismo bloque en vez de reiniciar la tala.
             wisp.setChopping(false);
@@ -893,22 +937,24 @@ public class SoulWispWorkerGoal extends Goal {
         if (treeSapling != null) {
             wisp.addSaplingQuota(treeSapling, darkOak ? 4 : 2, level.getGameTime());
         }
-        treeLeaves.removeIf(p -> isBlocked(p) || !level.getBlockState(p).is(BlockTags.LEAVES));
+        treeLeaves.removeIf(p -> !level.getBlockState(p).is(BlockTags.LEAVES));
     }
 
     private void tickTreeLeaves(ServerLevel level, Player owner) {
-        treeLeaves.removeIf(p -> isBlocked(p) || !level.getBlockState(p).is(BlockTags.LEAVES));
+        treeLeaves.removeIf(p -> !level.getBlockState(p).is(BlockTags.LEAVES));
         if (treeLeaves.isEmpty()) {
             clearTree();
             return;
         }
         BlockPos target = treeLeaves.stream()
+                .filter(p -> !isBlocked(p))
                 .min(Comparator.comparingDouble(p -> p.distSqr(wisp.blockPosition())))
                 .orElse(null);
         if (target == null) {
+            wisp.setChopping(false);
             return;
         }
-        if (approach(owner, target, INTERACT_DISTANCE_SQ) != 0) {
+        if (approach(owner, target, INTERACT_DISTANCE_SQ, false) != 0) {
             wisp.setChopping(false);
             return;
         }
@@ -919,6 +965,109 @@ public class SoulWispWorkerGoal extends Goal {
         List<ItemStack> drops = breakBlock(target, owner, false);
         collectDrops(drops, owner, target);
         treeLeaves.remove(target);
+    }
+
+    /** Tala una hoja que bloquea la ruta al tronco antes de intentar llegar a ese tronco. */
+    private void tickBlockingLeaves(ServerLevel level, Player owner) {
+        blockingLeaves.removeIf(p -> !level.getBlockState(p).is(BlockTags.LEAVES));
+        if (blockingLeaves.isEmpty()) {
+            return;
+        }
+        BlockPos target = blockingLeaves.stream()
+                .filter(p -> !isBlocked(p))
+                .min(Comparator.comparingDouble(p -> p.distSqr(wisp.blockPosition())))
+                .orElse(null);
+        if (target == null) {
+            wisp.setChopping(false);
+            return;
+        }
+        int reached = approach(owner, target, INTERACT_DISTANCE_SQ, false);
+        if (reached != 0) {
+            if (reached == 2) {
+                addNearbyLeavesToClear(level, target, 2);
+            }
+            wisp.setChopping(false);
+            return;
+        }
+        if (!tickChopAnimation(level, target, WORK_ACTION_TICKS)) {
+            return;
+        }
+        clearChopAnimation(level);
+        List<ItemStack> drops = breakBlock(target, owner, false);
+        collectDrops(drops, owner, target);
+        blockingLeaves.remove(target);
+        treeLeaves.remove(target);
+    }
+
+    /**
+     * Busca una hoja que impida acercarse al tronco: primero en la línea wisp→tronco y
+     * dueño→tronco, y luego las hojas directamente adyacentes al tronco (el tronco estaba
+     * rodeado por hojas). Devuelve null si el tronco no tiene hojas bloqueantes.
+     */
+    private BlockPos findBlockingLeaf(ServerLevel level, Player owner, BlockPos log) {
+        BlockPos leaf = firstLeafOnLine(level, wisp.blockPosition(), log);
+        if (leaf != null && !isBlocked(leaf)) {
+            return leaf;
+        }
+        leaf = firstLeafOnLine(level, owner.blockPosition(), log);
+        if (leaf != null && !isBlocked(leaf)) {
+            return leaf;
+        }
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        int[] ox = {1, -1, 0, 0, 0, 0};
+        int[] oy = {0, 0, 1, -1, 0, 0};
+        int[] oz = {0, 0, 0, 0, 1, -1};
+        for (int k = 0; k < 6; k++) {
+            BlockPos q = log.offset(ox[k], oy[k], oz[k]);
+            if (level.getBlockState(q).is(BlockTags.LEAVES) && !isBlocked(q)) {
+                double d = q.distSqr(wisp.blockPosition());
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    best = q;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Primera hoja muestreando la línea de bloques entre dos posiciones (sin incluir extremos). */
+    private BlockPos firstLeafOnLine(ServerLevel level, BlockPos from, BlockPos to) {
+        int dx = to.getX() - from.getX();
+        int dy = to.getY() - from.getY();
+        int dz = to.getZ() - from.getZ();
+        int steps = Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
+        if (steps <= 1) {
+            return null;
+        }
+        for (int i = 1; i < steps; i++) {
+            BlockPos p = new BlockPos(
+                    (int) Math.round(from.getX() + dx * (double) i / steps),
+                    (int) Math.round(from.getY() + dy * (double) i / steps),
+                    (int) Math.round(from.getZ() + dz * (double) i / steps));
+            if (p.equals(from) || p.equals(to)) {
+                continue;
+            }
+            if (level.getBlockState(p).is(BlockTags.LEAVES)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** Añade a la cola de hojas bloqueantes las hojas en un cubo de radio {@code radius}. */
+    private void addNearbyLeavesToClear(ServerLevel level, BlockPos center, int radius) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    BlockPos p = center.offset(dx, dy, dz);
+                    if (level.getBlockState(p).is(BlockTags.LEAVES) && !isBlocked(p)) {
+                        blockingLeaves.add(p);
+                        treeLeaves.add(p);
+                    }
+                }
+            }
+        }
     }
 
     private Item saplingForLog(Block block) {

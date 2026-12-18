@@ -105,3 +105,25 @@ COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected
 VERDICT DONE
 RESULT PASS
 ``
+
+## 18-dic 15:12 — hojas bloqueantes y TODOS los troncos
+
+Log real de la partida (15:04:04): `[WorkerWisp] atascado yendo a BlockPos{x=99, y=65, z=104}; vuelvo junto al dueño`. Las hojas impedían la ruta al tronco; `approach` hacía `clearTree()` + teleport al dueño y el árbol quedaba a medias (troncos flotando rodeados de hojas). El goal viejo (`SoulWispChopLogsGoal`) talaba hojas entre el dueño y el tronco para abrir paso.
+
+Fix (commit de este bloque):
+- `collectConnectedLogs` ahora atraviesa hojas (mismo Block, máx 128 troncos, hasta 512 hojas visitadas) para incluir TODOS los troncos del mismo árbol, incluso los aislados por hojas (p. ej. tronco lateral).
+- `findBlockingLeaf`: hoja en línea wisp→tronco o dueño→tronco, o adyacente al tronco. `tickBlockingLeaves` la tala (20 ticks, drops/duración) antes de intentar el tronco; se quita de `treeLeaves`.
+- `tickTreeLogs` ya NO elimina troncos bloqueados de `treeLogs`; elige troncos no bloqueados y espera. `approach(..., false)` no hace `clearTree` al atascarse (se conserva el estado del árbol; default `true` para los demás oficios); añade hojas cercanas (radio 2) a la cola y reintenta tras el bloqueo de 100 ticks. `tickTreeLeaves` también usa `approach(..., false)`.
+- `looksLikeNaturalTree`/`hasNaturalGroundBeneath` siguen aceptando árboles con tronco inferior cortado.
+
+Sonda `build/wisp-worker-lumberjack-lab-20261218` rehecha: árbol con troncos rodeados de 14 hojas, tronco lateral en (4,103) separado por hoja en (5,103), gap inferior, señuelo, Collector, dueño movido a x=22.5 durante la tala. Con 1100 ticks quedó 1 tronco porque el wisp estaba entregando lejos; con 1500 ticks:
+
+```text
+SETUP axe=true collector=true decoy=2 tree=6 leafEncased=true leavesAtSetup=14
+OFFHAND visible=minecraft:birch_log count=1
+PRIORITY ownerMovedWhileChopping=true wispStillChopping=true atTick=196
+LUMBERJACK decoyKept=true leafEncased=true allLogsChopped=true leftoverLogs=0 sideLogChopped=true leftoverPositions=[] leavesAtSetup=14 leavesAfter=0 leavesCleared=true axeDamaged=true axeDurability=16 ownerMovedWhileChopping=true taskPriority=true
+COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected=true offhandVisible=true followedAfterTask=true distSqOwner=2
+VERDICT DONE
+RESULT PASS
+```

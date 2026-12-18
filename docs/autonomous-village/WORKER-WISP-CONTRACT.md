@@ -533,10 +533,11 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
 ### 13.4 Hacha / leñador (reglas añadidas tras la espiral)
 
 - `findTree`: candidatos `BlockTags.LOGS` con sapling real dentro de **radio 12** del dueño (dy -4..+7),
-  ordenados por distancia; para cada uno `collectConnectedLogs` (conectado 6-dir, mismo `Block`, máx 128),
-  `looksLikeNaturalTree` (hojas en caja ±3 y base natural directa **o** tronco a medio talar con suelo
-  natural a ≤4 por debajo vía `hasNaturalGroundBeneath`, atravesando aire/hojas/saplings); componentes
-  inválidos se añaden a `rejected` y se prueba el siguiente. No bloquea por un tocón/tronco
+  ordenados por distancia; para cada uno `collectConnectedLogs` (**conectado 6-dir atravesando hojas**,
+  mismo `Block`, máx 128 troncos y hasta 512 hojas visitadas: incluye troncos aislados por hojas que
+  pertenecen al mismo árbol), `looksLikeNaturalTree` (hojas en caja ±3 y base natural directa **o** tronco
+  a medio talar con suelo natural a ≤4 por debajo vía `hasNaturalGroundBeneath`, atravesando
+  aire/hojas/saplings); componentes inválidos se añaden a `rejected` y se prueba el siguiente. No bloquea por un tocón/tronco
   colocado. Solo troncos con `saplingForLog` conocido (roble, abedul, abeto, jungla, acacia, roble oscuro,
   cerezo, mangle; incluye pelados/wood); tallos carmesí no. `treeLeaves` hasta 96.
 - Tala/poda: 20 ticks (`WORK_ACTION_TICKS`) por bloque; `setChopping(true)` y `destroyBlockProgress(0..9)`; al
@@ -545,6 +546,14 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   roble oscuro** (requiere 4 saplings en total, repartidos en stacks; coloca 2×2 con `canSurvive`); cuota
   expira a 72,000 ticks; radios de siembra de saplings 10 alrededor del dueño; saplings de cuota no se
   entregan; no se crean saplings.
+- **Hojas que bloquean el paso a los troncos (18-dic 15:12):** antes de ir a un tronco,
+  `findBlockingLeaf` busca hojas en la línea wisp→tronco o dueño→tronco, o adyacentes al tronco.
+  `tickBlockingLeaves` las tala (20 ticks, drops y durabilidad reales) y las quita de `treeLeaves`.
+  `tickTreeLogs` **no elimina troncos bloqueados** de `treeLogs`; si `approach(..., false)` se atasca
+  100 ticks no hace `clearTree`: añade hojas cercanas (radio 2) a la cola, espera el bloqueo temporal de
+  100 ticks y reintenta. `tickTreeLeaves` también usa `approach(..., false)`. Resultado: se talan TODOS
+  los troncos (incluidos los laterales conectados por hojas) y no quedan troncos flotando. Evidencia en
+  `WISP-WORKER-LUMBERJACK-COLLECTOR.md` (sonda `leafEncased=true`, `allLogsChopped=true`, `leftoverLogs=0`).
 - Tras la tala: si no hay árbol/hoja/cuota → `scanCooldown=10` y `followOwnerWhileIdle`; la recogida de suelo y
   entrega ocurre por el orden global de 13.1. Ver también `WISP-WORKER-LUMBERJACK-COLLECTOR.md`.
 
