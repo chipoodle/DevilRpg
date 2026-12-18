@@ -1,6 +1,7 @@
 package com.chipoodle.devilrpg.skillsystem.skillinstance;
 
 import com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock;
+import com.chipoodle.devilrpg.block.PlantSoilPolicy;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityImplementation;
@@ -10,7 +11,6 @@ import com.chipoodle.devilrpg.skillsystem.AbstractSkillSeedsInInventoryExecutor;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -41,7 +41,7 @@ public class SkillArcaneSeed extends AbstractSkillSeedsInInventoryExecutor {
         Direction nearestDirection = Direction.getNearest(look.x, 0, look.z);
         BlockPos target = player.blockPosition().relative(nearestDirection);
         BlockState below = player.level().getBlockState(target.below());
-        boolean canPlace = player.level().isEmptyBlock(target) && below.is(BlockTags.DIRT);
+        boolean canPlace = player.level().isEmptyBlock(target) && PlantSoilPolicy.canPlantOn(below);
         return !player.getCooldowns().isOnCooldown(icon.getItem()) && canPlace && hasSeeds;
     }
 
@@ -63,7 +63,7 @@ public class SkillArcaneSeed extends AbstractSkillSeedsInInventoryExecutor {
         BlockPos target = player.blockPosition().relative(direction);
         BlockState below = level.getBlockState(target.below());
 
-        if (!level.isEmptyBlock(target) || !below.is(BlockTags.DIRT)) {
+        if (!level.isEmptyBlock(target) || !PlantSoilPolicy.canPlantOn(below)) {
             return;
         }
 

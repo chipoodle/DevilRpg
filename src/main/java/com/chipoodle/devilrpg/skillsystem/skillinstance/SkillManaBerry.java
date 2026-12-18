@@ -1,6 +1,7 @@
 package com.chipoodle.devilrpg.skillsystem.skillinstance;
 
 import com.chipoodle.devilrpg.block.ManaBerryBushBlock;
+import com.chipoodle.devilrpg.block.PlantSoilPolicy;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityImplementation;
@@ -10,7 +11,6 @@ import com.chipoodle.devilrpg.skillsystem.AbstractSkillSeedsInInventoryExecutor;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -38,7 +38,7 @@ public class SkillManaBerry extends AbstractSkillSeedsInInventoryExecutor {
         BlockPos playerBlockPos = player.blockPosition();
         BlockPos newBlockpos = playerBlockPos.relative(nearestDirection);
         BlockState belowBlockstate = player.level().getBlockState(newBlockpos.below());
-        boolean canPlace = player.level().isEmptyBlock(newBlockpos) && belowBlockstate.is(BlockTags.DIRT);
+        boolean canPlace = player.level().isEmptyBlock(newBlockpos) && PlantSoilPolicy.canPlantOn(belowBlockstate);
 
         return !player.getCooldowns().isOnCooldown(icon.getItem()) && canPlace && hasSeeds;
     }
@@ -61,7 +61,7 @@ public class SkillManaBerry extends AbstractSkillSeedsInInventoryExecutor {
         BlockPos playerBlockPos = playerIn.blockPosition();
         BlockPos newBlockpos = playerBlockPos.relative(nearestDirection);
         BlockState belowBlockstate = level.getBlockState(newBlockpos.below());
-        if (level.isEmptyBlock(newBlockpos) && belowBlockstate.is(BlockTags.DIRT)) {
+        if (level.isEmptyBlock(newBlockpos) && PlantSoilPolicy.canPlantOn(belowBlockstate)) {
             // Consumir una semilla del inventario
             consumeSeed(playerIn);
 

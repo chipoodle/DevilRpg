@@ -51,6 +51,11 @@ public class ManaBerryBushBlock extends BushBlock implements EntityBlock {
         );
     }
 
+    @Override
+    protected boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {
+        return PlantSoilPolicy.canPlantOn(state);
+    }
+
     public @NotNull ItemStack getCloneItemStack(@NotNull BlockGetter blockGetter, @NotNull BlockPos blockPos, @NotNull BlockState blockState) {
         return new ItemStack(ModItems.MANA_BERRY.get());
     }

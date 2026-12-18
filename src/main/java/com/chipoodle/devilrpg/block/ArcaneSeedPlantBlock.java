@@ -53,6 +53,11 @@ public class ArcaneSeedPlantBlock extends BushBlock implements EntityBlock {
     }
 
     @Override
+    protected boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {
+        return PlantSoilPolicy.canPlantOn(state);
+    }
+
+    @Override
     public @NotNull ItemStack getCloneItemStack(@NotNull LevelReader level,
                                                 @NotNull BlockPos pos,
                                                 @NotNull BlockState state) {
