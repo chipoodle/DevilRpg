@@ -2,7 +2,7 @@
 
 **Estado:** implementado y verificado el 17-dic-2026 (rama `refactor/open-world-guards`).
 **Solicitud del usuario:** *“las plantas que generan semillas y blueberries puedan ser plantadas tanto
-en netherrack como en sand y sus variantes”*.
+en netherrack como en sand y sus variantes”*, ampliada después con **soul sand**.
 
 ## 1. Plantas cubiertas
 
@@ -22,6 +22,7 @@ public static boolean canPlantOn(BlockState soil) {
     return soil.is(BlockTags.DIRT)
             || soil.is(Blocks.FARMLAND)
             || soil.is(Blocks.NETHERRACK)
+            || soil.is(Blocks.SOUL_SAND)
             || soil.is(BlockTags.SAND)        // sand + red sand (+ otras variantes del tag)
             || soil.is(Blocks.SUSPICIOUS_SAND);
 }
@@ -34,6 +35,7 @@ Suelos permitidos:
 | `dirt`, `grass_block`, `podzol`, `coarse_dirt`, `rooted_dirt`, `mycelium`, `moss_block`, `mud`, etc. (`BlockTags.DIRT`) | sí |
 | `farmland` | sí |
 | `netherrack` | sí |
+| `soul_sand` | sí |
 | `sand` | sí |
 | `red_sand` | sí |
 | `suspicious_sand` | sí |
@@ -65,6 +67,7 @@ las coloca y fuerza una actualización de vecino (piedra al lado) para verificar
 SOIL block.minecraft.dirt allowed=true manaCan=true arcaneCan=true manaStaysAfterNeighborUpdate=true arcaneStaysAfterNeighborUpdate=true ok=true
 SOIL block.minecraft.grass_block allowed=true ... ok=true
 SOIL block.minecraft.netherrack allowed=true ... ok=true
+SOIL block.minecraft.soul_sand allowed=true ... ok=true
 SOIL block.minecraft.sand allowed=true ... ok=true
 SOIL block.minecraft.red_sand allowed=true ... ok=true
 SOIL block.minecraft.suspicious_sand allowed=true ... ok=true
@@ -75,3 +78,5 @@ RESULT PASS
 
 Gates: `SKILL_CAPABILITY_INTEGRATION_TEST OK (430 assertions)`; compilación normal OK; procesos/ventana
 Minecraft de la sonda cerrados y verificados (`minecraft_processes=0`).
+
+
