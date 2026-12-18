@@ -107,6 +107,10 @@ Reglas:
 - Tala los troncos con el hacha real (`Block.getDrops` con tool + `destroyBlock(false)`; durabilidad con
   `ItemStack.hurtAndBreak(1, wisp, MAINHAND)`), poda hasta 96 hojas del árbol (`treeLeaves`). Los drops se
   colocan en inventario/entrega.
+- **Animación de tala restaurada (18:47):** el wisp vuelve a llamar `setChopping(true)` mientras tala (lo lee
+  `SoulWispModel` para la pose de cuerpo/brazos) y `level.destroyBlockProgress(wisp.getId(), pos, 0..9)` para
+  el crack del bloque; al terminar o cambiar de objetivo `clearChopAnimation` envía `-1` y apaga la pose. El
+  radio de tala es 6 bloques; si la inercia lo saca un tick, la animación se pausa sin perder el progreso.
 - Al quedar **todos** los troncos del componente, se registra una cuota: **2 saplings reales por árbol**;
   **roble oscuro: 4** (excepción 2×2). La cuota se añade en `markTreeFelledIfNeeded` (también cuando el último
   tronco se rompe en `tickTreeLogs`; no esperar a que se vacíe `treeLeaves`).
@@ -212,6 +216,23 @@ Reglas:
 
 ## 9. Reglas de balance y límites actuales
 
+### Ritmo de trabajo — 23% más lento (18:47)
+
+`WORK_SPEED_FACTOR = 0.77` y `slower(base) = ceil(base / 0.77)` (redondeo hacia arriba: nunca más rápido que
+lo pedido). Se aplica a la cadencia de trabajo de todos los oficios:
+
+| Acción | Antes (ticks) | Ahora |
+|---|---:|---:|
+| Tronco (animación completa) | 8 | 11 |
+| Hoja podada | 2 | 3 |
+| Roca del pico | 4 | 6 |
+| Mena tras romper | 6 | 8 |
+| Cosecha | 8 | 11 |
+| Sembrar semilla / sapling / convertir tierra | 6 | 8 |
+
+Los `scanCooldown` de escaneo/reintento y la velocidad de vuelo no se tocan. Si se quiere otro ritmo, cambiar
+solo `WORK_SPEED_FACTOR` y actualizar esta tabla.
+
 - El wisp trabaja solo **con herramienta**; si se la quitan, se queda ocioso y sigue al dueño. El pasivo
   Wisp Collector no lo hace trabajar por sí solo.
 - El colector no roba ítems del suelo; solo entrega lo producido (salvo semillas tiradas cerca, que son una
@@ -300,6 +321,21 @@ RESULT PASS
 
 La corrida `run3` (18:33) tras las correcciones de navegación/atasco volvió a dar `RESULT PASS` con la misma
 sonda contractual; el número de diamantes/XP varía con el azar de la mina (19 menas, +92 XP en esa corrida).
+
+**Corrida final run9 (18:57, animación restaurada + ritmo -23%):**
+
+```text
+ANIMATION choppingObserved=true choppingTicks=74 firstLogInterval=46
+DARKOAK treeGone=true quota=4 threeSaplingsOnly=true
+DARKOAK partialNoPlant=true plantedBefore=0
+DARKOAK planted=4 quotaLeft=0 expired=true
+CROPS wheat=true carrot=true potato=true beet=true torch=true pitcher=true cocoa=true wart=true berries=true melonGone=true pumpkinGone=true stemsKept=true produce=true
+SEED_SOURCES chestPotatoLeft=0 lootLootTableKept=true planted=true groundGone=true
+PICK woodenPickBlocked=true ironPick=true diamondOreLeft=107 diamonds=14 xpGained=65 pickHeld=true pickDamaged=true
+RESULT PASS
+```
+
+La pose `isChopping` se observó durante 74 ticks en la tala del roble oscuro y el intervalo medido entre el primer tick de animación y la rotura del tronco fue 46 ticks (incluye el desplazamiento); confirma que la animación existe y que la cadencia es más lenta. Con `slower(2)` las hojas tardan 3 ticks cada una; por eso la espera de granja se amplió a 700 ticks y la comprobación de cultivos pasó a exigir que el cultivo restablecido siga presente (algunos vuelven a crecer en la espera larga).
 
 Gates no-cliente: `.\gradlew.bat -Pa2nDiagnostics=true compileJava skillCapabilityTest --console=plain`
 → `SKILL_CAPABILITY_INTEGRATION_TEST: OK (430 assertions)`; después `.\gradlew.bat compileJava --console=plain`

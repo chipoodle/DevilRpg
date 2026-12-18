@@ -59,6 +59,8 @@ import java.util.Set;
  */
 public class SoulWispWorkerGoal extends Goal {
     private static final double SPEED = 1.0D;
+    /** 23% slower than the first Worker Wisp controller, rounded up to whole ticks. */
+    private static final double WORK_SPEED_FACTOR = 0.77D;
     private static final int WORK_RADIUS = 8;
     private static final double MAX_WORK_DISTANCE_SQ = 12.0D * 12.0D;
     private static final int DARK_OAK_QUOTA_TIMEOUT = 72_000;
@@ -73,6 +75,9 @@ public class SoulWispWorkerGoal extends Goal {
     private final List<BlockPos> treeLeaves = new ArrayList<>();
     private Item treeSapling;
     private boolean treeFelled;
+    private BlockPos chopAnimPos;
+    private int chopAnimTotal;
+    private int chopAnimRemaining;
 
     // Mina actual.
     private BlockPos minePos;
@@ -84,6 +89,10 @@ public class SoulWispWorkerGoal extends Goal {
     public SoulWispWorkerGoal(SoulWispRanger wisp) {
         this.wisp = wisp;
         this.setFlags(EnumSet.of(Flag.MOVE));
+    }
+
+    private static int slower(int baseTicks) {
+        return Math.max(1, (int) Math.ceil(baseTicks / WORK_SPEED_FACTOR));
     }
 
     @Override
@@ -121,6 +130,9 @@ public class SoulWispWorkerGoal extends Goal {
         if (wisp.distanceToSqr(Vec3.atCenterOf(target)) <= reachSq) {
             navTarget = null;
             navStallTicks = 0;
+            // Sin esto la navegación anterior sigue moviendo al wisp y puede salir del radio,
+            // reiniciando la animación de tala antes de completar el bloque.
+            wisp.getNavigation().stop();
             return 0;
         }
         BlockPos immutable = target.immutable();
@@ -312,7 +324,9 @@ public class SoulWispWorkerGoal extends Goal {
         }
         if (wisp.distanceToSqr(owner) > 9.0D) {
             if (wisp.distanceToSqr(owner) <= 256.0D || inventoryFull()) {
-                int reached = approach(owner, owner.blockPosition(), 4.0D);
+                // El centro del bloque del dueño está a ~0.5 de su entidad: exigir ≤1 bloque
+                // de distancia al centro garantiza que luego se cumple la entrega a ≤3 bloques.
+                int reached = approach(owner, owner.blockPosition(), 1.0D);
                 if (reached != 0) {
                     return true;
                 }
@@ -516,6 +530,39 @@ public class SoulWispWorkerGoal extends Goal {
         treeLeaves.clear();
         treeSapling = null;
         treeFelled = false;
+        clearChopAnimation(serverLevel());
+    }
+
+    /** La pose de tala la lee SoulWispModel; el crack del bloque se envía con destroyBlockProgress. */
+    private void clearChopAnimation(ServerLevel level) {
+        wisp.setChopping(false);
+        if (chopAnimPos != null) {
+            ServerLevel targetLevel = level != null ? level : serverLevel();
+            if (targetLevel != null) {
+                targetLevel.destroyBlockProgress(wisp.getId(), chopAnimPos, -1);
+            }
+        }
+        chopAnimPos = null;
+        chopAnimTotal = 0;
+        chopAnimRemaining = 0;
+    }
+
+    /** Devuelve true cuando la animación de tala ha completado el bloque. */
+    private boolean tickChopAnimation(ServerLevel level, BlockPos target, int totalTicks) {
+        if (!target.equals(chopAnimPos)) {
+            clearChopAnimation(level);
+            chopAnimPos = target.immutable();
+            chopAnimTotal = Math.max(1, totalTicks);
+            chopAnimRemaining = chopAnimTotal;
+        }
+        wisp.setChopping(true);
+        int elapsed = chopAnimTotal - chopAnimRemaining;
+        int progress = Math.min(9, Math.max(0, elapsed * 10 / chopAnimTotal));
+        level.destroyBlockProgress(wisp.getId(), target, progress);
+        if (--chopAnimRemaining > 0) {
+            return false;
+        }
+        return true;
     }
 
     private boolean findTree(ServerLevel level, Player owner) {
@@ -633,24 +680,26 @@ public class SoulWispWorkerGoal extends Goal {
             markTreeFelledIfNeeded(level);
             return;
         }
-        if (cooldown > 0) {
-            return;
-        }
         BlockPos target = treeLogs.stream()
                 .min(Comparator.comparingDouble(p -> p.distSqr(wisp.blockPosition())))
                 .orElse(null);
         if (target == null) {
             return;
         }
-        if (approach(owner, target, 16.0D) != 0) {
+        if (approach(owner, target, 36.0D) != 0) {
+            // Pausar la pose sin perder el progreso: si la inercia lo saca un instante del
+            // radio, al volver debe continuar el mismo bloque en vez de reiniciar la tala.
+            wisp.setChopping(false);
             return;
         }
-        BlockState state = level.getBlockState(target);
+        if (!tickChopAnimation(level, target, slower(8))) {
+            return;
+        }
+        clearChopAnimation(level);
         List<ItemStack> drops = breakBlock(target, owner, false);
         collectDrops(drops, owner, target);
         treeLogs.remove(target);
         markTreeFelledIfNeeded(level);
-        cooldown = 8;
     }
 
     private void markTreeFelledIfNeeded(ServerLevel level) {
@@ -666,12 +715,9 @@ public class SoulWispWorkerGoal extends Goal {
     }
 
     private void tickTreeLeaves(ServerLevel level, Player owner) {
-        treeLeaves.removeIf(p -> !level.getBlockState(p).is(BlockTags.LEAVES));
+        treeLeaves.removeIf(p -> isBlocked(p) || !level.getBlockState(p).is(BlockTags.LEAVES));
         if (treeLeaves.isEmpty()) {
             clearTree();
-            return;
-        }
-        if (cooldown > 0) {
             return;
         }
         BlockPos target = treeLeaves.stream()
@@ -680,13 +726,17 @@ public class SoulWispWorkerGoal extends Goal {
         if (target == null) {
             return;
         }
-        if (approach(owner, target, 16.0D) != 0) {
+        if (approach(owner, target, 36.0D) != 0) {
+            wisp.setChopping(false);
             return;
         }
+        if (!tickChopAnimation(level, target, slower(2))) {
+            return;
+        }
+        clearChopAnimation(level);
         List<ItemStack> drops = breakBlock(target, owner, false);
         collectDrops(drops, owner, target);
         treeLeaves.remove(target);
-        cooldown = 2;
     }
 
     private Item saplingForLog(Block block) {
@@ -743,7 +793,7 @@ public class SoulWispWorkerGoal extends Goal {
                 level.setBlock(spot, blockItem.getBlock().defaultBlockState(), 3);
                 wisp.consumeSaplingQuota(saplingItem, 1);
             }
-            cooldown = 6;
+            cooldown = slower(6);
             return true;
         }
         return false;
@@ -818,7 +868,7 @@ public class SoulWispWorkerGoal extends Goal {
                 descendInto(level, ore);
                 minePos = ore.below();
             }
-            cooldown = 6;
+            cooldown = slower(6);
             return;
         }
         if (minePos.getY() < ownerPos.getY() - 12 || !withinSafeRange(owner, minePos)) {
@@ -856,7 +906,7 @@ public class SoulWispWorkerGoal extends Goal {
         // por un pozo 1x1 (que es lo que lo dejaba atascado a 2 bloques de profundidad).
         descendInto(level, dug);
         minePos = dug.below();
-        cooldown = 4;
+        cooldown = slower(4);
     }
 
     private void descendInto(ServerLevel level, BlockPos dug) {
@@ -898,7 +948,7 @@ public class SoulWispWorkerGoal extends Goal {
             mineRetries = 0;
             scanCooldown = 20;
         }
-        cooldown = 4;
+        cooldown = slower(4);
     }
 
     private boolean withinSafeRange(Player owner, BlockPos pos) {
@@ -959,7 +1009,7 @@ public class SoulWispWorkerGoal extends Goal {
                 return;
             }
             harvestCrop(level, owner, mature);
-            cooldown = 8;
+            cooldown = slower(8);
             return;
         }
         if (tryPlantSeed(level, owner)) {
@@ -1121,7 +1171,7 @@ public class SoulWispWorkerGoal extends Goal {
             }
             if (level.setBlock(spot, state, 3)) {
                 stack.shrink(1);
-                cooldown = 6;
+                cooldown = slower(6);
                 return true;
             }
         }
@@ -1279,7 +1329,7 @@ public class SoulWispWorkerGoal extends Goal {
         }
         BlockState farmland = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
         level.setBlock(best, farmland, 3);
-        cooldown = 6;
+        cooldown = slower(6);
         return true;
     }
 
