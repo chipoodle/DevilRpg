@@ -28,6 +28,14 @@ inventario real ni añadirlo dos veces en pruebas de viaje/restauración.
 prioridad 1 (rompería tala/cosecha/minería al mover el jugador). El detalle está en `WORKER-WISP-CONTRACT.md`
 §13.1.
 
+**Ningún wisp lleva armadura (18-dic):** `SoulWisp` fija `setCanPickUpLoot(false)` y
+`canPickUpLoot()` devuelve `false`; el atributo `Attributes.ARMOR` base es **0.0** en los tres wisps. El
+Worker ya no puede recoger armadura tirada por el pickup vanilla de mobs (era la causa del peto de hierro
+con 6 de armadura: `CanPickUpLoot=1` solo en Worker porque `SoulWisp.canPickUpLoot()` exigía main hand).
+`SoulWisp.tick()` ejecuta `enforceNoArmor()`: vacía HEAD/CHEST/LEGS/FEET, devuelve el stack al suelo en
+servidor y repone ARMOR a 0; limpia partidas viejas con armadura equipada. Su Collector propio usa
+`ItemEntity`/inventario interno y no depende de `canPickUpLoot`. Ver `WORKER-WISP-CONTRACT.md` §13.9.
+
 ## 1. Invariante principal
 
 Para un minion persistente (lobo, oso, wisp de salud, wisp arquero, wisp worker):

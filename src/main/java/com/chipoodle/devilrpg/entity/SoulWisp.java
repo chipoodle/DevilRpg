@@ -90,6 +90,9 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
         this.setPathfindingMalus(PathType.WATER, -1.0F);
         this.setPathfindingMalus(PathType.WATER_BORDER, 16.0F);
         this.setPathfindingMalus(PathType.FENCE, -1.0F);
+        // Ningún wisp usa armadura ni el pickup automático de mobs; el Worker recoge con su propio
+        // Collector (inventario interno) y el pickup vanilla solo lograba equipar petos robados.
+        this.setCanPickUpLoot(false);
     }
 
     /**
@@ -104,7 +107,7 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
                 .add(Attributes.MAX_HEALTH, 8.0D)
                 .add(Attributes.FOLLOW_RANGE, 48.0D)
                 .add(Attributes.ATTACK_DAMAGE, 2.0D)
-                .add(Attributes.ARMOR, 0.15D);
+                .add(Attributes.ARMOR, 0.0D);
     }
 
     @Override
@@ -173,7 +176,7 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
 
         Objects.requireNonNull(this.getAttribute(Attributes.FLYING_SPEED)).setBaseValue(0.9F);
         Objects.requireNonNull(this.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(saludMaxima);
-        Objects.requireNonNull(this.getAttribute(Attributes.ARMOR)).setBaseValue(0.15D);
+        Objects.requireNonNull(this.getAttribute(Attributes.ARMOR)).setBaseValue(0.0D);
         Objects.requireNonNull(this.getAttribute(Attributes.MOVEMENT_SPEED)).setBaseValue(0.3F);
         Objects.requireNonNull(this.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(2.0D);
         Objects.requireNonNull(this.getAttribute(Attributes.FOLLOW_RANGE)).setBaseValue(48.0D);
@@ -208,6 +211,7 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
         } else {
             this.holdingItemAnimationTicks = Mth.clamp(this.holdingItemAnimationTicks - 1.0F, 0.0F, 5.0F);
         }
+        this.enforceNoArmor();
 
         /*if (this.random.nextFloat() < 0.05F) {
             for (int i = 0; i < this.random.nextInt(2) + 1; ++i) {
@@ -585,7 +589,30 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
 
     @Override
     public boolean canPickUpLoot() {
-        return !this.isOnPickupCooldown() && this.hasItemInMainHand();
+        return false;
+    }
+
+    /**
+     * Los wisps no llevan armadura. Si una partida vieja tiene un peto equipado (el antiguo
+     * pickup automático del Worker se lo puso al pasar sobre un drop), se le quita y se devuelve
+     * al suelo; el atributo ARMOR vuelve a 0. Ningún wisp debe mostrar barra de armadura.
+     */
+    private void enforceNoArmor() {
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack stack = this.getItemBySlot(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            this.setItemSlot(slot, ItemStack.EMPTY);
+            if (!this.level().isClientSide) {
+                this.spawnAtLocation(stack);
+            }
+        }
+        if (this.getAttribute(Attributes.ARMOR) != null
+                && this.getAttribute(Attributes.ARMOR).getBaseValue() != 0.0D) {
+            this.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        }
     }
 
     public boolean hasItemInMainHand() {

@@ -650,3 +650,29 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   pickDamaged=true`). Histórico: `WISP-WORKER-LUMBERJACK-COLLECTOR.md`, `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md`.
 
 > **Actualización 18-dic 14:40:** §13 consolida las reglas vigentes; prevalecen sobre secciones históricas si hay contradicción. Cubre prioridades/tick, interacción y rechazo sin matar, mano secundaria visible, Collector del suelo, entrega, hacha/leñador, pico/espiral, azada/granjero, espada/TNT, Stiletto, rename/migración, plantas/Flora/creativo y evidencia.
+
+### 13.9 Sin armadura ni pickup automático de mobs (18-dic-2026)
+
+- **Regla:** ningún wisp (salud, arquero, Worker) lleva armadura ni muestra barra de armadura. El
+  `Attributes.ARMOR` base de `SoulWisp` es **0.0** (antes 0.15, que se veía como 0 y apenas reducía daño).
+- **Causa del peto del Worker:** `SoulWisp.canPickUpLoot()` devolvía
+  `!isOnPickupCooldown() && hasItemInMainHand()`. Solo el Worker lleva herramienta en la mano principal
+  (los otros wisps no), así que el **pickup vanilla de mobs** (`Mob.pickUpItem`) le hacía recoger y
+  **equipar automáticamente** un `iron_chestplate` tirado en el suelo: `CanPickUpLoot=1`,
+  `ArmorItems[2]` peto con daño 223 y `ArmorDropChances[2]=2.0`. No era un `Attributes.ARMOR` de 6 añadido
+  a mano: era la base 0.15 + los 6 del peto lo que hacía `getArmorValue()=6` en el HUD.
+- **Fix:** `SoulWisp` constructor llama `setCanPickUpLoot(false)`; `canPickUpLoot()` devuelve **false**
+  siempre; `Attributes.ARMOR` queda en 0.0 en `setAttributes()` y `updateLevel()`. En cada `tick()` se
+  ejecuta `enforceNoArmor()`: si HEAD/CHEST/LEGS/FEET tienen algo, se vacía la ranura, se devuelve el
+  stack al suelo (`spawnAtLocation`, solo servidor) y se repone la base de ARMOR a 0.0. Esto limpia
+  partidas viejas con el peto ya equipado y aplica a todos los wisps.
+- **El Collector del Worker no depende del pickup vanilla:** sigue usando
+  `tryCollectProfessionGroundItems`/`tryCollectProfessionSeed` sobre `ItemEntity` y su inventario
+  interno; desactivar `canPickUpLoot` solo elimina el auto-equipamiento/recogida de basura por `Mob`.
+- **Sonda aislada `build/wisp-armor-lab-20261218`:** coloca un peto en CHEST del Worker (simula partida
+  vieja) y otro tirado en el suelo; 90 ticks después:
+  `SETUP axe=true chestEquipped=true canPickUpLoot=false`;
+  `ARMOR armorValue=0 armorBase=0.0 chestSlotEmpty=true canPickUpLoot=false chestsOnGround=2
+  strippedReturned=true`; `RESULT PASS`.
+- **No confundir con la mano secundaria:** `syncOffhandDisplay` copia la primera pila del inventario a
+  `OFF_HAND` (solo vista); no es armadura ni una ranura de armadura y no suma `ARMOR`.
