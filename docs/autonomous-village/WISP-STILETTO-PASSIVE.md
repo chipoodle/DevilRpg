@@ -66,3 +66,9 @@ aceptan y se habilitan `tickSword`/`tickTnt`.
 ## Gate en la mano (18-dic 13:18)
 
 `SoulWispWorker.mobInteract` rechaza la espada/TNT si `hasStilettoPassive(player)` es false: el item se queda en la mano del jugador y el wisp conserva su herramienta. Sonda `build/wisp-spiral-combat-lab-20261218`: `SWORD started=false swordRejected=true`; al conceder el pasivo, `STILETTO granted=true passiveBlocked=true swordAccepted=true`; luego `firstHurtFlying=1096 firstHurtGround=1182 ... flyingFirst=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`. Si un wisp viejo ya traía espada/TNT sin el pasivo, el gate de `tick` lo frena y solo sigue al dueño (y se la puedes devolver con mano vacía).
+
+### Fix: rechazar sin desaparecer/morir (18-dic 13:30)
+
+`SoulWisp.mobInteract` mata al wisp si recibe una interacción por **OFF_HAND** del dueño. Al rechazar la espada/TNT en la mano principal, el Worker devolvía `PASS`; el juego probaba entonces la mano secundaria y mataba al wisp. Ahora `SoulWispWorker.mobInteract` devuelve una acción consumida (`InteractionResult.sidedSuccess(level.isClientSide)`) en cualquier rechazo de la mano principal y nunca llama al `super.mobInteract` de `SoulWisp` (tampoco con OFF_HAND). Resultado: clic derecho con espada/TNT sin Stiletto no da nada, no cambia la mano del jugador, no mata ni desaparece al wisp. La sonda añade una llamada directa a `mobInteract(owner, OFF_HAND)` y comprueba `offHandSafe=true`.
+
+Sonda 18-dic 13:38: `SWORD started=false swordRejected=true offHandSafe=true`; tras Stiletto `passiveBlocked=true swordAccepted=true`; `firstHurtFlying=1103 firstHurtGround=1185 flyingFirst=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`.

@@ -203,10 +203,10 @@ public class SoulWispWorker extends SoulWisp {
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand hand) {
-        if (this.getOwner() != null && player == this.getOwner() && hand == InteractionHand.MAIN_HAND) {
-            if (this.isOwnedBy(player) || this.isTame()) {
+        if (this.getOwner() != null && player == this.getOwner()) {
+            if (hand == InteractionHand.MAIN_HAND && (this.isOwnedBy(player) || this.isTame())) {
                 ItemStack playerItemStack = player.getItemInHand(hand);
-                // Mano vacía: devolver la herramienta que lleve, sea hacha, pico o azada.
+                // Mano vacía: devolver la herramienta que lleve (o no hacer nada si no lleva).
                 if (playerItemStack.isEmpty()) {
                     ItemStack wispItemStack = this.getItemInHand(InteractionHand.MAIN_HAND);
                     if (!wispItemStack.isEmpty()) {
@@ -215,6 +215,9 @@ public class SoulWispWorker extends SoulWisp {
                         this.level().playSound(player, this, SoundEvents.ALLAY_ITEM_GIVEN, SoundSource.NEUTRAL, 2.0F, 1.0F);
                         return InteractionResult.SUCCESS;
                     }
+                    // Consumir la acción: si devolviéramos PASS, el juego probaría la mano
+                    // secundaria y el SoulWisp base mata al wisp al interactuar con OFF_HAND.
+                    return InteractionResult.sidedSuccess(this.level().isClientSide);
                 }
                 // Acepta hachas, picos y azadas. Espada y TNT requieren el pasivo Stiletto.
                 WispWorkerProfession profession = WispWorkerProfession.fromTool(playerItemStack);
@@ -228,9 +231,14 @@ public class SoulWispWorker extends SoulWisp {
                     this.level().playSound(player, this, SoundEvents.ALLAY_ITEM_GIVEN, SoundSource.NEUTRAL, 2.0F, 1.0F);
                     return InteractionResult.SUCCESS;
                 }
+                // Rechazado (espada/TNT sin Stiletto, o ítem que no es herramienta): consumir la
+                // acción sin tocar la mano del jugador ni al wisp; nunca caer a la mano secundaria.
+                return InteractionResult.sidedSuccess(this.level().isClientSide);
             }
+            // Interacción con la mano secundaria: no heredar el "matar al wisp" de SoulWisp.
+            return InteractionResult.PASS;
         }
-        return super.mobInteract(player, hand);
+        return InteractionResult.PASS;
     }
 
     private void returnToolTo(Player player) {

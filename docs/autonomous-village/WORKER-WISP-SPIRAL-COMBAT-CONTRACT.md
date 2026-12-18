@@ -187,3 +187,9 @@ activas, 16 pasivas incluyendo EMPTY). Descripciones cortas y datos del nodo en
 ### Gate en mobInteract (18-dic 13:18)
 
 La espada/TNT ni siquiera se aceptan sin Stiletto: `SoulWispWorker.mobInteract` comprueba `hasStilettoPassive` (el mismo método estático que usa `SoulWispWorkerGoal.hasStiletto`). Salida de la sonda: `SWORD started=false swordRejected=true` → `STILETTO granted=true passiveBlocked=true swordAccepted=true` → `firstHurtFlying=1096 firstHurtGround=1182 ... flyingFirst=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`. Un wisp que ya tuviera espada/TNT de antes sin pasivo queda frenado por `tick` y solo sigue al dueño.
+
+### Fix del clic derecho sin Stiletto (18-dic 13:30)
+
+`SoulWisp.mobInteract` tiene un camino que **mata** al wisp cuando el dueño interactúa con OFF_HAND. El rechazo de espada/TNT devolvía PASS y el fallback de mano secundaria ejecutaba ese camino. `SoulWispWorker.mobInteract` ahora consume la acción en la mano principal (`sidedSuccess`) sin cambiar ítems y no cae a `super`; tampoco mata por OFF_HAND. Sonda: se añade `mobInteract(owner, OFF_HAND)` directo y exige `offHandSafe=true` además de `swordRejected=true`; `RESULT PASS`.
+
+Sonda 13:38: `SWORD started=false swordRejected=true offHandSafe=true` → `STILETTO granted=true passiveBlocked=true swordAccepted=true` → `firstHurtFlying=1103 firstHurtGround=1185 flyingFirst=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`.
