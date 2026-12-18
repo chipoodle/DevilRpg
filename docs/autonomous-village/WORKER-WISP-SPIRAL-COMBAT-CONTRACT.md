@@ -5,6 +5,11 @@ Complementa a `WORKER-WISP-CONTRACT.md`. Cambios en `SoulWispWorkerGoal.java` y
 `WispWorkerProfession.java` (interacción en `SoulWispRanger.mobInteract` ya aceptaba cualquier oficio
 de `fromTool`). No cambia el formato de guardado.
 
+**Actualización 18-dic — pasivo Stiletto:** espada y TNT están agrupados en el pasivo
+`WISP_STILETTO` («Stiletto», hijo de Worker Wisp). Sin ese pasivo, el wisp con espada/TNT solo sigue
+al dueño y no ataca; con él se habilitan ambos oficios. Descripciones y datos del nodo en
+`WISP-STILETTO-PASSIVE.md`.
+
 ## 1. Oficios nuevos
 
 `WispWorkerProfession.fromTool` ahora reconoce, en este orden:
@@ -76,6 +81,7 @@ interno de 9 slots y las cuotas de saplings se conservan.
 - Daño: `ItemAttributeModifiers.compute(wisp.getAttributeValue(ATTACK_DAMAGE), MAINHAND)` del arma
   (2.0 base del wisp + modificadores de la espada; espada de hierro ≈7). Se aplica
   `target.hurt(level.damageSources().mobAttack(wisp), daño)`, `setLastHurtByMob`, `swing`, sonido.
+- **Requiere el pasivo Stiletto** (`WISP_STILETTO`); sin él `tick` solo sigue al dueño.
 - **Durabilidad:** `weapon.hurtAndBreak(1, wisp, EquipmentSlot.MAINHAND)` por cada golpe. Al romperse,
   la mano queda vacía → siguiente tick `fromTool=NONE` → sigue al dueño con `followOwnerWhileIdle`.
 - **Cadencia:** `cooldown = WORK_ACTION_TICKS = 20` ticks (1 s) por golpe; misma cadencia que el resto
@@ -84,6 +90,7 @@ interno de 9 slots y las cuotas de saplings se conservan.
 
 ## 4. TNT — `tickTnt`
 
+- **Requiere el pasivo Stiletto** (`WISP_STILETTO`), igual que la espada.
 - Mismo selector de objetivo y misma prioridad de voladores que la espada.
 - Se acerca al objetivo; cuando la entidad está a `TNT_TRIGGER_DISTANCE_SQ = 9.0` (≤3 bloques),
   consume **1 TNT** de la mano (`tnt.shrink(1)`), crea
@@ -152,7 +159,28 @@ Corrida contractual antigua (`build/wisp-worker-contract-lab-20261217`, run1 tra
 `RESULT PASS`. La espiral rompió 2 menas de diamante del recorrido, con drop, XP y desgaste de pico.`n
 La sonda antigua no mide durabilidad del hacha por separado; el código de tala/poda usa el mismo
 `breakBlock` que sí se midió para pico/azada y que llama `hurtAndBreak(1)` por tronco/hoja.
-`SKILL_CAPABILITY_INTEGRATION_TEST OK (430 assertions)`; compilación normal OK; antes de compilar y
+`SKILL_CAPABILITY_INTEGRATION_TEST OK (442 assertions)`; compilación normal OK; antes de compilar y
 lanzar la sonda se verificó que no hubiera Minecraft del usuario abierto; procesos/ventana de la
 sonda cerrados (`minecraft_processes=0`).
 
+
+## 8. Actualización 18-dic — gate del pasivo Stiletto
+
+Sonda `build/wisp-spiral-combat-lab-20261218` con el gate activo (misma sonda; se añadió la fase
+sin pasivo antes de concederlo):
+
+```text
+SPIRAL ... steps=8 spiralOk=true cobbleDrops=16 pickDamaged=true
+HOE converted=true hoeDamaged=true
+SWORD started=true zombieDistSq=40 vexDistSq=74
+STILETTO granted=true passiveBlocked=true
+SWORD firstHurtFlying=1085 firstHurtGround=1181 vexDamaged=true zombieDamaged=true swordDamaged=true flyingFirst=true wispAlive=true
+TNT consumed=true targetHurt=true wispAlive=false hand=minecraft:air
+RESULT PASS
+```
+
+Sin `WISP_STILETTO`, la espada no ataca (`passiveBlocked=true`: Vex y Husk intactos, espada sin
+desgaste). Al conceder el pasivo, Vex (volador, más lejano) recibe el primer golpe en 1085 y el Husk
+en 1181. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (442 assertions)`; árbol 37 nodos (34 skills, 19
+activas, 16 pasivas incluyendo EMPTY). Descripciones cortas y datos del nodo en
+`WISP-STILETTO-PASSIVE.md`.

@@ -273,6 +273,12 @@ public class SoulWispWorkerGoal extends Goal {
             followOwnerWhileIdle(owner);
             return;
         }
+        // Espada y TNT son un solo pasivo (Stiletto); sin él el wisp solo acompaña al dueño.
+        if ((profession == WispWorkerProfession.SWORD || profession == WispWorkerProfession.TNT)
+                && !hasStiletto(owner)) {
+            followOwnerWhileIdle(owner);
+            return;
+        }
         wisp.releaseExpiredSaplingQuota(level.getGameTime(), DARK_OAK_QUOTA_TIMEOUT);
         if (cooldown > 0) {
             cooldown--;
@@ -304,6 +310,13 @@ public class SoulWispWorkerGoal extends Goal {
                 IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerSkillCapability.INSTANCE);
         return skill != null && skill.getSkillsPoints() != null
                 && skill.getSkillsPoints().getOrDefault(SkillEnum.WISP_COLLECTOR, 0) > 0;
+    }
+
+    private boolean hasStiletto(Player owner) {
+        PlayerSkillCapabilityInterface skill =
+                IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerSkillCapability.INSTANCE);
+        return skill != null && skill.getSkillsPoints() != null
+                && skill.getSkillsPoints().getOrDefault(SkillEnum.WISP_STILETTO, 0) > 0;
     }
 
     private boolean inventoryFull() {

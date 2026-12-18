@@ -652,7 +652,7 @@
     {
         "id": "summoning:wispregeneration",
         "display": {
-            "description": "The wisp's aura regenerates the health of you and your allies.",
+            "description": "The wisp's aura regenerates you and nearby allies.",
             "icon": {
                 "item": "minecraft:glass_pane",
                 "minecraft:glass_panenbt": 1
@@ -693,7 +693,7 @@
     {
         "id": "summoning:wispranger",
         "display": {
-            "description": "Summon a worker wisp that takes on the trade of the tool you give it: an axe fells trees and replants saplings, a pickaxe seeks ores around its master, and a hoe tends and harvests crops. With no tool it only follows you. Its Collector passive delivers the products of its work.",
+            "description": "Worker wisp: axe fells trees, pickaxe mines a safe spiral, hoe farms; sword fights (flyers first), TNT explodes on contact. No tool: follows you. Passives: Collector, Stiletto.",
             "icon": {
                 "item": "devilrpg:item_summon"
             },
@@ -713,7 +713,7 @@
     {
         "id": "summoning:wispcollector",
         "display": {
-            "description": "The wisp gathers the products of whichever trade it is working and carries them to its master. If your inventory is full, it places them in your Soul Bear's pouches (Riding Bear); if those are full too, they are left on the ground.",
+            "description": "Collects the wisp's drops and delivers them to you, then to your Soul Bear's pouches; if both are full, they drop on the ground.",
             "icon": {
                 "item": "minecraft:glass_pane",
                 "minecraft:glass_panenbt": 1
@@ -732,9 +732,30 @@
         "parent": "summoning:wispranger"
     },
     {
+        "id": "summoning:wispstiletto",
+        "display": {
+            "description": "Unlocks the wisp's sword melee (flying foes first) and TNT living bomb. The sword loses durability.",
+            "icon": {
+                "item": "minecraft:glass_pane",
+                "minecraft:glass_panenbt": 1
+            },
+            "title": "Stiletto",
+            "image": "devilrpg:textures/gui/skill/stiletto.png",
+            "frame": "goal"
+        },
+        "capability": "wisp_stiletto",
+        "skillmanacost": {
+            "maxskilllevel": "1",
+            "manacost": "0",
+            "resourcetype": "mana"
+        },
+        "rewards": {},
+        "parent": "summoning:wispranger"
+    },
+    {
         "id": "summoning:wispicespear",
         "display": {
-            "description": "Now and then your archer wisp hurls a volley of three oversized ice spears that hunt down the nearest foe and burst in a freezing splash, sparing your allies and the land. Each spear sips half a point of your mana; when it runs dry, the volley stops.",
+            "description": "Archer wisp may hurl three homing ice spears that burst on impact; each costs 0.5 mana.",
             "icon": {
                 "item": "minecraft:glass_pane",
                 "minecraft:glass_panenbt": 1

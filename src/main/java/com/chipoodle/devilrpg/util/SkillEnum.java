@@ -22,6 +22,8 @@ public enum SkillEnum {
     MOUNT_BEAR("MountBear","Mount Bear","mount_bear",true,true),
     WISP_REGENERATION("WispRegeneration","Wisp Regeneration" ,"wisp_regeneration" ,false , true ),
     WISP_COLLECTOR("WispCollector","Wisp Collector" ,"wisp_collector" ,false , true ),
+    /** Pasivo del Worker Wisp: desbloquea la espada melee (voladores primero) y el TNT kamikaze. */
+    WISP_STILETTO("WispStiletto","Stiletto" ,"wisp_stiletto" ,false , true ),
     /** Pasivo del wisp arquero: probabilidad de lanzar 3 lanzas de hielo explosivas que persiguen enemigos. */
     WISP_ICE_SPEAR("WispIceSpear","Ice Spear Volley" ,"wisp_ice_spear" ,false , true ),
     //FROSTBALL("Frostball","Frostball","frostball",true,false),
