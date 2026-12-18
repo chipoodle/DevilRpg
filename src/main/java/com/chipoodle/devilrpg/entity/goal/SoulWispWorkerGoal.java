@@ -80,6 +80,8 @@ public class SoulWispWorkerGoal extends Goal {
     /** Distancia máxima al centro del bloque para operar (≈1.6 bloques, igual que el leñador original). */
     private static final double INTERACT_DISTANCE_SQ = 2.6D;
     private static final int WORK_RADIUS = 8;
+    /** El árbol puede estar algo más lejos que el radio de granja: límite de seguridad de 12. */
+    private static final int TREE_SEARCH_RADIUS = 12;
     private static final int SEED_SOURCE_RADIUS = 12;
     private static final double MAX_WORK_DISTANCE_SQ = 12.0D * 12.0D;
     private static final int DARK_OAK_QUOTA_TIMEOUT = 72_000;
@@ -290,6 +292,9 @@ public class SoulWispWorkerGoal extends Goal {
             scanCooldown--;
             return;
         }
+        if (tryCollectProfessionGroundItems(level, owner)) {
+            return;
+        }
         switch (profession) {
             case LUMBERJACK -> tickLumberjack(level, owner);
             case MINER -> tickMiner(level, owner);
@@ -314,6 +319,76 @@ public class SoulWispWorkerGoal extends Goal {
 
     private boolean hasStiletto(Player owner) {
         return SoulWispWorker.hasStilettoPassive(owner);
+    }
+
+    /**
+     * Wisp Collector: recoge del suelo los ítems que pertenecen al oficio actual (troncos,
+     * saplings, palos y manzanas para el leñador; menas/materiales para el minero; semillas y
+     * cosecha para el granjero; espadas/TNT para sus oficios). Los ítems se guardan y el mismo
+     * Collector los entrega al dueño/oso o los deja caer si no caben.
+     */
+    private boolean tryCollectProfessionGroundItems(ServerLevel level, Player owner) {
+        if (!hasCollector(owner)) {
+            return false;
+        }
+        WispWorkerProfession profession = wisp.getProfession();
+        if (profession == WispWorkerProfession.NONE) {
+            return false;
+        }
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class,
+                wisp.getBoundingBox().inflate(WORK_RADIUS),
+                e -> e.isAlive() && !e.isRemoved()
+                        && isProfessionGroundItem(e.getItem(), profession))) {
+            ItemStack original = item.getItem();
+            int before = original.getCount();
+            ItemStack copy = original.copy();
+            if (!wisp.storeWorkerItem(copy)) {
+                continue;
+            }
+            int moved = before - copy.getCount();
+            if (moved <= 0) {
+                continue;
+            }
+            original.shrink(moved);
+            if (original.isEmpty()) {
+                item.discard();
+            } else {
+                item.setItem(original);
+            }
+            scanCooldown = 8;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isProfessionGroundItem(ItemStack stack, WispWorkerProfession profession) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        return switch (profession) {
+            case LUMBERJACK -> stack.is(ItemTags.LOGS) || stack.is(ItemTags.SAPLINGS)
+                    || stack.is(ItemTags.LEAVES) || stack.is(Items.STICK) || stack.is(Items.APPLE);
+            case MINER -> isMinerGroundItem(stack);
+            case FARMER -> isSeed(stack) || stack.is(Items.WHEAT) || stack.is(Items.BEETROOT)
+                    || stack.is(Items.MELON_SLICE) || stack.is(Items.MELON) || stack.is(Items.PUMPKIN);
+            case SWORD -> stack.is(ItemTags.SWORDS);
+            case TNT -> stack.is(Items.TNT);
+            default -> false;
+        };
+    }
+
+    private boolean isMinerGroundItem(ItemStack stack) {
+        if (stack.is(Items.RAW_IRON) || stack.is(Items.RAW_GOLD) || stack.is(Items.RAW_COPPER)
+                || stack.is(Items.COAL) || stack.is(Items.DIAMOND) || stack.is(Items.EMERALD)
+                || stack.is(Items.LAPIS_LAZULI) || stack.is(Items.REDSTONE) || stack.is(Items.QUARTZ)
+                || stack.is(Items.ANCIENT_DEBRIS) || stack.is(Items.NETHERITE_SCRAP)) {
+            return true;
+        }
+        if (stack.getItem() instanceof BlockItem blockItem) {
+            BlockState state = blockItem.getBlock().defaultBlockState();
+            return isOre(state) || isMineableRock(state);
+        }
+        return false;
     }
 
     private boolean inventoryFull() {
@@ -637,11 +712,10 @@ public class SoulWispWorkerGoal extends Goal {
 
     private boolean findTree(ServerLevel level, Player owner) {
         BlockPos center = owner.blockPosition();
-        BlockPos best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (int dx = -WORK_RADIUS; dx <= WORK_RADIUS; dx++) {
+        List<BlockPos> candidates = new ArrayList<>();
+        for (int dx = -TREE_SEARCH_RADIUS; dx <= TREE_SEARCH_RADIUS; dx++) {
             for (int dy = -4; dy <= 7; dy++) {
-                for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
+                for (int dz = -TREE_SEARCH_RADIUS; dz <= TREE_SEARCH_RADIUS; dz++) {
                     BlockPos pos = center.offset(dx, dy, dz);
                     if (isBlocked(pos)) {
                         continue;
@@ -655,26 +729,32 @@ public class SoulWispWorkerGoal extends Goal {
                         continue;
                     }
                     double d = pos.distSqr(center);
-                    if (d < bestDistance && d <= MAX_WORK_DISTANCE_SQ * 2) {
-                        bestDistance = d;
-                        best = pos;
+                    if (d <= MAX_WORK_DISTANCE_SQ) {
+                        candidates.add(pos);
                     }
                 }
             }
         }
-        if (best == null) {
-            return false;
+        candidates.sort(Comparator.comparingDouble(p -> p.distSqr(center)));
+        // Un tocón/tronco colocado cerca no debe bloquear los árboles válidos que haya detrás.
+        Set<BlockPos> rejected = new HashSet<>();
+        for (BlockPos candidate : candidates) {
+            if (rejected.contains(candidate)) {
+                continue;
+            }
+            BlockState rootState = level.getBlockState(candidate);
+            Set<BlockPos> component = collectConnectedLogs(level, candidate, rootState.getBlock());
+            if (component.isEmpty() || component.size() > 128 || !looksLikeNaturalTree(level, component)) {
+                rejected.addAll(component);
+                continue;
+            }
+            treeLogs.addAll(component);
+            treeSapling = saplingForLog(rootState.getBlock());
+            treeFelled = false;
+            treeLeaves.addAll(findTreeLeaves(level, component));
+            return true;
         }
-        BlockState rootState = level.getBlockState(best);
-        Set<BlockPos> component = collectConnectedLogs(level, best, rootState.getBlock());
-        if (component.isEmpty() || component.size() > 128 || !looksLikeNaturalTree(level, component)) {
-            return false;
-        }
-        treeLogs.addAll(component);
-        treeSapling = saplingForLog(rootState.getBlock());
-        treeFelled = false;
-        treeLeaves.addAll(findTreeLeaves(level, component));
-        return true;
+        return false;
     }
 
     private Set<BlockPos> collectConnectedLogs(ServerLevel level, BlockPos start, Block block) {

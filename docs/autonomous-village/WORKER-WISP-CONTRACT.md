@@ -78,8 +78,11 @@ pasivo: si el jugador lo compra con el wisp ya invocado, empieza a funcionar en 
 
 Reglas:
 
-- **Solo productos producidos por el wisp** (no recoge ítems ajenos del suelo). Se capturan las listas de drops
-  antes de romper; no se escanea el suelo para recoger productos de otros.
+- **Drops propios + recogida del suelo por oficio (18-dic):** con Wisp Collector activo también recoge
+  `ItemEntity` dentro de 8 bloques del wisp que correspondan al oficio actual: troncos, saplings, hojas,
+  palos y manzanas (leñador); menas, materiales crudos y bloques minables (minero); semillas y cosecha
+  (granjero); espadas (espada) o TNT. Ignora ítems de otros oficios (p. ej. tierra para un leñador).
+  Los drops que rompe el wisp se siguen capturando antes de romper, como siempre.
 - Se guardan en el inventario interno. **Los recursos de plantación (semillas y saplings) se reservan**; los
   saplings reservados por cuota no se entregan.
 - **Semillas:** se usan para replantar y ampliar huecos. Nunca se entregan como una pila normal: mientras haya
@@ -102,10 +105,13 @@ Reglas:
 
 ## 6. Hacha — leñador
 
-- Detecta un **árbol conectado natural** dentro de radio 8 del dueño: componente conectado 6-direccional de
-  troncos del mismo `Block`, máximo 128 troncos; exige al menos una base sobre `BlockTags.DIRT`, `MUD` o
-  `MOSS_BLOCK` y hojas (`BlockTags.LEAVES`) cerca. Esto evita talar una cabaña de troncos del jugador y evita
-  talar un tronco suelto. El componente se cuenta como **un árbol**.
+- Detecta un **árbol conectado natural** dentro de **radio 12** del dueño: prueba los troncos candidatos
+  ordenados por cercanía y **salta los componentes inválidos** (un tocón o tronco colocado cerca ya no bloquea
+  los árboles válidos que haya detrás). Componente conectado 6-direccional de troncos del mismo `Block`,
+  máximo 128 troncos; exige al menos una base sobre `BlockTags.DIRT`, `MUD` o `MOSS_BLOCK` y hojas
+  (`BlockTags.LEAVES`) cerca. Esto evita talar una cabaña de troncos del jugador y evita talar un tronco
+  suelto. El componente se cuenta como **un árbol**. (Solo búsqueda; el límite de seguridad de trabajo sigue
+  siendo 12 bloques euclidianos.)
 - Mapeo de especie a sapling real: roble, abedul, abeto, jungla, acacia, roble oscuro, cerezo y mangle
   (incluye troncos pelados y wood). Si no hay sapling real asociado (p. ej. tallos carmesí), no se tala.
 - Tala los troncos con el hacha real (`Block.getDrops` con tool + `destroyBlock(false)`; durabilidad con
@@ -259,8 +265,9 @@ Los `scanCooldown` de escaneo/reintento no se tocan. Para cambiar el ritmo gener
 
 - El wisp trabaja solo **con herramienta**; si se la quitan, se queda ocioso y sigue al dueño. El pasivo
   Wisp Collector no lo hace trabajar por sí solo.
-- El colector no roba ítems del suelo; solo entrega lo producido (salvo semillas tiradas cerca, que son una
-  entrada de siembra, no una entrega). Las semillas de los cofres se extraen solo si son semillas plantables.
+- Con Collector el wisp recoge del suelo los ítems del oficio actual (ver §5); sin Collector no recoge ítems
+  ajenos, solo entrega lo producido (salvo semillas tiradas cerca, que son una entrada de siembra, no una
+  entrega). Las semillas de los cofres se extraen solo si son semillas plantables.
 - Capacidad del oso = **Riding Bear** (`MOUNT_BEAR`), 7 slots (nivel 1) o 15 (nivel 2); sin Riding Bear no hay
   almacenamiento. El wisp no monta al oso.
 - La minería respeta distancia/seguridad y hace la espiral; no hay opción aún de configurar radio/profundidad

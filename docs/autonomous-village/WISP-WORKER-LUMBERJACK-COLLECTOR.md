@@ -1,0 +1,66 @@
+# Worker Wisp — leñador atascado y Collector del suelo
+
+**Estado:** implementado y verificado el 18-dic-2026 (rama `refactor/open-world-guards`).
+
+## Síntomas reportados
+
+- Se le da un hacha al Worker Wisp y no busca árboles para talar.
+- Aunque tenga el pasivo **Wisp Collector**, no recoge ítems de leñador tirados en el suelo.
+
+## Causa raíz: el tronco más cercano bloqueaba todos los demás
+
+`SoulWispWorkerGoal.findTree` elegía **un único** tronco: el más cercano dentro del radio. Si ese
+componente no pasaba `looksLikeNaturalTree` (p. ej. un tocón, un tronco colocado, una cabaña o un
+resto sin hojas), devolvía `false` sin probar los árboles válidos que había detrás. El wisp parecía
+ocioso aunque tuviera árboles naturales cerca.
+
+## Arreglo
+
+- `findTree` ahora reúne todos los candidatos `BlockTags.LOGS` con sapling conocido dentro de
+  **radio 12** del dueño (antes 8), los ordena por distancia y va validando componentes;
+  si un componente falla (`looksLikeNaturalTree` / >128 troncos / vacío), lo añade a `rejected`
+  y prueba el siguiente. Un tronco inválido ya no bloquea los árboles reales.
+- El límite de seguridad de trabajo sigue siendo 12 bloques euclidianos (`MAX_WORK_DISTANCE_SQ`).
+- **Wisp Collector en el suelo:** con el pasivo activo, `tryCollectProfessionGroundItems` busca
+  `ItemEntity` dentro de 8 bloques del wisp y recoge los que corresponden al oficio actual:
+  - **Lumberjack:** `ItemTags.LOGS`, `ItemTags.SAPLINGS`, `ItemTags.LEAVES`, `stick`, `apple`.
+  - **Miner:** menas/materiales crudos (raw iron/gold/copper, coal, diamond, emerald, lapis,
+    redstone, quartz, ancient debris, netherite scrap) y bloques `isOre`/`isMineableRock`.
+  - **Farmer:** semillas (`isSeed`) y cosecha (`wheat`, `beetroot`, `melon_slice`, `melon`, `pumpkin`).
+  - **Sword:** espadas; **TNT:** TNT.
+  - Un ítem de otro oficio (p. ej. `dirt` para leñador) se ignora.
+  Los ítems recogidos entran al inventario interno y el Collector los entrega por el orden
+  jugador → Soul Bear → suelo. Sin Collector no se recogen ítems ajenos del suelo (solo semillas
+  para plantar, como antes). Si no cabe en el inventario, se sigue intentando; no se duplica ni borra.
+- La recogida se comprueba tras el `scanCooldown`, con cadencia de 8 ticks entre recogidas; no
+  interrumpe la tarea del oficio más allá de un `cooldown` normal.
+
+## Sonda de runtime
+
+Lab `build/wisp-worker-lumberjack-lab-20261218` (`WispWorkerLumberjackProbe`, mundo limpio, jugador real):
+se coloca un **tronco señuelo** (oak log sobre piedra, sin tierra ni hojas) en x=2 y un árbol natural
+real (2 troncos + hojas sobre dirt) en x=6; se tiran al suelo `birch_log`, `birch_sapling`, `stick`,
+`apple` y `dirt`; se entrega un hacha de hierro; 900 ticks.
+
+```text
+SETUP axe=true collector=true decoy=2 tree=6
+LUMBERJACK decoyKept=true treeChopped=true axeDamaged=true axeDurability=8
+COLLECTOR birchLog=true birchSapling=true stick=true apple=true dirtNotCollected=true
+VERDICT DONE
+RESULT PASS
+```
+
+Confirma: salta el señuelo, tala el árbol real, el hacha pierde durabilidad (8 puntos en la prueba)
+y el Collector recoge los ítems del leñador tirados en el suelo, ignorando la tierra.
+
+## Regresión de los demás oficios
+
+- Sonda contractual `build/wisp-worker-contract-lab-20261217` (run tras los cambios):
+  `DARKOAK treeGone=true quota=4 planted=4`; `ANIMATION choppingObserved=true choppingTicks=80`;
+  `CROPS` los diez true; `SEED_SOURCES chestPotatoLeft=0 ... planted=true groundGone=true`;
+  `PICK woodenPickBlocked=true ironPick=true diamondOreLeft=119 mined=true diamonds=2 xpGained=12
+  pickHeld=true pickDamaged=true`; `RESULT PASS`.
+- Sonda espiral/combate (run anterior, misma lógica de oficios): `SPIRAL steps=8 spiralOk=true
+  cobbleDrops=16 pickDamaged=true`; `HOE converted=true hoeDamaged=true`; `SWORD ... flyingFirst=true
+  swordDamaged=true`; `TNT consumed=true targetHurt=true`; `RESULT PASS`.
+- `SKILL_CAPABILITY_INTEGRATION_TEST OK (443 assertions)`; compilación normal OK.
