@@ -221,6 +221,9 @@ Reglas:
     convierte si el centro queda tapado). Un centro con fértil abajo/laterales y aire arriba sí es válido.
   - Si era `FARMLAND` seco se pone `MOISTURE=7`; si era suelo labrable se reemplaza por `FarmBlock` con
     `MOISTURE=7`. Se exige agua (hidratación) para convertir; no se tilla tierra sin agua.
+  - La política está compartida en `FarmlandFertilityPolicy` y también la usa Flora's Vigor
+    (`FLORAS-VIGOR-CONTRACT.md`). El Worker usa `allowUnderCrop=false` (solo bloques plantables); Flora's
+    Vigor usa `true` para hidratar farmland seco que ya tiene cultivo.
 - **No recolección manual:** los bloques de cultivo no se cosechan a mano; el único camino es la azada del
   wisp.
 

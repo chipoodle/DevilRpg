@@ -1,6 +1,7 @@
 package com.chipoodle.devilrpg.entity.goal;
 
 import com.chipoodle.devilrpg.DevilRpg;
+import com.chipoodle.devilrpg.block.FarmlandFertilityPolicy;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapability;
 import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapabilityInterface;
@@ -1332,20 +1333,7 @@ public class SoulWispWorkerGoal extends Goal {
             for (int dz = -WORK_RADIUS; dz <= WORK_RADIUS; dz++) {
                 for (int dy = -2; dy <= 2; dy++) {
                     BlockPos p = center.offset(dx, dy, dz);
-                    if (isBlocked(p)) {
-                        continue;
-                    }
-                    BlockState state = level.getBlockState(p);
-                    boolean dryFarmland = state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) == 0;
-                    boolean soil = isTillableSoil(state) && level.getBlockState(p.above()).isAir();
-                    if (!dryFarmland && !soil) {
-                        continue;
-                    }
-                    if (!level.getBlockState(p.above()).isAir()) {
-                        continue;
-                    }
-                    if ((countFertileNeighbors(level, p) < 2 && !hasHorizontalFertileNeighbor(level, p))
-                            || !isNearWater(level, p)) {
+                    if (isBlocked(p) || !FarmlandFertilityPolicy.canFertilize(level, p, false)) {
                         continue;
                     }
                     double distance = wisp.distanceToSqr(Vec3.atCenterOf(p));
@@ -1362,49 +1350,9 @@ public class SoulWispWorkerGoal extends Goal {
         if (approach(owner, best, INTERACT_DISTANCE_SQ) != 0) {
             return true;
         }
-        BlockState farmland = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
-        level.setBlock(best, farmland, 3);
-        cooldown = WORK_ACTION_TICKS;
+        if (FarmlandFertilityPolicy.fertilize(level, best, false)) {
+            cooldown = WORK_ACTION_TICKS;
+        }
         return true;
-    }
-
-    private int countFertileNeighbors(ServerLevel level, BlockPos pos) {
-        int count = 0;
-        for (Direction dir : Direction.values()) {
-            BlockState state = level.getBlockState(pos.relative(dir));
-            if (state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) > 0) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private boolean hasHorizontalFertileNeighbor(ServerLevel level, BlockPos pos) {
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            BlockState state = level.getBlockState(pos.relative(dir));
-            if (state.is(Blocks.FARMLAND) && state.getValue(FarmBlock.MOISTURE) > 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Bloques que la azada vanilla puede labrar (incluye camino de tierra, tierra gruesa y raíces). */
-    private boolean isTillableSoil(BlockState state) {
-        return state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT_PATH)
-                || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ROOTED_DIRT);
-    }
-
-    private boolean isNearWater(ServerLevel level, BlockPos center) {
-        for (int dx = -4; dx <= 4; dx++) {
-            for (int dz = -4; dz <= 4; dz++) {
-                for (int dy = 0; dy <= 1; dy++) {
-                    if (level.getFluidState(center.offset(dx, dy, dz)).is(FluidTags.WATER)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
     }
 }

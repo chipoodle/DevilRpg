@@ -212,7 +212,7 @@
     {
         "id": "nature:floras_vigor",
         "display": {
-            "description": "Nature's favor: parts of the sanctuary may flourish and be fertilized, at a greater cost of mana.",
+            "description": "Nature's favor: the sanctuary bonemeals nearby crops and plants, tills and hydrates nearby fields into fertile farmland when water and neighboring fertile soil allow it, and may also flourish the ground itself. Each application costs extra mana.",
             "icon": {
                 "item": "minecraft:glass_pane",
                 "minecraft:glass_panenbt": 1

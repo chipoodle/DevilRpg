@@ -2,6 +2,7 @@ package com.chipoodle.devilrpg.blockentity;
 
 import net.minecraft.core.Holder;
 import com.chipoodle.devilrpg.block.BloomingSanctuaryBlock;
+import com.chipoodle.devilrpg.block.FarmlandFertilityPolicy;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.mana.PlayerManaCapability;
 import com.chipoodle.devilrpg.capability.mana.PlayerManaCapabilityInterface;
@@ -144,18 +145,33 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
             }
             while (centerPos.equals(targetPos));
 
-            BlockState targetState = world.getBlockState(targetPos);
-
-            // Verificar si el bloque es fertilizable con bonemeal (cultivos, plantas y pasto)
-            if (targetState.getBlock() instanceof BonemealableBlock bonemealableBlock) {
-                if (bonemealableBlock.isValidBonemealTarget(world, targetPos, targetState)) {
-                    ItemStack bonemealStack = new ItemStack(Items.BONE_MEAL); // Crear un stack de bonemeal
-                    BoneMealItem.applyBonemeal(bonemealStack, world, targetPos, owner);
-                    world.levelEvent(2005, targetPos, 0); // Efecto de partículas de bonemeal
-                    manaCapability.addMana(MANA_TO_ADD, owner); // Gasto de mana por aplicación de bonemeal
-                }
+            // 1) El cultivo/planta que está sobre esa columna (el objetivo real de un campo).
+            if (tryBonemeal(world, targetPos.above())) {
+                manaCapability.addMana(MANA_TO_ADD, owner);
+                return;
+            }
+            // 2) Fertilizar el campo: prepara tierra labrable o hidrata farmland seco (también bajo cultivo).
+            if (FarmlandFertilityPolicy.fertilize(world, targetPos, true)) {
+                world.levelEvent(2005, targetPos, 0);
+                manaCapability.addMana(MANA_TO_ADD, owner);
+                return;
+            }
+            // 3) Comportamiento original: bonemeal directo al bloque de suelo (p. ej. pasto).
+            if (tryBonemeal(world, targetPos)) {
+                manaCapability.addMana(MANA_TO_ADD, owner);
             }
         }
+    }
+
+    private boolean tryBonemeal(ServerLevel world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        if (state.getBlock() instanceof BonemealableBlock bonemealableBlock
+                && bonemealableBlock.isValidBonemealTarget(world, pos, state)) {
+            BoneMealItem.applyBonemeal(new ItemStack(Items.BONE_MEAL), world, pos, owner);
+            world.levelEvent(2005, pos, 0);
+            return true;
+        }
+        return false;
     }
 
     private BlockState setNewDirection(@NotNull BlockState state, @NotNull ServerLevel world, @NotNull BlockPos pos) {
