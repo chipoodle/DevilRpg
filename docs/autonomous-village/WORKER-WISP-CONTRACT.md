@@ -113,7 +113,8 @@ Reglas:
 - **Animación de tala restaurada (18:47):** el wisp vuelve a llamar `setChopping(true)` mientras tala (lo lee
   `SoulWispModel` para la pose de cuerpo/brazos) y `level.destroyBlockProgress(wisp.getId(), pos, 0..9)` para
   el crack del bloque; al terminar o cambiar de objetivo `clearChopAnimation` envía `-1` y apaga la pose. El
-  radio de tala es 6 bloques; si la inercia lo saca un tick, la animación se pausa sin perder el progreso.
+  radio de interacción es `INTERACT_DISTANCE_SQ = 2.6` (≈1.6 bloques del centro del bloque, el mismo umbral del
+  leñador original); si la inercia lo saca un tick, la animación se pausa sin perder el progreso.
 - Al quedar **todos** los troncos del componente, se registra una cuota: **2 saplings reales por árbol**;
   **roble oscuro: 4** (excepción 2×2). La cuota se añade en `markTreeFelledIfNeeded` (también cuando el último
   tronco se rompe en `tickTreeLogs`; no esperar a que se vacíe `treeLeaves`).
@@ -136,8 +137,11 @@ Reglas:
   bloques y teletransporta a los 32; el margen de 12 evita que el wisp abandone la mina o se teletransporte a
   mitad del túnel. `requiresCustomPersistence()` evita despawn vanilla. Si el dueño se aleja, el goal deja de
   trabajar y el wisp lo sigue.
-- Empieza un pozo a 2–4 bloques horizontales del dueño y una capa debajo (no directamente bajo sus pies),
-  desciende; antes de bajar busca menas en un cubo ±4 horizontal / ±2 vertical alrededor de la posición actual.
+- Empieza un pozo a 1–2 bloques horizontales del dueño y una capa debajo (no directamente bajo sus pies),
+  desciende; busca menas en un cubo ±4 horizontal / ±2 vertical alrededor de la posición actual, pero **solo
+  ataca una mena si ya está dentro de `INTERACT_DISTANCE_SQ`** (≈1.6 bloques). Si la mena está enterrada,
+  primero cava el bloque del pozo y se mete en él (`descendInto`) para acercarse; no intenta navegar a través
+  de la piedra. Antes (hasta 20:36) podía minar desde 4 bloques; ahora debe estar cerca también para minar.
   Si el bloque del pozo es roca minable lo rompe silenciosamente (sin drops) y gasta 1 de durabilidad; si es
   mena, la rompe con drops. No mina a través de líquidos, bloques con BlockEntity, ni si la roca no está en la
   lista segura; `resetMine` cambia de pozo.
@@ -222,22 +226,20 @@ Reglas:
 
 ## 9. Reglas de balance y límites actuales
 
-### Ritmo de trabajo — 23% más lento (18:47)
+### Ritmo uniforme y distancia de trabajo (20:36)
 
-`WORK_SPEED_FACTOR = 0.77` y `slower(base) = ceil(base / 0.77)` (redondeo hacia arriba: nunca más rápido que
-lo pedido). Se aplica a la cadencia de trabajo de todos los oficios:
+`WORK_ACTION_TICKS = 20` (1 segundo) para **todos** los oficios: tronco, hoja, roca/mena del pico, cosecha,
+sembrar semilla/sapling y convertir tierra. Antes había tiempos distintos (tronco 11, hoja 3, pico 4–6...);
+ahora no hay aceleraciones por oficio. La animación de tala dura exactamente 20 ticks por bloque.
 
-| Acción | Antes (ticks) | Ahora |
-|---|---:|---:|
-| Tronco (animación completa) | 8 | 11 |
-| Hoja podada | 2 | 3 |
-| Roca del pico | 4 | 6 |
-| Mena tras romper | 6 | 8 |
-| Cosecha | 8 | 11 |
-| Sembrar semilla / sapling / convertir tierra | 6 | 8 |
+`INTERACT_DISTANCE_SQ = 2.6` (distancia euclidiana ≤ ~1.6 bloques al centro del bloque) para **todas** las
+interacciones con recursos: el wisp debe volar/acercarse hasta el tronco, hoja, mena, cultivo, tierra o hueco
+antes de operar. No se tala ni mina desde 4–6 bloques. Quedan aparte:
+- `followOwnerWhileIdle`: el wisp se acerca a ≤2 bloques del centro del bloque del dueño cuando espera.
+- `tryDeliver`: entrega cuando está a ≤1 bloque del centro del bloque del dueño.
 
-Los `scanCooldown` de escaneo/reintento y la velocidad de vuelo no se tocan. Si se quiere otro ritmo, cambiar
-solo `WORK_SPEED_FACTOR` y actualizar esta tabla.
+Los `scanCooldown` de escaneo/reintento no se tocan. Para cambiar el ritmo general, modificar solo
+`WORK_ACTION_TICKS` y la distancia con `INTERACT_DISTANCE_SQ`.
 
 ### Inactividad del granjero (19:58)
 
@@ -370,6 +372,19 @@ RESULT PASS
 ```
 -
 La tierra con un solo vecino fértil (con agua) se convirtió; al alejar al dueño 12 bloques el wisp lo siguió con azada; al devolver la azada (mano vacía) el wisp quedó sin herramienta y volvió a seguirlo. `ownerHandEmpty=false` es correcto: la azada devuelta queda en la mano del dueño.
+
+**Corrida final run4 (20:50, ritmo uniforme 20 ticks + interacción cercana):**
+-
+```text
+ANIMATION choppingObserved=true choppingTicks=76 firstLogInterval=38
+DARKOAK treeGone=true quota=4 planted=4 quotaLeft=0
+CROPS ... todos true ...
+SEED_SOURCES chestPotatoLeft=0 lootLootTableKept=true planted=true groundGone=true
+PICK woodenPickBlocked=true ironPick=true diamondOreLeft=116 diamonds=5 xpGained=24 pickDamaged=true
+RESULT PASS
+```
+-
+`firstLogInterval=38` incluye el vuelo hasta quedar a distancia de interacción; cada tronco/hoja tarda exactamente 20 ticks de animación (`WORK_ACTION_TICKS`). La sonda comprueba `isChopping`, que solo se activa cuando `approach` ha llegado a `INTERACT_DISTANCE_SQ` (≈1.6 bloques del centro del bloque).
 
 Gates no-cliente: `.\gradlew.bat -Pa2nDiagnostics=true compileJava skillCapabilityTest --console=plain`
 → `SKILL_CAPABILITY_INTEGRATION_TEST: OK (430 assertions)`; después `.\gradlew.bat compileJava --console=plain`
