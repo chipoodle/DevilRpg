@@ -1,6 +1,17 @@
-# CHECKPOINT VIGENTE — OPEN-WORLD GUARDS (15-dic-2026, rama `refactor/open-world-guards`)
+# CHECKPOINT VIGENTE — OPEN-WORLD GUARDS (19-dic-2026, rama principal `feature/autonomous-village`)
 
-- **Bloque implementado y publicado en rama temática, sin fusionar.** Base `dc665721`; commits de código `486b824a` (guardias), `80febd6d` (retirada/ritual), `5d83139c` (pruebas); este documento se publica en el commit de documentación. `origin/HEAD` sigue siendo `feature/autonomous-village`; no hay `main`/`master`.
+> **Rama única (19-dic-2026):** el usuario pidió mergear a la rama principal y dejar una sola rama de
+> trabajo. `feature/autonomous-village` (default de `origin/HEAD`; no existe `main`/`master`) es
+> ahora la única rama local y contiene todo el trabajo; `refactor/open-world-guards` y
+> `docs/open-world-guards-redesign` se eliminaron tras quedar integradas por fast-forward. Detalle y
+> evidencia en `BRANCH-CONSOLIDATION-2026-12-19.md`.
+
+- **Consolidación de ramas (19-dic 16:05):** el usuario pidió mergear a la rama principal y dejar una sola rama de trabajo. `feature/autonomous-village` (default; no hay main/master) contiene todo; `refactor/open-world-guards` y `docs/open-world-guards-redesign` (locales, ya integradas) se eliminaron y las ramas remotas de trabajo `origin/refactor/open-world-guards` / `origin/docs/open-world-guards-redesign` se retiraron tras el fast-forward. Queda solo `feature/autonomous-village` como rama local, sincronizada con origin. Flujo actual: sin ramas temáticas locales nuevas por defecto (ver `BRANCH-CONSOLIDATION-2026-12-19.md` y `DEVELOPMENT-BRANCH-WORKFLOW.md`). Las ramas remotas históricas de otras tareas (ya integradas) y `origin/fix/soul-wolf-health-persistence` (sin fusionar, ajena) no se tocaron.
+- **Bloque de guardias/runtime/ritual (15-dic):** implementado en la rama temática y **ya integrado**
+  en `feature/autonomous-village` (base `dc665721`; commits de código `486b824a` (guardias),
+  `80febd6d` (retirada/ritual), `5d83139c` (pruebas); los commits posteriores del Worker y de
+  naturaleza también están en la principal). `origin/HEAD` es `feature/autonomous-village`; no hay
+  `main`/`master`.
 - **Guardias:** paquete `guard/` independiente (identidad NBT/sync, `GuardProgressionPolicy`/`GuardProgression`, loadout, navegación, `GuardCombatGoal`, `GuardService`, `GuardRuntimeEvents`). `GuardTradeDisplayMixin` evita que `ShowTradesToPlayer` deje al guardia sin arma. Evidencia runtime: fase 1 `PHASE1_PASS` (espadachín 6→7, arquero 3→4, `blocking=true`, atributos exactos, arco/espada/escudo estables, 0 husks de prueba vivos); fase 2 `PHASE2_PASS` (UUID, NBT, equipo, nivel/atributos, matanzas/entreno y `GuardCombatGoal` tras reinicio). `GuardService.recruit` es solo API: no hay nueva UI/comando/coste; no hay fuente nueva de entrenamiento AFK.
 - **Retirada de runtime:** sin tick de `VillageManager`/`LairManager`/`ObjectiveManager`, sin HUD `devilrpg:aldea`, sin Diario/clérigo/protección de aldea, mixins de aldea no registrados; estructuras antiguas inertes y registros conservados. `VillageManager.estaProtegida` false por defecto; `LairManager.onGuardianKilled` no-op; `VillageCoreRuntime.damage` no-op; `SculkCultivatorEntity` legacy NoAI/silencioso.
 - **Ritual:** sin huesos; obelisco 24 celdas amatista/calcita; `reconcile` idempotente; corregido el centro con `findExistingCenter` y el anclaje del obelisco a `center.y`. Mundo nuevo: 23 amatistas + 1 calcite, 0 huesos, reentrada sin duplicar. Copia real del mundo antiguo: huesos `3→0`, 22 amatistas + 1 calcite, bloque ajeno y hueso de jugador conservados, `RESULT PASS`. `LoreStoneBlock`: lectura server `CONSUME`, `loreStoneRead=true`, XP `0→7`, segunda lectura sin XP, `diaryCount=0`.

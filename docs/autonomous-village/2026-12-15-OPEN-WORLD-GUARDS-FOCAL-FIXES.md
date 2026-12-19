@@ -1,7 +1,9 @@
 # Informe focal — guardias y ritual: causas raíz y correcciones
 
 **Fecha:** 2026-12-15  
-**Rama:** `refactor/open-world-guards`  
+**Rama:** `feature/autonomous-village` (rama principal única desde 19-dic-2026; este informe se
+escribió originalmente en `refactor/open-world-guards`, ya integrada y eliminada; ver
+`BRANCH-CONSOLIDATION-2026-12-19.md`)  
 **Base:** `dc665721`; commits de código `486b824a`, `80febd6d`, `5d83139c`
 
 ## 1. El arco del arquero desaparecía con un jugador cerca
@@ -372,3 +374,5 @@ descartada) como `unsaved` tras `changeDimension`/`discard`, para que el guardad
 la desaparición de la copia vieja y no la resucite al recargar.
 
 **Evidencia:** compilación normal OK; `SKILL_CAPABILITY_INTEGRATION_TEST: OK (416 assertions)`.
+
+**19-dic 16:05 — consolidación de ramas:** merge fast-forward a la rama principal `feature/autonomous-village` y rama única de trabajo. Eliminadas las locales integradas `refactor/open-world-guards` y `docs/open-world-guards-redesign`; retiradas las remotas equivalentes. Detalle: `BRANCH-CONSOLIDATION-2026-12-19.md`. Sin cambios de código.

@@ -4,6 +4,12 @@
 **Repositorio:** `chipoodle/DevilRpg`  
 **Workspace:** `/workspace`
 
+> **Actualización 19-dic-2026 — rama única:** por solicitud expresa del usuario el trabajo quedó
+> consolidado en **`feature/autonomous-village`** (default; no hay `main`/`master`). No se crearán
+> ramas locales temáticas nuevas por defecto; los cambios validados se publican en la rama
+> principal. Ver `BRANCH-CONSOLIDATION-2026-12-19.md`. La regla de "una rama por tarea" de abajo
+> queda como referencia histórica / aplica solo si el usuario pide una rama temática.
+
 ## Principio
 
 Cada tarea independiente se desarrolla en su propia rama temática. La rama predeterminada es exclusivamente la base de integración; no se implementan tareas ni se hacen commits directamente sobre ella.
