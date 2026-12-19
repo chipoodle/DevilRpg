@@ -80,3 +80,16 @@ Gates: `SKILL_CAPABILITY_INTEGRATION_TEST OK (430 assertions)`; compilación nor
 Minecraft de la sonda cerrados y verificados (`minecraft_processes=0`).
 
 
+
+## Nota 19-dic-2026 — colocación sobre farmland y creativo
+
+- Nuevo `PlantPlacementPolicy.resolvePlantingTarget(level, base)`: si el bloque base es suelo
+  plantable (farmland/dirt/…) y el jugador está pisándolo (farmland tiene 15/16 de altura y su
+  `blockPosition` cae dentro del farmland), devuelve `base.above()` en vez del farmland ocupado.
+  Lo usan `SkillBloomingSanctuary`, `SkillManaBerry` y `SkillArcaneSeed` en precondición y cast.
+  No se coloca sobre cultivos (el helper devuelve null si el base no es suelo plantable ni aire).
+- En creativo las skills de semillas no exigen ni consumen semilla y no aplican cooldown;
+  `AbstractSkillSeedsInInventoryExecutor` centraliza `isCooldownReady`/`applyCooldown` y
+  `consumeSeed` es no-op en creativo. El santuario tampoco drena maná por tick ni cobra el extra
+  de Flora's Vigor en creativo, y no se rompe por maná 0.
+- Detalle y evidencia en `FLORAS-VIGOR-CONTRACT.md` §6 (`blooming-creative-lab-20261219`).

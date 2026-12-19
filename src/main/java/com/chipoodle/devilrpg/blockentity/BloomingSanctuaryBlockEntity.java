@@ -88,14 +88,19 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
 
         if (skillCap == null) {
             skillCap = IGenericCapability.getUnwrappedPlayerCapability(owner, PlayerSkillCapability.INSTANCE);
+        }
+        // Leer el pasivo en cada tick: si el jugador desbloquea Flora's Vigor después de colocar
+        // el santuario, sus santuarios ya existentes deben empezar a fertilizar (no quedar en 0).
+        if (skillCap != null) {
             florasVigorPoints = skillCap.getSkillsPoints(SkillEnum.FLORAS_VIGOR);
         }
 
-        manaCapability.addMana(MANA_TO_ADD, owner); // Gasto de mana por tick
-
-        if (manaCapability.getMana() == 0) {
-            destroyBlock(world, currentBlockPos);
-            return;
+        if (!owner.isCreative()) {
+            manaCapability.addMana(MANA_TO_ADD, owner); // Gasto de mana por tick
+            if (manaCapability.getMana() == 0) {
+                destroyBlock(world, currentBlockPos);
+                return;
+            }
         }
 
         int skillLevel = state.getValue(LEVEL);
@@ -147,19 +152,26 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
 
             // 1) El cultivo/planta que está sobre esa columna (el objetivo real de un campo).
             if (tryBonemeal(world, targetPos.above())) {
-                manaCapability.addMana(MANA_TO_ADD, owner);
+                spendExtraMana();
                 return;
             }
             // 2) Fertilizar el campo: prepara tierra labrable o hidrata farmland seco (también bajo cultivo).
             if (FarmlandFertilityPolicy.fertilize(world, targetPos, true)) {
                 world.levelEvent(2005, targetPos, 0);
-                manaCapability.addMana(MANA_TO_ADD, owner);
+                spendExtraMana();
                 return;
             }
             // 3) Comportamiento original: bonemeal directo al bloque de suelo (p. ej. pasto).
             if (tryBonemeal(world, targetPos)) {
-                manaCapability.addMana(MANA_TO_ADD, owner);
+                spendExtraMana();
             }
+        }
+    }
+
+    /** El maná extra por aplicación de Flora's Vigor tampoco se cobra en creativo. */
+    private void spendExtraMana() {
+        if (owner != null && !owner.isCreative() && manaCapability != null) {
+            manaCapability.addMana(MANA_TO_ADD, owner);
         }
     }
 

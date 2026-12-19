@@ -35,7 +35,7 @@ public class SkillSoulVine extends AbstractSkillSeedsInInventoryExecutor {
 
     @Override
     public boolean arePreconditionsMetBeforeConsumingResource(Player player) {
-        if (player.getCooldowns().isOnCooldown(icon.getItem())) {
+        if (!isCooldownReady(player)) {
             return false;
         }
         // La vid nace en el bloque donde estas parado (justo encima del suelo que pisas, para que no parezca
@@ -67,7 +67,7 @@ public class SkillSoulVine extends AbstractSkillSeedsInInventoryExecutor {
 
     @Override
     public void execute(Level levelIn, Player player, HashMap<String, String> parameters) {
-        if (!player.getCooldowns().isOnCooldown(icon.getItem())) {
+        if (isCooldownReady(player)) {
             if (!levelIn.isClientSide) {
                 Random rand = new Random();
                 levelIn.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -77,7 +77,7 @@ public class SkillSoulVine extends AbstractSkillSeedsInInventoryExecutor {
                 /*PlayerSkillCapabilityInterface skillCap = IGenericCapability.getUnwrappedPlayerCapability(player,
                         PlayerSkillCapability.INSTANCE);*/
                 setVine(levelIn, player, parentCapability);
-                player.getCooldowns().addCooldown(icon.getItem(), 20);
+                applyCooldown(player, 20);
             }
         }
     }

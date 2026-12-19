@@ -28,12 +28,12 @@ public class SkillVineFleshPuppet extends AbstractSkillSeedsInInventoryExecutor 
     @Override
     public boolean arePreconditionsMetBeforeConsumingResource(Player player) {
         boolean hasSeeds = super.arePreconditionsMetBeforeConsumingResource(player);
-        return !player.getCooldowns().isOnCooldown(icon.getItem()) && hasSeeds;
+        return isCooldownReady(player) && hasSeeds;
     }
 
     @Override
     public void execute(Level levelIn, Player player, HashMap<String, String> parameters) {
-        if (!player.getCooldowns().isOnCooldown(icon.getItem())) {
+        if (isCooldownReady(player)) {
             if (!levelIn.isClientSide) {
                 // Consumir una semilla del inventario
                 consumeSeed(player);
@@ -59,7 +59,7 @@ public class SkillVineFleshPuppet extends AbstractSkillSeedsInInventoryExecutor 
                 vineFleshBallEntity.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 1.0F);
 
                 levelIn.addFreshEntity(vineFleshBallEntity);
-                player.getCooldowns().addCooldown(icon.getItem(), 20);
+                applyCooldown(player, 20);
 
             }
         }

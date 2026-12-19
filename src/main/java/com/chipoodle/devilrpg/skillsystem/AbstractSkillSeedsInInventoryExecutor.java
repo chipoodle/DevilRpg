@@ -43,10 +43,14 @@ public abstract class AbstractSkillSeedsInInventoryExecutor extends AbstractSkil
 
     @Override
     public boolean arePreconditionsMetBeforeConsumingResource(Player player) {
-        return findAvailableSeed(player) != null;
+        // En creativo las plantas no exigen ni consumen semillas.
+        return player.isCreative() || findAvailableSeed(player) != null;
     }
 
     protected void consumeSeed(Player player) {
+        if (player.isCreative()) {
+            return;
+        }
         if (canConsumeArcaneSeed()) {
             for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
                 ItemStack stack = player.getInventory().getItem(slot);
@@ -67,6 +71,17 @@ public abstract class AbstractSkillSeedsInInventoryExecutor extends AbstractSkil
                 stack.shrink(1); // Reducir la cantidad de la semilla en 1
                 break;
             }
+        }
+    }
+
+    /** En creativo se pueden colocar plantas sin esperar el cooldown de la skill. */
+    protected boolean isCooldownReady(Player player) {
+        return player.isCreative() || !player.getCooldowns().isOnCooldown(icon.getItem());
+    }
+
+    protected void applyCooldown(Player player, int ticks) {
+        if (!player.isCreative()) {
+            player.getCooldowns().addCooldown(icon.getItem(), ticks);
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.chipoodle.devilrpg.skillsystem.skillinstance;
 
 import com.chipoodle.devilrpg.block.BloomingSanctuaryBlock;
+import com.chipoodle.devilrpg.block.PlantPlacementPolicy;
 import com.chipoodle.devilrpg.block.SoulVineBlock;
 import com.chipoodle.devilrpg.blockentity.BloomingSanctuaryBlockEntity;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityImplementation;
@@ -38,26 +39,28 @@ public class SkillBloomingSanctuary extends AbstractSkillSeedsInInventoryExecuto
         Vec3 playerLookVector = player.getLookAngle();
         Direction nearestDirection = Direction.getNearest(playerLookVector.x, 0, playerLookVector.z);
         //DevilRpg.LOGGER.info("-------->Direction: {}", nearestDirection);
-        BlockPos newBlockpos = playerBlockPos.relative(nearestDirection);
+        BlockPos basePos = playerBlockPos.relative(nearestDirection);
+        BlockPos newBlockpos = PlantPlacementPolicy.resolvePlantingTarget(player.level(), basePos);
 
         boolean hasSeeds = super.arePreconditionsMetBeforeConsumingResource(player);
 
-        boolean canPlace = (player.level().getBlockState(newBlockpos).canBeReplaced() ||
+        boolean canPlace = newBlockpos != null
+                && (player.level().getBlockState(newBlockpos).canBeReplaced() ||
                 player.level().getBlockState(newBlockpos).isAir())
                 && SoulVineBlock.hasAtLeasOneSolidNeighbourPerpendicularToGrowDirection(player.level(), newBlockpos, nearestDirection);
 
 
-        return !player.getCooldowns().isOnCooldown(icon.getItem()) && canPlace && hasSeeds;
+        return isCooldownReady(player) && canPlace && hasSeeds;
     }
 
     @Override
     public void execute(Level levelIn, Player player, HashMap<String, String> parameters) {
-        if (!player.getCooldowns().isOnCooldown(icon.getItem())) {
+        if (isCooldownReady(player)) {
             if (!levelIn.isClientSide) {
                 levelIn.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.5F, 1.0F);
                 createSanctuary(player, parentCapability.getSkillsPoints(SkillEnum.BLOOMING_SANCTUARY));
-                player.getCooldowns().addCooldown(icon.getItem(), 200); // Cooldown de 10 segundos
+                applyCooldown(player, 200); // 10 s en supervivencia; en creativo no hay espera
             }
         }
     }
@@ -67,7 +70,11 @@ public class SkillBloomingSanctuary extends AbstractSkillSeedsInInventoryExecuto
         BloomingSanctuaryBlock createdBlock = ModBlocks.BLOOMING_SANCTUARY_BLOCK.get();
         Vec3 playerLookVector = playerIn.getLookAngle();
         Direction nearestDirection = Direction.getNearest(playerLookVector.x, 0, playerLookVector.z);
-        BlockPos newBlockpos = playerBlockPos.relative(nearestDirection);
+        BlockPos basePos = playerBlockPos.relative(nearestDirection);
+        BlockPos newBlockpos = PlantPlacementPolicy.resolvePlantingTarget(playerIn.level(), basePos);
+        if (newBlockpos == null) {
+            return;
+        }
 
         consumeSeed(playerIn);
 

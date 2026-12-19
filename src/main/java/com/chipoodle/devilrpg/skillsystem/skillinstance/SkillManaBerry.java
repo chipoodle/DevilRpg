@@ -1,6 +1,7 @@
 package com.chipoodle.devilrpg.skillsystem.skillinstance;
 
 import com.chipoodle.devilrpg.block.ManaBerryBushBlock;
+import com.chipoodle.devilrpg.block.PlantPlacementPolicy;
 import com.chipoodle.devilrpg.block.PlantSoilPolicy;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
@@ -36,20 +37,24 @@ public class SkillManaBerry extends AbstractSkillSeedsInInventoryExecutor {
         Vec3 playerLookVector = player.getLookAngle();
         Direction nearestDirection = Direction.getNearest(playerLookVector.x, 0, playerLookVector.z);
         BlockPos playerBlockPos = player.blockPosition();
-        BlockPos newBlockpos = playerBlockPos.relative(nearestDirection);
+        BlockPos basePos = playerBlockPos.relative(nearestDirection);
+        BlockPos newBlockpos = PlantPlacementPolicy.resolvePlantingTarget(player.level(), basePos);
+        if (newBlockpos == null) {
+            return false;
+        }
         BlockState belowBlockstate = player.level().getBlockState(newBlockpos.below());
         boolean canPlace = player.level().isEmptyBlock(newBlockpos) && PlantSoilPolicy.canPlantOn(belowBlockstate);
 
-        return !player.getCooldowns().isOnCooldown(icon.getItem()) && canPlace && hasSeeds;
+        return isCooldownReady(player) && canPlace && hasSeeds;
     }
 
     @Override
     public void execute(Level levelIn, Player player, HashMap<String, String> parameters) {
-        if (!player.getCooldowns().isOnCooldown(icon.getItem())) {
+        if (isCooldownReady(player)) {
             if (!levelIn.isClientSide) {
                 PlayerSkillCapabilityInterface skillCap = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerSkillCapability.INSTANCE);
                 setVine(levelIn, player, skillCap);
-                player.getCooldowns().addCooldown(icon.getItem(), 20);
+                applyCooldown(player, 20);
             }
         }
     }
@@ -59,7 +64,11 @@ public class SkillManaBerry extends AbstractSkillSeedsInInventoryExecutor {
         Vec3 playerLookVector = playerIn.getLookAngle();
         Direction nearestDirection = Direction.getNearest(playerLookVector.x, 0, playerLookVector.z);
         BlockPos playerBlockPos = playerIn.blockPosition();
-        BlockPos newBlockpos = playerBlockPos.relative(nearestDirection);
+        BlockPos basePos = playerBlockPos.relative(nearestDirection);
+        BlockPos newBlockpos = PlantPlacementPolicy.resolvePlantingTarget(level, basePos);
+        if (newBlockpos == null) {
+            return;
+        }
         BlockState belowBlockstate = level.getBlockState(newBlockpos.below());
         if (level.isEmptyBlock(newBlockpos) && PlantSoilPolicy.canPlantOn(belowBlockstate)) {
             // Consumir una semilla del inventario

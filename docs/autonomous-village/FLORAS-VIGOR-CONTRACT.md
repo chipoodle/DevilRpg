@@ -22,7 +22,7 @@ Ahora, en cada oportunidad (misma probabilidad y coste que antes), el santuario 
    como antes.
 
 Cada acción exitosa sigue gastando **1 de maná extra** (`MANA_TO_ADD=-1`); además continúa el gasto normal por
-tick del santuario. La probabilidad no cambió:
+tick del santuario. **En creativo no se cobra ninguno de los dos** (ver §6). La probabilidad no cambió:
 
 ```text
 BONE_MEAL_CHANCE = 0.50 + florasVigorPoints * 0.166666667
@@ -105,3 +105,72 @@ columnas inicialmente de tierra que pasaron a `Farmland` (factoría de campo). E
 sonda es por el montaje de laboratorio (santuario de nivel 30 durante 500 ticks); no es una regla nueva.
 Gates: `SKILL_CAPABILITY_INTEGRATION_TEST OK (430 assertions)`; compilación normal OK. La ventana/procesos
 Minecraft de las sondas se cerraron y verificaron (`minecraft_processes=0`).
+
+## 6. Actualización 19-dic-2026 — refresco dinámico, farmland y creativo
+
+### 6.1 Flora's Vigor desbloqueado después de colocar el santuario
+
+`BloomingSanctuaryBlockEntity` leía `florasVigorPoints` **solo la primera vez** que inicializaba
+`skillCap`. En la partida del usuario tenía `BLOOMING_SANCTUARY=20` y desbloqueó `FLORAS_VIGOR=1`
+después de colocar los santuarios (log 02:15:43; casts 02:13:39 y 02:15:37). Esos santuarios quedaban
+con 0 puntos y no fertilizaban nunca. Ahora `florasVigorPoints` se relee en **cada tick** desde
+`skillCap.getSkillsPoints(SkillEnum.FLORAS_VIGOR)`; los santuarios ya existentes empiezan a
+fertilizar en cuanto se desbloquea el pasivo, sin recolocarlos. Evidencia nueva:
+`FLORA unlockedAfterPlacement=true wheatAgeBeforeUnlock=0; GROWN wheatAgeBefore=0 wheatAgeAfter=14`.
+
+### 6.2 Creativo: sin maná, sin semillas y sin cooldown de plantas
+
+- `BloomingSanctuaryBlockEntity.tick`: si `owner.isCreative()` **no** llama a `addMana(-1)` y **no**
+  destruye el santuario por maná 0. Tampoco cobra el maná extra de Flora's Vigor
+  (`spendExtraMana()` comprueba `!owner.isCreative()`). Sigue aplicando regeneración, Flora's Vigor,
+  radio, decadencia y resto de mecánicas.
+- `AbstractSkillSeedsInInventoryExecutor`: en creativo `arePreconditionsMetBeforeConsumingResource`
+  devuelve true sin buscar semilla y `consumeSeed` no gasta nada. Aplica a todas las skills de
+  semillas (Blooming Sanctuary, Mana Berry, Arcane Seed, SoulVine, SoulLichen, SoulMinerVine,
+  SoulShieldVine, VineFleshPuppet).
+- `isCooldownReady(player)` / `applyCooldown(player, ticks)` en la base: en creativo las skills
+  de semillas ignoran el cooldown y no lo aplican (se pueden colocar tantas como se quiera; el
+  Santuario ya no espera 10 s). En supervivencia el coste/cooldown de siempre sigue igual.
+- La skill activa ya saltaba el coste de maná en creativo en `consumeResource`; se mantiene.
+
+### 6.3 Colocación sobre farmland — `PlantPlacementPolicy`
+
+Causa: el jugador de pie sobre `Farmland` (altura 15/16) tiene `player.blockPosition()` **en el
+propio bloque de farmland**; el bloque de al lado a la misma Y es otro farmland/ocupado, no aire.
+`SkillBloomingSanctuary`, `SkillManaBerry` y `SkillArcaneSeed` hacían
+`player.blockPosition().relative(look)` y comprobaban `isEmptyBlock/canBeReplaced` → fallaban sobre
+una parcela.
+
+Nuevo `PlantPlacementPolicy.resolvePlantingTarget(level, base)`:
+
+- si `base` es aire o reemplazable → devuelve `base` (comportamiento de siempre en suelo normal);
+- si `base` es suelo plantable (`PlantSoilPolicy.canPlantOn`: dirt/farmland/netherrack/soul sand/
+  arena) y `base.above()` es aire/reemplazable → devuelve **`base.above()`** (la celda del cultivo);
+- si no → `null` (no coloca sobre cultivos, piedra, etc.).
+
+`SkillBloomingSanctuary`, `SkillManaBerry` y `SkillArcaneSeed` usan el resolvedor tanto en la
+precondición como al colocar. `SkillSoulVine` nace en `player.blockPosition()` (por diseño, para
+poder crecer desde el suelo); no se tocó.
+
+### 6.4 Sonda creativa `build/blooming-creative-lab-20261219`
+
+Jugador en creativo de pie SOBRE farmland (`blockPos (0,100,0)`, pies 100.9375), sin gravedad,
+`randomTickSpeed=0`, maná 0, regeneración 0; campo de farmland con trigo; Flora's Vigor
+desbloqueado después; 1 semilla arcana al primer cast, luego inventario sin semillas; 60 ticks
+con Flora 0 y 200 ticks con Flora 1:
+
+```text
+SETUP creative=true ownerBlockPos=BlockPos{x=0, y=100, z=0} ownerFeetY=100.9375 belowOwner=Block{minecraft:farmland} look=east mana=0.0 seeds=1 floraPoints=0 sanctuaryPoints=20
+BLOOM_CAST firstPre=true firstPlacedAboveFarmland=true farmBelowFirst=true seedCountAfterFirst=1 secondPreWithZeroSeedsImmediate=true secondPlacedAboveFarmland=true farmBelowSecond=true seedsAfterSecond=0 cooldownActive=false
+SETUP_FIELD sanctuaries=2 wheatAge=0
+FLORA unlockedAfterPlacement=true wheatAgeBeforeUnlock=0
+BLOOM wheatAgeBefore=0 wheatAgeAfter=14 grownAfterUnlock=true sanctuariesBefore=2 sanctuariesAfter=2 manaBefore=0.0 manaAfter=0.0
+PLANTS_CREATIVE seeds=0 manaBerryPre1=1 manaBerryPlaced1=true belowFarmland1=true manaBerryPre2Immediate=1 manaBerryPlaced2=true arcaneSeedPre=1 arcaneSeedPlaced=true arcaneBelowFarmland=true bloomStillPresent=true manaFinal=0.0
+VERDICT DONE
+RESULT PASS
+```
+
+Conclusión: Flora's Vigor (rango 1) fertilizó trigo tras desbloquearse a posteriori; los 2
+santuario siguieron vivos con maná 0; se colocaron 2 Mana Berry + Arcane Seed encima de farmland
+sin semillas, sin maná y sin esperar cooldown. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443
+assertions)`; compilación normal OK; `minecraft_processes=0`.

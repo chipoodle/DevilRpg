@@ -647,8 +647,9 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   `PLANT-SOIL-CONTRACT.md`.
 - **Flora's Vigor / Nature's Favor:** Blooming Sanctuary, en cada oportunidad: (1) bone meal al cultivo/planta
   `targetPos.above()`, (2) `FarmlandFertilityPolicy.fertilize(world, targetPos, true)` (hidrata farmland seco
-  bajo cultivo o convierte tierra labrable), (3) bone meal al suelo original; coste extra de maná por acción,
-  probabilidad `0.5 + puntos*0.166666667` (3 rangos = 1.0), ticker cada 20 ticks. Ver
+     bajo cultivo o convierte tierra labrable), (3) bone meal al suelo original; coste extra de maná por acción
+     en supervivencia (en creativo 0), `florasVigorPoints` se relee cada tick, probabilidad
+     `0.5 + puntos*0.166666667` (3 rangos = 1.0), ticker cada 20 ticks. Ver
   `FLORAS-VIGOR-CONTRACT.md`.
 - **Grupo creativo Devil RPG (`ModCreativeTabs`):** contiene `MANA_BERRY` y `ARCANE_SEED`; excluye
   `PORTÓN` (`PORTON_DOBLE_BLOCK`), `LAIR_CORE_BLOCK`, `SCULK_SEAL_BLOCK`, `VILLAGE_CORE_BLOCK` y

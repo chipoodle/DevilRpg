@@ -1,6 +1,7 @@
 package com.chipoodle.devilrpg.skillsystem.skillinstance;
 
 import com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock;
+import com.chipoodle.devilrpg.block.PlantPlacementPolicy;
 import com.chipoodle.devilrpg.block.PlantSoilPolicy;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
@@ -39,28 +40,36 @@ public class SkillArcaneSeed extends AbstractSkillSeedsInInventoryExecutor {
         boolean hasSeeds = super.arePreconditionsMetBeforeConsumingResource(player);
         Vec3 look = player.getLookAngle();
         Direction nearestDirection = Direction.getNearest(look.x, 0, look.z);
-        BlockPos target = player.blockPosition().relative(nearestDirection);
+        BlockPos basePos = player.blockPosition().relative(nearestDirection);
+        BlockPos target = PlantPlacementPolicy.resolvePlantingTarget(player.level(), basePos);
+        if (target == null) {
+            return false;
+        }
         BlockState below = player.level().getBlockState(target.below());
         boolean canPlace = player.level().isEmptyBlock(target) && PlantSoilPolicy.canPlantOn(below);
-        return !player.getCooldowns().isOnCooldown(icon.getItem()) && canPlace && hasSeeds;
+        return isCooldownReady(player) && canPlace && hasSeeds;
     }
 
     @Override
     public void execute(Level level, Player player, HashMap<String, String> parameters) {
-        if (player.getCooldowns().isOnCooldown(icon.getItem()) || level.isClientSide) {
+        if (!isCooldownReady(player) || level.isClientSide) {
             return;
         }
 
         PlayerSkillCapabilityInterface skillCap =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerSkillCapability.INSTANCE);
         placePlant(level, player, skillCap);
-        player.getCooldowns().addCooldown(icon.getItem(), 20);
+        applyCooldown(player, 20);
     }
 
     private void placePlant(Level level, Player player, PlayerSkillCapabilityInterface skillCap) {
         Vec3 look = player.getLookAngle();
         Direction direction = Direction.getNearest(look.x, 0, look.z);
-        BlockPos target = player.blockPosition().relative(direction);
+        BlockPos basePos = player.blockPosition().relative(direction);
+        BlockPos target = PlantPlacementPolicy.resolvePlantingTarget(level, basePos);
+        if (target == null) {
+            return;
+        }
         BlockState below = level.getBlockState(target.below());
 
         if (!level.isEmptyBlock(target) || !PlantSoilPolicy.canPlantOn(below)) {

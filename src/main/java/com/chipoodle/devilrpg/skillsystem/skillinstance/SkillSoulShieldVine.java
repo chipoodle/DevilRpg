@@ -47,12 +47,12 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
 
         boolean hasSeeds = super.arePreconditionsMetBeforeConsumingResource(player);
 
-        return !player.getCooldowns().isOnCooldown(icon.getItem()) && /*canPlace &&*/ hasSeeds;
+        return isCooldownReady(player) && /*canPlace &&*/ hasSeeds;
     }
 
     @Override
     public void execute(Level levelIn, Player player, HashMap<String, String> parameters) {
-        if (!player.getCooldowns().isOnCooldown(icon.getItem())) {
+        if (isCooldownReady(player)) {
             if (!levelIn.isClientSide) {
                 Random rand = new Random();
                 levelIn.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -62,7 +62,7 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
                 PlayerSkillCapabilityInterface skillCap = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerSkillCapability.INSTANCE);
                 //setVine(levelIn, player, skillCap);
                 createDome(levelIn, player, skillCap);
-                player.getCooldowns().addCooldown(icon.getItem(), 20);
+                applyCooldown(player, 20);
             }
         }
     }
