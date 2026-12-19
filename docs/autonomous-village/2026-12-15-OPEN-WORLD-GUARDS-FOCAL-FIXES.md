@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-15  
 **Rama:** `feature/autonomous-village` (rama principal única desde 19-dic-2026; este informe se
 escribió originalmente en `refactor/open-world-guards`, ya integrada y eliminada; ver
-`BRANCH-CONSOLIDATION-2026-12-19.md`)  
+`BRANCH-CONSOLIDATION-2026-12-19.md`)
 **Base:** `dc665721`; commits de código `486b824a`, `80febd6d`, `5d83139c`
 
 ## 1. El arco del arquero desaparecía con un jugador cerca
