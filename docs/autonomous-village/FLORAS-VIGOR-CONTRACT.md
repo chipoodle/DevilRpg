@@ -120,6 +120,16 @@ fertilizar en cuanto se desbloquea el pasivo, sin recolocarlos. Evidencia nueva:
 
 ### 6.2 Creativo: sin maná, sin semillas y sin cooldown de plantas
 
+**Regla general (19-dic-2026):** en modo creativo **TODAS las plantas** —Blooming Sanctuary,
+Mana Berry, Arcane Seed, SoulVine, SoulLichen, SoulMinerVine, SoulShieldVine y VineFleshPuppet, y
+cualquier planta nueva— **no requieren ni consumen maná ni semillas**. Se saltan el coste de maná
+del cast (`consumeResource`), la precondición y el gasto de semilla
+(`arePreconditionsMetBeforeConsumingResource`/`consumeSeed` de
+`AbstractSkillSeedsInInventoryExecutor`) y el drenaje/extra de Flora's Vigor del santuario.
+No es una excepción de una skill concreta; contrato canónico en
+`PLANT-CREATIVE-CONTRACT.md`. También se ignora el cooldown de las skills de semillas en creativo
+(comodidad para colocar varias; ver abajo).
+
 - `BloomingSanctuaryBlockEntity.tick`: si `owner.isCreative()` **no** llama a `addMana(-1)` y **no**
   destruye el santuario por maná 0. Tampoco cobra el maná extra de Flora's Vigor
   (`spendExtraMana()` comprueba `!owner.isCreative()`). Sigue aplicando regeneración, Flora's Vigor,
@@ -174,3 +184,17 @@ Conclusión: Flora's Vigor (rango 1) fertilizó trigo tras desbloquearse a poste
 santuario siguieron vivos con maná 0; se colocaron 2 Mana Berry + Arcane Seed encima de farmland
 sin semillas, sin maná y sin esperar cooldown. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443
 assertions)`; compilación normal OK; `minecraft_processes=0`.
+
+## 7. PENDIENTE (otra IA) — aura vertical ±2 para fertilizar
+
+**No implementado en este commit.** El usuario pidió que, al fertilizar con Blooming Sanctuary, el
+aura considere también bloques por encima y por debajo del santuario cuando el terreno tiene
+desnivel: **dos bloques por encima y dos por debajo**. La implementación la hará otra IA.
+
+- Especificación de aceptación completa: `BLOOMING-SANCTUARY-AURA-VERTICAL.md`.
+- Estado actual: `applyBoneMealEffect` usa `targetPos = centerPos.offset(dx, -1, dz)` (dy fijo -1).
+  Debe pasar a considerar `dy ∈ [-2,+2]` relativos al bloque del santuario, con el mismo orden
+  cultivo (`p.above()`) → `FarmlandFertilityPolicy.fertilize(p,true)` → `tryBonemeal(p)`, mismo radio
+  horizontal `(int)(5 + LEVEL*0.25)`, misma probabilidad y ticker.
+- No cambia el bypass creativo (sin maná/semillas/cooldown) ni la regeneración; ver
+  `PLANT-CREATIVE-CONTRACT.md`.

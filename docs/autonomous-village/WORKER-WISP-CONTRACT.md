@@ -649,8 +649,17 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   `targetPos.above()`, (2) `FarmlandFertilityPolicy.fertilize(world, targetPos, true)` (hidrata farmland seco
      bajo cultivo o convierte tierra labrable), (3) bone meal al suelo original; coste extra de maná por acción
      en supervivencia (en creativo 0), `florasVigorPoints` se relee cada tick, probabilidad
-     `0.5 + puntos*0.166666667` (3 rangos = 1.0), ticker cada 20 ticks. Ver
+   `0.5 + puntos*0.166666667` (3 rangos = 1.0), ticker cada 20 ticks. Ver
   `FLORAS-VIGOR-CONTRACT.md`.
+- **Plantas en creativo (19-dic-2026):** todas las plantas (Blooming Sanctuary, Mana Berry,
+  Arcane Seed, SoulVine, SoulLichen, SoulMinerVine, SoulShieldVine, VineFleshPuppet y futuras
+  basadas en `AbstractSkillSeedsInInventoryExecutor`) no requieren ni consumen maná ni semillas en
+  creativo; tampoco aplican cooldown. El santuario no drena maná ni se rompe por maná 0. Contrato:
+  `PLANT-CREATIVE-CONTRACT.md`.
+- **Pendiente otra IA — aura vertical de fertilización:** el aura de Blooming Sanctuary debe
+  considerar bloques a ±2 en Y respecto al santuario para terrenos con desnivel (hoy `applyBoneMealEffect`
+  usa dy fijo -1). No implementado; especificación y criterios en
+  `BLOOMING-SANCTUARY-AURA-VERTICAL.md` y `FLORAS-VIGOR-CONTRACT.md` §7.
 - **Grupo creativo Devil RPG (`ModCreativeTabs`):** contiene `MANA_BERRY` y `ARCANE_SEED`; excluye
   `PORTÓN` (`PORTON_DOBLE_BLOCK`), `LAIR_CORE_BLOCK`, `SCULK_SEAL_BLOCK`, `VILLAGE_CORE_BLOCK` y
   `SCULK_CULTIVATOR_SPAWN_EGG` (registros conservados para mundos viejos). Activos: plantas/lianas,
@@ -658,7 +667,8 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   (receta). Ver `CREATIVE-TAB-CLEANUP.md`.
 - Índice de contratos: `WISP-WORKER-LUMBERJACK-COLLECTOR.md` (árbol/Collector/prioridad/mano secundaria),
   `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md` (espiral/espada/TNT/durabilidad), `WISP-STILETTO-PASSIVE.md`,
-  `WISP-WORKER-RENAME.md`, `FLORAS-VIGOR-CONTRACT.md`, `PLANT-SOIL-CONTRACT.md`, `CREATIVE-TAB-CLEANUP.md`,
+  `WISP-WORKER-RENAME.md`, `FLORAS-VIGOR-CONTRACT.md`, `PLANT-SOIL-CONTRACT.md`,
+  `PLANT-CREATIVE-CONTRACT.md`, `BLOOMING-SANCTUARY-AURA-VERTICAL.md`, `CREATIVE-TAB-CLEANUP.md`,
   `MINION-BEHAVIOR-CONTRACT.md`.
 - **Evidencia vigente:** `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443 assertions)`; sonda
   `wisp-spiral-combat-20261218` PASS; `wisp-worker-lumberjack-20261218` PASS (incluye

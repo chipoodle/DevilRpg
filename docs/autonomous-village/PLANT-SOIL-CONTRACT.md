@@ -93,3 +93,14 @@ Minecraft de la sonda cerrados y verificados (`minecraft_processes=0`).
   `consumeSeed` es no-op en creativo. El santuario tampoco drena maná por tick ni cobra el extra
   de Flora's Vigor en creativo, y no se rompe por maná 0.
 - Detalle y evidencia en `FLORAS-VIGOR-CONTRACT.md` §6 (`blooming-creative-lab-20261219`).
+
+## Regla general de creativo y pendiente del aura (19-dic-2026)
+
+- **Todas las plantas** en creativo no requieren ni consumen **maná ni semillas** (ni cooldown):
+  contrato canónico en `PLANT-CREATIVE-CONTRACT.md`; cubre las 8 skills de semilla y cualquier planta
+  futura que extienda `AbstractSkillSeedsInInventoryExecutor`. El santuario tampoco drena maná ni se
+  rompe por maná 0 en creativo.
+- **Pendiente para otra IA:** el aura de fertilización de Blooming Sanctuary debe cubrir también
+  bloques a **±2 en Y** respecto al santuario (desniveles), no solo la capa fija actual. No
+  implementado; especificación en `BLOOMING-SANCTUARY-AURA-VERTICAL.md` y
+  `FLORAS-VIGOR-CONTRACT.md` §7.
