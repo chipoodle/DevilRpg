@@ -1,8 +1,8 @@
-# Blooming Sanctuary — aura vertical ±2 para fertilizar (PENDIENTE, otra IA)
+# Blooming Sanctuary — aura vertical ±2 para fertilizar
 
-**Estado:** **NO IMPLEMENTADO**. Regla pedida por el usuario el 19-dic-2026; la implementación la
-hará otra IA. Este documento es la especificación de aceptación. No confundirlo con comportamiento
-actual.
+**Estado:** **IMPLEMENTADO EN RAMA TEMÁTICA; VALIDACIÓN DE RUNTIME PENDIENTE**. El muestreo vertical
+se cambió para seleccionar `dy ∈ [-2,+2]`; falta demostrar en una sonda aislada que cada capa produce
+fertilización y completar las gates antes de integrar. La especificación de aceptación sigue vigente.
 
 **Archivo a cambiar:** `src/main/java/com/chipoodle/devilrpg/blockentity/BloomingSanctuaryBlockEntity.java`
 (método `applyBoneMealEffect`). Referencia actual: `FLORAS-VIGOR-CONTRACT.md` §1/§3/§6.
@@ -13,7 +13,7 @@ Cuando **Blooming Sanctuary fertiliza** (Flora's Vigor), el área de efecto debe
 el mismo nivel del santuario/bloque fijo actual, sino también los bloques **por encima y por debajo**
 cuando el terreno tiene desnivel. **Dos bloques por encima y dos por debajo** es suficiente.
 
-## Comportamiento actual (a reemplazar)
+## Comportamiento previo (antes de la corrección)
 
 `BloomingSanctuaryBlockEntity.applyBoneMealEffect` muestrea una columna con:
 

@@ -185,16 +185,22 @@ santuario siguieron vivos con maná 0; se colocaron 2 Mana Berry + Arcane Seed e
 sin semillas, sin maná y sin esperar cooldown. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443
 assertions)`; compilación normal OK; `minecraft_processes=0`.
 
-## 7. PENDIENTE (otra IA) — aura vertical ±2 para fertilizar
+## 7. Aura vertical ±2 — implementación en validación
 
-**No implementado en este commit.** El usuario pidió que, al fertilizar con Blooming Sanctuary, el
-aura considere también bloques por encima y por debajo del santuario cuando el terreno tiene
-desnivel: **dos bloques por encima y dos por debajo**. La implementación la hará otra IA.
+La implementación de `BloomingSanctuaryBlockEntity.applyBoneMealEffect` ya muestrea el bloque de
+suelo candidato con `dy = random.nextInt(5) - 2`, relativo a la posición del santuario. El rango
+horizontal conserva la expresión histórica `random.nextInt(radius * 2) - radius` ([-radius,
+radius-1]); se excluye la columna X/Z del santuario para evitar seleccionar su propia base.
 
-- Especificación de aceptación completa: `BLOOMING-SANCTUARY-AURA-VERTICAL.md`.
-- Estado actual: `applyBoneMealEffect` usa `targetPos = centerPos.offset(dx, -1, dz)` (dy fijo -1).
-  Debe pasar a considerar `dy ∈ [-2,+2]` relativos al bloque del santuario, con el mismo orden
-  cultivo (`p.above()`) → `FarmlandFertilityPolicy.fertilize(p,true)` → `tryBonemeal(p)`, mismo radio
-  horizontal `(int)(5 + LEVEL*0.25)`, misma probabilidad y ticker.
-- No cambia el bypass creativo (sin maná/semillas/cooldown) ni la regeneración; ver
-  `PLANT-CREATIVE-CONTRACT.md`.
+Se conserva sin cambios el orden cultivo (`p.above()`) →
+`FarmlandFertilityPolicy.fertilize(p,true)` → `tryBonemeal(p)`, la probabilidad, el ticker, el radio,
+el coste de maná y el bypass creativo. La regeneración tampoco se modifica.
+
+**Validación pendiente:** ejecutar una sonda aislada que compruebe el efecto en las cinco capas,
+regresión de campo plano y creativo; después actualizar `BLOOMING-SANCTUARY-AURA-VERTICAL.md` con
+logs reales. Hasta entonces el cambio está implementado pero no se declara PASS.
+
+**Build 2026-12-19:** `gradle compileJava compileTestJava policyTest --console=plain` con Java 21
+alcanzó `:createMinecraftArtifacts` y `decompile` (Vineflower), pero dos ejecuciones síncronas
+agotaron el límite de 90 s antes de llegar a compilación. No hay resultado de compilación ni de
+`policyTest`; no interpretar el timeout como fallo de código ni como PASS.

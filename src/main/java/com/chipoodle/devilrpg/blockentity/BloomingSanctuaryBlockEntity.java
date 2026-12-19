@@ -144,11 +144,17 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
      */
     private void applyBoneMealEffect(@NotNull ServerLevel world, @NotNull BlockPos centerPos, int radius, @NotNull RandomSource random, int florasVigorPoints) {
         if (random.nextDouble() < BONE_MEAL_CHANCE + (florasVigorPoints * 0.166666667D)) {
-            BlockPos targetPos;
+            // Muestrear el suelo en cinco capas alrededor del santuario. Se conserva exactamente
+            // el rango horizontal histórico [-radius, radius-1] para no alterar el alcance X/Z.
+            int dx;
+            int dz;
             do {
-                targetPos = centerPos.offset(random.nextInt(radius * 2) - radius, -1, random.nextInt(radius * 2) - radius);
-            }
-            while (centerPos.equals(targetPos));
+                dx = random.nextInt(radius * 2) - radius;
+                dz = random.nextInt(radius * 2) - radius;
+            } while (dx == 0 && dz == 0);
+
+            int dy = random.nextInt(5) - 2;
+            BlockPos targetPos = centerPos.offset(dx, dy, dz);
 
             // 1) El cultivo/planta que está sobre esa columna (el objetivo real de un campo).
             if (tryBonemeal(world, targetPos.above())) {
