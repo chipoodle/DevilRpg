@@ -43,17 +43,13 @@ public final class GuardProgression {
             return;
         }
         var data = guard.getPersistentData();
-        int before = data.getInt(GuardTags.KILLS);
-        int after = before + 1;
-        data.putInt(GuardTags.KILLS, after);
+        int beforeKills = data.getInt(GuardTags.KILLS);
+        int beforeTrainingTicks = data.getInt(GuardTags.TRAINING);
+        data.putInt(GuardTags.KILLS, beforeKills + 1);
         apply(guard);
-        if (before / GuardProgressionPolicy.KILLS_PER_LEVEL
-                != after / GuardProgressionPolicy.KILLS_PER_LEVEL) {
-            DevilRpg.LOGGER.info("[Guard] {} sube al nivel {}: {} enemigo(s) y atributos vida {}, armadura {}, dano {}",
-                    guard.getName().getString(), level(guard), after,
-                    round(attribute(guard, Attributes.MAX_HEALTH)),
-                    round(attribute(guard, Attributes.ARMOR)),
-                    round(damage(guard)));
+        if (GuardProgressionPolicy.levelIncreased(beforeKills, beforeTrainingTicks,
+                data.getInt(GuardTags.KILLS), data.getInt(GuardTags.TRAINING))) {
+            logLevelUp(guard, "combate");
         }
     }
 
@@ -63,8 +59,24 @@ public final class GuardProgression {
             return;
         }
         var data = guard.getPersistentData();
-        data.putInt(GuardTags.TRAINING, data.getInt(GuardTags.TRAINING) + ticks);
+        int beforeKills = data.getInt(GuardTags.KILLS);
+        int beforeTrainingTicks = data.getInt(GuardTags.TRAINING);
+        data.putInt(GuardTags.TRAINING, beforeTrainingTicks + ticks);
         apply(guard);
+        if (GuardProgressionPolicy.levelIncreased(beforeKills, beforeTrainingTicks,
+                data.getInt(GuardTags.KILLS), data.getInt(GuardTags.TRAINING))) {
+            logLevelUp(guard, "entrenamiento");
+        }
+    }
+
+    private static void logLevelUp(Villager guard, String cause) {
+        DevilRpg.LOGGER.info(
+                "[Guard] {} sube al nivel {} por {} (bajas {}, entrenamiento {} ticks): vida {}, armadura {}, dano {}",
+                guard.getName().getString(), level(guard), cause, kills(guard),
+                guard.getPersistentData().getInt(GuardTags.TRAINING),
+                round(attribute(guard, Attributes.MAX_HEALTH)),
+                round(attribute(guard, Attributes.ARMOR)),
+                round(damage(guard)));
     }
 
     /** Idempotently recalculates health/armor/damage from kills and accumulated training. */

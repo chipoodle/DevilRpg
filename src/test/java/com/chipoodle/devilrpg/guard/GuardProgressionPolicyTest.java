@@ -24,6 +24,22 @@ public final class GuardProgressionPolicyTest {
         check("fractional training progresses but does not round",
                 Math.abs(GuardProgressionPolicy.progress(0, 5999) - 5999.0D / 6000.0D) < 1.0E-9D);
 
+        // Level-up notifications must reflect the combined kills + persisted training state.
+        check("kill with one persisted training equivalent does not falsely announce a level-up",
+                !GuardProgressionPolicy.levelIncreased(2, 6000, 3, 6000));
+        check("kill can announce a level-up reached through persisted training",
+                GuardProgressionPolicy.levelIncreased(0, 12000, 1, 12000));
+        check("training tick that reaches the exact level boundary announces a level-up",
+                GuardProgressionPolicy.levelIncreased(0, 17999, 0, 18000));
+        check("training below the next level boundary does not announce a level-up",
+                !GuardProgressionPolicy.levelIncreased(0, 17998, 0, 17999));
+        check("ordinary third kill still announces a level-up without training",
+                GuardProgressionPolicy.levelIncreased(2, 0, 3, 0));
+        check("combined kill and training progress can cross one level together",
+                GuardProgressionPolicy.levelIncreased(1, 4800, 2, 6000));
+        check("one kill below the boundary does not announce a level-up",
+                !GuardProgressionPolicy.levelIncreased(1, 0, 2, 0));
+
         check("base health", GuardProgressionPolicy.health(0.0D, 72.0D) == 40.0D);
         check("mid health", GuardProgressionPolicy.health(0.5D, 72.0D) == 56.0D);
         check("cap health", GuardProgressionPolicy.health(1.0D, 72.0D) == 72.0D);

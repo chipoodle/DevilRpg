@@ -21,6 +21,17 @@ public final class GuardProgressionPolicy {
         return 1 + (int) (progress / KILLS_PER_LEVEL);
     }
 
+    /**
+     * Returns whether a state mutation actually increased the visible level.
+     * Both persisted inputs participate in the level: kills and accumulated training ticks.
+     */
+    public static boolean levelIncreased(int previousKills, int previousTrainingTicks,
+                                         int currentKills, int currentTrainingTicks) {
+        int previousLevel = level(progress(previousKills, previousTrainingTicks));
+        int currentLevel = level(progress(currentKills, currentTrainingTicks));
+        return currentLevel > previousLevel;
+    }
+
     public static double health(double progress, double maxHealth) {
         return interpolate(40.0D, atLeast(40.0D, maxHealth), progress);
     }
