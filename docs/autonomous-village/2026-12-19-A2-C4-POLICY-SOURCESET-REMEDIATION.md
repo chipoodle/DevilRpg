@@ -20,7 +20,7 @@ Los dos harnesses pasan a las políticas canónicas mediante nombres totalmente 
 
 ### Endurecimiento adicional de la política A2
 
-La API anterior recibía por separado `aliveInside` y la lista de observaciones de atacantes. El harness actual calculaba ambos desde el mismo censo, por lo que no se reprodujo un falso PASS en runtime; aun así, la API permitía entradas inconsistentes. Se eliminó el argumento redundante: ahora la política deriva los vivos dentro y fuera de la misma lista por atacante. Además, `entered` debe estar entre 6 y 8: valores por encima del número configurado de atacantes se consideran telemetría inválida. Se añadieron regresiones para atacante muerto dentro, observación ausente, 9 entradas y ocho atacantes vivos dentro.
+La API anterior recibía por separado `aliveInside` y la lista de observaciones de atacantes. Se eliminó el argumento redundante: la política deriva los vivos dentro/fuera de la misma lista por atacante. También cuenta cuántas observaciones son no nulas; `allRegistered` exige ocho slots y ocho observaciones válidas, mientras `summary()`/`report()` muestran ese recuento real en `observed` (ya no reutilizan el contador UUID). `entered` debe estar entre 6 y 8 y nunca puede ser menor que `aliveInside`: cada atacante vivo dentro tuvo que activar antes el latch histórico de entrada. Se añadieron regresiones para atacante muerto dentro, observación ausente, slot nulo, reporte de observaciones, navegación nula, 9 entradas y telemetría contradictoria entre vivos dentro y entradas ever.
 
 La prueba C4 también corregía una etiqueta de aserción: `aceptado(13, 6)` significaba 13 supervivientes adultos y seis atacantes retirados; el texto describía incorrectamente 12 trabajadores.
 
@@ -35,16 +35,20 @@ Java 21 / Gradle wrapper 8.8:
 | Gate | Resultado |
 |---|---|
 | `compileJava` + `compileTestJava` | PASS |
-| `policyTest` | PASS; A2 14 aserciones y C4 32 |
+| `policyTest` | PASS; A2 24 aserciones y C4 32 |
 | `MinionHealthPreservationPolicyTest` | PASS, 9 aserciones |
 | `skillCapabilityTest` | PASS, 443 aserciones |
 | `villagePersistenceTest` | PASS, 648 aserciones |
 | Harness A2N canónico: `-Pa2nDiagnostics=true -Pa2nPopulationQueryHarness=true compileJava` | PASS |
 | Repetición de `policyTest` tras quitar una invocación C4 duplicada del array | PASS, exit code 0 |
 
-Evidencia de ejecuciones AegisDesk: full gate `ab4bc740-4f8d-46ae-8249-ced943d6ad1b` (exit 0, 8m27s); policy gate final `f08f5850-bdb7-46d7-9347-5b7c03aa61cf` (exit 0, 6m21s); compilación diagnóstica A2N repetida en esta continuación `53a7eb31-2cca-443c-bd71-cba15a8f5a29` (exit 0, 2m53s).
+Evidencia AegisDesk de la validación final: full gate `e31db5e9-7835-4503-9df9-4639691c58ce` (exit 0, 8m35s); reconstrucción normal `compileJava --rerun-tasks` `c4d12385-673a-4251-8c11-6ddf52e95fcb` (exit 0, 1m43s); compilación diagnóstica A2N canónica `4fb0a5f9-de4c-41f2-9bab-859e95d7d873` (exit 0, 2m29s). El gate final confirmó `A2_ACCEPTANCE_POLICY_TEST` 24, `A2_C4_ACCEPTANCE_POLICY_TEST` 32, `MINION_HEALTH_PRESERVATION_POLICY_TEST` 9, `SKILL_CAPABILITY_INTEGRATION_TEST` 443 y `VILLAGE_PERSISTENCE_INTEGRATION_TEST` 648.
 
 Durante `villagePersistenceTest`, OSHI/JNA no pudo cargar una biblioteca nativa porque el entorno no permitió mapear el objeto compartido; Minecraft emitió advertencias al generar el informe del sistema. La prueba siguió ejecutándose y finalizó con las 648 aserciones PASS, sin que esas advertencias cambiaran el código de salida.
+
+### Salida normal tras builds aislados
+
+Después de compilar el harness A2N con destino aislado, una compilación incremental normal llegó a ejecutar `policyTest` con `MissionDestinationTest` compilado pero sin `MissionDestination.class`/`MissionDestination$CellTest.class` en `build/classes/java/main`. La fuente sí estaba incluida por `sourceSets.main` y `compileJava`, sin filtros. El directorio aislado `build/a2n-diagnostics/classes/java/main` sí tenía las clases. Se resolvió sin borrar `build/` ni ejecutar `clean`: `gradle compileJava --rerun-tasks --console=plain` reconstruyó la salida normal completa (exit 0, 1m43s), y se comprobó la presencia de las clases; el gate integral posterior terminó en exit 0. **Procedimiento tras alternar builds de salida aislada:** forzar `compileJava --rerun-tasks` antes de la suite normal.
 
 ## Límites de esta evidencia
 
@@ -54,4 +58,4 @@ Durante `villagePersistenceTest`, OSHI/JNA no pudo cargar una biblioteca nativa 
 
 ## Revisión independiente Qwen 4
 
-Qwen revisó de forma read-only las políticas y las pruebas. Una primera observación suya (un ejemplo de una observación contra ocho) fue rechazada al contrastarla con `observed.size() == 8`; un segundo pase, ya con el caller real, confirmó que el ejemplo no podía pasar. Qwen también señaló la etiqueta errónea de C4 y la conveniencia de una sola fuente para el recuento de vivos dentro. La extracción y los cambios se contrastaron manualmente con `build.gradle`, ambos harnesses y `A2-ACCEPTANCE-CRITERIA.md`. Qwen recibió solo texto: no ejecutó comandos ni tuvo acceso al workspace.
+Qwen 4 se usó como revisor read-only en dos tareas independientes: (1) auditoría A2/C4, incluyendo conteo de slots nulos, semántica del reporte y compatibilidad de los callers; (2) auditoría de progresión de guardias. En la auditoría A2 se rechazó su primer ejemplo de falso PASS porque incumplía `observed.size() == 8`; después el análisis se acotó al caller real. Qwen detectó el texto incorrecto de la aserción C4 y la conveniencia de derivar el recuento final desde las observaciones. Las conclusiones se contrastaron manualmente con `build.gradle`, ambos harnesses y `A2-ACCEPTANCE-CRITERIA.md`. Qwen recibió texto del código y no ejecutó comandos ni tuvo acceso directo al workspace; la evidencia de compilación/pruebas procede de AegisDesk.

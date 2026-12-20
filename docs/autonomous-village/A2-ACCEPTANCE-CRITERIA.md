@@ -33,7 +33,7 @@ Status: **APPROVED by the user on 2026-11-14.** This contract must not be change
 
 ## Current evidence
 
-- **19-dic-2026 — compilación y políticas de aceptación (sin campaña runtime nueva):** `A2_ACCEPTANCE_POLICY_TEST` PASS (14 aserciones), `A2_C4_ACCEPTANCE_POLICY_TEST` PASS (32), `policyTest` PASS; `compileJava` y `compileTestJava` PASS. El arnés A2N canónico de `tools/a2n` también compila con `-Pa2nDiagnostics=true -Pa2nPopulationQueryHarness=true`. La política deriva `aliveInside` desde las observaciones individuales y valida `entered <= 8`; no se cambiaron los criterios aprobados. Esta ejecución no cambia el último veredicto runtime ni equivale a una nueva campaña de 12.000 ticks. Ver `2026-12-19-A2-C4-POLICY-SOURCESET-REMEDIATION.md`.
+- **19-dic-2026 — compilación y políticas de aceptación (sin campaña runtime nueva):** `A2_ACCEPTANCE_POLICY_TEST` PASS (24 aserciones), `A2_C4_ACCEPTANCE_POLICY_TEST` PASS (32), `policyTest` PASS; `compileJava` y `compileTestJava` PASS. El arnés A2N canónico de `tools/a2n` también compila con `-Pa2nDiagnostics=true -Pa2nPopulationQueryHarness=true`. La política deriva `aliveInside` y `observed` desde las observaciones no nulas por atacante, rechaza slots nulos, exige `6 <= entered <= 8` y `entered >= aliveInside`; no se cambiaron los criterios aprobados. Esta ejecución no cambia el último veredicto runtime ni equivale a una nueva campaña de 12.000 ticks. Ver `2026-12-19-A2-C4-POLICY-SOURCESET-REMEDIATION.md`.
 
 - Run40: C4 PASS, A2 FAIL (6/8 ever entered, 0 inside at t=12000).
 - Focused `a2n-20261114-011440`: idx3 progressed from y=95 to y=86 with local 4/64; idx4
