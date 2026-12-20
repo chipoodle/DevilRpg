@@ -2,7 +2,7 @@
 
 ## Resultado
 
-**No fusionar `origin/fix/soul-wolf-health-persistence`**. Sus dos commits contienen una solución anterior que ya está superada por la implementación presente en `feature/autonomous-village` (HEAD auditado: `6e02e603`). La rama remota se conserva como referencia histórica; no se borró ni se modificó.
+**No fusionar `origin/fix/soul-wolf-health-persistence`**. Sus dos commits contienen una solución anterior que ya está superada por la implementación presente en `feature/autonomous-village` (HEAD auditado inicialmente: `6e02e603`; consolidación posterior: `fbcf91a4`). La rama remota se conserva como referencia histórica; no se borró ni se modificó.
 
 ## Rama remota examinada
 
@@ -15,7 +15,7 @@
 - `SoulWolf.updateLevelPreservingHealth` ya existe y usa `MinionHealthPreservationPolicy.healthAfterMaxHealthChange(previousHealth, previousMaxHealth, newMaxHealth)`.
 - `PlayerMinionCapabilityImplementation.prepareAdoptedMinion` ya llama a `wolf.updateLevelPreservingHealth(player)`; además conserva el déficit de salud al reaplicar niveles/pasivos a los demás minions.
 - `MinionHealthPreservationPolicy` conserva el déficit absoluto, no solo la salud absoluta: un minion dañado mantiene el daño al subir el máximo; si baja el máximo, limita la salud sin sobrepasarlo.
-- `MinionHealthPreservationPolicyTest` está registrado en `policyTest`, pero la auditoría detectó que una aserción es inefectiva: `comprobar("nuevo máximo inferior acota la salud", true, clamped <= 15.0F)` pasa `true` como condición y el helper de tres argumentos ignora el tercer parámetro. La regla de producción limita la salud, pero ese caso no queda realmente verificado por el test actual. Debe corregirse en una rama temática separada.
+- `MinionHealthPreservationPolicyTest` está registrado en `policyTest`. **Corrección de auditoría (19-dic):** la versión actual del archivo no contiene el helper booleano de tres argumentos descrito en una nota anterior; sí ejecutaba `comprobar(String, boolean)`. El defecto real era más sutil: `clamped <= 15.0F` solo imponía un límite superior y también aceptaba resultados incorrectos por debajo del valor correcto. Para el caso `18/20` de salud máxima anterior a `15`, la política conserva el déficit absoluto de 2 y el resultado correcto es `13.0F`. En la rama temática `test/strengthen-minion-health-clamp` se reforzó la comprobación para exigir exactamente `13.0F` mediante el helper numérico con tolerancia. La prueba quedó confirmada en `policyTest` con 9 aserciones PASS.
 - La política de minions se mantiene centralizada y se revisó `MINION-BEHAVIOR-CONTRACT.md`; no se modificó comportamiento de minions en esta tarea.
 
 ## Decisión
@@ -24,4 +24,11 @@ La rama remota no aporta un cambio que falte en el código actual. Fusionarla se
 
 ## Validación
 
-Auditoría estática de commits/diffs remotos y lectura del código actual. En esta sesión no se ha ejecutado todavía una prueba nueva específica de salud de minions; no se declara PASS de runtime. La compilación y `policyTest` no llegaron a ejecutarse: dos intentos con Java 21 agotaron 90 s durante `createMinecraftArtifacts`/Vineflower decompilation, antes de la fase de compilación. No se declara PASS.
+Auditoría estática de commits/diffs remotos y lectura del código actual. La corrección de la aserción no cambia producción. **Validación completada (19-dic-2026):** con Java 21 y Gradle 8.8, `compileJava`, `compileTestJava`, `policyTest`, `skillCapabilityTest` y `villagePersistenceTest` terminaron con `BUILD SUCCESSFUL`, exit 0 (job AegisDesk `ab4bc740-4f8d-46ae-8249-ced943d6ad1b`). `MinionHealthPreservationPolicyTest` pasó con 9 aserciones; el gate de skills, 443; el de persistencia de aldea, 648. No se ha ejecutado runtime específico de salud de minions. La salida JNA/OSHI fue una advertencia de carga de biblioteca nativa al crear el informe del sistema; la suite continuó y pasó las 648 aserciones.
+
+### Revisión independiente Qwen 4 (19-dic-2026)
+
+- `local_llm_analyze_code` revisó `MinionHealthPreservationPolicy` y su test. Confirmó el cálculo `18/20 → nuevo máximo 15 → salud 13`, coherente con conservar un déficit absoluto de 2, y confirmó los casos numéricos principales.
+- Qwen sugirió casos adicionales para salud sobre el máximo, valores no finitos y máximo previo cero. Se consideran extensiones de robustez; no se cambió la política de producción porque esos valores no forman parte de los estados normales de `LivingEntity` y el contrato actual ya cubre los casos operativos relevantes.
+- Qwen afirmó que un test `main()` no lo ejecutaría el runner; se rechazó esa afirmación tras inspeccionar `build.gradle`: `MinionHealthPreservationPolicyTest` está incluido explícitamente en `policyTest`, que lo invoca mediante `javaexec` con Java 21. La suite no depende de JUnit/Surefire para esta clase.
+- Esta revisión fue solo de texto/código suministrado; Qwen no ejecutó comandos ni tuvo acceso al workspace.

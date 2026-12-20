@@ -30,7 +30,7 @@ public final class MinionHealthPreservationPolicyTest {
 
         // Escenario 6: nuevo máximo inferior a la salud actual → nunca supera el máximo.
         float clamped = MinionHealthPreservationPolicy.healthAfterMaxHealthChange(18.0F, 20.0F, 15.0F);
-        comprobar("nuevo máximo inferior acota la salud", clamped <= 15.0F);
+        comprobar("nuevo máximo inferior conserva el déficit absoluto", 13.0F, clamped);
         comprobar("déficit mayor que el nuevo máximo no produce salud negativa", 0.0F,
                 MinionHealthPreservationPolicy.healthAfterMaxHealthChange(1.0F, 20.0F, 10.0F));
 
