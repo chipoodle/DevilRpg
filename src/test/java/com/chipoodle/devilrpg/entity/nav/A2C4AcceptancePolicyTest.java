@@ -1,6 +1,6 @@
 package com.chipoodle.devilrpg.entity.nav;
 
-import com.chipoodle.devilrpg.debug.A2C4AcceptancePolicy;
+import com.chipoodle.devilrpg.world.A2C4AcceptancePolicy;
 
 public final class A2C4AcceptancePolicyTest {
     private static int assertions;
@@ -9,7 +9,7 @@ public final class A2C4AcceptancePolicyTest {
         comprobar(aceptado(16, 4), "C4 passes at both approved minimum counts");
         comprobar(aceptado(17, 6), "C4 permits counts above both minimums");
         comprobar(!aceptado(15, 4), "15 adult villagers cannot satisfy the 16-survivor contract");
-        comprobar(!aceptado(13, 6), "12 workers alive do not replace the 16-villager survivor minimum");
+        comprobar(!aceptado(13, 6), "13 adult survivors fail the 16-villager minimum even with six attackers removed");
         comprobar(!aceptado(16, 3), "3 attackers removed cannot satisfy the recovery minimum");
         comprobar(!aceptado(16, 2), "2 attackers removed cannot satisfy the recovery minimum");
         comprobar(!A2C4AcceptancePolicy.accepted(false, 0, true, true, true, 16, 4),

@@ -16,7 +16,7 @@ Status: **APPROVED by the user on 2026-11-14.** This contract must not be change
 ## Telemetry definitions
 
 - **Registration:** the harness spawn record for all 8 configured attackers, with unique UUIDs and no spawn failure. `spawneados=8/8`, `fallosSpawn=0`.
-- **First enclosure entry:** the existing harness wall geometry and its entry detector (`entraronPerimetroEver` / per-attacker first-entry tick). The wall boundary is the fixture's existing radius/height geometry; no new boundary interpretation is introduced.
+- **First enclosure entry:** measured by the existing harness radial detector (`entraronPerimetroEver` / per-attacker first-entry tick), not by detecting a specific wall-block crossing. In the current fixture, `R_RADIO_ALDEA=71` latches historical entry, while `R_RADIO_ANILLO=62` defines current `dentroParedAhora`; the latter is used for the final inside/outside classification. Consequently, criterion 2 currently counts reaching the outer perimeter radius 71; it does not independently prove crossing the wall ring at radius 62. This documents the pre-existing approved telemetry and does not change it. If criterion 2 is intended to require physical wall crossing, the acceptance contract needs an explicit user-approved revision and a distinct detector.
 - **Alive inside at tick 12000:** the phase-B closing snapshot (`RAID SNAPSHOT t=12000`) with `vivos` and `dentroParedAhora`, plus the per-attacker final state.
 - **Terminal FAILED:** per-attacker `estado=FAILED` in the final snapshot.
 - **Navigation progress in the final 1200 ticks:** measurable change in position/distance-to-centre or a verified movement/route transition between tick 10800 and 12000. No movement and no transition means zero progress.
@@ -32,6 +32,8 @@ Status: **APPROVED by the user on 2026-11-14.** This contract must not be change
 - **BLOCKED** only for an external infrastructure failure, not an ordinary navigation defect.
 
 ## Current evidence
+
+- **19-dic-2026 — compilación y políticas de aceptación (sin campaña runtime nueva):** `A2_ACCEPTANCE_POLICY_TEST` PASS (14 aserciones), `A2_C4_ACCEPTANCE_POLICY_TEST` PASS (32), `policyTest` PASS; `compileJava` y `compileTestJava` PASS. El arnés A2N canónico de `tools/a2n` también compila con `-Pa2nDiagnostics=true -Pa2nPopulationQueryHarness=true`. La política deriva `aliveInside` desde las observaciones individuales y valida `entered <= 8`; no se cambiaron los criterios aprobados. Esta ejecución no cambia el último veredicto runtime ni equivale a una nueva campaña de 12.000 ticks. Ver `2026-12-19-A2-C4-POLICY-SOURCESET-REMEDIATION.md`.
 
 - Run40: C4 PASS, A2 FAIL (6/8 ever entered, 0 inside at t=12000).
 - Focused `a2n-20261114-011440`: idx3 progressed from y=95 to y=86 with local 4/64; idx4

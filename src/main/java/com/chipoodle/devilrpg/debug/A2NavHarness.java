@@ -399,14 +399,14 @@ public final class A2NavHarness {
                     }
                 }
                 boolean defenseObserved = rGuardiasQueCombatieron.size() == 4;
-                boolean professionsRestored = A2C4AcceptancePolicy.workersRestored(
+                boolean professionsRestored = com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.workersRestored(
                         expectedProfessionals, professionals, workersResumedAlive,
                         workerDeaths, workerUnknown, professionalGoals);
                 boolean assignmentsClean = assignments[0] > 0 && assignments[1] == 0 && assignments[2] == 0;
-                boolean survivorsMinimumMet = alive >= A2C4AcceptancePolicy.MIN_ADULT_VILLAGERS_ALIVE;
+                boolean survivorsMinimumMet = alive >= com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.MIN_ADULT_VILLAGERS_ALIVE;
                 boolean recoveryMinimumMet = rRetiradosPorArnes
-                        >= A2C4AcceptancePolicy.MIN_ATTACKERS_REMOVED_FOR_RECOVERY;
-                boolean accepted = A2C4AcceptancePolicy.accepted(rFixtureOk, fallosDeInstrumento,
+                        >= com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.MIN_ATTACKERS_REMOVED_FOR_RECOVERY;
+                boolean accepted = com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.accepted(rFixtureOk, fallosDeInstrumento,
                         defenseObserved, professionsRestored, assignmentsClean, alive, rRetiradosPorArnes);
                 log("C4 DEFENSE guardasQueCombatieron=" + rGuardiasQueCombatieron.size() + "/4"
                         + " trabajadoresEsperados=" + expectedProfessionals
@@ -417,10 +417,10 @@ public final class A2NavHarness {
                         + " trabajadoresNoResueltos=" + workerUnknown
                         + " villageVillagersAlive=" + alive
                         + " survivorsMinimumMet=" + survivorsMinimumMet + "/"
-                        + A2C4AcceptancePolicy.MIN_ADULT_VILLAGERS_ALIVE
+                        + com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.MIN_ADULT_VILLAGERS_ALIVE
                         + " attackersRemovedForRecovery=" + rRetiradosPorArnes
                         + " recoveryMinimumMet=" + recoveryMinimumMet + "/"
-                        + A2C4AcceptancePolicy.MIN_ATTACKERS_REMOVED_FOR_RECOVERY
+                        + com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.MIN_ATTACKERS_REMOVED_FOR_RECOVERY
                         + " professionGoals=" + professionalGoals + "/" + professionals);
                 log("C4 JOB_SITE assignments=" + assignments[0] + " orphaned=" + assignments[1]
                         + " duplicateOwners=" + assignments[2]);
@@ -2548,7 +2548,7 @@ public final class A2NavHarness {
     private static final int R_VENTANA_FINAL_TICKS = Math.min(1200, R_FASE_B);
     private static boolean rVentanaFinalCapturada;
     private static boolean rA2NavigationEvaluated;
-    private static A2AcceptancePolicy.NavigationResult rA2NavigationResult;
+    private static com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.NavigationResult rA2NavigationResult;
     private record FinalWindowSnapshot(net.minecraft.world.phys.Vec3 position, double distance,
                                        String state, BlockPos objective, NavRoute route,
                                        int routeIndex) { }
@@ -2654,8 +2654,8 @@ public final class A2NavHarness {
     }
 
     /** Evalua los criterios A2 1-4 antes de retirar la ola para la recuperacion C4. */
-    private static A2AcceptancePolicy.NavigationResult evaluarNavegacionA2() {
-        java.util.List<A2AcceptancePolicy.AttackerProgress> observations =
+    private static com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.NavigationResult evaluarNavegacionA2() {
+        java.util.List<com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.AttackerProgress> observations =
                 new java.util.ArrayList<>(R_ASALTANTES);
         java.util.Set<java.util.UUID> unique = new java.util.HashSet<>();
 
@@ -2714,7 +2714,7 @@ public final class A2NavHarness {
                             + " missingStartSnapshot=true inside=" + inside + " state=" + state);
                 }
             }
-            observations.add(new A2AcceptancePolicy.AttackerProgress(
+            observations.add(new com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.AttackerProgress(
                     alive, inside, terminalFailed, progress));
         }
 
@@ -2722,8 +2722,8 @@ public final class A2NavHarness {
         if (rSpawneados != R_ASALTANTES || rFallosSpawn != 0) {
             registered = Math.min(registered, R_ASALTANTES - 1);
         }
-        rA2NavigationResult = A2AcceptancePolicy.evaluateNavigation(
-                registered, cuentaEntraronPerimetro(), rDentro, observations);
+        rA2NavigationResult = com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.evaluateNavigation(
+                registered, cuentaEntraronPerimetro(), observations);
         log("A2 NAV ACCEPTANCE " + rA2NavigationResult.summary());
         return rA2NavigationResult;
     }
@@ -3355,7 +3355,7 @@ public final class A2NavHarness {
         int nearbyMonsters = nivel.getEntitiesOfClass(
                 net.minecraft.world.entity.monster.Monster.class,
                 new net.minecraft.world.phys.AABB(villager.blockPosition()).inflate(22.0D)).size();
-        return A2C4AcceptancePolicy.safeRestCountsAsResumed(
+        return com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.safeRestCountsAsResumed(
                 true, true, false, nearbyMonsters, true, true);
     }
 
@@ -3365,7 +3365,7 @@ public final class A2NavHarness {
             return false;
         }
         double radius = com.chipoodle.devilrpg.world.VillageGenerator.FENCE_RADIUS + 20.0D;
-        return A2C4AcceptancePolicy.insideAuditedRadius(villager.getX(), villager.getZ(),
+        return com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.insideAuditedRadius(villager.getX(), villager.getZ(),
                 rCentro.getX() + 0.5D, rCentro.getZ() + 0.5D, radius);
     }
 
@@ -4026,7 +4026,7 @@ public final class A2NavHarness {
             Path base = raiz.resolve("build").resolve("a2n").resolve(run);
             Files.createDirectories(base);
             if (rA2NavigationResult != null) {
-                A2AcceptancePolicy.Result a2Result = A2AcceptancePolicy.evaluateOverall(
+                com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.Result a2Result = com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.evaluateOverall(
                         rA2NavigationResult, "C4_PASS".equals(veredicto));
                 log("A2 FINAL " + a2Result.summary());
                 Files.writeString(base.resolve("a2-verdict.txt"), a2Result.report(), StandardCharsets.UTF_8);

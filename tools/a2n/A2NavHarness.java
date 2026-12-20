@@ -1656,7 +1656,7 @@ public final class A2NavHarness {
     private static final int R_VENTANA_FINAL_TICKS = Math.min(1200, R_FASE_B);
     private static boolean rVentanaFinalCapturada;
     private static boolean rA2NavigationEvaluated;
-    private static A2AcceptancePolicy.NavigationResult rA2NavigationResult;
+    private static com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.NavigationResult rA2NavigationResult;
     private record FinalWindowSnapshot(net.minecraft.world.phys.Vec3 position, double distance,
                                        String state, BlockPos objective, NavRoute route,
                                        int routeIndex) { }
@@ -1739,8 +1739,8 @@ public final class A2NavHarness {
         }
     }
 
-    private static A2AcceptancePolicy.NavigationResult evaluarNavegacionA2() {
-        java.util.List<A2AcceptancePolicy.AttackerProgress> observations =
+    private static com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.NavigationResult evaluarNavegacionA2() {
+        java.util.List<com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.AttackerProgress> observations =
                 new java.util.ArrayList<>(R_ASALTANTES);
         java.util.Set<java.util.UUID> unique = new java.util.HashSet<>();
 
@@ -1802,7 +1802,7 @@ public final class A2NavHarness {
                             + " missingStartSnapshot=true inside=" + inside + " state=" + state);
                 }
             }
-            observations.add(new A2AcceptancePolicy.AttackerProgress(
+            observations.add(new com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.AttackerProgress(
                     alive, inside, terminalFailed, progress));
         }
 
@@ -1810,8 +1810,8 @@ public final class A2NavHarness {
         if (rSpawneados != R_ASALTANTES || rFallosSpawn != 0) {
             registered = Math.min(registered, R_ASALTANTES - 1);
         }
-        rA2NavigationResult = A2AcceptancePolicy.evaluateNavigation(
-                registered, cuentaEntraronPerimetro(), rDentro, observations);
+        rA2NavigationResult = com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.evaluateNavigation(
+                registered, cuentaEntraronPerimetro(), observations);
         log("A2 NAV ACCEPTANCE " + rA2NavigationResult.summary());
         return rA2NavigationResult;
     }
@@ -2747,7 +2747,7 @@ public final class A2NavHarness {
         int nearbyMonsters = nivel.getEntitiesOfClass(
                 net.minecraft.world.entity.monster.Monster.class,
                 new net.minecraft.world.phys.AABB(villager.blockPosition()).inflate(22.0D)).size();
-        return A2C4AcceptancePolicy.safeRestCountsAsResumed(
+        return com.chipoodle.devilrpg.world.A2C4AcceptancePolicy.safeRestCountsAsResumed(
                 true, true, false, nearbyMonsters, true, true);
     }
 
@@ -3052,7 +3052,7 @@ public final class A2NavHarness {
             Path base = raiz.resolve("build").resolve("a2n").resolve(run);
             Files.createDirectories(base);
             if (rA2NavigationResult != null) {
-                A2AcceptancePolicy.Result a2Result = A2AcceptancePolicy.evaluateOverall(
+                com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.Result a2Result = com.chipoodle.devilrpg.entity.nav.A2AcceptancePolicy.evaluateOverall(
                         rA2NavigationResult, "C4_PASS".equals(veredicto));
                 log("A2 FINAL " + a2Result.summary());
                 Files.writeString(base.resolve("a2-verdict.txt"), a2Result.report(), StandardCharsets.UTF_8);
