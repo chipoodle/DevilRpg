@@ -1,5 +1,14 @@
 # CHECKPOINT VIGENTE — OPEN-WORLD GUARDS (19-dic-2026, rama principal `feature/autonomous-village`)
 
+## Addendum de continuidad — permisos Windows/9p y auditoría (19-dic-2026)
+
+- Causa del fallo de recursos: el montaje Windows/9p exponía carpetas fuente como `0777`, y `build/resources/main` conservaba permisos heredados `0777`. La tarea `processResources` ya normaliza archivos y directorios de salida mediante `filePermissions`/`dirPermissions`; no se alteró `src/` con chmod recursivo.
+- Tras reconstruir la salida, `build/resources/main` quedó con directorios `0755`. Validación registrada: A2 policy PASS (14 aserciones), C4 policy PASS (32) y `policyTest` exit 0. Esto no equivale a una nueva campaña Minecraft A2/C4 de 12.000 ticks.
+- Qwen4 fue comprobado como conectado, pero sus tres revisiones read-only de esta configuración terminaron en timeout o respuesta incompleta. No se atribuye auditoría técnica a Qwen para el cambio de permisos.
+- Se revalidó la semántica A2: `entraronPerimetroEver` registra el radio exterior 71; `dentroParedAhora` usa el radio 62. El criterio aprobado mide alcanzar el radio exterior y no demuestra cruce físico del muro. No se cambió el contrato.
+- Informe detallado: `2026-12-19-9P-RESOURCE-PERMISSIONS-AND-CHECKPOINT.md`.
+- HEAD comprobado antes de esta actualización: `73d431b0438968b7d504f62322f8e9f04ca1b53f`; árbol limpio y sincronizado con `origin/feature/autonomous-village` antes de documentar.
+
 ## Última verificación integral (19-dic-2026)
 
 - **Recompilación tras alternar salidas:** `MissionDestination.class` y `MissionDestination$CellTest.class` faltaban en `build/classes/java/main` tras compilar con destino aislado. `gradle compileJava --rerun-tasks` reconstruyó la salida normal sin `clean` (exit 0, job `c4d12385-673a-4251-8c11-6ddf52e95fcb`, 1m43s). Tras alternar builds A2N/skill aislados, forzar esa recompilación antes del gate normal.
