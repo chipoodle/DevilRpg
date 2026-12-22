@@ -44,7 +44,7 @@ No se confirmó un defecto de producción que justifique cambiar código o balan
 ## 3. Pendientes reales
 
 1. Ejecutar sonda vertical Blooming Sanctuary en cliente Windows/GUI; la ejecución AegisDesk Linux quedó BLOCKED por `glfwInit failed`.
-2. Verificar runtime el log INFO de subida de nivel de guardias con kills + entrenamiento tras `73d431b0`.
+2. Verificar runtime el log INFO de subida de nivel tras `73d431b0`; `addTraining` no tiene caller de gameplay activo y solo cuenta con cobertura de política/API.
 3. Probar save/reload de los nueve slots y cuotas del Worker Wisp.
 4. Consolidar viaje/restauración runtime de Soul Wolf, Soul Bear, Wisps y Worker Wisp.
 5. Probar UI real de skills: click handler, paquete y compra server-side desde cliente.

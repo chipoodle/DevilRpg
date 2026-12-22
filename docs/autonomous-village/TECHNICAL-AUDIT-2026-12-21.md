@@ -51,6 +51,7 @@ Se intentó `gradle -I build/blooming-vertical-lab-20261219-init.gradle runClien
 - `GUARD_PROGRESSION_POLICY_TEST: OK` en la ejecución de `policyTest`.
 - `build/openworld-guard-lab-20261215/guard-phase1-result.txt` y `guard-phase2-result.txt` muestran guardias espadachín/arquero, equipo, combate y progresión runtime PASS, pero son anteriores al fix de notificaciones.
 - El aviso implementado es un registro INFO del servidor `[Guard]`; no se encontró evidencia de notificación visual al jugador. No se probó runtime después de `73d431b0`.
+- El contrato de remediación registra que `addTraining` no tiene un caller de gameplay activo desde que se retiró el flujo de barracas/aldeas. El método y su notificación están preparados y la política prueba los umbrales, pero no hay una fuente de entrenamiento activa que produzca ese evento durante runtime.
 
 No se modifica curva, balance ni atributos.
 
@@ -89,10 +90,13 @@ La ejecución actual con Java 21 y Gradle Wrapper 8.8 terminó en BUILD SUCCESSF
 - `policyTest`: ejecutado y completado.
 - `skillCapabilityTest`: `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443 assertions)`.
 
-La integración cubre catálogo/árbol JSON, capability sin cliente, NBT/compatibilidad con partidas antiguas y registro real de objetos. El harness dedicado histórico `openworld-skill-harness-20261215.log` registra 27 checks PASS. Esto no valida click handlers, paquetes enviados desde UI ni compras reales desde cliente. La UI de skills queda NOT_RUN; no se declara resuelto el antiguo caso Mana Pool por evidencia de servidor.
+La integración cubre catálogo/árbol JSON, capability sin cliente, NBT/compatibilidad con partidas antiguas y registro real de objetos. El harness dedicado histórico `openworld-skill-harness-20261215.log` registra 27 checks PASS.
+
+La revisión estática de UI encontró un flujo coherente: `SkillScreen.mouseClicked` llama `skillButtonPressed`; `PlayerSkillCapabilityImplementation.setSkillsPoints` en cliente acepta solo una subida de exactamente un nivel y envía `SkillPointSpendPayload`; el handler server-side vuelve a validar skill, máximo, prerequisitos y puntos disponibles, consume el punto y re-sincroniza si rechaza. No se encontró defecto estático en ese camino. Aun así, no se ejecutó un click real ni se observó el paquete/compra en cliente: UI runtime NOT_RUN. No se declara resuelto el antiguo caso Mana Pool por evidencia de servidor.
 
 ### Minions
 
+- `PlayerMinionCapabilityImplementation` guarda snapshots con UUID, dimensión, posición y NBT completo; diferencia minions stowed de snapshots periódicos, intenta readoptar/recrear y conserva la entrada si no logra restaurar. La recreación vuelve a asignar owner y aplica de nuevo nivel/aura; `wispTypeWithMostPoints` ya contempla `SUMMON_WISP_WORKER`.
 - `minion-client-lab-20261216/minion-client-result.txt`: RESULT PASS; Soul Bear, Soul Wolf y Wisps presentes tras viaje Nether/Overworld, aura reaplicada y regeneración comprobada desde cliente.
 - `openworld-minion-dim-lab-20261215/minion-dim-result.txt` conserva un FAIL histórico de detección cross-level en una ejecución anterior.
 - Evidencia posterior en `openworld-minion-pretravel-all5-20261215.log` muestra cinco minions recuperados y cinco guardados de nuevo; `wisp-worker-rename-minion-run1.log` muestra recreación de `wisp_worker`. Esta evidencia posterior no tiene un único archivo de resultado PASS consolidado para los cinco tipos tras el rename.
@@ -117,7 +121,7 @@ La suite `policyTest` también ejecuta políticas históricas con nombres de ald
 ## Pendientes reales al cierre de esta auditoría
 
 1. Ejecutar la sonda vertical de Blooming Sanctuary en un cliente Windows/GUI disponible; la sonda local ya tiene el tiempo corregido, pero el cliente AegisDesk Linux quedó BLOCKED por GLFW.
-2. Validar en runtime el log INFO de subida de nivel después de `73d431b0`, con progreso combinado kills + entrenamiento.
+2. Validar en runtime el log INFO de subida de nivel después de `73d431b0` para kills. `addTraining` no tiene caller de gameplay activo; su transición queda cubierta por política/API hasta que exista una fuente de entrenamiento vigente.
 3. Añadir/ejecutar prueba runtime save/reload específica del inventario de nueve slots y cuotas del Worker Wisp.
 4. Consolidar en una sola sonda runtime el viaje/restauración de Soul Wolf, Soul Bear, Wisps y Worker Wisp tras el rename.
 5. Ejecutar prueba de cliente real para click handler, packet y compra de skill; la suite actual es server-side.

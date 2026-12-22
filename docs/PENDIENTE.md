@@ -7,7 +7,7 @@
 ## Pendientes reales de validación
 
 1. **Blooming Sanctuary:** ejecutar la sonda vertical corregida en un cliente Windows/GUI. La ejecución desde AegisDesk Linux quedó BLOCKED por `glfwInit failed`; no es un FAIL del mod.
-2. **Guardias:** comprobar en runtime el registro INFO de subida de nivel tras `73d431b0` con progreso combinado de kills y entrenamiento.
+2. **Guardias:** comprobar en runtime el registro INFO de subida de nivel tras `73d431b0`; `addTraining` no tiene caller de gameplay activo, por lo que su transición solo tiene cobertura de política/API.
 3. **Worker Wisp:** validar save/reload de inventario de nueve slots y cuotas de semillas/saplings.
 4. **Minions:** consolidar en una prueba runtime los cinco tipos tras viaje y restauración, incluyendo Worker Wisp.
 5. **Skills:** ejecutar desde cliente real el click handler, envío de paquete y compra server-side. La suite actual valida capability/JSON/NBT sin cliente.
