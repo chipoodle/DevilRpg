@@ -3,7 +3,7 @@
 Date: 19-dic-2026 (local time)
 Branch: `feature/autonomous-village`
 Implementation commit: `73d431b0`
-Status: integrated; policy coverage present; runtime verification of the level-up log remains NOT_RUN.
+Status: integrated; policy coverage present; **server runtime log PASS (22-dic-2026)**. The human-client UI is not involved in this log path.
 
 ## Defect
 
@@ -55,4 +55,8 @@ Qwen 4 (`unsloth/Qwen4-35B-A3B-GGUF`) reviewed the original defect and the propo
 - A separate Gradle invocation `skillCapabilityTest villagePersistenceTest` also completed with exit code 0 and `BUILD SUCCESSFUL in 2m12s`; its output confirms `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443 assertions)` and `VILLAGE_PERSISTENCE_INTEGRATION_TEST: OK (648 assertions)`. AegisDesk did not expose a job ID for this concurrent process; its daemon log was inspected directly.
 - The earlier first attempt `ecff2d92-12ee-4d7c-9993-bd1c998d017a` did fail after compilation because a navigation test could not load `NavBreakActionPolicy`; a subsequent full policy run and the final controlled run both passed that test. The failing attempt is retained here for transparent history; no navigation source was changed as part of this guard fix.
 
-No new Minecraft client/runtime campaign was part of this correction.
+## Runtime server verification (22-dic-2026)
+
+`build/blooming-vertical-lab-20261219/server-game/pending-result.txt` records `GUARD_LEVEL_UP PASS`: a server-side villager guard with 12000 persisted training ticks crossed level 1→2 after `GuardProgression.addKill`; the server emitted the expected `[Guard] ... sube al nivel 2 por combate ...` INFO log. This verifies the combined progression predicate and log emission after `73d431b0`. It does not simulate a natural combat kill event. A source scan still finds no active gameplay caller for `addTraining` after the old barracks flow was retired; no barracks/training feature is being reintroduced.
+
+No human-client UI/runtime campaign was part of this verification.

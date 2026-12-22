@@ -1,8 +1,8 @@
 # Blooming Sanctuary — aura vertical ±2 para fertilizar
 
-**Estado:** IMPLEMENTADO en `feature/autonomous-village` por `fbcf91a4`; validación runtime vertical pendiente. El muestreo vertical
-se cambió para seleccionar `dy ∈ [-2,+2]`; falta demostrar en una sonda aislada que cada capa produce
-fertilización y completar las gates para declarar PASS; la implementación ya está integrada. La especificación de aceptación sigue vigente.
+**Estado:** IMPLEMENTADO en `feature/autonomous-village` por `fbcf91a4`; **runtime server PASS (22-dic-2026)**. Cinco capas Y±2 fertilizadas y límites vertical/horizontal respetados. Evidencia: `build/blooming-vertical-lab-20261219/blooming-vertical-result.txt` y `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`. La validación vertical ya no está pendiente. La implementación integrada selecciona `dy ∈ [-2,+2]`.
+La sonda dedicada del 22-dic confirmó crecimiento en las cinco capas.
+Edades observadas: +6/+2/+12/+11/+8 para `dy=-2..+2`. Los límites fuera del rango vertical y horizontal no crecieron. La aceptación runtime vertical queda PASS.
 
 **Implementación vigente:** `src/main/java/com/chipoodle/devilrpg/blockentity/BloomingSanctuaryBlockEntity.java`
 (método `applyBoneMealEffect`). Referencia actual: `FLORAS-VIGOR-CONTRACT.md` §1/§3/§6.
@@ -65,7 +65,7 @@ desniveles) fuera de esa capa fija no se consideran, aunque estén dentro del ra
 4. Regresión: creativo con maná 0 y sin semillas sigue colocando y fertilizando; `wheatAge` sube;
    los santuarios no drenan maná ni desaparecen por maná 0. Ver `PLANT-CREATIVE-CONTRACT.md` y
    `build/blooming-creative-lab-20261219`.
-5. Evidencia: probe con mundo limpio/GameDir aislado, salida `RESULT PASS`, `SKILL_CAPABILITY_INTEGRATION_TEST:
-   OK (443 assertions)`, compilación normal OK, sondas cerradas (`minecraft_processes=0`), y
-   actualizar este documento + `FLORAS-VIGOR-CONTRACT.md` con la salida real. No usar el mundo del
+5. Evidencia completada: `build/blooming-vertical-lab-20261219/blooming-vertical-result.txt` contiene `RESULT PASS`; `SKILL_CAPABILITY_INTEGRATION_TEST:
+   OK (443 assertions)`, compilación normal OK, servidor dedicado detenido ordenadamente, y
+   la documentación ya está actualizada en `FLORAS-VIGOR-CONTRACT.md` y `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`. No usar el mundo del
    usuario.

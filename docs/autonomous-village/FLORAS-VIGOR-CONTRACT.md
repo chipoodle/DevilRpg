@@ -1,6 +1,6 @@
 # Flora's Vigor / Nature's Favor — fertilización de campos
 
-**Estado:** implementado y verificado el 17-dic-2026 (rama `refactor/open-world-guards`).
+**Estado:** implementación integrada en `feature/autonomous-village`; campo plano/creativo verificados en diciembre 2026 y aura vertical Y±2 runtime PASS el 22-dic-2026. Evidencia en `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`.
 **Skill:** `FLORAS_VIGOR` (“Flora's Vigor”, hasta 3 rangos), pasivo de `BLOOMING_SANCTUARY`
 (`BloomingSanctuaryBlockEntity`). El usuario lo llama “Nature's Favor” por el texto de la descripción.
 
@@ -185,7 +185,7 @@ santuario siguieron vivos con maná 0; se colocaron 2 Mana Berry + Arcane Seed e
 sin semillas, sin maná y sin esperar cooldown. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443
 assertions)`; compilación normal OK; `minecraft_processes=0`.
 
-## 7. Aura vertical ±2 — implementación en validación
+## 7. Aura vertical ±2 — runtime PASS (22-dic-2026)
 
 La implementación de `BloomingSanctuaryBlockEntity.applyBoneMealEffect` ya muestrea el bloque de
 suelo candidato con `dy = random.nextInt(5) - 2`, relativo a la posición del santuario. El rango
@@ -196,9 +196,9 @@ Se conserva sin cambios el orden cultivo (`p.above()`) →
 `FarmlandFertilityPolicy.fertilize(p,true)` → `tryBonemeal(p)`, la probabilidad, el ticker, el radio,
 el coste de maná y el bypass creativo. La regeneración tampoco se modifica.
 
-**Validación pendiente:** ejecutar una sonda aislada que compruebe el efecto en las cinco capas,
-regresión de campo plano y creativo; después actualizar `BLOOMING-SANCTUARY-AURA-VERTICAL.md` con
-logs reales. Hasta entonces el cambio está implementado pero no se declara PASS.
+**Validación runtime PASS (22-dic-2026):** la sonda dedicada `build/blooming-vertical-lab-20261219/blooming-vertical-result.txt` observó crecimiento en las cinco capas (`dy=-2..+2`), sin crecimiento fuera de los límites vertical/horizontal.
+La misma ejecución verificó campo plano, dos santuarios persistentes, Flora's Vigor desbloqueado después de colocarlos y bypass creativo con maná/semillas en cero;
+evidencia adicional y detalles en `BLOOMING-SANCTUARY-AURA-VERTICAL.md` y `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`. El cambio queda PASS en runtime server-side.
 
 **Build 2026-12-19:** `gradle compileJava compileTestJava policyTest --console=plain` con Java 21
 alcanzó `:createMinecraftArtifacts` y `decompile` (Vineflower), pero dos ejecuciones síncronas

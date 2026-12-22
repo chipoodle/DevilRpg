@@ -1,9 +1,12 @@
 # Contrato de comportamiento de minions (pertenencia, viaje y persistencia)
 
-Fecha: 2026-12-15
-Rama de referencia: `refactor/open-world-guards`
+Fecha base: 2026-12-15; **actualización runtime: 22-dic-2026**.
+Rama operativa actual: `feature/autonomous-village`.
+Rama histórica de la evidencia inicial: `refactor/open-world-guards`
 Última evidencia: `build/openworld-minion-pretravel-all5-20261215.log`
 (`CROSS_RESULT PASS`, `STOW_RESULT PASS`, `RESULT PASS` para lobo, oso y los tres wisps).
+
+**Evidencia runtime adicional (22-dic-2026):** `build/blooming-vertical-lab-20261219/server-game/pending-result.txt` registra `MINION_RESTORE PASS` para Soul Wolf, Soul Bear, Wisp Health, Wisp Archer y Worker Wisp. Se restauraron UUID, propietario, listas de pertenencia e inventario Worker; `storedRemaining=0`. La prueba dedicada ejecutó el punto de entrada de producción `restoreStoredMinions` tras reconstruir la capability desde NBT.
 
 Este documento es la referencia obligatoria antes de cambiar comportamiento de minions. Si un cambio
 contradice una regla de aquí, primero se actualiza el contrato y se justifica en el PR/commit; no se

@@ -703,3 +703,7 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   strippedReturned=true`; `RESULT PASS`.
 - **No confundir con la mano secundaria:** `syncOffhandDisplay` copia la primera pila del inventario a
   `OFF_HAND` (solo vista); no es armadura ni una ranura de armadura y no suma `ARMOR`.
+
+## 14. Validación runtime de persistencia (22-dic-2026)
+
+`build/blooming-vertical-lab-20261219/server-game/pending-result.txt` registra `WORKER_PERSISTENCE PASS` en servidor dedicado real (Minecraft 1.21.1 / NeoForge 21.1.249): los nueve slots, tres cuotas de saplings, tres timestamps `Since` y la vista `OFF_HAND` se restauraron con los valores esperados. La prueba ejecutó `addAdditionalSaveData` / `readAdditionalSaveData`. La restauración completa del Worker como minion junto con los otros cuatro tipos también pasó; ver `MINION_RESTORE PASS` en el mismo resultado.

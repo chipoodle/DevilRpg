@@ -94,7 +94,7 @@ Minecraft de la sonda cerrados y verificados (`minecraft_processes=0`).
   de Flora's Vigor en creativo, y no se rompe por maná 0.
 - Detalle y evidencia en `FLORAS-VIGOR-CONTRACT.md` §6 (`blooming-creative-lab-20261219`).
 
-## Regla general de creativo y estado del aura (auditoría 21-dic-2026)
+## Regla general de creativo y estado del aura (auditoría 22-dic-2026)
 
 - **Todas las plantas** en creativo no requieren ni consumen **maná ni semillas** (ni cooldown):
   contrato canónico en `PLANT-CREATIVE-CONTRACT.md`; cubre las 8 skills de semilla y cualquier planta
@@ -102,5 +102,5 @@ Minecraft de la sonda cerrados y verificados (`minecraft_processes=0`).
   rompe por maná 0 en creativo.
 - **Blooming Sanctuary vertical:** la implementación integrada muestrea el suelo en un rango vertical de
   **±2 bloques en Y** respecto al santuario (desniveles). La validación runtime vertical sigue
-  NOT_RUN; especificación/evidencia en `BLOOMING-SANCTUARY-AURA-VERTICAL.md` y
-  `FLORAS-VIGOR-CONTRACT.md` §7.
+  PASS server (22-dic-2026); evidencia en `BLOOMING-SANCTUARY-AURA-VERTICAL.md` y
+  `FLORAS-VIGOR-CONTRACT.md` §7. Además, Mana Berry y Arcane Seed colocables/supervivientes en Overworld, Nether y End (`PLANT_DIMENSIONS PASS`); esto no afirma crecimiento/drop completo en cada dimensión.

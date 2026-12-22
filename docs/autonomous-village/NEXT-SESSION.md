@@ -1,28 +1,29 @@
-# CHECKPOINT VIGENTE — DevilRPG (21-dic-2026)
+# CHECKPOINT VIGENTE — DevilRPG (22-dic-2026)
 
 **Fuente única de verdad:** [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)  
-**Auditoría de la sesión:** [TECHNICAL-AUDIT-2026-12-21.md](TECHNICAL-AUDIT-2026-12-21.md)
+**Addendum runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
 - Rama única: `feature/autonomous-village`.
-- HEAD base auditado: `bb3838c4`; el commit de cierre se consulta con `git log -1`.
+- HEAD al iniciar esta continuación: `48031593`; consultar `git log -1` para el commit documental más reciente.
 - Estado inicial: árbol limpio y sincronizado con origin.
 - Diseño: RPG de supervivencia y exploración de mundo abierto.
 - Retirados: aldeas autónomas, guaridas, asedios/oleadas, A2/C4, objetivos encadenados, HUD/Diario de aldea.
 - Conservados: guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
-- No crear ramas ni worktrees nuevos.
+- No crear ramas ni worktrees nuevos; no usar Qwen en esta continuación.
 
-## Validación de esta sesión
+## Validación runtime 22-dic-2026
 
-- Build + `policyTest` + `skillCapabilityTest`: PASS, Java 21 / Gradle 8.8, 443 assertions de skills.
-- Blooming vertical runtime: BLOCKED por GLFW en AegisDesk Linux; sonda corregida localmente y fuente original respaldada.
-- Guardias: policy PASS; notificación runtime post-fix NOT_RUN.
-- Worker Wisps: sondas de trabajo/combate PASS; inventario/cuotas save-reload NOT_RUN.
-- Plantas: suelo/yield/lifetime/creative PASS; dimensión cruzada NOT_RUN.
-- Minions: client lab PASS; cierre consolidado de los cinco tipos tras rename NOT_RUN.
-- Skills UI cliente: NOT_RUN.
+Servidor dedicado Minecraft 1.21.1 / NeoForge 21.1.249; Java 21; GameDir desechable.
 
-## Próximo trabajo
+- Blooming Sanctuary vertical Y±2 + creativo: PASS.
+- Guard level-up INFO tras `addKill` con 12000 ticks persistidos: PASS.
+- Worker Wisp NBT: 9 slots + 3 cuotas + 3 timestamps + offhand: PASS.
+- Minions: restauración NBT de Soul Wolf, Soul Bear, Wisp Health, Wisp Archer y Worker Wisp; owner/UUID/listas/inventario Worker: PASS.
+- Skills: handler server-side Mana Pool 0→1, punto 1→0: PASS.
+- Plantas: Mana Berry + Arcane Seed en Overworld/Nether/End: PASS.
 
-Ejecutar las brechas de runtime listadas en [PENDIENTE.md](../PENDIENTE.md), en GameDirs desechables y sin modificar mundos originales.
+## Único siguiente trabajo
 
-Los checkpoints anteriores de este archivo son históricos, no instrucciones operativas.
+Ejecutar desde cliente humano el click real en la pantalla de skills, transporte del paquete y confirmación visual/HUD. El servidor Linux no tiene display y `CHRIS-PC` sigue offline; hasta entonces UI cliente = BLOCKED (sin GUI disponible y `CHRIS-PC` offline).
+
+Los checkpoints anteriores son históricos, no instrucciones operativas.

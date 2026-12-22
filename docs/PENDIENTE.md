@@ -1,19 +1,25 @@
 # PENDIENTES CONFIRMADOS — DevilRPG
 
-**Actualizado:** 21-dic-2026  
+**Actualizado:** 22-dic-2026  
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
-**Auditoría detallada:** [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md)
+**Evidencia runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
-## Pendientes reales de validación
+## Pendiente real
 
-1. **Blooming Sanctuary:** ejecutar la sonda vertical corregida en un cliente Windows/GUI. La ejecución desde AegisDesk Linux quedó BLOCKED por `glfwInit failed`; no es un FAIL del mod.
-2. **Guardias:** comprobar en runtime el registro INFO de subida de nivel tras `73d431b0`; `addTraining` no tiene caller de gameplay activo, por lo que su transición solo tiene cobertura de política/API.
-3. **Worker Wisp:** validar save/reload de inventario de nueve slots y cuotas de semillas/saplings.
-4. **Minions:** consolidar en una prueba runtime los cinco tipos tras viaje y restauración, incluyendo Worker Wisp.
-5. **Skills:** ejecutar desde cliente real el click handler, envío de paquete y compra server-side. La suite actual valida capability/JSON/NBT sin cliente.
-6. **Plantas:** completar placement en dimensiones distintas; la matriz de bloques de suelo ya tiene runtime PASS.
+1. **Skills — cliente humano (BLOCKED):** ejecutar un click real en `SkillScreen`, observar el envío cliente→servidor del `SkillPointSpendPayload` y confirmar el nivel y HUD actualizados en cliente. El handler server-side de Mana Pool ya pasó la prueba dedicada (0→1, punto 1→0). No declarar cerrada la UI hasta probar el evento real de ratón y la conexión de red. AegisDesk Linux no tiene display y el dispositivo Windows `CHRIS-PC` continúa offline.
 
-Estos puntos son brechas de cobertura, no defectos de producción confirmados. No cambiar balance ni mecánicas sin causa reproducible.
+## Cerrado con evidencia runtime PASS (22-dic-2026)
+
+- **Blooming Sanctuary:** las cinco capas verticales Y±2 fertilizan y los límites fuera del rango permanecen sin cambios; creativo verificado.
+- **Guardias:** subida de nivel y log INFO verificados invocando `addKill` con entrenamiento persistido.
+- **Worker Wisp:** nueve slots, cuotas, timestamps y offhand restaurados por NBT.
+- **Minions:** restauración de Soul Wolf, Soul Bear, Wisp Health, Wisp Archer y Worker Wisp; owner/UUID/listas e inventario Worker conservados.
+- **Plantas:** Mana Berry y Arcane Seed colocables/supervivientes en Overworld, Nether y End.
+- **Skills:** handler server-side `SkillPointSpendPayload` para Mana Pool verificado; solo falta el click/transporte real desde cliente.
+
+## Condición conocida, no backlog
+
+`GuardProgression.addTraining` no tiene caller de gameplay activo después de retirar el antiguo flujo de barracas. La transición de entrenamiento está cubierta por política/API; no reintroducir barracas ni un sistema de entrenamiento de aldeas para fabricar un caller.
 
 ## No reabrir como pendientes
 
@@ -30,4 +36,4 @@ Las referencias en pruebas, logs e informes antiguos son evidencia histórica y 
 - No borrar clases/registros/NBT/assets legacy sin auditoría de compatibilidad.
 - Proteger mundos originales y conservar laboratorios/evidencias.
 - No ejecutar `gradlew clean` sin necesidad justificada.
-- Qwen es auxiliar opcional, nunca bloqueo del trabajo.
+- No utilizar Qwen en esta continuación; el usuario lo pidió explícitamente.

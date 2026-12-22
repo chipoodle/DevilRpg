@@ -127,4 +127,4 @@ La suite `policyTest` también ejecuta políticas históricas con nombres de ald
 5. Ejecutar prueba de cliente real para click handler, packet y compra de skill; la suite actual es server-side.
 6. Completar prueba de placement de plantas en dimensiones distintas, además de la matriz de bloques ya PASS.
 
-No se confirmó un defecto de producción que justifique cambiar código o balance durante esta auditoría. Las correcciones realizadas son documentales y de la sonda local de Blooming (artefacto ignorado en build/).
+No se confirmó un defecto de producción que justifique cambiar código o balance durante la auditoría base. La continuación del 22-dic cerró las brechas runtime; detalle y evidencia en `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`. El único pendiente actual es el click/transporte/actualización visual de UI de skills desde un cliente humano (BLOCKED por ausencia de GUI y dispositivo Windows offline).

@@ -1,12 +1,12 @@
 # DevilRPG — Estado actual y continuidad
 
-**Actualizado:** 21-dic-2026  
+**Actualizado:** 22-dic-2026  
 **Repositorio:** chipoodle/DevilRpg  
 **Rama única de trabajo:** feature/autonomous-village  
-**HEAD base auditado:** bb3838c4  
-**Sincronización al inicio:** local y origin idénticos; árbol limpio.
+**HEAD al iniciar esta continuación:** 48031593  
+**Sincronización al iniciar:** local y origin idénticos; árbol limpio.
 
-> Este documento gobierna el estado operativo. La auditoría técnica de esta sesión está en [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md). Los informes anteriores de aldeas/asedios/A2/C4 son historia y evidencia, no backlog.
+> Fuente operativa de diseño y estado. La auditoría técnica base está en [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md) y la evidencia nueva de runtime en [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md). Los informes antiguos de aldeas/asedios/A2/C4 son historia, no backlog.
 
 ## 1. Diseño vigente
 
@@ -29,28 +29,30 @@ Las aldeas vanilla de Minecraft permanecen intactas.
 - Mana Berry, Arcane Seed, Flora's Vigor y Blooming Sanctuary.
 - Worker Wisps: recolección, agricultura, tala, minería y combate según contrato.
 
-## 2. Resultado de la auditoría del 21-dic-2026
+## 2. Resultado de auditoría y continuación (22-dic-2026)
 
-- **Build y suites server-side:** PASS. Java 21, Gradle Wrapper 8.8; `compileJava`, `compileTestJava`, `policyTest` y `skillCapabilityTest`; build 8m20s; 443 assertions de integración de skills.
-- **Blooming Sanctuary:** implementación vertical de `fbcf91a4` integrada. Sonda original tenía un tiempo mayor a la duración del santuario; se corrigió localmente y se conservó backup. Runtime vertical BLOCKED porque el cliente Linux no pudo inicializar GLFW.
-- **Guardias:** fix combinado de `73d431b0` integrado; política PASS. Falta runtime del log de subida de nivel posterior al fix.
-- **Worker Wisps:** contratos y comportamiento de trabajo respaldados por varias sondas runtime PASS. Falta save/reload runtime específico del inventario/cuotas.
-- **Plantas:** soil/yield/lifetime/creative labs PASS. Falta matriz runtime en dimensiones distintas.
-- **Skills:** capability/NBT/JSON server-side PASS (443 assertions). UI/click/packet/compra real desde cliente NOT_RUN.
-- **Minions:** client lab PASS y evidencia posterior de restauración de cinco entidades; falta un resultado runtime consolidado para los cinco tipos tras el rename de Worker Wisp.
+### Validación previa
+- **Build y suites server-side:** PASS. Java 21, Gradle Wrapper 8.8; `compileJava`, `compileTestJava`, `policyTest` y `skillCapabilityTest`; 443 assertions de integración de skills.
 
-No se confirmó un defecto de producción que justifique cambiar código o balance. Los pendientes son de cobertura runtime, no defectos demostrados. Detalle, archivos y estados: [auditoría técnica](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md).
+### Nuevas pruebas runtime en servidor dedicado
+Ejecución en GameDir desechable `build/blooming-vertical-lab-20261219/server-game`; Minecraft 1.21.1 / NeoForge 21.1.249; Java 21.
 
-## 3. Pendientes reales
+- **Blooming Sanctuary vertical:** PASS. Las cinco capas Y±2 aumentaron cultivos; fuera de los límites vertical y horizontal no hubo crecimiento. Creativo: Mana Berry/Arcane Seed sin maná ni semillas; dos santuarios persistieron. Evidencia `blooming-vertical-result.txt`.
+- **Guardias:** PASS. `GuardProgression.addKill` cruzó de nivel 1 a 2 con 12000 ticks de entrenamiento persistido y emitió el log INFO real. No se simuló una baja natural de combate. `addTraining` no tiene caller de gameplay activo.
+- **Worker Wisp:** PASS. NBT restauró los nueve slots, tres cuotas, tres timestamps y la vista de mano secundaria.
+- **Minions:** PASS. Restauración NBT de Soul Wolf, Soul Bear, Wisp Health, Wisp Archer y Worker Wisp; UUID, propietario, listas y el inventario Worker conservados.
+- **Skills:** PASS para handler server-side. `SkillPointSpendPayload.handle` aceptó Mana Pool 0→1, consumiendo un punto. Click real de UI y transporte de red desde un cliente humano siguen BLOCKED por falta de cliente gráfico.
+- **Plantas:** PASS. Mana Berry y Arcane Seed colocables y supervivientes en Overworld, Nether y End. No equivale a repetir allí todas las pruebas de crecimiento/drops.
 
-1. Ejecutar sonda vertical Blooming Sanctuary en cliente Windows/GUI; la ejecución AegisDesk Linux quedó BLOCKED por `glfwInit failed`.
-2. Verificar runtime el log INFO de subida de nivel tras `73d431b0`; `addTraining` no tiene caller de gameplay activo y solo cuenta con cobertura de política/API.
-3. Probar save/reload de los nueve slots y cuotas del Worker Wisp.
-4. Consolidar viaje/restauración runtime de Soul Wolf, Soul Bear, Wisps y Worker Wisp.
-5. Probar UI real de skills: click handler, paquete y compra server-side desde cliente.
-6. Probar placement de plantas en dimensiones distintas, además de los suelos ya cubiertos.
+El detalle de cada prueba, comandos, jobs y archivos está en el [addendum de runtime](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md).
 
-No reabrir sistemas retirados ni agregar pendientes de aldeas/asedios/A2/C4.
+## 3. Pendiente real
+
+1. **Cliente real de skills:** ejecutar click en `SkillScreen`, transporte de paquete cliente→servidor y confirmación visual/HUD. El handler server-side ya tiene PASS; la ejecución desde cliente está BLOCKED porque `CHRIS-PC` está offline y AegisDesk Linux carece de display para `runClient`.
+
+La ausencia de caller de gameplay de `GuardProgression.addTraining` es una condición de diseño heredada del retiro del antiguo flujo de barracas, no un defecto ni una autorización para reintroducir ese sistema.
+
+No se confirmó ningún defecto de producción que justifique cambiar código o balance en esta continuación. No reabrir sistemas retirados.
 
 ## 4. Reglas de trabajo
 
@@ -59,12 +61,13 @@ No reabrir sistemas retirados ni agregar pendientes de aldeas/asedios/A2/C4.
 - Preservar mundos originales, laboratorios y logs; usar GameDirs desechables.
 - No ejecutar `gradlew clean` sin razón técnica.
 - Clasificar cada prueba PASS/FAIL/NOT_RUN/BLOCKED con evidencia.
-- Qwen es auxiliar opcional; continuar si no responde. En esta sesión la inferencia devolvió HTTP 400.
+- Qwen no se utilizó en esta continuación; el usuario pidió explícitamente no utilizarlo.
 
 ## 5. Jerarquía documental
 
 - Fuente operativa: este archivo.
-- Detalle de auditoría: [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md).
+- Auditoría base: [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md).
+- Evidencia runtime nueva: [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md).
 - Continuidad: [CONTINUAR.md](CONTINUAR.md) y [NEXT-SESSION.md](autonomous-village/NEXT-SESSION.md).
 - Índice de pendientes: [PENDIENTE.md](PENDIENTE.md).
 - Diseño histórico: roadmap e informes fechados; no gobiernan el backlog vigente.
