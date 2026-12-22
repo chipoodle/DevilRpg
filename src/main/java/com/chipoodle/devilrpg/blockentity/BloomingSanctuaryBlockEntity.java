@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -140,12 +141,15 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
     }
 
     /**
-     * Aplica bonemeal aleatoriamente a bloques dentro del radio si pueden crecer o generar vegetación.
+     * Aplica una oportunidad de Flora's Vigor a una columna horizontal.
+     *
+     * Se inspeccionan las cinco alturas del aura antes de elegir el objetivo. Elegir una sola altura
+     * al azar hacía que una parcela plana desperdiciara la mayoría de oportunidades: solo la capa
+     * del cultivo y la del suelo bajo él podían alcanzarlo.
      */
     private void applyBoneMealEffect(@NotNull ServerLevel world, @NotNull BlockPos centerPos, int radius, @NotNull RandomSource random, int florasVigorPoints) {
         if (random.nextDouble() < BONE_MEAL_CHANCE + (florasVigorPoints * 0.166666667D)) {
-            // Muestrear el suelo en cinco capas alrededor del santuario. Se conserva exactamente
-            // el rango horizontal histórico [-radius, radius-1] para no alterar el alcance X/Z.
+            // Se conserva exactamente el rango horizontal histórico [-radius, radius-1].
             int dx;
             int dz;
             do {
@@ -153,27 +157,62 @@ public class BloomingSanctuaryBlockEntity extends BlockEntity {
                 dz = random.nextInt(radius * 2) - radius;
             } while (dx == 0 && dz == 0);
 
-            int dy = random.nextInt(5) - 2;
-            BlockPos targetPos = centerPos.offset(dx, dy, dz);
+            // Priorizar cultivos y plantas válidos en cualquiera de las cinco alturas del aura.
+            // Así una parcela plana no desperdicia tres de cada cinco selecciones verticales.
+            List<BlockPos> cropTargets = new ArrayList<>(5);
+            for (int dy = -2; dy <= 2; dy++) {
+                BlockPos soilPos = centerPos.offset(dx, dy, dz);
+                BlockPos cropPos = soilPos.above();
+                if (isBonemealableTarget(world, cropPos)) {
+                    cropTargets.add(cropPos);
+                }
+            }
+            if (!cropTargets.isEmpty()) {
+                BlockPos cropPos = cropTargets.get(random.nextInt(cropTargets.size()));
+                if (tryBonemeal(world, cropPos)) {
+                    spendExtraMana();
+                    return;
+                }
+            }
 
-            // 1) El cultivo/planta que está sobre esa columna (el objetivo real de un campo).
-            if (tryBonemeal(world, targetPos.above())) {
-                spendExtraMana();
-                return;
+            // Si no hay un cultivo que pueda crecer, preparar suelo vacío o hidratar farmland seco
+            // bajo una planta, conservando las reglas compartidas de fertilidad.
+            List<BlockPos> fertilityTargets = new ArrayList<>(5);
+            List<BlockPos> soilBonemealTargets = new ArrayList<>(5);
+            for (int dy = -2; dy <= 2; dy++) {
+                BlockPos soilPos = centerPos.offset(dx, dy, dz);
+                if (FarmlandFertilityPolicy.canFertilize(world, soilPos, true)) {
+                    fertilityTargets.add(soilPos);
+                }
+                if (isBonemealableTarget(world, soilPos)) {
+                    soilBonemealTargets.add(soilPos);
+                }
             }
-            // 2) Fertilizar el campo: prepara tierra labrable o hidrata farmland seco (también bajo cultivo).
-            if (FarmlandFertilityPolicy.fertilize(world, targetPos, true)) {
-                world.levelEvent(2005, targetPos, 0);
-                spendExtraMana();
-                return;
+
+            if (!fertilityTargets.isEmpty()) {
+                BlockPos soilPos = fertilityTargets.get(random.nextInt(fertilityTargets.size()));
+                if (FarmlandFertilityPolicy.fertilize(world, soilPos, true)) {
+                    world.levelEvent(2005, soilPos, 0);
+                    spendExtraMana();
+                    return;
+                }
             }
-            // 3) Comportamiento original: bonemeal directo al bloque de suelo (p. ej. pasto).
-            if (tryBonemeal(world, targetPos)) {
-                spendExtraMana();
+
+            // Comportamiento original: bonemeal directo al bloque de suelo (p. ej. pasto).
+            if (!soilBonemealTargets.isEmpty()) {
+                BlockPos soilPos = soilBonemealTargets.get(random.nextInt(soilBonemealTargets.size()));
+                if (tryBonemeal(world, soilPos)) {
+                    spendExtraMana();
+                }
             }
         }
     }
 
+    private boolean isBonemealableTarget(ServerLevel world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        return state.getBlock() instanceof BonemealableBlock bonemealableBlock
+                && bonemealableBlock.isValidBonemealTarget(world, pos, state);
+    }
     /** El maná extra por aplicación de Flora's Vigor tampoco se cobra en creativo. */
     private void spendExtraMana() {
         if (owner != null && !owner.isCreative() && manaCapability != null) {

@@ -1,35 +1,45 @@
 # Flora's Vigor / Nature's Favor — fertilización de campos
 
-**Estado:** implementación integrada en `feature/autonomous-village`; campo plano/creativo verificados en diciembre 2026 y aura vertical Y±2 runtime PASS el 22-dic-2026. Evidencia en `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`.
+**Estado:** runtime server-side PASS para parcelas planas sobre farmland hidratado, aura vertical Y±2 y bypass creativo (22-dic-2026). Evidencia en `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`.
 **Skill:** `FLORAS_VIGOR` (“Flora's Vigor”, hasta 3 rangos), pasivo de `BLOOMING_SANCTUARY`
 (`BloomingSanctuaryBlockEntity`). El usuario lo llama “Nature's Favor” por el texto de la descripción.
 
 ## 1. Qué hacía y qué se cambió
 
-Antes, `applyBoneMealEffect` elegía una columna aleatoria alrededor del santuario y aplicaba bone meal
-únicamente al bloque de **suelo** en `centerPos.y - 1` (útil para `GrassBlock`, pero no para farmland/cultivos:
-`FarmBlock` no es `BonemealableBlock`). En una granja solo abonaba pasto/suelo y no los campos.
+Antes de esta corrección, `applyBoneMealEffect` elegía una columna X/Z y una sola altura aleatoria
+(`dy=-2..+2`). En una parcela plana, solo la altura del cultivo y la del suelo inmediatamente debajo
+podían alcanzar la cosecha; las otras alturas consumían la oportunidad sin tocar ningún cultivo. El
+farmland húmedo no estaba excluido por `FarmlandFertilityPolicy`: el problema era la selección vertical
+dispersa, no la regla de fertilidad.
 
-Ahora, en cada oportunidad (misma probabilidad y coste que antes), el santuario prueba en este orden:
+Ahora, en cada oportunidad (misma probabilidad y coste que antes), el santuario elige una columna X/Z y
+**inspecciona las cinco alturas** del aura (`dy=-2..+2`) antes de decidir qué bloque tratar:
 
-1. **Cultivo/planta de la columna:** `targetPos.above()` si es `BonemealableBlock` válido → bone meal
-   (acelera trigo, zanahorias, etc., y plantas).
-2. **Fertilizar el campo:** `FarmlandFertilityPolicy.fertilize(world, targetPos, true)` → 
+1. **Cultivo/planta primero:** reúne los bloques `soilPos.above()` que sean `BonemealableBlock` válidos
+   en cualquiera de las cinco capas y elige uno al azar. Así una granja plana no pierde oportunidades
+   porque se haya seleccionado una altura vertical que no coincide con el cultivo.
+2. **Fertilizar el campo si no hay cultivo que pueda crecer:** reúne los suelos donde
+   `FarmlandFertilityPolicy.canFertilize(world, soilPos, true)` sea verdadero, elige uno y lo fertiliza:
    - hidrata un `FarmBlock` seco que ya tiene un cultivo encima (pone `MOISTURE=7`),
    - convierte tierra labrable vacía (`DIRT`, `GRASS_BLOCK`, `DIRT_PATH`, `COARSE_DIRT`, `ROOTED_DIRT`) en
      `FarmBlock` con `MOISTURE=7`.
-3. **Suelo original:** si el bloque de suelo es `BonemealableBlock` (p. ej. pasto) → bone meal directo al suelo,
-   como antes.
+3. **Suelo original como fallback:** si no hay cultivo válido ni suelo que preparar, elige un bloque de suelo
+   `BonemealableBlock` válido (p. ej. pasto) y aplica bone meal directamente.
 
-Cada acción exitosa sigue gastando **1 de maná extra** (`MANA_TO_ADD=-1`); además continúa el gasto normal por
-tick del santuario. **En creativo no se cobra ninguno de los dos** (ver §6). La probabilidad no cambió:
+Solo se ejecuta **una acción por oportunidad**. El escaneo no aumenta la frecuencia del ticker ni el
+número de usos de maná: únicamente evita descartar tres de cinco alturas cuando el cultivo está en
+una parcela horizontal.
+
+La probabilidad no cambia:
 
 ```text
 BONE_MEAL_CHANCE = 0.50 + florasVigorPoints * 0.166666667
 ```
 
-Con 3 rangos de Flora's Vigor la probabilidad es 1.0; con 1 rango ~0.667; con 2 ~0.833. El ticker del
-santuario sigue corriendo cada 20 ticks (`gameTime % 20 == 0`).
+Con 3 rangos de Flora's Vigor la probabilidad es 1.0; con 1 rango ~0.667; con 2 ~0.833. Cada
+acción exitosa sigue gastando **1 de maná extra** (`MANA_TO_ADD=-1`), además del drenaje normal del
+santuario; en creativo no se cobra ninguno de los dos. El ticker sigue corriendo cada 20 ticks
+(`gameTime % 20 == 0`).
 
 ## 2. Reglas de fertilidad compartidas — `FarmlandFertilityPolicy`
 
@@ -58,12 +68,13 @@ Métodos: `isFertileFarmland`, `isTillableSoil`, `countFertileNeighbors`, `hasHo
 ## 3. Notas de diseño
 
 - El santuario sigue teniendo un radio dependiente de `BLOOMING_SANCTUARY`:
-  `(int)(EFFECT_RADIUS + skillLevel * 0.25)` = 5 bloques de base; el objetivo aleatorio es una columna
-  en `centerPos.offset(dx, -1, dz)` dentro de `[-radius, radius]` en X/Z, excluyendo el centro.
-- Primero se bone-mealea el cultivo (si es válido); si el cultivo ya es maduro, el siguiente tick puede
-  hidratar el campo seco de esa columna. Si no hay cultivo pero el suelo es labrable y cumple las reglas,
-  se convierte. Si nada de eso aplica, cae al bone meal del suelo original.
-- El efecto de partículas/mensaje de cada acción es `world.levelEvent(2005, targetPos, 0)` (bone meal).
+  `(int)(EFFECT_RADIUS + skillLevel * 0.25)` = 5 bloques de base. Se elige una columna X/Z dentro de
+  `[-radius, radius-1]` en cada eje, excluyendo el centro; sobre ella se inspeccionan cinco suelos
+  (`centerPos.offset(dx,dy,dz)`, `dy=-2..+2`).
+- Los cultivos/plantas válidos de esa columna tienen prioridad. Si no hay ninguno que pueda crecer, se
+  hidrata/convierte un suelo que cumpla `FarmlandFertilityPolicy`; el bone meal directo al suelo queda
+  como último fallback.
+- El efecto de partículas/mensaje se emite en la posición afectada: cultivo, `soilPos` fertilizado o bloque de suelo al que se aplica bone meal (`world.levelEvent(2005, ...)`).
 - No se cambió el formato de guardado ni el árbol de skills. La descripción de `FLORAS_VIGOR` en
   `root_complete.json` se actualizó para mencionar cultivos y campos.
 
@@ -74,8 +85,8 @@ Métodos: `isFertileFarmland`, `isTillableSoil`, `countFertileNeighbors`, `hasHo
 - Cambiar probabilidad/coste: `BONE_MEAL_CHANCE` y el `manaCapability.addMana(MANA_TO_ADD, owner)` de cada
   acción exitosa en `BloomingSanctuaryBlockEntity.applyBoneMealEffect`.
 - Para añadir un cultivo que reaccione a bonemeal, no hace falta tocar Flora's Vigor: cualquier
-  `BonemealableBlock` válido en `targetPos.above()` funciona (el `CropBlock`/`StemBlock`/etc. vanilla ya lo
-  implementa).
+  `BonemealableBlock` válido encontrado en `soilPos.above()` dentro de las cinco capas Y±2 funciona
+  (el `CropBlock`/`StemBlock`/etc. vanilla ya lo implementa).
 - Si se añade otra skill de fertilización, usar `FarmlandFertilityPolicy` en lugar de copiar las reglas.
 
 ## 5. Pruebas
@@ -185,22 +196,51 @@ santuario siguieron vivos con maná 0; se colocaron 2 Mana Berry + Arcane Seed e
 sin semillas, sin maná y sin esperar cooldown. `SKILL_CAPABILITY_INTEGRATION_TEST: OK (443
 assertions)`; compilación normal OK; `minecraft_processes=0`.
 
-## 7. Aura vertical ±2 — runtime PASS (22-dic-2026)
+## 7. Aura vertical ±2 — selección completa de la columna
 
-La implementación de `BloomingSanctuaryBlockEntity.applyBoneMealEffect` ya muestrea el bloque de
-suelo candidato con `dy = random.nextInt(5) - 2`, relativo a la posición del santuario. El rango
-horizontal conserva la expresión histórica `random.nextInt(radius * 2) - radius` ([-radius,
-radius-1]); se excluye la columna X/Z del santuario para evitar seleccionar su propia base.
+`applyBoneMealEffect` conserva el rango vertical de cinco capas relativo al santuario, pero ya no
+elige una sola `dy` aleatoria. Para cada oportunidad:
 
-Se conserva sin cambios el orden cultivo (`p.above()`) →
-`FarmlandFertilityPolicy.fertilize(p,true)` → `tryBonemeal(p)`, la probabilidad, el ticker, el radio,
-el coste de maná y el bypass creativo. La regeneración tampoco se modifica.
+1. Elige una columna X/Z con la misma distribución histórica (`[-radius, radius-1]`, excluye el centro).
+2. Inspecciona `soilPos = centerPos.offset(dx,dy,dz)` para cada `dy=-2..+2`.
+3. Reúne los `soilPos.above()` que sean `BonemealableBlock` válidos y elige uno al azar.
+4. Solo si no hay cultivo/planta que pueda crecer, busca suelos que `canFertilize(..., true)` permita
+   hidratar/convertir; si tampoco hay, usa `tryBonemeal(soilPos)` como fallback.
 
-**Validación runtime PASS (22-dic-2026):** la sonda dedicada `build/blooming-vertical-lab-20261219/blooming-vertical-result.txt` observó crecimiento en las cinco capas (`dy=-2..+2`), sin crecimiento fuera de los límites vertical/horizontal.
-La misma ejecución verificó campo plano, dos santuarios persistentes, Flora's Vigor desbloqueado después de colocarlos y bypass creativo con maná/semillas en cero;
-evidencia adicional y detalles en `BLOOMING-SANCTUARY-AURA-VERTICAL.md` y `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`. El cambio queda PASS en runtime server-side.
+Esto conserva el radio, el alcance vertical, una sola acción por oportunidad, la probabilidad, el
+ticker de 20 ticks, el coste de maná y el bypass creativo. La diferencia es que una columna con un
+cultivo en una parcela plana ya no pierde la oportunidad porque se haya elegido otra altura.
 
-**Build 2026-12-19:** `gradle compileJava compileTestJava policyTest --console=plain` con Java 21
-alcanzó `:createMinecraftArtifacts` y `decompile` (Vineflower), pero dos ejecuciones síncronas
-agotaron el límite de 90 s antes de llegar a compilación. No hay resultado de compilación ni de
-`policyTest`; no interpretar el timeout como fallo de código ni como PASS.
+El probe anterior `build/blooming-vertical-lab-20261219` confirmó que el aura llegaba a las cinco
+alturas y respetaba los límites. El algoritmo actual consulta esas mismas cinco capas de forma
+explícita en cada oportunidad.
+
+## 8. Regresión: parcela plana sobre farmland hidratado — runtime PASS (22-dic-2026)
+
+Se reprodujo el escenario reportado en un servidor dedicado desechable, sin usar mundos del usuario:
+
+- FakePlayer creativo, `BLOOMING_SANCTUARY=30`, `FLORAS_VIGOR=3`.
+- Parcela plana 19×19: farmland con `MOISTURE=7` en Y=100 y trigo, zanahoria, papa y remolacha en Y=101.
+- `randomTickSpeed=0`, por lo que el crecimiento medido provino de Flora's Vigor.
+- Ventana de observación: 580 ticks después de preparar el campo, dentro de la vida normal del santuario.
+- Semilla reproducible de la prueba: `0xF10A5D3`.
+
+**Resultado con el escaneo vertical actual:**
+
+```text
+RANDOM_SEED=0xF10A5D3
+SETUP creative=true sanctuaryY=101 fieldRadius=9 soilY=100 cropY=101 farmlandMoisture=7 randomTickSpeed=0 floraPoints=3
+BEFORE wheat=0 carrots=0 potatoes=0 beetroot=0
+AFTER wheat=10 carrots=18 potatoes=17 beetroot=3
+GROWN wheat=3 carrots=4 potatoes=6 beetroot=3
+GROWN_TOTAL=16
+MANA=0.0
+RESULT PASS
+```
+
+La ejecución confirma que los cuatro tipos crecieron sobre farmland ya hidratado. El resultado confirma
+que el farmland fértil no está excluido; el defecto era reducir la probabilidad efectiva de encontrar
+el cultivo al elegir una sola altura al azar. La prueba usa
+`build/floras-vigor-field-regression-20261222/server-game4` y deja intactos los mundos originales.
+
+**Build/runtime:** `compileJava` BUILD SUCCESSFUL con Java 21; `runServer` exit code 0.

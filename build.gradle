@@ -31,6 +31,10 @@ if (gradleHomeForRunMetadata.startsWith('/tmp/aegisdesk-home/')) {
             }
             def prepareTask = tasks.findByName("prepare${taskSuffix}Run")
             if (prepareTask != null) {
+                if (writeTask != null) {
+                    // The provider path changed from ModDevGradle's default; restore the producer edge explicitly.
+                    prepareTask.dependsOn(writeTask)
+                }
                 prepareTask.legacyClasspathFile.set(legacyClasspath)
                 prepareTask.vmArgsFile.set(aegisDeskModdevDir.map { it.file("${runName}RunVmArgs.txt") })
                 prepareTask.programArgsFile.set(aegisDeskModdevDir.map { it.file("${runName}RunProgramArgs.txt") })

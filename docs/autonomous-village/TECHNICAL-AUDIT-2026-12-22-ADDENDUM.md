@@ -8,7 +8,7 @@
 - Runtime: servidor dedicado real `runServer` en GameDir desechable `build/blooming-vertical-lab-20261219/server-game`.
 - No se usó Qwen.
 - No se tocaron mundos originales.
-- No hubo cambios de código de producción; los probes e init scripts viven bajo `build/` y están ignorados por Git.
+- Las pruebas originales de las secciones 1–8 no cambiaron código de producción. El fix posterior de Flora's Vigor se documenta en la sección 9; los probes e init scripts siguen bajo `build/` e ignorados por Git.
 
 ## 1. Blooming Sanctuary — PASS
 
@@ -122,4 +122,46 @@ Este addendum no produjo una traza automatizada correlacionada de clic humano �
 
 La UI de `SkillScreen` ya cuenta con validación de cliente real documentada el 1-dic-2026 (responsive, pestañas, clics y asignación por arrastre; ver `docs/2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md`). El usuario confirmó posteriormente la compra/asignación de Mana Pool dentro del juego. El handler server-side `SkillPointSpendPayload` obtuvo PASS en este addendum. Por tanto, Mana Pool/Skills queda **CERRADA funcionalmente** y no debe repetirse sin una regresión reproducible.
 
-No hay defectos de producción confirmados en los bloques cerrados por este addendum. Los sistemas retirados del diseño activo no se reabren.
+Al cerrar las validaciones originales de las secciones 1–8 no había defectos de producción confirmados en esos bloques. La regresión posterior de Flora's Vigor se diagnostica y cierra en la sección 9. Los sistemas retirados del diseño activo no se reabren.
+
+
+## 9. Flora's Vigor — crecimiento en parcelas planas PASS (22-dic-2026)
+
+### Diagnóstico
+
+El usuario reportó que Flora's Vigor parecía no afectar trigo ni otras semillas sobre campos fértiles.
+`FarmlandFertilityPolicy` no excluía farmland húmedo: el cultivo situado encima se podía bone-mealear.
+El problema estaba en `applyBoneMealEffect`: después de elegir una columna X/Z, elegía una sola
+altura aleatoria (`dy=-2..+2`). En un campo plano, solo la capa del cultivo y la capa del suelo
+inmediatamente debajo podían alcanzar la cosecha; las otras alturas desperdiciaban esa oportunidad.
+
+### Corrección
+
+- Se inspeccionan las cinco alturas de la columna elegida.
+- Los `BonemealableBlock` válidos sobre cualquiera de las capas tienen prioridad; se selecciona uno.
+- Solo si ninguno puede crecer se busca suelo que `FarmlandFertilityPolicy.canFertilize` permita
+  hidratar o convertir; el bone meal directo al suelo queda como fallback.
+- Se conserva una acción por oportunidad, la misma probabilidad, radio X/Z, rango Y±2, ticker
+  de 20 ticks, coste de maná y bypass creativo.
+- En `build.gradle`, el aislamiento de salidas AegisDesk ahora enlaza explícitamente cada tarea
+  `prepare*Run` con su `write*LegacyClasspath`, para que el classpath Linux se genere automáticamente.
+
+### Validación runtime
+
+Servidor dedicado NeoForge 21.1.249 con FakePlayer creativo, Blooming Sanctuary nivel 30, Flora's
+Vigor rango 3, parcela plana 19×19 sobre farmland `MOISTURE=7`, random ticks vanilla en cero y
+GameDir desechable `build/floras-vigor-field-regression-20261222/server-game4`.
+
+```text
+RANDOM_SEED=0xF10A5D3
+SETUP creative=true sanctuaryY=101 fieldRadius=9 soilY=100 cropY=101 farmlandMoisture=7 randomTickSpeed=0 floraPoints=3
+BEFORE wheat=0 carrots=0 potatoes=0 beetroot=0
+AFTER wheat=10 carrots=18 potatoes=17 beetroot=3
+GROWN wheat=3 carrots=4 potatoes=6 beetroot=3
+GROWN_TOTAL=16
+MANA=0.0
+RESULT PASS
+```
+
+Los cuatro cultivos crecieron con random ticks desactivados: 3 plantas de trigo, 4 zanahorias,
+6 papas y 3 remolachas. La ventana de 580 ticks cabe dentro de la vida del santuario de prueba.

@@ -1,11 +1,13 @@
 # Blooming Sanctuary — aura vertical ±2 para fertilizar
 
-**Estado:** IMPLEMENTADO en `feature/autonomous-village` por `fbcf91a4`; **runtime server PASS (22-dic-2026)**. Cinco capas Y±2 fertilizadas y límites vertical/horizontal respetados. Evidencia: `build/blooming-vertical-lab-20261219/blooming-vertical-result.txt` y `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`. La validación vertical ya no está pendiente. La implementación integrada selecciona `dy ∈ [-2,+2]`.
-La sonda dedicada del 22-dic confirmó crecimiento en las cinco capas.
-Edades observadas: +6/+2/+12/+11/+8 para `dy=-2..+2`. Los límites fuera del rango vertical y horizontal no crecieron. La aceptación runtime vertical queda PASS.
+**Estado:** IMPLEMENTADO en `feature/autonomous-village`; runtime server PASS (22-dic-2026). El aura
+inspecciona las cinco capas Y±2 en cada columna elegida, prioriza cultivos válidos y no desperdicia
+la oportunidad por una altura aleatoria. Evidencia de campo plano en `FLORAS-VIGOR-CONTRACT.md` §8
+y `TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md`.
+El test vertical previo observó crecimiento en las cinco capas (`dy=-2..+2`) y respetó los límites.
 
 **Implementación vigente:** `src/main/java/com/chipoodle/devilrpg/blockentity/BloomingSanctuaryBlockEntity.java`
-(método `applyBoneMealEffect`). Referencia actual: `FLORAS-VIGOR-CONTRACT.md` §1/§3/§6.
+(método `applyBoneMealEffect`). Referencia actual: `FLORAS-VIGOR-CONTRACT.md` §1/§3/§7/§8.
 
 ## Qué se pide
 
@@ -13,7 +15,7 @@ Cuando **Blooming Sanctuary fertiliza** (Flora's Vigor), el área de efecto debe
 el mismo nivel del santuario/bloque fijo actual, sino también los bloques **por encima y por debajo**
 cuando el terreno tiene desnivel. **Dos bloques por encima y dos por debajo** es suficiente.
 
-## Comportamiento previo (antes de la corrección)
+## Comportamiento previo al aura vertical Y±2 (histórico)
 
 `BloomingSanctuaryBlockEntity.applyBoneMealEffect` muestrea una columna con:
 
@@ -27,7 +29,7 @@ Siempre usa **`dy = -1`** (el bloque de suelo una capa bajo el santuario). Luego
 `tryBonemeal(targetPos)`. Los cultivos/farmland que están a distinta altura (terrazas, escalones,
 desniveles) fuera de esa capa fija no se consideran, aunque estén dentro del radio horizontal.
 
-## Regla / especificación
+## Regla / especificación vigente
 
 - **Radio horizontal:** sin cambios: `radius = (int)(EFFECT_RADIUS + skillLevel * 0.25)` (base 5;
   `EFFECT_RADIUS=5`), columnas `(dx,dz)` dentro de `[-radius, radius - 1]`; sigue excluyéndose la columna
@@ -36,16 +38,16 @@ desniveles) fuera de esa capa fija no se consideran, aunque estén dentro del ra
   es decir, cinco capas: `Y-2, Y-1, Y, Y+1, Y+2`. El muestreo debe poder alcanzar cultivos/plantas y
   farmland tanto si el terreno está hasta 2 bloques por encima como hasta 2 por debajo del santuario.
   No debe quedar fijo en `dy=-1`.
-- **Selección:** puede ser un `dy` aleatorio uniforme en `-2..+2` para el objetivo de cada
-  oportunidad (misma probabilidad y misma cadencia de tick), o un barrido equivalente; debe ser
-  observable que las capas ±1/±2 se visitan y fertilizan. No es necesario ampliar el radio horizontal.
-- **Orden de acciones (mismo de siempre, aplicado al objetivo candidato `p`):**
-  1. `tryBonemeal(world, p.above())` si es `BonemealableBlock` válido (cultivo/planta en la columna).
-  2. `FarmlandFertilityPolicy.fertilize(world, p, true)` (hidrata farmland seco o convierte tierra
-     labrable con las reglas de `FarmlandFertilityPolicy`; nunca convierte bajo cultivo).
-  3. `tryBonemeal(world, p)` como fallback del bloque de suelo/planta.
-  La pieza importante es resolver el **bloque de suelo/cultivo en la capa que corresponde al
-  desnivel**, no asumir que el suelo siempre está en `centerPos.below()`.
+- **Selección:** por cada oportunidad se elige una sola columna X/Z y se inspeccionan los cinco
+  suelos `centerPos.offset(dx,dy,dz)`, con `dy=-2..+2`. Se reúnen los `soilPos.above()` que sean
+  `BonemealableBlock` válidos y se elige uno al azar. Solo si no existe cultivo/planta que pueda
+  crecer, se buscan suelos elegibles para fertilidad y, al final, objetivos de bone meal en el suelo.
+  Así se conservan las cinco capas sin que una parcela plana dependa de acertar una de dos alturas.
+- **Orden de acciones por oportunidad:** después de inspeccionar las cinco alturas, se prioriza un
+  cultivo/planta que pueda crecer (`tryBonemeal` sobre su posición). Si no existe ninguno, se
+  aplica `FarmlandFertilityPolicy.fertilize(world, soilPos, true)` a un suelo elegible; si no hay
+  suelo que preparar, `tryBonemeal(soilPos)` queda como fallback. La prioridad de crecimiento se
+  conserva sin depender de una única altura aleatoria.
 - **Sin cambios en:** probabilidad (`0.50 + puntos * 0.166666667`), ticker cada 20 ticks, radio
   horizontal, regeneración/aura de regeneración (`applyRegenerationEffect`; este encargo es de
   fertilización), costes de supervivencia, y **bypass creativo**: en creativo sigue sin maná, sin
