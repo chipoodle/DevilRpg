@@ -1,20 +1,28 @@
 # CHECKPOINT VIGENTE — DevilRPG (21-dic-2026)
 
-**Fuente única de verdad:** [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)
+**Fuente única de verdad:** [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)  
+**Auditoría de la sesión:** [TECHNICAL-AUDIT-2026-12-21.md](TECHNICAL-AUDIT-2026-12-21.md)
 
-- Rama de trabajo única: feature/autonomous-village.
-- HEAD verificado: 6b0047e4.
-- Árbol Git limpio y sincronizado con origin al iniciar esta actualización.
-- Dirección: RPG de supervivencia y exploración de mundo abierto.
-- Retirados del juego activo: aldeas autónomas del mod, guaridas, asedios/oleadas, objetivos encadenados, HUD/Diario de aldea.
+- Rama única: `feature/autonomous-village`.
+- HEAD base auditado: `bb3838c4`; el commit de cierre se consulta con `git log -1`.
+- Estado inicial: árbol limpio y sincronizado con origin.
+- Diseño: RPG de supervivencia y exploración de mundo abierto.
+- Retirados: aldeas autónomas, guaridas, asedios/oleadas, A2/C4, objetivos encadenados, HUD/Diario de aldea.
 - Conservados: guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
-- A2/C4 y villagePersistence antiguos no son backlog funcional. Sus artefactos se conservan como historial/regresión si corresponde.
-- No crear ramas ni worktrees nuevos por defecto.
+- No crear ramas ni worktrees nuevos.
+
+## Validación de esta sesión
+
+- Build + `policyTest` + `skillCapabilityTest`: PASS, Java 21 / Gradle 8.8, 443 assertions de skills.
+- Blooming vertical runtime: BLOCKED por GLFW en AegisDesk Linux; sonda corregida localmente y fuente original respaldada.
+- Guardias: policy PASS; notificación runtime post-fix NOT_RUN.
+- Worker Wisps: sondas de trabajo/combate PASS; inventario/cuotas save-reload NOT_RUN.
+- Plantas: suelo/yield/lifetime/creative PASS; dimensión cruzada NOT_RUN.
+- Minions: client lab PASS; cierre consolidado de los cinco tipos tras rename NOT_RUN.
+- Skills UI cliente: NOT_RUN.
 
 ## Próximo trabajo
 
-Auditar los puntos enumerados en ESTADO-ACTUAL.md: Blooming Sanctuary vertical, avisos de progresión de guardias, contratos Worker Wisp/plantas, pendientes de cliente para skills/minions y referencias documentales obsoletas. No declarar defectos hasta contrastar código y evidencia.
+Ejecutar las brechas de runtime listadas en [PENDIENTE.md](../PENDIENTE.md), en GameDirs desechables y sin modificar mundos originales.
 
-## Historial
-
-Los checkpoints anteriores de este archivo describen campañas y sistemas de aldeas/asedios que ya no forman parte del diseño vigente. Se sustituyeron como punto de continuidad; los informes fechados y logs se conservan para consulta histórica, no como instrucciones operativas.
+Los checkpoints anteriores de este archivo son históricos, no instrucciones operativas.

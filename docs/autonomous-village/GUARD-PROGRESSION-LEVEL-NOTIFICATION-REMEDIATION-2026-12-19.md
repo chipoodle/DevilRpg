@@ -1,9 +1,9 @@
 # Guard progression level notification remediation
 
 Date: 19-dic-2026 (local time)
-Branch: `fix/guard-progression-level-notifications`
-Base: `274bdb6b`
-Status: implementation and validation complete; branch pending integration into `feature/autonomous-village`.
+Branch: `feature/autonomous-village`
+Implementation commit: `73d431b0`
+Status: integrated; policy coverage present; runtime verification of the level-up log remains NOT_RUN.
 
 ## Defect
 

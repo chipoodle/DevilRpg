@@ -1,36 +1,25 @@
 # AGENTS.md — reglas permanentes para este repositorio
 
-## Autorización operativa permanente del usuario — 13-dic-2026
+## Autorización operativa permanente del usuario — 21-dic-2026
 
-El usuario autoriza expresamente, sin pedir confirmación adicional en cada paso, las operaciones necesarias para completar tareas DevilRpg:
-- ejecutar compilaciones y pruebas acotadas; corregir defectos y documentar evidencia;
-- crear/cambiar ramas temáticas, stagear rutas exactas, commit, push, actualizar la rama predeterminada y fusionar cambios validados;
-- mantener las ramas locales/remotas sincronizadas y eliminar ramas temáticas locales únicamente después de verificar que ya están integradas;
-- retirar archivos generados obsoletos y artefactos inequívocamente no usados, siempre que no sean mundos, datos de usuario, evidencia histórica retenida ni dependencias activas.
+El usuario autoriza, dentro del alcance explícito de cada tarea DevilRPG, inspeccionar, corregir defectos confirmados, ejecutar compilaciones/pruebas seguras, actualizar documentación, crear commits y publicar en GitHub sin pedir aprobación repetida.
 
-Reglas de higiene obligatorias:
-- No dejar cambios de tarea sin commit al cerrar un bloque; no dejar ramas temáticas ya integradas ni ramas divergentes innecesarias.
-- No crear archivos temporales en el repositorio salvo que sean necesarios; preferir temporales fuera del árbol Git. Si se crean dentro de build/, retirarlos al finalizar solo tras verificar que no forman parte de evidencia retenida.
-- No ejecutar clean, reset destructivo, force-push ni borrar carpetas completas de build/, run/ o logs/.
-- Antes de borrar cualquier archivo versionado, comprobar referencias, dependencias, historial y reemplazo; borrar solo si está probado que no se usa. Preservar mundos y campañas A2/C4 aprobadas.
-- Cada cierre debe dejar commit publicado, rama predeterminada actualizada por fast-forward/merge validado, árbol limpio y checkpoint/documentación actualizado. Si una operación falla, registrar exactamente el bloqueo y no fingir sincronización.
-- La autorización es permanente para este flujo y no debe volver a solicitarse. Solo detenerse ante una acción irreversible que afecte datos personales/mundos/evidencia preservada o ante una ambigüedad real de alcance.
+Reglas vigentes:
+- Trabajar directamente en la única rama `feature/autonomous-village`; no crear ramas ni worktrees nuevos.
+- Verificar rama, HEAD, estado y sincronización antes de editar; no sobrescribir cambios locales ajenos.
+- Stagear rutas exactas, revisar diff y estado antes de commit; push sin force solo después de validar.
+- No ejecutar `clean`, reset destructivo ni force-push; no borrar carpetas completas de `build/`, `run/` o `logs/`.
+- Preservar mundos originales, GameDirs, logs y evidencia histórica; usar GameDirs desechables para runtime.
+- Antes de borrar archivos/clases/registros/NBT/assets, auditar referencias, dependencias, historial y compatibilidad de mundos.
+- Cerrar cada bloque con evidencia, documentación, commit publicado cuando sea posible y árbol limpio; registrar bloqueos reales sin fingir sincronización.
 
-## Dirección técnica por Qwen 4 — directiva del usuario (09-dic-2026)
+## Qwen 4 — asistencia auxiliar, no dependencia
 
-- Qwen 4 queda designado para asumir la dirección técnica de DevilRpg **después de que ChatGPT cierre los pendientes actuales**. El usuario aclaró el 09-dic-2026 que todavía no hará el relevo; hasta entonces ChatGPT continúa ejecutando y cerrando este bloque de trabajo bajo la autorización ya concedida. No enviar aún el handoff ni atribuir tareas a Qwen.
-- La transferencia efectiva requiere que AegisDesk exponga a Qwen un ciclo de agente con herramientas controladas de lectura/escritura del workspace, Git y ejecución de comandos. El endpoint actual `local_llm_chat`/`local_llm_analyze_code` es solo texto; el modelo no recibe herramientas. En la sesión del 09-dic-2026 devolvió HTTP 400. No afirmar que Qwen tiene acceso directo ni que ya asumió el control hasta verificarlo con una operación real.
-- Mientras la integración esté bloqueada, preparar handoffs verificables y no atribuir a Qwen decisiones ni hallazgos no recibidos. ChatGPT solo ejecutará mantenimiento/validación explícitamente solicitados y tareas concretas que no requieran inventar dirección de Qwen.
-
-## Colaboración paralela obligatoria con Qwen 4
-
-- En cada tarea DevilRpg que se beneficie de revisión independiente, ChatGPT debe delegar proactivamente trabajo significativo a Qwen 4 mediante la integración de AegisDesk, sin esperar a que el usuario lo recuerde.
-- Qwen 4 mantiene la dirección técnica. ChatGPT ejecuta las tareas concretas indicadas por Qwen y devuelve evidencia verificable; el usuario conserva la autoridad final. Cada encargo a Qwen debe incluir objetivo, contexto, SHA, rutas, evidencia, restricciones, entregables y criterios de aceptación.
-- Favorecer auditorías independientes de solo lectura (causa raíz, invariantes, revisión de diff, instrumentación, pruebas y riesgos) para evitar conflictos en el único workspace. Nunca asignar a ambos agentes edición concurrente de los mismos archivos.
-- Exigir a Qwen que separe hechos, inferencias e hipótesis, cite archivo/método/línea y no declare PASS sin evidencia de ejecución.
-- ChatGPT debe contrastar sus hallazgos contra el código y las salidas reales, documentar la decisión sobre cada recomendación y registrar agente/modelo, encargo, artefacto y fecha.
-- Si las acciones de Qwen no aparecen en las herramientas disponibles de la sesión, no fingir que se delegó. Preparar el handoff documentado, continuar el trabajo independiente y reintentar cuando la integración esté expuesta.
-- Política detallada y handoff activo: `docs/autonomous-village/CHATGPT-COLLABORATION-POLICY.md` y `docs/autonomous-village/QWEN-4-A2-NAV-STALL-AUDIT.md`.
+- Qwen puede utilizarse como revisor auxiliar cuando su endpoint y una inferencia real funcionen en la sesión actual. La disponibilidad del endpoint por sí sola no demuestra que la inferencia funcione.
+- ChatGPT conserva la responsabilidad de inspeccionar, diagnosticar, implementar y validar. No esperar a Qwen ni delegarle autoridad de diseño o ejecución.
+- Enviar a Qwen únicamente tareas de revisión de solo lectura; nunca asignar edición concurrente de los mismos archivos.
+- Contrastar cada recomendación contra el código, las pruebas y los artefactos. Separar hechos, inferencias e hipótesis y no atribuirle resultados no recibidos.
+- Si Qwen no responde o devuelve error, continuar el trabajo independiente y registrar el bloqueo.
 
 
 ## Minions — contrato obligatorio

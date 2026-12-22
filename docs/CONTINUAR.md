@@ -1,18 +1,19 @@
 # CONTINUIDAD OPERATIVA — DevilRPG
 
-**Estado actualizado:** 21-dic-2026  
-**Fuente única de verdad:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)
+**Estado:** 21-dic-2026  
+**Fuente única de verdad:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
+**Auditoría completa de esta sesión:** [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md)
 
-DevilRPG sigue el diseño RPG de supervivencia y exploración de mundo abierto. El sistema propietario de aldeas autónomas, guaridas, asedios y objetivos encadenados está retirado del juego activo. No son pendientes funcionales y no deben reabrirse por referencias históricas en este archivo.
+DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas autónomas, guaridas, asedios, campañas A2/C4 y objetivos/HUD/Diario asociados están retirados del juego activo.
 
-Se conservan: guardias independientes (espadachines/arqueros), skills, minions, ritual inicial de amatista/calcita y piedra de lore, amenazas globales por distancia/tiempo, plantas y Worker Wisps.
+Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Estado Git verificado al actualizar:** rama feature/autonomous-village, HEAD 6b0047e4, árbol limpio y sincronizado con origin.
+**Git al iniciar la auditoría:** `feature/autonomous-village`, base `bb3838c4`, árbol limpio y sincronizado con origin. El commit de cierre de esta actualización debe consultarse con `git log -1`.
 
-**Siguiente sesión:** abrir ESTADO-ACTUAL.md y continuar la auditoría de los puntos allí enumerados. No usar los checkpoints históricos de este archivo como estado actual. No crear ramas; trabajar en feature/autonomous-village.
+**Siguiente sesión:** continuar únicamente los pendientes de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). No volver a usar checkpoints históricos como estado actual. No crear ramas/worktrees.
 
 ---
 
 ## Archivo histórico
 
-El contenido operativo anterior fue retirado de este punto de entrada porque mezclaba checkpoints de diciembre y noviembre con mecánicas ya eliminadas. La evidencia histórica se conserva en los informes fechados de docs/autonomous-village/ y en Git; no debe interpretarse como backlog vigente.
+Los checkpoints antiguos se conservan en informes fechados y Git. No representan diseño activo ni backlog.

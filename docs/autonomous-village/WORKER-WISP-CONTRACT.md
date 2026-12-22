@@ -1,7 +1,7 @@
 # Worker Wisp — contrato y guía de extensión
 
-**Estado:** implementado y verificado del 17-dic al 18-dic-2026 (rama `refactor/open-world-guards`, commits
-`0f05c9d9` y posteriores; §13 al día con `24ab02dc`).
+**Estado:** implementación integrada en `feature/autonomous-village`; comportamiento de trabajo verificado con sondas runtime del 17-dic al 18-dic-2026; historial de commits `0f05c9d9` y posteriores; §13 al día con `24ab02dc`.
+
 **Alcance:** el antiguo **Wisp Ranger** pasó a ser **Worker Wisp** (18-dic). El nombre visible cambió; el ID
 interno de la entidad es `devilrpg:wisp_worker`, la clase `SoulWispWorker` y la skill `SUMMON_WISP_WORKER`.
 Los IDs antiguos (`wisp_ranger`, `SUMMON_WISP_RANGER`, spawn egg viejo) se conservan solo como alias legacy
@@ -80,7 +80,7 @@ Helpers: `storeWorkerItem`, `countWorkerItem`, `takeWorkerItem`, `findWorkerItem
 `addSaplingQuota`,
 `getSaplingQuota`, `consumeSaplingQuota`, `releaseExpiredSaplingQuota`. El inventario se serializa en
 `addAdditionalSaveData`/`readAdditionalSaveData` con `ItemStack.save/parse` y `registryAccess()`; las cuotas
-con IDs de item y `Since` (gameTime). Debe conservarse a través de guardar/recargar y viaje de dimensión; si se
+con IDs de item y `Since` (gameTime). **Auditoría 21-dic-2026:** la serialización y restauración están presentes en código, pero no localicé una sonda runtime específica que haga save/reload del inventario de 9 slots y las cuotas; esa cobertura queda NOT_RUN, no PASS. Debe conservarse a través de guardar/recargar y viaje de dimensión; si se
 añaden campos nuevos de estado de trabajo (árbol/mina en curso), persistirlos aquí y probar la matriz de
 minions si afectan viaje/restauración.
 

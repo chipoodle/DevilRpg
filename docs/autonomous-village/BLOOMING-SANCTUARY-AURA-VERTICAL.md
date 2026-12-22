@@ -1,10 +1,10 @@
 # Blooming Sanctuary — aura vertical ±2 para fertilizar
 
-**Estado:** **IMPLEMENTADO EN RAMA TEMÁTICA; VALIDACIÓN DE RUNTIME PENDIENTE**. El muestreo vertical
+**Estado:** IMPLEMENTADO en `feature/autonomous-village` por `fbcf91a4`; validación runtime vertical pendiente. El muestreo vertical
 se cambió para seleccionar `dy ∈ [-2,+2]`; falta demostrar en una sonda aislada que cada capa produce
-fertilización y completar las gates antes de integrar. La especificación de aceptación sigue vigente.
+fertilización y completar las gates para declarar PASS; la implementación ya está integrada. La especificación de aceptación sigue vigente.
 
-**Archivo a cambiar:** `src/main/java/com/chipoodle/devilrpg/blockentity/BloomingSanctuaryBlockEntity.java`
+**Implementación vigente:** `src/main/java/com/chipoodle/devilrpg/blockentity/BloomingSanctuaryBlockEntity.java`
 (método `applyBoneMealEffect`). Referencia actual: `FLORAS-VIGOR-CONTRACT.md` §1/§3/§6.
 
 ## Qué se pide
@@ -30,7 +30,7 @@ desniveles) fuera de esa capa fija no se consideran, aunque estén dentro del ra
 ## Regla / especificación
 
 - **Radio horizontal:** sin cambios: `radius = (int)(EFFECT_RADIUS + skillLevel * 0.25)` (base 5;
-  `EFFECT_RADIUS=5`), columnas `(dx,dz)` dentro de `[-radius, radius]`; sigue excluyéndose la columna
+  `EFFECT_RADIUS=5`), columnas `(dx,dz)` dentro de `[-radius, radius - 1]`; sigue excluyéndose la columna
   del propio santuario.
 - **Rango vertical:** `dy ∈ [-2, +2]` **relativo al bloque del santuario** (`currentBlockPos.getY()`),
   es decir, cinco capas: `Y-2, Y-1, Y, Y+1, Y+2`. El muestreo debe poder alcanzar cultivos/plantas y

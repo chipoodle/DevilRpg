@@ -1,7 +1,19 @@
 # PENDIENTES CONFIRMADOS — DevilRPG
 
 **Actualizado:** 21-dic-2026  
-**Fuente operativa única:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)
+**Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
+**Auditoría detallada:** [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md)
+
+## Pendientes reales de validación
+
+1. **Blooming Sanctuary:** ejecutar la sonda vertical corregida en un cliente Windows/GUI. La ejecución desde AegisDesk Linux quedó BLOCKED por `glfwInit failed`; no es un FAIL del mod.
+2. **Guardias:** comprobar en runtime el registro INFO de subida de nivel tras `73d431b0` con progreso combinado de kills y entrenamiento.
+3. **Worker Wisp:** validar save/reload de inventario de nueve slots y cuotas de semillas/saplings.
+4. **Minions:** consolidar en una prueba runtime los cinco tipos tras viaje y restauración, incluyendo Worker Wisp.
+5. **Skills:** ejecutar desde cliente real el click handler, envío de paquete y compra server-side. La suite actual valida capability/JSON/NBT sin cliente.
+6. **Plantas:** completar placement en dimensiones distintas; la matriz de bloques de suelo ya tiene runtime PASS.
+
+Estos puntos son brechas de cobertura, no defectos de producción confirmados. No cambiar balance ni mecánicas sin causa reproducible.
 
 ## No reabrir como pendientes
 
@@ -10,26 +22,12 @@
 - Asedios A2/C4, campañas de zombies contra aldeas y objetivos encadenados.
 - HUD/barra de aldea, Diario y progresión obligatoria por asentamientos.
 
-Las menciones a A2/C4, villagePersistence, zombies, aldeas o guaridas en informes y tests antiguos son evidencia/historial o políticas conservadas; no implican que esos sistemas sigan en el diseño.
-
-## Auditorías por resolver
-
-Estos puntos están pendientes de revisión documental/técnica, no son defectos confirmados:
-
-1. Blooming Sanctuary: contrastar muestreo vertical de aura (commit fbcf91a4) con evidencia runtime.
-2. Guardias: verificar cobertura runtime de avisos de subida de nivel tras el fix de progreso combinado (73d431b0).
-3. Worker Wisps y plantas: cotejar contratos, código y entradas de catálogo/UI.
-4. Skills y minions: identificar únicamente pendientes actuales de UI/cliente sin alterar su comportamiento.
-5. Higiene documental: revisar enlaces y políticas heredadas que todavía presenten aldeas/asedios como activos o exijan ramas temáticas.
-
-Cada punto debe cerrarse con evidencia reproducible y estado PASS/FAIL/NOT_RUN/BLOCKED. No añadir nuevos pendientes sin comprobar el código y los artefactos actuales.
+Las referencias en pruebas, logs e informes antiguos son evidencia histórica y no reactivan esos sistemas.
 
 ## Reglas
 
-- Trabajar en feature/autonomous-village; no crear ramas por defecto.
-- No borrar clases/registros/NBT legacy sin auditoría de compatibilidad.
-- Proteger mundos originales y conservar laboratorios/evidencias bajo build/.
-- No ejecutar gradlew clean sin necesidad justificada.
-- No atribuir tareas a Qwen sin comprobar disponibilidad real.
-
-El detalle, orden y límites de trabajo están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+- Trabajar en `feature/autonomous-village`; no crear ramas ni worktrees nuevos.
+- No borrar clases/registros/NBT/assets legacy sin auditoría de compatibilidad.
+- Proteger mundos originales y conservar laboratorios/evidencias.
+- No ejecutar `gradlew clean` sin necesidad justificada.
+- Qwen es auxiliar opcional, nunca bloqueo del trabajo.
