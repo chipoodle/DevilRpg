@@ -6,6 +6,40 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.146'
 }
 
+/*
+ * Este checkout se monta tanto desde Windows (IDE/Minecraft) como desde AegisDesk (Linux).
+ * ModDevGradle genera argumentos con rutas, separadores de classpath y natives propios del host.
+ * Mantener los metadatos Linux de AegisDesk separados evita contaminar build/moddev, que usa Windows.
+ */
+def gradleHomeForRunMetadata = gradle.gradleUserHomeDir.absolutePath.replace('\\', '/')
+if (gradleHomeForRunMetadata.startsWith('/tmp/aegisdesk-home/')) {
+    // Apply after ModDevGradle has configured its tasks; its defaults must not overwrite these paths.
+    gradle.projectsEvaluated {
+        def aegisDeskModdevDir = layout.buildDirectory.dir('aegisdesk/moddev')
+        [
+                client: 'Client',
+                data: 'Data',
+                server: 'Server',
+                gameTestServer: 'GameTestServer'
+        ].each { runName, taskSuffix ->
+            def legacyClasspath = aegisDeskModdevDir.map {
+                it.file("${runName}LegacyClasspath.txt")
+            }
+            def writeTask = tasks.findByName("write${taskSuffix}LegacyClasspath")
+            if (writeTask != null) {
+                writeTask.legacyClasspathFile.set(legacyClasspath)
+            }
+            def prepareTask = tasks.findByName("prepare${taskSuffix}Run")
+            if (prepareTask != null) {
+                prepareTask.legacyClasspathFile.set(legacyClasspath)
+                prepareTask.vmArgsFile.set(aegisDeskModdevDir.map { it.file("${runName}RunVmArgs.txt") })
+                prepareTask.programArgsFile.set(aegisDeskModdevDir.map { it.file("${runName}RunProgramArgs.txt") })
+                prepareTask.log4jConfigFile.set(aegisDeskModdevDir.map { it.file("${runName}Log4j2.xml") })
+            }
+        }
+    }
+}
+
 version = mod_version
 group = mod_group_id
 
