@@ -78,7 +78,7 @@ Resultado `MINION_RESTORE PASS`:
 
 Es una prueba server-side controlada de serialización/restauración. No sustituye una prueba de viaje entre dimensiones ejecutada desde un cliente humano.
 
-## 5. Skills — payload server-side PASS; UI cliente NOT_RUN
+## 5. Skills — payload server-side PASS; UI cliente BLOCKED
 
 La misma ejecución invocó el handler real `SkillPointSpendPayload.handle` con un contexto de paquete serverbound controlado y FakePlayer:
 
@@ -89,7 +89,7 @@ La misma ejecución invocó el handler real `SkillPointSpendPayload.handle` con 
 - Máximo configurado: 20.
 - Resultado: `SKILL_PAYLOAD PASS`.
 
-Esto prueba la validación y mutación del handler server-side, pero no simula un evento real de ratón en `SkillScreen`, el envío por conexión de red de un cliente real ni la actualización visual del HUD. La prueba cliente UI sigue NOT_RUN.
+Esto prueba la validación y mutación del handler server-side, pero no simula un evento real de ratón en `SkillScreen`, el envío por conexión de red de un cliente real ni la actualización visual del HUD. La prueba cliente UI sigue BLOCKED por falta de entorno gráfico y dispositivo Windows conectado.
 
 ## 6. Plantas — placement multi-dimensión PASS
 
