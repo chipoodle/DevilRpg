@@ -46,13 +46,20 @@ Ejecución en GameDir desechable `build/blooming-vertical-lab-20261219/server-ga
 
 El detalle de cada prueba, comandos, jobs y archivos está en el [addendum de runtime](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md).
 
-## 3. Pendiente real
+## 3. Pendientes y límites de evidencia
 
-1. **Cliente real de skills:** ejecutar click en `SkillScreen`, transporte de paquete cliente→servidor y confirmación visual/HUD. El handler server-side ya tiene PASS; la ejecución desde cliente está BLOCKED porque `CHRIS-PC` está offline y AegisDesk Linux carece de display para `runClient`.
+**No hay defectos de producción confirmados ni tareas de código abiertas en este corte.**
+
+### Skills — funcionalidad cerrada
+
+- La UI de `SkillScreen` tiene pruebas de cliente real documentadas el 1-dic-2026: responsive en varias resoluciones, pestañas, clics de controles y asignación por arrastre. Evidencia: `docs/2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md`.
+- El usuario confirmó posteriormente la compra/asignación de Mana Pool dentro del juego. Esa funcionalidad queda **CERRADA** y no debe repetirse ni reabrirse sin una regresión reproducible.
+- El handler `SkillPointSpendPayload` también tiene PASS automatizado server-side (Mana Pool 0→1; punto 1→0).
+- La auditoría del 22-dic no aporta una traza automatizada que correlacione un clic humano con el paquete en tránsito y el HUD. Es una limitación de instrumentación/documentación, **no un pendiente funcional** ni evidencia de fallo.
 
 La ausencia de caller de gameplay de `GuardProgression.addTraining` es una condición de diseño heredada del retiro del antiguo flujo de barracas, no un defecto ni una autorización para reintroducir ese sistema.
 
-No se confirmó ningún defecto de producción que justifique cambiar código o balance en esta continuación. No reabrir sistemas retirados.
+No se confirmó ningún defecto de producción que justifique cambiar código o balance. No reabrir sistemas retirados ni validaciones funcionales cerradas.
 
 ## 4. Reglas de trabajo
 

@@ -22,8 +22,8 @@ Servidor dedicado Minecraft 1.21.1 / NeoForge 21.1.249; Java 21; GameDir desecha
 - Skills: handler server-side Mana Pool 0→1, punto 1→0: PASS.
 - Plantas: Mana Berry + Arcane Seed en Overworld/Nether/End: PASS.
 
-## Único siguiente trabajo
+## Siguiente sesión
 
-Ejecutar desde cliente humano el click real en la pantalla de skills, transporte del paquete y confirmación visual/HUD. El servidor Linux no tiene display y `CHRIS-PC` sigue offline; hasta entonces UI cliente = BLOCKED (sin GUI disponible y `CHRIS-PC` offline).
+No hay un pendiente funcional confirmado en este corte. No repetir la compra/asignación de Mana Pool ni reabrir Skills: el usuario confirmó esa operación en el juego, existe validación de cliente real de la UI (1-dic-2026) y el handler server-side pasó su prueba dedicada. La falta de una traza automatizada correlacionada clic→paquete→HUD queda registrada únicamente como límite de instrumentación.
 
-Los checkpoints anteriores son históricos, no instrucciones operativas.
+Continuar solo con una regresión reproducible o una nueva prioridad funcional indicada por el usuario. Los checkpoints anteriores son históricos, no instrucciones operativas.

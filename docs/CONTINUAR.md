@@ -20,6 +20,6 @@ Servidor dedicado real con GameDir desechable:
 - Mana Pool `SkillPointSpendPayload.handle`: PASS server-side.
 - Mana Berry y Arcane Seed en tres dimensiones: PASS.
 
-Único pendiente real: click/transporte de paquete/actualización visual de la UI de skills desde un cliente humano (BLOCKED: sin GUI disponible y `CHRIS-PC` offline). Ver [PENDIENTE.md](PENDIENTE.md).
+No hay pendientes funcionales confirmados ni defectos de producción abiertos en este corte. Skills/Mana Pool se consideran cerradas: existe prueba de cliente real de UI del 1-dic y el usuario confirmó posteriormente la compra/asignación de Mana Pool; el handler server-side también pasó. La falta de una traza automatizada correlacionada de clic→paquete→HUD es solo un límite de instrumentación, no backlog. Ver [PENDIENTE.md](PENDIENTE.md).
 
 No usar Qwen en esta continuación. No crear ramas/worktrees. No volver a usar checkpoints históricos como estado actual.

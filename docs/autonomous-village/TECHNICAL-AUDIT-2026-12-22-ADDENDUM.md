@@ -116,9 +116,10 @@ SUMMARY workerPersistence=PASS guardLevelUp=PASS minionRestore=PASS skillPayload
 
 Gradle `runServer`: exit code 0, proceso detenido ordenadamente tras escribir resultados. `compileJava` también se ejecutó en esta ejecución.
 
-## 8. Único pendiente de cliente
+## 8. Alcance de cliente Skills — aclaración de estado
 
-- **BLOCKED:** click real en la pantalla de skills, transporte de paquete desde cliente y confirmación visual en el cliente real. El handler server-side de Mana Pool ya tiene PASS. No hay display en AegisDesk Linux y `CHRIS-PC` aparece offline (última conexión hace 510 h).
+Este addendum no produjo una traza automatizada correlacionada de clic humano → paquete en tránsito → HUD. Eso describe el límite de instrumentación de esta ejecución dedicada; no demuestra que la UI funcional esté rota ni crea por sí mismo un pendiente.
 
+La UI de `SkillScreen` ya cuenta con validación de cliente real documentada el 1-dic-2026 (responsive, pestañas, clics y asignación por arrastre; ver `docs/2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md`). El usuario confirmó posteriormente la compra/asignación de Mana Pool dentro del juego. El handler server-side `SkillPointSpendPayload` obtuvo PASS en este addendum. Por tanto, Mana Pool/Skills queda **CERRADA funcionalmente** y no debe repetirse sin una regresión reproducible.
 
 No hay defectos de producción confirmados en los bloques cerrados por este addendum. Los sistemas retirados del diseño activo no se reabren.

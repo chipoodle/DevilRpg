@@ -4,9 +4,16 @@
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
-## Pendiente real
+## Pendientes confirmados
 
-1. **Skills — cliente humano (BLOCKED):** ejecutar un click real en `SkillScreen`, observar el envío cliente→servidor del `SkillPointSpendPayload` y confirmar el nivel y HUD actualizados en cliente. El handler server-side de Mana Pool ya pasó la prueba dedicada (0→1, punto 1→0). No declarar cerrada la UI hasta probar el evento real de ratón y la conexión de red. AegisDesk Linux no tiene display y el dispositivo Windows `CHRIS-PC` continúa offline.
+**No hay defectos de producción confirmados ni tareas de código abiertas en este corte.** No convertir limitaciones de instrumentación en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
+
+### Skills — cierre funcional y límite de evidencia
+
+- La UI de `SkillScreen` tiene validación de cliente real documentada el 1-dic-2026: responsive en varias resoluciones, pestañas, clics de controles y asignación por arrastre, con capturas y métricas (`docs/2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md`).
+- El usuario confirmó posteriormente la compra/asignación de Mana Pool en el juego. Tratar esa funcionalidad como **CERRADA**; no repetir la prueba ni reabrirla sin una regresión reproducible.
+- El handler server-side `SkillPointSpendPayload` tiene además PASS automatizado (Mana Pool 0→1; punto 1→0).
+- **Límite de evidencia, no pendiente funcional:** el addendum del 22-dic no contiene una traza automatizada correlacionada del clic humano, paquete en tránsito y HUD. No afirmar que esa traza existe; tampoco usar su ausencia para invalidar el cierre funcional confirmado.
 
 ## Cerrado con evidencia runtime PASS (22-dic-2026)
 
