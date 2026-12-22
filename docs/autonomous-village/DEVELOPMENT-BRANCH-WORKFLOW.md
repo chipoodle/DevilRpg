@@ -1,60 +1,36 @@
-# Flujo de ramas de desarrollo — DevilRpg
+# Flujo de trabajo Git — DevilRPG
 
-**Vigente desde:** 05-dic-2026  
-**Repositorio:** `chipoodle/DevilRpg`  
-**Workspace:** `/workspace`
+**Actualizado:** 21-dic-2026  
+**Repositorio:** chipoodle/DevilRpg  
+**Workspace:** /workspace  
+**Rama única de trabajo:** feature/autonomous-village (default de origin; no hay main/master).
 
-> **Actualización 19-dic-2026 — rama única:** por solicitud expresa del usuario el trabajo quedó
-> consolidado en **`feature/autonomous-village`** (default; no hay `main`/`master`). No se crearán
-> ramas locales temáticas nuevas por defecto; los cambios validados se publican en la rama
-> principal. Ver `BRANCH-CONSOLIDATION-2026-12-19.md`. La regla de "una rama por tarea" de abajo
-> queda como referencia histórica / aplica solo si el usuario pide una rama temática.
+> Esta política sustituye el flujo histórico de una rama por tarea. El usuario indicó que ChatGPT tiene el control del trabajo y que no se deben crear ramas nuevas. Trabajar directamente en feature/autonomous-village.
 
-## Principio
+## Inicio de cada tarea
 
-Cada tarea independiente se desarrolla en su propia rama temática. La rama predeterminada es exclusivamente la base de integración; no se implementan tareas ni se hacen commits directamente sobre ella.
+1. Consultar estado Git, rama, HEAD y operación en curso.
+2. Obtener cambios remotos y comprobar divergencia antes de editar.
+3. Revisar modificaciones locales y preservar cualquier trabajo ajeno.
+4. Leer ESTADO-ACTUAL.md y los contratos específicos del sistema afectado.
+5. Confirmar que el alcance no reactiva aldeas autónomas, guaridas ni asedios retirados.
 
-## Inicio de una tarea
+## Edición, pruebas y publicación
 
-1. Consultar `git_status`, `git_branch_list` y `git_operation_state`.
-2. Ejecutar `git_fetch`.
-3. Identificar la rama predeterminada mediante `origin/HEAD`; no asumir nombres.
-4. Comparar la rama local predeterminada con su referencia remota. Debe estar limpia y exactamente sincronizada.
-5. Cambiar a la rama predeterminada si hace falta y actualizarla solo mediante fast-forward.
-6. Crear la rama temática con `git_branch_create` y cambiar a ella con `git_branch_switch`.
+- No crear ramas ni worktrees temáticos por defecto.
+- No cambiar de rama ni aplicar stashes automáticamente.
+- Stagear únicamente rutas relacionadas con la tarea.
+- Revisar diff staged/unstaged, estado e historial antes de commit.
+- Ejecutar pruebas focalizadas pertinentes; distinguir compilación, políticas, integración y runtime/cliente.
+- No usar reset, clean ni force-push.
+- Preservar mundos, laboratorios y evidencias bajo build/. No ejecutar gradlew clean sin justificación.
+- Publicar a origin/feature/autonomous-village tras validación y revisión.
 
-## Preservación de cambios
+## Excepción
 
-- Nunca cambiar de rama con cambios pendientes.
-- No aplicar stash automático ni eliminar respaldos automáticamente.
-- Antes de preservar cambios, determinar qué tarea los originó. Los cambios de la misma tarea permanecen juntos; los cambios ajenos no se mezclan.
-- Si stash es la opción adecuada, registrar el hash/selector exactos, aplicar con `git_stash_apply`, verificar los archivos restaurados y conservar el stash hasta esa verificación. No usar stashes preexistentes o ambiguos.
-- No descartar archivos untracked ni históricos. No usar reset, clean ni force-push.
+Solo crear una rama temática si el usuario lo solicita explícitamente. En ese caso, documentar el motivo, el destino de integración y su limpieza posterior.
 
-## Trabajo y validación
+## Documentos relacionados
 
-- Una rama por tarea o corrección independiente.
-- No mezclar cambios de código y documentación de procesos ajenos a la tarea.
-- Ejecutar las pruebas apropiadas y distinguir compilación, pruebas automatizadas, integración y runtime real.
-- Revisar diff staged/unstaged, status e historial antes del commit.
-- Stagear solo rutas exactas. Hacer commit y push de la rama temática sin force.
-
-## Integración
-
-1. Volver a la rama predeterminada solo con el árbol limpio.
-2. Confirmar que sigue sincronizada con `origin/<default>`.
-3. Integrar la rama temática con `git_merge_local`.
-4. Ante conflictos, inspeccionar `git_operation_state`, resolverlos explícitamente y continuar con `git_merge_continue`.
-5. Revalidar el resultado, comprobar estado limpio y sincronización remota.
-6. Borrar la rama local solo mediante `git_branch_delete`, después de confirmar que está integrada.
-
-## Higiene del workspace
-
-- Usar el único repositorio en `/workspace`; no crear clones ni worktrees paralelos por defecto.
-- No acumular GameDirs, logs o laboratorios. Los runtime deben usar GameDirs desechables bajo `build/`, preservando evidencia útil.
-- No ejecutar `gradlew clean` ni borrar mundos, evidencia o archivos históricos sin inventario y autorización específica.
-- Mantener las ramas que tengan trabajo pendiente.
-
-## Herramientas AegisDesk
-
-Usar `git_branch_list`, `git_branch_create`, `git_branch_switch`, `git_merge_local` y `git_branch_delete` respetando sus precondiciones. Para conflictos, usar `git_operation_state` y las operaciones explícitas de resolución. No asumir ramas remotas: listarlas/fetcharlas y referirse a nombres exactos.
+- Estado/diseño/backlog: ../ESTADO-ACTUAL.md (desde docs/autonomous-village, ruta ../ESTADO-ACTUAL.md).
+- Consolidación de rama única: BRANCH-CONSOLIDATION-2026-12-19.md.

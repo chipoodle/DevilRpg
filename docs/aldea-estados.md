@@ -1,3 +1,5 @@
+> **ARCHIVO HISTÓRICO — NO VIGENTE (21-dic-2026).** Describe estados del antiguo sistema de aldeas autónomas de DevilRPG, retirado del juego activo. No usar sus estados, NBT ni procedimientos como requisitos actuales. Consultar [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Se conserva por compatibilidad/evidencia histórica.
+
 # La aldea por dentro: estados, relojes y rastro en el log
 
 > **Por qué existe este documento.** El jugador dijo *"me alejé de la aldea unos cientos de cubos, volando y regresé

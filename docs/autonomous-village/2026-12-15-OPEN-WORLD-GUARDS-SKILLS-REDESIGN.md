@@ -4,7 +4,7 @@
 **Repositorio:** chipoodle/DevilRpg
 **Base revisada:** f4b64fe807b4ea4f40d1508ba4ef951f31d29fae
 **Rama predeterminada confirmada:** feature/autonomous-village (origin/HEAD). No existen main/master en la configuración actual.
-**Estado:** alcance de diseño confirmado por el usuario; implementación aún no iniciada.
+**Estado:** decisión de diseño confirmada e implementada; ver `2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md` y la fuente operativa `../ESTADO-ACTUAL.md`.
 
 ## 1. Decisión principal
 
@@ -20,7 +20,7 @@ Este cambio **no es una eliminación indiscriminada de entidades, bloques o sist
 4. Se conserva el ritual inicial, el círculo de invocación y la piedra de lore.
 5. El centro visual del ritual debe incorporar amatista, siguiendo el lenguaje estético del obelisco actual de las aldeas. La referencia de materiales es VillageObeliskLayout: cuerpo de AMETHYST_BLOCK y remate de CALCITE, usando bloques decorativos vanilla en el ritual y no el bloque funcional VillageCoreBlock. Es un cambio exclusivamente estético: no debe recuperar la lógica de núcleo, vida, integridad, asedio ni administración de las aldeas.
 6. Se eliminan los bloques de hueso que actualmente coloca el generador del ritual.
-7. **Todas las skills actuales del jugador se conservan tal cual.** No se rediseñan, renombran, rebalancean, migran ni eliminan. Los nuevos skills se desarrollarán más adelante en una rama separada de ChatGPT y se integrarán después con la rama de esta refactorización.
+7. **Todas las skills actuales del jugador se conservan tal cual.** No se rediseñan, renombran, rebalancean, migran ni eliminan. Cualquier skill nuevo se desarrollará bajo una decisión de alcance explícita y se trabajará directamente en la rama única `feature/autonomous-village`, salvo instrucción contraria del usuario.
 
 ## 3. Visión del juego resultante
 

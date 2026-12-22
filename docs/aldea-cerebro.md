@@ -1,3 +1,5 @@
+> **ARCHIVO HISTÓRICO — NO VIGENTE (21-dic-2026).** Este diseño pertenece al antiguo sistema propietario de aldeas, retirado del juego activo. No implementar ni tratar sus tareas como backlog. La dirección vigente está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Se conserva únicamente como evidencia histórica.
+
 # EL CEREBRO DE LA ALDEA — plan de arquitectura (29-sep-2026)
 
 > Lo pidió el jugador, harto de parches: *«si es necesario hay que cambiar toda la arquitectura del sistema de

@@ -1,3 +1,5 @@
+> **ARCHIVO HISTÓRICO — NO VIGENTE (21-dic-2026).** Las invariantes y el lint de aldeas corresponden al sistema autónomo retirado del juego activo. No ejecutar como gate funcional ni usar para reintroducir el sistema. Consultar [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Se conserva como registro histórico.
+
 # Aldea: invariantes y lista de consecuencias
 
 Este documento existe por una razón concreta: **casi todos los bugs que reportó el jugador en la aldea fueron

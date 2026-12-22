@@ -1,9 +1,10 @@
 # Implementación open-world: guardias, retirada de aldeas/guaridas y ritual de amatista
 
-**Fecha:** 2026-12-15  
-**Rama:** `refactor/open-world-guards` (**no fusionada** a `feature/autonomous-village`)  
-**Base:** `dc66572154a0b417691c5320a9f14f1b308c9d33` (`origin/HEAD`)  
-**Commits de código/pruebas:** `486b824a` (guardias), `80febd6d` (retirada/ritual), `5d83139c` (pruebas)  
+**Fecha del trabajo:** 2026-12-15  
+**Estado actual:** IMPLEMENTACIÓN INTEGRADA en `feature/autonomous-village`; no está pendiente de merge.  
+**Rama única vigente:** `feature/autonomous-village` (ver `BRANCH-CONSOLIDATION-2026-12-19.md`).  
+**Commits originales de código/pruebas:** `486b824a` (guardias), `80febd6d` (retirada/ritual), `5d83139c` (pruebas).  
+
 **Documento de diseño:** [2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md](2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md)
 
 ## 1. Resultado
