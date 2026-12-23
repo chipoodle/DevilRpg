@@ -1,6 +1,6 @@
 # Propuesta: refugio temporal para SoulShieldVine
 
-**Estado:** IMPLEMENTADO, VALIDADO AUTOMÁTICAMENTE E INTEGRADO — commit `b81c074b` en `feature/autonomous-village`, publicado en GitHub mediante fast-forward desde `feature/soulshieldvine-temporary-shelter`. Compilación, pruebas automatizadas y reporte previo del arnés dedicado aprobados. Pendiente la comprobación interactiva con cliente gráfico (renderizado en pantalla y uso de la cama para dormir), además de una prueba real de guardado/cierre/reapertura o descarga/recarga de chunks. La repetición del arnés en esta sesión quedó bloqueada por la carga nativa JNA del contenedor.  
+**Estado:** IMPLEMENTADO, VALIDADO AUTOMÁTICAMENTE E INTEGRADO — commit `b81c074b` en `feature/autonomous-village`, publicado en GitHub mediante fast-forward desde `feature/soulshieldvine-temporary-shelter`. Compilación, pruebas automatizadas y reporte previo del arnés dedicado aprobados. Pendiente la comprobación interactiva con cliente gráfico (renderizado en pantalla y uso de la cama para dormir), además de una prueba real de guardado/cierre/reapertura o descarga/recarga de chunks. La repetición reciente del arnés sigue sin resultado concluyente: se confirmó que `/tmp` está montado con `noexec`, y el override de `jna.tmpdir` pasó la configuración de Gradle (`--dry-run`), pero todavía no se ha verificado una ejecución completa del servidor con esa corrección.  
 **Fecha:** 23-dic-2026  
 **Alcance:** ampliación de la habilidad existente `SoulShieldVine`.  
 **Restricción:** la implementación se limita a este alcance y no modifica mundos. El cambio quedó integrado en `feature/autonomous-village`; no se ha modificado ningún mundo personal.
@@ -168,6 +168,39 @@ La implementación se validó con Gradle 8.8 y Java 21, además de un servidor d
 | Regresión sin `Vine Shelter` | PASS dentro del mismo arnés: el domo original se genera, conserva el gasto normal y no crea muebles, luces ni duración extendida. |
 | Compatibilidad de la cama con modelos propios | PASS en el servidor: ambas mitades usan `RenderShape.MODEL`, compatible con el BlockEntity temporal. |
 
+### Diagnóstico de la repetición del arnés y JNA (23-dic-2026)
+
+Se inspeccionó el montaje de archivos desde una tarea Gradle ejecutada con Java 21. El contenedor presenta estas condiciones:
+
+| Ruta | Montaje observado | Consecuencia |
+|---|---|---|
+| `/tmp` | `tmpfs rw,nosuid,nodev,noexec` | No permite mapear/ejecutar la biblioteca nativa que JNA extrae allí. La ruta observada en el error fue `/tmp/aegisdesk-home/.cache/JNA/temp`. |
+| `/dev/shm` | `tmpfs rw,nosuid,nodev,noexec` | No es una alternativa válida para JNA. |
+| `/workspace` | Montaje 9p con escritura, sin opción `noexec` observada | Candidato para alojar los temporales nativos dentro del workspace. |
+
+Se preparó un init script temporal, no perteneciente al código de producción, que configura la JVM de `runServer` con:
+
+```text
+-Djna.tmpdir=/workspace/build/jna-tmp
+```
+
+La aplicación de ese argumento a `:runServer` quedó comprobada con `gradle --no-daemon -I build/soulshieldvine-jna-fix.init.gradle runServer --dry-run`: Gradle imprimió `JNA_FIX_APPLIED` y terminó con `BUILD SUCCESSFUL`. Esto solo confirma la configuración de la tarea; **no confirma que JNA haya cargado correctamente durante una ejecución real**.
+
+Se intentó repetir el escenario en GameDirs aislados bajo `build/`, pero las ejecuciones iniciadas no produjeron un reporte nuevo ni evidencia verificable de que el arnés alcanzara sus comprobaciones. Fueron detenidas al no mostrar progreso útil. Por tanto:
+- No se contabiliza una nueva ejecución PASS.
+- No se afirma todavía que el override resuelva por completo el problema.
+- Tampoco se atribuye el tiempo de espera a un defecto del mod: aún falta capturar el log completo del proceso hijo y confirmar qué etapa de arranque está esperando o fallando.
+- El reporte histórico `build/soulshieldvine-harness-report/soulshieldvine-shelter-report.txt` permanece intacto y sigue indicando `SOULSHIELDVINE_SHELTER_RUNTIME PASS checks=19`; corresponde a la ejecución anterior, no a esta repetición.
+
+Los archivos `build/*jna*.init.gradle` y el directorio `build/jna-tmp` usados para diagnóstico son auxiliares locales/temporales. No son una solución integrada ni deben incorporarse al mod sin una decisión posterior basada en una prueba real.
+
+**Siguiente secuencia de diagnóstico recomendada:**
+1. Verificar primero que el proceso hijo de `runServer` recibe `-Djna.tmpdir=/workspace/build/jna-tmp` (inspección de argumentos JVM o log de arranque), no solo que Gradle configura la tarea.
+2. Ejecutar una prueba mínima de carga de JNA desde esa ruta, sin iniciar Minecraft. Debe comprobar creación, extracción y carga de la biblioteca nativa, y terminar con código de salida claro.
+3. Solo si la prueba mínima pasa, volver a lanzar el arnés con GameDir y archivo de salida absolutos, nuevos y desechables; capturar stdout/stderr y `logs/latest.log` desde el inicio.
+4. Confirmar que el proceso termina, que el reporte nuevo contiene el resultado esperado y que no quedan procesos Java residuales.
+5. Si JNA sigue fallando, inspeccionar el entorno real del proceso (usuario, permisos, montaje efectivo y argumentos JVM) antes de probar otra ubicación. No cambiar permisos del contenedor ni la configuración global del host como primera medida.
+
 ### Comprobaciones pendientes de cliente gráfico
 
 El arnés dedicado no sustituye una sesión interactiva de Minecraft. Queda pendiente comprobar visualmente el icono y los modelos en pantalla, usar la mesa desde un cliente y probar el descanso real en la cama en Overworld. La protección de la interacción en Nether/End está implementada en `ShelterBedBlock` (intercepta el uso cuando `bedWorks()` es falso), pero la interacción dimensional tampoco se ha probado con un jugador gráfico.
@@ -201,4 +234,4 @@ Las decisiones implementadas quedan resumidas aquí:
 | Expiración | Retirar solo los bloques creados por esa invocación. Los bloques temporales no tienen loot table ni BlockItem, así que tampoco dan drops al romperlos manualmente. |
 | Espacio insuficiente | Radio efectivo mínimo 5 con validación de suelo y dos bloques de altura libre; si alguna posición está ocupada se omite ese elemento sin modificar terreno. |
 
-**Conclusión:** el refugio quedó implementado en la habilidad existente `SoulShieldVine`, validado mediante compilación, suites de políticas/recursos, integración de skills y el reporte persistido del arnés de servidor dedicado (19 comprobaciones). El arnés confirma además que el domo clásico no cambia cuando el segundo pasivo está bloqueado. El commit `b81c074b` fue publicado primero en `feature/soulshieldvine-temporary-shelter` y después integrado por fast-forward en `feature/autonomous-village`, también publicado en GitHub. No se declara terminada la validación visual ni la interacción real de dormir porque requieren un cliente gráfico; la repetición del arnés en esta sesión fue bloqueada por JNA (`failed to map segment from shared object`). No se ha modificado ningún mundo personal.
+**Conclusión:** el refugio quedó implementado en la habilidad existente `SoulShieldVine`, validado mediante compilación, suites de políticas/recursos, integración de skills y el reporte persistido del arnés de servidor dedicado (19 comprobaciones). El arnés confirma además que el domo clásico no cambia cuando el segundo pasivo está bloqueado. El commit `b81c074b` fue publicado primero en `feature/soulshieldvine-temporary-shelter` y después integrado por fast-forward en `feature/autonomous-village`, también publicado en GitHub. No se declara terminada la validación visual ni la interacción real de dormir porque requieren un cliente gráfico. En la repetición del 23-dic se confirmó que `/tmp` está montado `noexec`; el override `-Djna.tmpdir=/workspace/build/jna-tmp` quedó aplicado a la configuración de `runServer` en un `--dry-run`, pero las ejecuciones reales posteriores no generaron evidencia suficiente para confirmar la carga de JNA ni el arranque del arnés. No se ha modificado ningún mundo personal.
