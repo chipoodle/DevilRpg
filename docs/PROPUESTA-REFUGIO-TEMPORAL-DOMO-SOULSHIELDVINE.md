@@ -1,9 +1,9 @@
 # Propuesta: refugio temporal para SoulShieldVine
 
-**Estado:** IMPLEMENTADO Y VALIDADO EN SERVIDOR — rama `feature/soulshieldvine-temporary-shelter`; compilación, pruebas automatizadas y arnés de servidor dedicado aprobados. Pendiente la comprobación interactiva con cliente gráfico (renderizado en pantalla y uso de la cama para dormir), además de una prueba real de guardado/cierre/reapertura o descarga/recarga de chunks.  
+**Estado:** IMPLEMENTADO, VALIDADO AUTOMÁTICAMENTE E INTEGRADO — commit `b81c074b` en `feature/autonomous-village`, publicado en GitHub mediante fast-forward desde `feature/soulshieldvine-temporary-shelter`. Compilación, pruebas automatizadas y reporte previo del arnés dedicado aprobados. Pendiente la comprobación interactiva con cliente gráfico (renderizado en pantalla y uso de la cama para dormir), además de una prueba real de guardado/cierre/reapertura o descarga/recarga de chunks. La repetición del arnés en esta sesión quedó bloqueada por la carga nativa JNA del contenedor.  
 **Fecha:** 23-dic-2026  
 **Alcance:** ampliación de la habilidad existente `SoulShieldVine`.  
-**Restricción:** la implementación se limita a este alcance y no modifica mundos. La integración a la rama principal depende de superar las pruebas y revisión definidas aquí.
+**Restricción:** la implementación se limita a este alcance y no modifica mundos. El cambio quedó integrado en `feature/autonomous-village`; no se ha modificado ningún mundo personal.
 
 ## 1. Objetivo
 
@@ -201,4 +201,4 @@ Las decisiones implementadas quedan resumidas aquí:
 | Expiración | Retirar solo los bloques creados por esa invocación. Los bloques temporales no tienen loot table ni BlockItem, así que tampoco dan drops al romperlos manualmente. |
 | Espacio insuficiente | Radio efectivo mínimo 5 con validación de suelo y dos bloques de altura libre; si alguna posición está ocupada se omite ese elemento sin modificar terreno. |
 
-**Conclusión:** el refugio ya está implementado en la habilidad existente `SoulShieldVine`, aislado en `feature/soulshieldvine-temporary-shelter`. La compilación, las suites de políticas/recursos, la integración de skills y el arnés de servidor dedicado aprobaron. El arnés confirma además que el domo clásico no cambia cuando el segundo pasivo está bloqueado. No se declara terminada la validación visual ni la interacción real de dormir porque requieren un cliente gráfico. La integración a `feature/autonomous-village` se realizará después de cerrar la revisión Git; no se ha modificado ningún mundo personal.
+**Conclusión:** el refugio quedó implementado en la habilidad existente `SoulShieldVine`, validado mediante compilación, suites de políticas/recursos, integración de skills y el reporte persistido del arnés de servidor dedicado (19 comprobaciones). El arnés confirma además que el domo clásico no cambia cuando el segundo pasivo está bloqueado. El commit `b81c074b` fue publicado primero en `feature/soulshieldvine-temporary-shelter` y después integrado por fast-forward en `feature/autonomous-village`, también publicado en GitHub. No se declara terminada la validación visual ni la interacción real de dormir porque requieren un cliente gráfico; la repetición del arnés en esta sesión fue bloqueada por JNA (`failed to map segment from shared object`). No se ha modificado ningún mundo personal.
