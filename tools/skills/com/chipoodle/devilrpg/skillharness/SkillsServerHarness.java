@@ -60,6 +60,16 @@ public final class SkillsServerHarness {
             }
             return;
         }
+        if ("soulshieldvine-shelter".equals(System.getProperty("skills.scenario", ""))) {
+            try {
+                SoulShieldVineShelterHarness.run(server, OUT);
+            } catch (Throwable t) {
+                t.printStackTrace();
+            } finally {
+                server.halt(false);
+            }
+            return;
+        }
         if (System.getProperty("skills.scenario", "").startsWith("soul-wolf-")) {
             if ("soul-wolf-reload".equals(System.getProperty("skills.scenario", ""))) {
                 try {
@@ -135,10 +145,10 @@ public final class SkillsServerHarness {
         if (skills == null) {
             return;
         }
-        check(skills.getSkillsPoints() != null && skills.getSkillsPoints().size() == 33,
-                "33 skills cargadas en la capability del servidor");
-        check(skills.getClientSkillBuilder() != null && count(skills) == 36,
-                "36 nodos del árbol cargados en el servidor");
+        check(skills.getSkillsPoints() != null && skills.getSkillsPoints().size() == 35,
+                "35 skills cargadas en la capability del servidor");
+        check(skills.getClientSkillBuilder() != null && count(skills) == 38,
+                "38 nodos del árbol cargados en el servidor");
 
         int ejecutores = 0;
         for (SkillEnum skill : SkillEnum.getActiveSkills()) {

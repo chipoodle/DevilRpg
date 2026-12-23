@@ -24,7 +24,10 @@ public class ModCreativeTabs {
                     if (blockRegistryObject == ModBlocks.SCULK_SEAL_BLOCK
                             || blockRegistryObject == ModBlocks.VILLAGE_CORE_BLOCK
                             || blockRegistryObject == ModBlocks.LAIR_CORE_BLOCK
-                            || blockRegistryObject == ModBlocks.PORTON_DOBLE_BLOCK) {
+                            || blockRegistryObject == ModBlocks.PORTON_DOBLE_BLOCK
+                            || blockRegistryObject == ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK
+                            || blockRegistryObject == ModBlocks.SHELTER_BED_BLOCK
+                            || blockRegistryObject == ModBlocks.SHELTER_GLOW_VINE_BLOCK) {
                         return;
                     }
                     populator.accept(blockRegistryObject.get());

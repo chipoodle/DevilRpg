@@ -40,6 +40,7 @@ public enum SkillEnum {
     BLOOMING_SANCTUARY("BloomingSanctuary","Blooming Sanctuary" ,"blooming_sanctuary" ,true ,false ),
     SOULSHIELDVINE("Soulshieldvine","Soulshieldvine","soulshieldvine",true,false),
     SOULSHIELDVINE_RADIUS("SoulShieldVineRadius","Vine Dome Radius","soulshieldvine_radius",false,false),
+    SOULSHIELDVINE_SHELTER("SoulShieldVineShelter","Vine Shelter","soulshieldvine_shelter",false,false),
     SOULMINERVINE("SoulMinerVine","Miner Vine","soulminervine",true,false),
     SOULLICHEN("Soullichen","Soullichen","soullichen",true,false),
     /**

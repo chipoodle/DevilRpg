@@ -23,6 +23,12 @@ public final class ModEntityBlocks {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SoulShieldVineBlockEntity>> SOUL_SHIELD_VINE_ENTITY_BLOCK = BLOCK_ENTITIES.register("soulshieldvineentityblock",
             () -> BlockEntityType.Builder.of(SoulShieldVineBlockEntity::new, ModBlocks.SOUL_SHIELD_VINE_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TemporaryShelterBlockEntity>> TEMPORARY_SHELTER_ENTITY_BLOCK = BLOCK_ENTITIES.register("temporary_shelter_entity",
+            () -> BlockEntityType.Builder.of(TemporaryShelterBlockEntity::new,
+                    ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK.get(),
+                    ModBlocks.SHELTER_BED_BLOCK.get(),
+                    ModBlocks.SHELTER_GLOW_VINE_BLOCK.get()).build(null));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SoulLichenBlockEntity>> SOUL_LICHEN_ENTITY_BLOCK = BLOCK_ENTITIES.register("soullichenentityblock",
             () -> BlockEntityType.Builder.of(SoulLichenBlockEntity::new, ModBlocks.SOUL_LICHEN_BLOCK.get()).build(null));
 

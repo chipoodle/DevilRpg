@@ -190,6 +190,20 @@
         "parent": "nature:soulshieldvine"
     },
     {
+        "id": "nature:soulshieldvine_shelter",
+        "display": {
+            "description": "Extends the vine dome into a temporary shelter with a safe bed, a crafting table and glowing cave vines.",
+            "icon": { "item": "minecraft:glow_berries" },
+            "title": "Vine Shelter",
+            "image": "devilrpg:textures/gui/skill/vine-shelter.png",
+            "frame": "goal"
+        },
+        "capability": "soulshieldvine_shelter",
+        "skillmanacost": { "maxskilllevel": "1", "manacost": "0", "resourcetype": "mana" },
+        "rewards": {},
+        "parent": "nature:soulshieldvine_radius"
+    },
+    {
         "id": "nature:blooming_sanctuary",
         "display": {
             "description": "Blooms a sanctuary that regenerates you and your allies. Drains mana while it stands. Consumes a seed.",

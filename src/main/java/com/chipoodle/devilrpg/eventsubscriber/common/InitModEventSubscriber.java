@@ -146,6 +146,11 @@ public final class InitModEventSubscriber {
             DevilRpg.LOGGER.info("----------------------->InitModEventSubscriber.onRegisterItems()");
             BLOCKS.getEntries().forEach((blockRegistryObject) -> {
                 Block block = blockRegistryObject.get();
+                if (block == ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK.get()
+                        || block == ModBlocks.SHELTER_BED_BLOCK.get()
+                        || block == ModBlocks.SHELTER_GLOW_VINE_BLOCK.get()) {
+                    return; // Estructura interna temporal: no exponer BlockItems.
+                }
                 Item.Properties properties = new Item.Properties();
                 Supplier<Item> blockItemFactory = () -> new BlockItem(block, properties);
                 event.register(Registries.ITEM, blockRegistryObject.getId(), blockItemFactory);

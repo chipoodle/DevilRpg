@@ -78,5 +78,8 @@
     "effect.devilrpg.knockback_resistance": "Knock-back Immunity",
     "effect.devilrpg.entangling": "Entangling",
     "item.devilrpg.soullichenblock.tooltip": "Soul Lichen",
-    "devilrpg.subtitle.summon": "Metal sword sound"
+    "devilrpg.subtitle.summon": "Metal sword sound",
+    "block.devilrpg.shelter_crafting_table": "Temporary Crafting Table",
+    "block.devilrpg.shelter_bed": "Temporary Shelter Bed",
+    "block.devilrpg.shelter_glow_vine": "Glowing Shelter Vine"
 }

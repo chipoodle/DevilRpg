@@ -122,6 +122,11 @@ public class SingletonSkillExecutorFactory {
                     skillPool.put(SkillEnum.SOULSHIELDVINE_RADIUS, new PassiveSoulShieldVineRadiusExecutor(parentCapability));
                 return skillPool.get(SkillEnum.SOULSHIELDVINE_RADIUS);
             }
+            case SOULSHIELDVINE_SHELTER -> {
+                if (!skillPool.containsKey(SkillEnum.SOULSHIELDVINE_SHELTER))
+                    skillPool.put(SkillEnum.SOULSHIELDVINE_SHELTER, new PassiveSoulShieldVineShelterExecutor(parentCapability));
+                return skillPool.get(SkillEnum.SOULSHIELDVINE_SHELTER);
+            }
             case SOULMINERVINE -> {
                 if (!skillPool.containsKey(SkillEnum.SOULMINERVINE))
                     skillPool.put(SkillEnum.SOULMINERVINE, new SkillSoulMinerVine(parentCapability));

@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/oak_planks",
+    "wood": "minecraft:block/oak_planks",
+    "fabric": "minecraft:block/green_wool"
+  },
+  "elements": [
+    {
+      "from": [0, 3, 0], "to": [16, 5, 16],
+      "faces": {
+        "down": {"texture": "#wood"}, "up": {"texture": "#wood"},
+        "north": {"texture": "#wood"}, "south": {"texture": "#wood"},
+        "west": {"texture": "#wood"}, "east": {"texture": "#wood"}
+      }
+    },
+    {
+      "from": [0, 5, 0], "to": [16, 9, 16],
+      "faces": {
+        "down": {"texture": "#wood"}, "up": {"texture": "#fabric"},
+        "north": {"texture": "#fabric"}, "south": {"texture": "#fabric"},
+        "west": {"texture": "#fabric"}, "east": {"texture": "#fabric"}
+      }
+    },
+    {
+      "from": [1, 0, 12], "to": [4, 3, 15],
+      "faces": {
+        "down": {"texture": "#wood"}, "up": {"texture": "#wood"},
+        "north": {"texture": "#wood"}, "south": {"texture": "#wood"},
+        "west": {"texture": "#wood"}, "east": {"texture": "#wood"}
+      }
+    },
+    {
+      "from": [12, 0, 12], "to": [15, 3, 15],
+      "faces": {
+        "down": {"texture": "#wood"}, "up": {"texture": "#wood"},
+        "north": {"texture": "#wood"}, "south": {"texture": "#wood"},
+        "west": {"texture": "#wood"}, "east": {"texture": "#wood"}
+      }
+    }
+  ]
+}

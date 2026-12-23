@@ -30,7 +30,7 @@ import java.nio.charset.StandardCharsets;
  * <p>
  * Comprueba, con {@code Bootstrap} headless y <b>sin cliente ni servidor</b>:
  * <ol>
- *   <li>el árbol JSON del mod tiene un nodo por cada {@link SkillEnum} real (34), con coste y display;</li>
+ *   <li>el árbol JSON del mod tiene un nodo por cada {@link SkillEnum} real (35), con coste y display;</li>
  *   <li>la capability se construye sin {@code Minecraft} (antes dependía de una API de cliente);</li>
  *   <li>los mapas por defecto (puntos, máximos, costes, tipos, iconos y poderes) están completos;</li>
  *   <li>una partida vieja que no tiene una skill nueva recibe la entrada que falta <b>sin pisar</b> los
@@ -83,13 +83,13 @@ public final class SkillCapabilityIntegrationTest {
 
     private static void catalogoYArbol() {
         System.out.println("[1] Catalogo y arbol JSON");
-        check(SKILLS.size() == 34, "catalogo: 34 skills reales (sin EMPTY), hay " + SKILLS.size());
+        check(SKILLS.size() == 35, "catalogo: 35 skills reales (sin EMPTY), hay " + SKILLS.size());
         check(SkillEnum.getActiveSkills().size() == 19, "catalogo: 19 activas");
-        check(SkillEnum.getPassiveSkills().size() == 16, "catalogo: 15 pasivas reales + EMPTY");
+        check(SkillEnum.getPassiveSkills().size() == 17, "catalogo: 16 pasivas reales + EMPTY");
 
         PlayerSkillCapabilityImplementation capability = new PlayerSkillCapabilityImplementation();
         var builder = capability.getClientSkillBuilder();
-        check(builder.getAll().size() == 37, "arbol: 34 skills + 3 raices, hay " + builder.getAll().size());
+        check(builder.getAll().size() == 38, "arbol: 35 skills + 3 raices, hay " + builder.getAll().size());
         try {
             java.lang.reflect.Method canConsume = AbstractSkillSeedsInInventoryExecutor.class
                     .getDeclaredMethod("canConsumeArcaneSeed");
@@ -172,19 +172,19 @@ public final class SkillCapabilityIntegrationTest {
         PlayerSkillCapabilityImplementation capability = new PlayerSkillCapabilityImplementation();
 
         Map<SkillEnum, Integer> points = capability.getSkillsPoints();
-        check(points != null && points.size() == SKILLS.size(), "capability: puntos de las 34 skills");
+        check(points != null && points.size() == SKILLS.size(), "capability: puntos de las 35 skills");
         for (SkillEnum skill : SKILLS) {
             check(Integer.valueOf(0).equals(points.get(skill)), "capability: " + skill + " empieza a 0");
         }
 
         Map<SkillEnum, Integer> max = capability.getMaxSkillsPoints();
-        check(max != null && max.size() == SKILLS.size(), "capability: maximos de las 34 skills");
+        check(max != null && max.size() == SKILLS.size(), "capability: maximos de las 35 skills");
         Map<SkillEnum, Integer> costs = capability.getResourceCostPoints();
-        check(costs != null && costs.size() == SKILLS.size(), "capability: costes de las 34 skills");
+        check(costs != null && costs.size() == SKILLS.size(), "capability: costes de las 35 skills");
         Map<SkillEnum, ResourceType> types = capability.getResourceType();
-        check(types != null && types.size() == SKILLS.size(), "capability: tipos de las 34 skills");
+        check(types != null && types.size() == SKILLS.size(), "capability: tipos de las 35 skills");
         Map<SkillEnum, ResourceLocation> images = capability.getImagesOfSkills();
-        check(images != null && images.size() == SKILLS.size(), "capability: iconos de las 34 skills");
+        check(images != null && images.size() == SKILLS.size(), "capability: iconos de las 35 skills");
 
         Map<PowerEnum, SkillEnum> powers = capability.getSkillsNameOfPowers();
         check(powers != null && powers.size() == PowerEnum.values().length,
@@ -221,12 +221,13 @@ public final class SkillCapabilityIntegrationTest {
         check(reloaded.getSkillsPoints().size() == SKILLS.size(), "nbt: puntos sobreviven al roundtrip");
         check(reloaded.getImagesOfSkills().size() == SKILLS.size(), "nbt: iconos sobreviven al roundtrip");
 
-        // Partida guardada antes de ambas skills nuevas: faltan SOULVINE y ARCANE_SEED; CHARGE vale 7.
+        // Partida guardada antes de SOULVINE, ARCANE_SEED y del pasivo Vine Shelter; CHARGE vale 7.
         CompoundTag old = original.copy();
         HashMap<SkillEnum, Integer> skills = (HashMap<SkillEnum, Integer>) BytesUtil.toObject(
                 old.getByteArray("Skills"));
         skills.remove(SkillEnum.SOULVINE);
         skills.remove(SkillEnum.ARCANE_SEED);
+        skills.remove(SkillEnum.SOULSHIELDVINE_SHELTER);
         skills.put(SkillEnum.CHARGE, 7);
         old.putByteArray("Skills", BytesUtil.toByteArray(skills));
 
@@ -234,24 +235,28 @@ public final class SkillCapabilityIntegrationTest {
                 old.getByteArray("MaxSkills"));
         max.remove(SkillEnum.SOULVINE);
         max.remove(SkillEnum.ARCANE_SEED);
+        max.remove(SkillEnum.SOULSHIELDVINE_SHELTER);
         old.putByteArray("MaxSkills", BytesUtil.toByteArray(max));
 
         HashMap<SkillEnum, Integer> costs = (HashMap<SkillEnum, Integer>) BytesUtil.toObject(
                 old.getByteArray("ManaCost"));
         costs.remove(SkillEnum.SOULVINE);
         costs.remove(SkillEnum.ARCANE_SEED);
+        costs.remove(SkillEnum.SOULSHIELDVINE_SHELTER);
         old.putByteArray("ManaCost", BytesUtil.toByteArray(costs));
 
         HashMap<SkillEnum, ResourceType> types = (HashMap<SkillEnum, ResourceType>) BytesUtil.toObject(
                 old.getByteArray("ResourceType"));
         types.remove(SkillEnum.SOULVINE);
         types.remove(SkillEnum.ARCANE_SEED);
+        types.remove(SkillEnum.SOULSHIELDVINE_SHELTER);
         old.putByteArray("ResourceType", BytesUtil.toByteArray(types));
 
         HashMap<SkillEnum, String> images = (HashMap<SkillEnum, String>) BytesUtil.toObject(
                 old.getByteArray("ImagesOfSkills"));
         images.remove(SkillEnum.SOULVINE);
         images.remove(SkillEnum.ARCANE_SEED);
+        images.remove(SkillEnum.SOULSHIELDVINE_SHELTER);
         old.putByteArray("ImagesOfSkills", BytesUtil.toByteArray(images));
 
         PlayerSkillCapabilityImplementation migrated = new PlayerSkillCapabilityImplementation();
@@ -279,8 +284,18 @@ public final class SkillCapabilityIntegrationTest {
                 "compatibilidad: se agrega el tipo de recurso de ARCANE_SEED");
         check(migrated.getImagesOfSkills().get(SkillEnum.ARCANE_SEED) != null,
                 "compatibilidad: se agrega el icono de ARCANE_SEED");
+        check(Integer.valueOf(0).equals(migrated.getSkillsPoints().get(SkillEnum.SOULSHIELDVINE_SHELTER)),
+                "compatibilidad: SOULSHIELDVINE_SHELTER ausente se agrega a 0");
+        check(migrated.getMaxSkillsPoints().get(SkillEnum.SOULSHIELDVINE_SHELTER) != null,
+                "compatibilidad: se agrega el maximo de SOULSHIELDVINE_SHELTER");
+        check(migrated.getResourceCostPoints().get(SkillEnum.SOULSHIELDVINE_SHELTER) != null,
+                "compatibilidad: se agrega el coste de SOULSHIELDVINE_SHELTER");
+        check(migrated.getResourceType().get(SkillEnum.SOULSHIELDVINE_SHELTER) != null,
+                "compatibilidad: se agrega el tipo de recurso de SOULSHIELDVINE_SHELTER");
+        check(migrated.getImagesOfSkills().get(SkillEnum.SOULSHIELDVINE_SHELTER) != null,
+                "compatibilidad: se agrega el icono de SOULSHIELDVINE_SHELTER");
         check(migrated.getSkillsPoints().size() == SKILLS.size(),
-                "compatibilidad: el mapa migrado vuelve a tener 34 skills");
+                "compatibilidad: el mapa migrado vuelve a tener 35 skills");
 
         // Renombrado SUMMON_WISP_RANGER -> SUMMON_WISP_WORKER: un mapa guardado con el nombre
         // viejo debe deserializar y conservar los puntos del jugador.
@@ -392,6 +407,8 @@ public final class SkillCapabilityIntegrationTest {
             comprobadas++;
         }
         check(comprobadas > 0, "executor: hay skills activas de jugador");
+        check(capability.getLoadedSkillExecutor(SkillEnum.SOULSHIELDVINE_SHELTER) != null,
+                "executor: Vine Shelter tiene ejecutor pasivo registrado");
     }
 
     private static void treeSanitization() throws java.io.IOException {

@@ -1,6 +1,6 @@
 # Propuesta: refugio temporal para SoulShieldVine
 
-**Estado:** DISEÑO APROBADO — implementación autorizada en rama aislada; aún no implementado.  
+**Estado:** IMPLEMENTADO Y VALIDADO EN SERVIDOR — rama `feature/soulshieldvine-temporary-shelter`; compilación, pruebas automatizadas y arnés de servidor dedicado aprobados. Pendiente la comprobación interactiva con cliente gráfico (renderizado en pantalla y uso de la cama para dormir), además de una prueba real de guardado/cierre/reapertura o descarga/recarga de chunks.  
 **Fecha:** 23-dic-2026  
 **Alcance:** ampliación de la habilidad existente `SoulShieldVine`.  
 **Restricción:** la implementación se limita a este alcance y no modifica mundos. La integración a la rama principal depende de superar las pruebas y revisión definidas aquí.
@@ -44,7 +44,7 @@ Esto importa para el refugio: los elementos no deben permanecer flotando despué
 
 La propuesta separa dos decisiones:
 - Reutilizar siempre `PlantLifetimePolicy` para contar el tiempo y persistirlo (gameTime + reloj real).
-- Definir una duración específica para el modo refugio. Al desbloquear el nuevo pasivo, la invocación completa (cáscara del domo, cama, mesa y luces) adoptará una duración configurable, inicialmente cercana a medio día y sujeta a validación. Sin el pasivo, el domo conserva su duración y comportamiento actuales.
+- El modo refugio usa una duración inicial fija de 12,000 ticks (600 segundos a 20 TPS, aproximadamente medio día de Minecraft). La constante vive en `SoulShieldVineShelterPolicy`; no se expone todavía como configuración externa. Sin el pasivo, el domo conserva su duración y comportamiento actuales.
 
 La duración debe compartirse por invocación, no calcularse de forma independiente en cada bloque. Así se evita que muebles o luces sobrevivan al domo, o que el domo desaparezca mientras el jugador todavía espera utilizar el refugio.
 
@@ -52,7 +52,7 @@ La duración debe compartirse por invocación, no calcularse de forma independie
 
 ### 3.1 Segundo pasivo: refugio del domo
 
-Añadir un pasivo nuevo, de nombre provisional **Refugio de Enredaderas** (*Vine Shelter*), como hermano de `Vine Dome Radius` dentro del nodo `nature:soulshieldvine`.
+Añadir un pasivo nuevo, de nombre provisional **Refugio de Enredaderas** (*Vine Shelter*), como hijo de `Vine Dome Radius` (`nature:soulshieldvine_radius`). El radio es requisito previo para que el jugador desbloquee el refugio y garantiza el espacio base necesario.
 
 - Tipo: pasivo.
 - Nivel máximo inicial recomendado: 1.
@@ -61,7 +61,7 @@ Añadir un pasivo nuevo, de nombre provisional **Refugio de Enredaderas** (*Vine
 - Si está desbloqueado, modifica el resultado de la siguiente invocación de `SoulShieldVine`.
 - Si no está desbloqueado, el domo se comporta exactamente como hoy.
 
-El nombre, icono y descripción final pueden ajustarse al estilo del árbol antes de implementar. No se propone renombrar ni sustituir `SOULSHIELDVINE_RADIUS`.
+El icono proporcionado para este pasivo se incorpora en `assets/devilrpg/textures/gui/skill/vine-shelter.png` y el nodo `nature:soulshieldvine_shelter` lo referencia desde `display.image`. No se propone renombrar ni sustituir `SOULSHIELDVINE_RADIUS`.
 
 ### 3.2 Mesa de crafteo
 
@@ -69,7 +69,7 @@ Cuando el pasivo esté desbloqueado, el domo intentará generar una mesa de craf
 
 Reglas propuestas:
 
-- Usar `Blocks.CRAFTING_TABLE`, sin inventar una estación de crafteo nueva.
+- Usar un bloque temporal propio derivado de `CraftingTableBlock`, conservando el menú y el comportamiento de crafteo vanilla. El BlockEntity propio solo administra su expiración; no introduce otra estación ni receta.
 - Colocarla únicamente en una posición libre y accesible dentro del domo.
 - No reemplazar bloques sólidos, cofres, estaciones, cultivos ni construcciones del jugador.
 - Si no existe una posición segura, omitir ese elemento; nunca destruir el terreno para forzar su aparición.
@@ -83,9 +83,9 @@ Hay una consideración importante: las camas vanilla explotan cuando se intenta 
 
 Recomendación:
 
-- Evaluar una cama temporal propia que reutilice la apariencia/estados visuales vanilla, pero intercepte la interacción para que nunca explote.
-- En dimensiones donde dormir esté permitido, podrá ofrecer la interacción de descanso/establecimiento de punto de aparición si las reglas del mod lo permiten.
-- En dimensiones donde dormir no esté permitido, debe seguir siendo segura: no explotar ni causar daño. Se definirá si funciona solo como elemento visual o si ofrece una alternativa de descanso que no cambie el punto de aparición.
+- Usar un bloque temporal derivado de `BedBlock`, conservando su lógica de interacción y estados. Como su BlockEntity de expiración es propio, el render se realiza con modelos de bloque para las mitades `foot` y `head` (colchón verde, estructura de madera y almohada clara), no con el renderer vanilla que exige `BedBlockEntity`. La interacción se intercepta en Nether/End para que la cama sea segura y no explote.
+- En dimensiones donde dormir está permitido, conserva la interacción vanilla de descanso y establecimiento del punto de aparición.
+- En dimensiones donde dormir no está permitido, la interacción es inocua y no explota ni causa daño.
 - La cama ocupa dos bloques y necesita soporte y espacio libre; la generación debe validar ambas posiciones antes de colocarla.
 
 No recomiendo colocar directamente una cama vanilla sin esta protección dimensional.
@@ -97,12 +97,12 @@ La referencia vanilla correcta no es el objeto `glow_berries` aislado, sino las 
 Propuesta:
 
 - Reutilizar como referencia el comportamiento y estado vanilla de `CAVE_VINES` / `CAVE_VINES_PLANT` con `BERRIES = true`.
-- Generar varios puntos de iluminación adheridos a la pared interior o al techo del domo, según posiciones válidas.
+- Generar varios puntos de iluminación adheridos a la pared interior o al techo del domo. Con radio mínimo 5, se ubican a tres bloques del centro y usan soportes del cascarón a cuatro bloques.
 - Mantener la iluminación dentro del volumen del refugio y evitar colocarla en posiciones que bloqueen el paso o la cama.
 - La luz será temporal y pertenecerá a la misma invocación que el domo.
 - No se deben convertir en una fuente renovable de Glow Berries ni permitir que el jugador coseche repetidamente las luces generadas por la habilidad.
 
-La implementación puede reutilizar el bloque vanilla si su comportamiento de crecimiento/cosecha se puede neutralizar de forma segura; de lo contrario, se recomienda un bloque temporal propio que replique su emisión luminosa y apariencia. No se debe asumir que el ítem Glow Berries por sí solo emite luz.
+Se usa un bloque temporal propio no cosechable, con apariencia basada en el modelo vanilla de Cave Vines iluminadas y emisión de luz 14. No crece ni produce Glow Berries; su BlockEntity lo retira al vencer la invocación.
 
 ## 4. Ciclo de vida y propiedad de los bloques
 
@@ -111,12 +111,12 @@ La regla central es que **todos los elementos creados por una invocación deben 
 Se propone:
 
 1. Al lanzar `SoulShieldVine`, identificar esa invocación y capturar su instante inicial y duración.
-2. Generar el domo existente sin alterar su geometría ni su radio.
+2. Generar el domo existente: sin el pasivo de refugio conserva exactamente su radio y geometría actuales; con el pasivo, el radio efectivo tiene un mínimo de 5 para alojar el mobiliario.
 3. Si el segundo pasivo está desbloqueado, buscar posiciones seguras y colocar cama, mesa e iluminación.
-4. Registrar en los datos persistentes de cada elemento temporal la identidad de la invocación y los datos necesarios para calcular su expiración.
+4. Registrar en NBT de cada elemento temporal la misma identidad UUID, instante inicial de gameTime, instante real y duración de la invocación. Los BlockEntities de muebles y luces se revisan cada 3 ticks, igual que el domo, para evitar que permanezcan visibles tras la expiración de la cáscara.
 5. Al expirar, retirar solo los bloques pertenecientes a esa invocación. No tocar bloques que ya existían ni bloques que el jugador haya colocado posteriormente en su lugar.
 6. Guardar y restaurar los datos en NBT para que cerrar el mundo o descargar el chunk no reinicie la duración.
-7. Evitar drops automáticos al expirar los elementos generados por la habilidad, para que el refugio no sea una fuente de duplicación o recursos gratuitos. La política al romperlos manualmente se definirá por tipo de bloque.
+7. Los tres bloques temporales usan `noLootTable()` y no tienen `BlockItem`; no producen drops ni al expirar ni al romperse manualmente. Así el refugio no se convierte en fuente de recursos.
 
 La implementación debe contemplar invocaciones consecutivas o parcialmente superpuestas: la expiración de un refugio anterior no puede borrar elementos de uno nuevo.
 
@@ -124,9 +124,9 @@ La implementación debe contemplar invocaciones consecutivas o parcialmente supe
 
 El árbol actual se define en `assets/devilrpg/skills/root_complete.json`; los máximos y costes se derivan de ese JSON. El enum `SkillEnum` también debe reconocer la nueva clave para que las partidas existentes puedan incorporar el pasivo nuevo sin perder niveles previos.
 
-Hay un detalle técnico que debe resolverse al implementar: los pasivos descendientes de una habilidad activa no se ejecutan como pasivos independientes mediante `triggerPassive`. El sistema espera que la habilidad activa invoque sus pasivos descendientes mediante `executePassiveChildren` o que lea directamente sus puntos. `SkillSoulShieldVine.execute` hoy no llama a `executePassiveChildren`; el radio se lee directamente en `createDome`.
+La integración ya está resuelta: `SkillSoulShieldVine.createDome` lee directamente el nivel de `SOULSHIELDVINE_SHELTER` desde la capability en el mismo punto donde consulta el nivel de radio. No se invoca `executePassiveChildren`, evitando ejecutar lógica pasiva duplicada. El nuevo ejecutor está registrado en `SingletonSkillExecutorFactory` para que el catálogo de skills lo reconozca.
 
-Por tanto, no basta con añadir una entrada al JSON y un valor al enum. La integración debe asegurar que el segundo pasivo se consulte al lanzar el domo, sin ejecutar dos veces la lógica ni alterar el pasivo de radio. La solución más sencilla y explícita podría ser leer el nivel del nuevo pasivo desde la misma capacidad durante la creación de la invocación; si se decide usar un ejecutor pasivo, habrá que conectarlo deliberadamente al flujo de la habilidad activa.
+La prueba `skillCapabilityTest` confirma el ejecutor, el árbol actualizado y la migración de partidas cuyo NBT todavía no contiene `SOULSHIELDVINE_SHELTER`: el pasivo se agrega en nivel 0 y se conservan los demás datos guardados.
 
 ## 6. Distribución interior y límites geométricos
 
@@ -134,13 +134,13 @@ El domo actual es una cáscara esférica hueca, no una habitación con suelo pla
 
 Antes de colocar mobiliario se debe calcular el espacio interior real:
 
-- La cama necesita dos posiciones horizontales contiguas, dos bloques de altura y soporte inferior adecuado.
+- La cama necesita dos posiciones horizontales contiguas, dos bloques de altura libre por encima de cada mitad y soporte inferior adecuado.
 - La mesa requiere soporte y espacio de interacción.
 - Las luces deben quedar en paredes/techo sin invadir el volumen transitable.
 - La colocación debe respetar el radio real del domo, la orientación y los bloques preexistentes.
-- Con un radio reducido puede no caber el conjunto completo. La implementación debe definir si el pasivo de refugio exige un radio mínimo, si distribuye los elementos en posiciones alternativas o si omite los elementos que no quepan.
+- Con un radio reducido puede no caber el conjunto completo. La decisión adoptada es que el pasivo usa un radio efectivo mínimo de 5; los puntos de colocación validan suelo, bloque de colocación y dos bloques de altura libre. Si no hay espacio seguro, omiten el elemento sin reemplazar terreno.
 
-Recomendación: no aumentar automáticamente el radio al desbloquear el refugio. Primero probar la distribución con el radio actual y documentar si el pasivo de radio existente debe ser requisito para que quepan los tres elementos. Si el espacio no alcanza, es preferible que el árbol indique el requisito de radio con claridad, en vez de alterar silenciosamente la geometría.
+Decisión de implementación: el modo refugio eleva el radio efectivo mínimo a 5 para que la cama tenga dos bloques de altura libre dentro de la cáscara esférica. El pasivo `Vine Dome Radius` sigue controlando el radio normal y cualquier valor superior a 5 se conserva. Sin el pasivo de refugio, la geometría actual no cambia.
 
 ## 7. Coste y balance
 
@@ -149,28 +149,30 @@ No cambiar en esta propuesta:
 - El coste de maná actual de `SoulShieldVine`.
 - El consumo de semilla.
 - El cooldown.
-- La duración actual del domo cuando el nuevo pasivo no está desbloqueado. Con el pasivo, se implementará un modo refugio con duración ampliada y configurable, tomando aproximadamente medio día como valor inicial sujeto a validación.
+- La duración actual del domo cuando el nuevo pasivo no está desbloqueado. Con el pasivo, la invocación completa dura 12,000 ticks; ese valor queda como constante inicial, no como configuración externa.
 - El comportamiento de protección del domo.
-- El pasivo de radio.
+- El pasivo de radio conserva su cálculo y efecto normal; solo el modo refugio aplica un mínimo geométrico de 5 para alojar el mobiliario.
 
 El segundo pasivo se recomienda sin coste adicional de maná porque es una mejora de la habilidad ya pagada al invocarla. Si el refugio resulta demasiado ventajoso en pruebas, el balance debe revisarse después con datos; no se debe introducir un drenaje continuo por defecto.
 
-## 8. Pruebas de aceptación previstas
+## 8. Resultados de validación
 
-Durante la implementación y antes de integrar a la rama principal, como mínimo se deberá validar:
+La implementación se validó con Gradle 8.8 y Java 21, además de un servidor dedicado NeoForge 1.21.1 en un directorio de mundo desechable.
 
-1. Sin el nuevo pasivo: el domo conserva exactamente su comportamiento actual.
-2. Con el nuevo pasivo: aparecen cama, mesa e iluminación cuando hay espacio válido.
-3. El radio existente sigue funcionando y no se modifica por desbloquear el refugio.
-4. Ningún bloque preexistente del jugador se reemplaza.
-5. La cama no explota ni daña al jugador en Nether o End.
-6. La cama tiene el comportamiento documentado en Overworld.
-7. Las luces emiten luz mientras el refugio está activo y no se cosechan como fuente infinita.
-8. Los bloques temporales expiran junto con la invocación, incluso después de guardar/cerrar/reabrir o descargar/cargar chunks.
-9. Una invocación nueva no es eliminada por el vencimiento de una anterior.
-10. La expiración no produce drops gratuitos ni elimina bloques ajenos.
-11. Partidas existentes reciben el nuevo pasivo en el árbol sin perder puntos, costes o configuraciones ya guardadas.
-12. La invocación sigue funcionando cuando el pasivo no está desbloqueado.
+| Validación | Resultado |
+|---|---|
+| `compileJava` y `compileTestJava` | PASS. |
+| `policyTest` | PASS. Incluye `SOULSHIELDVINE_SHELTER_POLICY_TEST` (13 comprobaciones) y `SOULSHIELDVINE_SHELTER_ASSET_TEST` (10 comprobaciones), junto con las políticas existentes. |
+| `skillCapabilityTest` | PASS: 459 aserciones. Verifica el árbol de 38 nodos, el registro del ejecutor y la migración NBT de partidas previas. |
+| Arnés de servidor dedicado `soulshieldvine-shelter` | PASS: 19 comprobaciones, según el reporte persistido `build/soulshieldvine-harness-report/soulshieldvine-shelter-report.txt`. Invoca la habilidad real con un FakePlayer; verifica gasto de maná y semilla, domo, cama foot/head, mesa, luces disponibles, emisión 14, BlockEntities y UUID de invocación compartido, expiración sin drops y conservación de bloques preexistentes. Una repetición en esta sesión no llegó a ejecutar el arnés: el entorno impidió cargar la biblioteca nativa JNA (`failed to map segment from shared object`); no se cuenta como PASS adicional. |
+| Regresión sin `Vine Shelter` | PASS dentro del mismo arnés: el domo original se genera, conserva el gasto normal y no crea muebles, luces ni duración extendida. |
+| Compatibilidad de la cama con modelos propios | PASS en el servidor: ambas mitades usan `RenderShape.MODEL`, compatible con el BlockEntity temporal. |
+
+### Comprobaciones pendientes de cliente gráfico
+
+El arnés dedicado no sustituye una sesión interactiva de Minecraft. Queda pendiente comprobar visualmente el icono y los modelos en pantalla, usar la mesa desde un cliente y probar el descanso real en la cama en Overworld. La protección de la interacción en Nether/End está implementada en `ShelterBedBlock` (intercepta el uso cuando `bedWorks()` es falso), pero la interacción dimensional tampoco se ha probado con un jugador gráfico.
+
+La persistencia de los relojes y del UUID está implementada mediante `saveAdditional`/`loadAdditional` en ambos tipos de BlockEntity y reutiliza `PlantLifetimePolicy`; la prueba ejecutada no simula un cierre y reapertura del mundo ni una descarga/re-carga real de chunks. Esos escenarios siguen siendo una validación pendiente, no se declaran como PASS.
 
 ## 9. Fuera de alcance
 
@@ -182,21 +184,21 @@ Esta propuesta no autoriza:
 - Añadir aldeas, guaridas, asedios, oleadas o sistemas de construcción permanente.
 - Cambiar la duración de todas las plantas y lianas.
 
-## 10. Decisiones de implementación y aspectos por validar
+## 10. Decisiones de implementación
 
-Se adoptan las siguientes decisiones iniciales; los detalles de balance y distribución se confirmarán con pruebas:
+Las decisiones implementadas quedan resumidas aquí:
 
-| Tema | Recomendación |
+| Tema | Implementación |
 |---|---|
 | Nombre del pasivo | Refugio de Enredaderas (*Vine Shelter*), provisional. |
 | Nivel máximo | 1. |
-| Dependencia | Hijo directo de `SoulShieldVine`, hermano de `Vine Dome Radius`. |
-| Cama | Cama temporal segura; nunca permitir explosión dimensional. |
-| Mesa | Mesa de crafteo vanilla temporal. |
-| Luz | Cave Vines con Glow Berries o bloque temporal equivalente si cosecha/crecimiento no se puede neutralizar. |
-| Duración | Reutilizar `PlantLifetimePolicy` y un reloj compartido por invocación. Sin el pasivo se conserva la duración actual; con el pasivo se usa inicialmente una duración ampliada cercana a medio día, sujeta a validación. |
+| Dependencia | Hijo de `Vine Dome Radius`; el refugio requiere el pasivo de radio existente. |
+| Cama | Subclase temporal de `BedBlock`, con BlockEntity de vida útil propia y modelos `foot/head`; sueño vanilla en dimensiones válidas y uso inocuo en Nether/End. |
+| Mesa | Subclase temporal de `CraftingTableBlock`, con menú vanilla y expiración propia. |
+| Luz | Bloque temporal no cosechable con modelo de Cave Vines iluminadas y luz 14. |
+| Duración | 12,000 ticks (medio día de Minecraft), con UUID y timestamps compartidos por la invocación; se reutiliza `PlantLifetimePolicy`. Sin el pasivo se conserva la duración actual. |
 | Bloques preexistentes | Nunca reemplazarlos. |
-| Expiración | Retirar solo los bloques creados por esa invocación, sin drops automáticos. |
-| Espacio insuficiente | No destruir ni modificar terreno; aplicar una regla explícita de radio mínimo o colocación parcial. |
+| Expiración | Retirar solo los bloques creados por esa invocación. Los bloques temporales no tienen loot table ni BlockItem, así que tampoco dan drops al romperlos manualmente. |
+| Espacio insuficiente | Radio efectivo mínimo 5 con validación de suelo y dos bloques de altura libre; si alguna posición está ocupada se omite ese elemento sin modificar terreno. |
 
-**Conclusión:** el cambio es viable como una ampliación de `SoulShieldVine` mediante un segundo pasivo. La parte delicada no es generar los tres bloques, sino gestionar correctamente su espacio, su propiedad y su expiración; además, la cama debe ser segura en todas las dimensiones. El diseño está aprobado para implementación aislada en `feature/soulshieldvine-temporary-shelter`. La integración a `feature/autonomous-village` solo procederá si compila, pasan las pruebas automatizadas y la revisión confirma que no altera el domo original ni otros sistemas.
+**Conclusión:** el refugio ya está implementado en la habilidad existente `SoulShieldVine`, aislado en `feature/soulshieldvine-temporary-shelter`. La compilación, las suites de políticas/recursos, la integración de skills y el arnés de servidor dedicado aprobaron. El arnés confirma además que el domo clásico no cambia cuando el segundo pasivo está bloqueado. No se declara terminada la validación visual ni la interacción real de dormir porque requieren un cliente gráfico. La integración a `feature/autonomous-village` se realizará después de cerrar la revisión Git; no se ha modificado ningún mundo personal.

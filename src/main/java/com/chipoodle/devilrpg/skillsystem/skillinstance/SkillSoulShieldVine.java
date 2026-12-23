@@ -2,6 +2,7 @@ package com.chipoodle.devilrpg.skillsystem.skillinstance;
 
 import com.chipoodle.devilrpg.block.SoulShieldVineBlock;
 import com.chipoodle.devilrpg.blockentity.SoulShieldVineBlockEntity;
+import com.chipoodle.devilrpg.blockentity.TemporaryShelterBlockEntity;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityImplementation;
@@ -17,13 +18,18 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Random;
+import java.util.UUID;
 
 public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
+
+    private static final long SHELTER_DURATION_TICKS = SoulShieldVineShelterPolicy.DURATION_TICKS;
 
     public SkillSoulShieldVine(PlayerSkillCapabilityImplementation parentCapability) {
         super(parentCapability);
@@ -70,8 +76,14 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
     private void createDome(Level level, Player playerIn, PlayerSkillCapabilityInterface skillCap) {
         BlockPos playerBlockPos = playerIn.blockPosition();
         SoulShieldVineBlock createdBlock = ModBlocks.SOUL_SHIELD_VINE_BLOCK.get();
-        int radius = 2 + skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_RADIUS);  // Ajusta el radio de la esfera
+        int radius = 2 + skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_RADIUS);
         int skillPoints = skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE);
+        boolean shelterEnabled = skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
+        // El refugio necesita espacio para cama de dos bloques, mesa y circulación.
+        if (shelterEnabled) radius = SoulShieldVineShelterPolicy.effectiveRadius(radius);
+        UUID invocationId = shelterEnabled ? UUID.randomUUID() : null;
+        long invocationGameTime = level.getGameTime();
+        long invocationRealTime = System.currentTimeMillis();
 
 
         // Consumir una semilla del inventario
@@ -111,11 +123,91 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
                             // blockstate, para reducir el espacio de estados y acelerar la carga).
                             if (level.getBlockEntity(domeBlockPos) instanceof SoulShieldVineBlockEntity shieldBE) {
                                 shieldBE.setSkillLevel(skillPoints);
+                                if (shelterEnabled) {
+                                    shieldBE.setShelterLifetime(invocationId, invocationGameTime, invocationRealTime, SHELTER_DURATION_TICKS);
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        if (shelterEnabled) {
+            createShelterContents(level, playerBlockPos, radius, invocationId, invocationGameTime, invocationRealTime);
+        }
+    }
+
+    private void createShelterContents(Level level, BlockPos center, int radius, UUID invocationId,
+                                       long gameCreation, long realCreation) {
+        BlockPos tablePos = center.offset(-1, 0, 0);
+        if (isSafeFurniturePosition(level, center, tablePos, radius)
+                && level.setBlock(tablePos, ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK.get().defaultBlockState(), 2)) {
+            initializeShelterBlockEntity(level, tablePos, invocationId, gameCreation, realCreation);
+        }
+
+        BlockPos bedFoot = center.offset(1, 0, 0);
+        BlockPos bedHead = center.offset(2, 0, 0);
+        if (isSafeFurniturePosition(level, center, bedFoot, radius)
+                && isSafeFurniturePosition(level, center, bedHead, radius)) {
+            BlockState footState = ModBlocks.SHELTER_BED_BLOCK.get().defaultBlockState()
+                    .setValue(BedBlock.FACING, Direction.EAST)
+                    .setValue(BedBlock.PART, BedPart.FOOT)
+                    .setValue(BedBlock.OCCUPIED, false);
+            BlockState headState = footState.setValue(BedBlock.PART, BedPart.HEAD);
+            boolean footPlaced = level.setBlock(bedFoot, footState, 2);
+            boolean headPlaced = footPlaced && level.setBlock(bedHead, headState, 2);
+            if (footPlaced && headPlaced) {
+                initializeShelterBlockEntity(level, bedFoot, invocationId, gameCreation, realCreation);
+                initializeShelterBlockEntity(level, bedHead, invocationId, gameCreation, realCreation);
+            } else {
+                if (footPlaced) level.setBlock(bedFoot, Blocks.AIR.defaultBlockState(), 3);
+                if (headPlaced) level.setBlock(bedHead, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+
+        // La lámpara queda tres bloques hacia el interior; su soporte está en el cascarón
+        // de radio 4. El radio mínimo 5 mantiene ambos puntos en sus volúmenes respectivos.
+        BlockPos[] lights = {
+                center.offset(0, 0, 3), center.offset(0, 0, -3),
+                center.offset(-3, 0, 0), center.above(3)
+        };
+        Direction[] supports = {Direction.SOUTH, Direction.NORTH, Direction.WEST, Direction.UP};
+        for (int i = 0; i < lights.length; i++) {
+            BlockPos lightPos = lights[i];
+            BlockPos supportPos = lightPos.relative(supports[i]);
+            BlockState current = level.getBlockState(lightPos);
+            if (isInsideDomeInterior(center, lightPos, radius)
+                    && current.isAir()
+                    && level.getBlockState(supportPos).is(ModBlocks.SOUL_SHIELD_VINE_BLOCK.get())
+                    && level.setBlock(lightPos, ModBlocks.SHELTER_GLOW_VINE_BLOCK.get().defaultBlockState(), 2)) {
+                initializeShelterBlockEntity(level, lightPos, invocationId, gameCreation, realCreation);
+            }
+        }
+    }
+
+    private boolean isSafeFurniturePosition(Level level, BlockPos center, BlockPos pos, int radius) {
+        BlockState current = level.getBlockState(pos);
+        BlockPos supportPos = pos.below();
+        BlockState headroomOne = level.getBlockState(pos.above());
+        BlockState headroomTwo = level.getBlockState(pos.above(2));
+        return isInsideDomeInterior(center, pos, radius)
+                && current.isAir()
+                && headroomOne.isAir()
+                && headroomTwo.isAir()
+                && level.getBlockState(supportPos).isFaceSturdy(level, supportPos, Direction.UP);
+    }
+
+    private boolean isInsideDomeInterior(BlockPos center, BlockPos pos, int radius) {
+        int x = pos.getX() - center.getX();
+        int y = pos.getY() - center.getY();
+        int z = pos.getZ() - center.getZ();
+        return SoulShieldVineShelterPolicy.isInteriorOffset(x, y, z, radius);
+    }
+
+    private void initializeShelterBlockEntity(Level level, BlockPos pos, UUID invocationId,
+                                              long gameCreation, long realCreation) {
+        if (level.getBlockEntity(pos) instanceof TemporaryShelterBlockEntity shelter) {
+            shelter.initializeLifetime(invocationId, gameCreation, realCreation, SHELTER_DURATION_TICKS);
         }
     }
 

@@ -12,5 +12,8 @@
     "item.devilrpg.arcane_seed": "Semilla arcana",
     "tooltip.item.devilrpg.arcane_seed": "Semilla mágica imbuida con maná. No se puede plantar y las habilidades de plantas la consumen antes que las semillas normales.",
     "block.devilrpg.arcane_seed_plant": "Planta de semillas arcanas",
-    "tooltip.block.devilrpg.arcane_seed_plant": "Una planta nutrida con maná que produce semillas arcanas mágicas."
+    "tooltip.block.devilrpg.arcane_seed_plant": "Una planta nutrida con maná que produce semillas arcanas mágicas.",
+    "block.devilrpg.shelter_crafting_table": "Mesa de crafteo temporal",
+    "block.devilrpg.shelter_bed": "Cama temporal del refugio",
+    "block.devilrpg.shelter_glow_vine": "Enredadera luminosa del refugio"
 }

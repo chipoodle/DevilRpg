@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.UUID;
+
 import static com.chipoodle.devilrpg.block.SoulShieldVineBlock.*;
 
 public class SoulShieldVineBlockEntity extends BlockEntity {
@@ -24,9 +26,41 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
     // Skill level (antes propiedad LEVEL del blockstate). Movido aqui para reducir el espacio de
     // estados del bloque (el mayor multiplicador que el modelo no usaba). Persistido en NBT.
     private int skillLevel = 0;
+    private boolean shelterLifetime = false;
+    private UUID shelterInvocationId;
+    private long shelterDurationTicks = 0L;
 
     public int getSkillLevel() { return skillLevel; }
     public void setSkillLevel(int skillLevel) { this.skillLevel = skillLevel; this.setChanged(); }
+
+    public boolean hasShelterLifetime() {
+        return shelterLifetime;
+    }
+
+    public UUID getShelterInvocationId() {
+        return shelterInvocationId;
+    }
+
+    public long getShelterDurationTicks() {
+        return shelterDurationTicks;
+    }
+
+    public Long getTimeOfCreation() {
+        return timeOfCreation;
+    }
+
+    public Long getRealTimeOfCreation() {
+        return realTimeOfCreation;
+    }
+
+    public void setShelterLifetime(UUID invocationId, long gameCreation, long realCreation, long durationTicks) {
+        this.shelterLifetime = true;
+        this.shelterInvocationId = invocationId;
+        this.timeOfCreation = gameCreation;
+        this.realTimeOfCreation = realCreation;
+        this.shelterDurationTicks = Math.max(1L, durationTicks);
+        this.setChanged();
+    }
 
 
     public SoulShieldVineBlockEntity(BlockPos pos, BlockState state) {
@@ -37,6 +71,9 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("skillLevel", skillLevel);
+        tag.putBoolean("shelterLifetime", shelterLifetime);
+        if (shelterInvocationId != null) tag.putUUID("shelterInvocationId", shelterInvocationId);
+        if (shelterLifetime) tag.putLong("shelterDurationTicks", shelterDurationTicks);
         if (timeOfCreation != null) {
             tag.putLong(PlantLifetimePolicy.NBT_GAME_TIME, timeOfCreation);
         }
@@ -49,6 +86,9 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         this.skillLevel = tag.getInt("skillLevel");
+        this.shelterLifetime = tag.getBoolean("shelterLifetime");
+        this.shelterInvocationId = tag.hasUUID("shelterInvocationId") ? tag.getUUID("shelterInvocationId") : null;
+        this.shelterDurationTicks = tag.contains("shelterDurationTicks") ? Math.max(1L, tag.getLong("shelterDurationTicks")) : 0L;
         this.timeOfCreation = tag.contains(PlantLifetimePolicy.NBT_GAME_TIME)
                 ? tag.getLong(PlantLifetimePolicy.NBT_GAME_TIME) : null;
         this.realTimeOfCreation = tag.contains(PlantLifetimePolicy.NBT_REAL_TIME)
@@ -69,7 +109,7 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
         int currentDecay = state.getValue(DECAY_STAGE);
         Direction currentDirection = state.getValue(DIRECTIONS);
 
-        Integer duration = skillLevel * TICK_FACTOR + 80;
+        long duration = shelterLifetime ? shelterDurationTicks : skillLevel * TICK_FACTOR + 80L;
         //boolean hasChildren = state.getValue(HAS_CHILDREN);
 
         long timeElapsed = PlantLifetimePolicy.elapsedTicks(gameNow, timeOfCreation, realNow, realTimeOfCreation);
@@ -100,7 +140,7 @@ public class SoulShieldVineBlockEntity extends BlockEntity {
         }
 
         if (/*!canStay(state, world, currentBlockPos, currentDirection) ||*/ PlantLifetimePolicy.expired(timeElapsed, duration)) {
-            world.destroyBlock(currentBlockPos, true);
+            world.destroyBlock(currentBlockPos, !shelterLifetime);
         }
 
     }

@@ -47,6 +47,18 @@ public final class ModBlocks {
                     .sound(SoundType.VINE)
     ));
 
+    // Bloques internos del refugio temporal: conservan la interacción vanilla, pero su BlockEntity
+    // los retira al vencer la misma invocación de SoulShieldVine. No tienen BlockItem.
+    public static final DeferredHolder<Block, ShelterCraftingTableBlock> SHELTER_CRAFTING_TABLE_BLOCK = BLOCKS.register("shelter_crafting_table", () -> new ShelterCraftingTableBlock(
+            BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE).noLootTable().strength(0.5F)
+    ));
+    public static final DeferredHolder<Block, ShelterBedBlock> SHELTER_BED_BLOCK = BLOCKS.register("shelter_bed", () -> new ShelterBedBlock(
+            BlockBehaviour.Properties.ofFullCopy(Blocks.WHITE_BED).noLootTable().strength(0.2F).noOcclusion()
+    ));
+    public static final DeferredHolder<Block, ShelterGlowVineBlock> SHELTER_GLOW_VINE_BLOCK = BLOCKS.register("shelter_glow_vine", () -> new ShelterGlowVineBlock(
+            BlockBehaviour.Properties.ofFullCopy(Blocks.CAVE_VINES).noLootTable().noCollission().noOcclusion().instabreak().lightLevel(state -> 14)
+    ));
+
     public static final DeferredHolder<Block, SoulLichenBlock> SOUL_LICHEN_BLOCK = BLOCKS.register("soullichen", () -> new SoulLichenBlock(
             BlockBehaviour.Properties.ofFullCopy(Blocks.GLOW_LICHEN).lightLevel(SoulLichenBlock.emission(7)).randomTicks()
     ));
