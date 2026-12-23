@@ -8,6 +8,12 @@
 
 **No hay defectos de producción confirmados ni tareas de código abiertas en este corte.** No convertir limitaciones de instrumentación en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
 
+### Refugio temporal de SoulShieldVine — en implementación aislada
+
+- Ampliación autorizada de `SoulShieldVine` con un segundo pasivo de refugio temporal (cama segura, mesa de crafteo e iluminación basada en Glow Berries). El domo y el pasivo de radio ya existen; no se deben duplicar ni reemplazar.
+- Diseño, análisis técnico y criterios de aceptación: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
+- Rama de trabajo prevista: `feature/soulshieldvine-temporary-shelter`. La integración a `feature/autonomous-village` queda condicionada a compilación, pruebas y revisión satisfactorias.
+
 ### Skills — cierre funcional y límite de evidencia
 
 - La UI de `SkillScreen` tiene validación de cliente real documentada el 1-dic-2026: responsive en varias resoluciones, pestañas, clics de controles y asignación por arrastre, con capturas y métricas (`docs/2026-12-01-SKILLS-SCREEN-RESPONSIVE-SCALING.md`).

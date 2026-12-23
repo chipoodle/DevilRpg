@@ -29,6 +29,10 @@ Las aldeas vanilla de Minecraft permanecen intactas.
 - Mana Berry, Arcane Seed, Flora's Vigor y Blooming Sanctuary.
 - Worker Wisps: recolección, agricultura, tala, minería y combate según contrato.
 
+### Refugio temporal del domo — implementación autorizada
+
+Se aprobó ampliar la habilidad existente `SoulShieldVine` con un segundo pasivo que añada cama segura, mesa de crafteo e iluminación vegetal temporal. La implementación se realizará aislada en `feature/soulshieldvine-temporary-shelter`; solo se integrará a `feature/autonomous-village` si supera compilación, pruebas automatizadas y revisión funcional. El domo y su pasivo de radio ya existen y deben conservarse. Diseño, hallazgos de código, riesgos dimensionales y criterios de aceptación: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
+
 ## 2. Resultado de auditoría y continuación (22-dic-2026)
 
 ### Validación previa

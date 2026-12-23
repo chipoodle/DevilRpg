@@ -13,6 +13,14 @@ Reglas vigentes:
 - Antes de borrar archivos/clases/registros/NBT/assets, auditar referencias, dependencias, historial y compatibilidad de mundos.
 - Cerrar cada bloque con evidencia, documentación, commit publicado cuando sea posible y árbol limpio; registrar bloqueos reales sin fingir sincronización.
 
+## Identidad de autor para Git
+
+Usar siempre esta identidad al crear commits del repositorio, sin volver a preguntarla salvo que el usuario solicite cambiarla:
+- Nombre de autor: `Chipoodle`.
+- Correo de autor: `ccsh23@gmail.com`.
+
+Pasar ambos valores explícitamente a la operación de commit de AegisDesk; no depender de que `user.name` / `user.email` estén configurados en el contenedor.
+
 ## Qwen 4 — asistencia auxiliar, no dependencia
 
 - Qwen puede utilizarse como revisor auxiliar cuando su endpoint y una inferencia real funcionen en la sesión actual. La disponibilidad del endpoint por sí sola no demuestra que la inferencia funcione.
