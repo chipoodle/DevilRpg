@@ -1,10 +1,10 @@
 # DevilRPG — Estado actual y continuidad
 
-**Actualizado:** 22-dic-2026  
+**Actualizado:** 24-dic-2026  
 **Repositorio:** chipoodle/DevilRpg  
-**Rama única de trabajo:** feature/autonomous-village  
-**HEAD al iniciar esta continuación:** 48031593  
-**Sincronización al iniciar:** local y origin idénticos; árbol limpio.
+**Rama observada al documentar:** feature/autonomous-village  
+**HEAD local observado:** 073ab456 (un commit por delante de origin/feature/autonomous-village).  
+**Estado:** código rastreado limpio antes de esta actualización documental; cambios de documentación sin commit. Archivos locales sin seguimiento preservados.
 
 > Fuente operativa de diseño y estado. La auditoría técnica base está en [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md) y la evidencia nueva de runtime en [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md). Los informes antiguos de aldeas/asedios/A2/C4 son historia, no backlog.
 
@@ -29,9 +29,11 @@ Las aldeas vanilla de Minecraft permanecen intactas.
 - Mana Berry, Arcane Seed, Flora's Vigor y Blooming Sanctuary.
 - Worker Wisps: recolección, agricultura, tala, minería y combate según contrato.
 
-### Refugio temporal del domo — implementación autorizada
+### Refugio temporal del domo — correcciones aprobadas para implementar
 
-Se aprobó ampliar la habilidad existente `SoulShieldVine` con un segundo pasivo que añada cama segura, mesa de crafteo e iluminación vegetal temporal. La implementación se realizará aislada en `feature/soulshieldvine-temporary-shelter`; solo se integrará a `feature/autonomous-village` si supera compilación, pruebas automatizadas y revisión funcional. El domo y su pasivo de radio ya existen y deben conservarse. Diseño, hallazgos de código, riesgos dimensionales y criterios de aceptación: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
+El refugio ya está integrado en `feature/autonomous-village`; no se debe duplicar la habilidad ni volver a plantear su integración desde una rama anterior. El 24-dic-2026 se aprobaron correcciones acotadas: cooldown fijo y persistente de 12,000 ticks por UUID del jugador; corrección de la mesa temporal para abrir la pantalla vanilla de crafteo mediante un menú derivado mínimo de `CraftingMenu`; y ajuste independiente del escudo de absorción de hombre lobo. Las decisiones y criterios de aceptación están en [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md). El diseño y la evidencia histórica del refugio siguen en [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
+
+**Límites obligatorios:** no tocar Ice Spear, `SkillsIconHudOverlay`, el administrador general de cooldowns ni otras habilidades. Mantener los cooldowns compartidos por familia/icono. El cooldown del refugio no se cancela al romperlo, cambiar de dimensión, desconectarse o reiniciar; no crear `ShelterSavedData` ni un registro global de refugios.
 
 ## 2. Resultado de auditoría y continuación (22-dic-2026)
 
@@ -52,7 +54,7 @@ El detalle de cada prueba, comandos, jobs y archivos está en el [addendum de ru
 
 ## 3. Pendientes y límites de evidencia
 
-**No hay defectos de producción confirmados ni tareas de código abiertas en este corte.**
+No hay defectos de producción adicionales confirmados en los sistemas ya cerrados. La tarea de código abierta y aprobada al 24-dic-2026 es la corrección acotada del refugio/mesa y del escudo de hombre lobo, especificada en el plan enlazado arriba.
 
 ### Skills — funcionalidad cerrada
 
@@ -67,7 +69,7 @@ No se confirmó ningún defecto de producción que justifique cambiar código o 
 
 ## 4. Reglas de trabajo
 
-- Trabajar directamente en `feature/autonomous-village`; no crear ramas ni worktrees nuevos.
+- Para la tarea aprobada del 24-dic, crear una rama temática desde el estado local actual que conserva el commit `073ab456`; no crearla desde un default branch desactualizado ni perder commits.
 - No borrar registros, clases, IDs, NBT ni assets legacy sin auditar compatibilidad de mundos.
 - Preservar mundos originales, laboratorios y logs; usar GameDirs desechables.
 - No ejecutar `gradlew clean` sin razón técnica.

@@ -1,4 +1,6 @@
-# A2 Walled Raid — Approved Acceptance Criteria
+> **CRITERIOS HISTÓRICOS — NO VIGENTES (24-dic-2026).** A2/asedios y campañas de aldeas están retirados del juego activo. Este documento conserva el contrato histórico; no ejecutar como gate ni reabrir el sistema sin una nueva autorización explícita. Consultar [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md).
+
+# A2 Walled Raid — Historical Acceptance Criteria
 
 Status: **APPROVED by the user on 2026-11-14.** This contract must not be changed to fit results.
 

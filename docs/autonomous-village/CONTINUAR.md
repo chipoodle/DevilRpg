@@ -1,3 +1,5 @@
+> **CONTINUIDAD HISTÓRICA — SUPERSEDIDA (24-dic-2026).** Este checkpoint conserva trazas y decisiones de la etapa anterior de aldeas/asedios y no representa el estado vigente ni el backlog. Consultar [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), [../PENDIENTE.md](../PENDIENTE.md) y [../CONTINUAR.md](../CONTINUAR.md) para el estado y la tarea aprobada actuales.
+
 # CONTINUIDAD OPERATIVA — DevilRpg (15-dic-2026, actualización de persecución a melé)
 
 ## Bloque activo: contrato de melé total (parcial)

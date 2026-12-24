@@ -1,18 +1,21 @@
 # PENDIENTES CONFIRMADOS — DevilRPG
 
-**Actualizado:** 22-dic-2026  
+**Actualizado:** 24-dic-2026  
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
 ## Pendientes confirmados
 
-**No hay defectos de producción confirmados ni tareas de código abiertas en este corte.** No convertir limitaciones de instrumentación en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
+No hay defectos adicionales confirmados en los sistemas ya cerrados. Sí existe una tarea de código aprobada y pendiente: las correcciones acotadas de refugio/mesa y escudo descritas abajo. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
 
-### Refugio temporal de SoulShieldVine — en implementación aislada
+### Correcciones aprobadas — refugio y escudo de hombre lobo (24-dic-2026)
 
-- Ampliación autorizada de `SoulShieldVine` con un segundo pasivo de refugio temporal (cama segura, mesa de crafteo e iluminación basada en Glow Berries). El domo y el pasivo de radio ya existen; no se deben duplicar ni reemplazar.
-- Diseño, análisis técnico y criterios de aceptación: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
-- Rama de trabajo prevista: `feature/soulshieldvine-temporary-shelter`. La integración a `feature/autonomous-village` queda condicionada a compilación, pruebas y revisión satisfactorias.
+- **Refugio SoulShieldVine:** implementar cooldown fijo de 12,000 ticks por UUID, persistente tras destrucción del refugio, cambio de dimensión, desconexión y reinicio. Guardar el vencimiento en la persistencia/capability de jugador existente; no introducir `ShelterSavedData` ni registro global.
+- **Mesa temporal:** corregir el cierre inmediato del menú. Reutilizar `CraftingMenu` y `CraftingScreen` vanilla; solo añadir el tipo de menú derivado mínimo que valide el bloque temporal propio.
+- **Escudo de hombre lobo:** duración de 160 ticks + puntos de habilidad; cooldown de 40 ticks desde la activación. Permitir reactivar si hay Rage suficiente aunque la absorción anterior siga activa. Mantener coste y condiciones actuales de Rage.
+- Especificación y criterios de aceptación: [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
+- Diseño/evidencia anterior del refugio: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
+- No tocar Ice Spear, `SkillsIconHudOverlay`, el administrador general de cooldowns ni otras habilidades. No cambiar los cooldowns compartidos por familia/icono.
 
 ### Skills — cierre funcional y límite de evidencia
 

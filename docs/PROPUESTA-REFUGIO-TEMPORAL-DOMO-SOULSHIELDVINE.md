@@ -234,4 +234,33 @@ Las decisiones implementadas quedan resumidas aquí:
 | Expiración | Retirar solo los bloques creados por esa invocación. Los bloques temporales no tienen loot table ni BlockItem, así que tampoco dan drops al romperlos manualmente. |
 | Espacio insuficiente | Radio efectivo mínimo 5 con validación de suelo y dos bloques de altura libre; si alguna posición está ocupada se omite ese elemento sin modificar terreno. |
 
-**Conclusión:** el refugio quedó implementado en la habilidad existente `SoulShieldVine`, validado mediante compilación, suites de políticas/recursos, integración de skills y el reporte persistido del arnés de servidor dedicado (19 comprobaciones). El arnés confirma además que el domo clásico no cambia cuando el segundo pasivo está bloqueado. El commit `b81c074b` fue publicado primero en `feature/soulshieldvine-temporary-shelter` y después integrado por fast-forward en `feature/autonomous-village`, también publicado en GitHub. No se declara terminada la validación visual ni la interacción real de dormir porque requieren un cliente gráfico. En la repetición del 23-dic se confirmó que `/tmp` está montado `noexec`; el override `-Djna.tmpdir=/workspace/build/jna-tmp` quedó aplicado a la configuración de `runServer` en un `--dry-run`, pero las ejecuciones reales posteriores no generaron evidencia suficiente para confirmar la carga de JNA ni el arranque del arnés. No se ha modificado ningún mundo personal.
+**Conclusión histórica:** el refugio quedó implementado en la habilidad existente `SoulShieldVine`, validado mediante compilación, suites de políticas/recursos, integración de skills y el reporte persistido del arnés de servidor dedicado (19 comprobaciones). El commit `b81c074b` fue integrado en `feature/autonomous-village`. La validación visual y la interacción real requieren cliente gráfico. La repetición del 23-dic no confirmó una nueva ejecución del arnés debido a la restricción de carga JNA del contenedor. No se ha modificado ningún mundo personal.
+
+---
+
+## 11. Addendum — decisiones aprobadas el 24-dic-2026
+
+Este addendum registra cambios de diseño aprobados después de la implementación histórica descrita arriba. **No afirma que estén implementados.** Para el cooldown del refugio y el menú de la mesa, prevalece el plan [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
+
+### Cooldown persistente del refugio
+
+- Cooldown fijo de 12,000 ticks desde la invocación aceptada.
+- Persistente por UUID del jugador, incluso si se destruye el refugio, cambia de dimensión, se desconecta o se reinicia el servidor.
+- La destrucción del refugio no libera ni reinicia el cooldown. Cuando vence, se permite una nueva invocación.
+- Guardar el vencimiento en la capability/persistencia de jugador existente. No crear `ShelterSavedData` ni un registro global de refugios activos.
+- Rechazar la invocación antes de consumir recursos o colocar bloques.
+
+### Menú de la mesa temporal
+
+La mesa debe mostrar la interfaz vanilla exacta. El menú debe reutilizar `CraftingMenu` y validar el bloque temporal del refugio mediante un subtipo mínimo; el cliente debe asociar ese tipo a `CraftingScreen` vanilla. No crear una GUI propia. La causa identificada del cierre inmediato es que la validación vanilla de `CraftingMenu` espera `Blocks.CRAFTING_TABLE` y no reconoce automáticamente la subclase temporal.
+
+### Alcance relacionado: escudo de hombre lobo
+
+- Duración de absorción: 8 segundos + puntos de habilidad, equivalente a 160 ticks + puntos (20 TPS; un tick por punto).
+- Cooldown: 40 ticks, contado desde la activación.
+- Al terminar esos 40 ticks, se permite reactivar/restablecer el escudo si hay Rage suficiente, incluso si el escudo anterior aún está activo.
+- Mantener coste y condiciones actuales de Rage.
+
+### Exclusiones expresas
+
+Ice Spear queda intacta y no requiere auditoría ni pruebas adicionales. No modificar `SkillsIconHudOverlay`, el gestor general de cooldowns ni otras habilidades. Los cooldowns compartidos por familia/icono son intencionales y se conservan.

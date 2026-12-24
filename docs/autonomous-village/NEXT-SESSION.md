@@ -1,4 +1,6 @@
-# CHECKPOINT VIGENTE — DevilRPG (22-dic-2026)
+> **CHECKPOINT SUPERSEDED — 24-dic-2026.** Los HEAD, reglas de rama y pendientes de este archivo corresponden a una sesión anterior. No seguir sus instrucciones operativas. La fuente actual es [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), los pendientes están en [../PENDIENTE.md](../PENDIENTE.md) y la continuación aprobada en [../CONTINUAR.md](../CONTINUAR.md).
+
+# CHECKPOINT HISTÓRICO — DevilRPG (22-dic-2026)
 
 **Fuente única de verdad:** [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)  
 **Addendum runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)

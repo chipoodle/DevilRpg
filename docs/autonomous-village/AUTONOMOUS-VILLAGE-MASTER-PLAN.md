@@ -1,3 +1,5 @@
+> **PLAN HISTÓRICO — NO VIGENTE (24-dic-2026).** El sistema de aldeas autónomas, guaridas y asedios descrito aquí fue retirado del juego activo. Sus hitos, métricas y pendientes no son backlog ni criterios de aceptación actuales. Consultar [../ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md).
+
 # Autonomous Village — Master Plan and Stabilization Roadmap
 
 > **Actualización 24-nov-2026 — CHECKPOINT ESTABLE.** Código probado `1016a7cf`; HEAD de referencia `18266502`
