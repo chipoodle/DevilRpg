@@ -1,5 +1,5 @@
 {
   "variants": {
-    "": { "model": "minecraft:block/cave_vines_lit" }
+    "": { "model": "devilrpg:block/shelter_glow_vine" }
   }
 }

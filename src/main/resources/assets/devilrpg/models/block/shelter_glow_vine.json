@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cross",
+  "ambientocclusion": false,
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "minecraft:block/cave_vines_lit",
+    "cross": "minecraft:block/cave_vines_lit"
+  }
+}
