@@ -1,11 +1,11 @@
 # Plan aprobado — refugio, mesa de crafteo y escudo de hombre lobo
 
 **Fecha de aprobación:** 24-dic-2026  
-**Estado:** APROBADO PARA IMPLEMENTACIÓN; todavía no implementado ni validado.  
+**Estado:** IMPLEMENTACIÓN INCORPORADA; compilación y pruebas focalizadas PASS. Validación gráfica de la mesa NOT_RUN; pendiente revisión final y publicación.  
 **Rama base de trabajo:** `feature/autonomous-village` (conservar el commit local existente y los cambios ajenos).  
 **Alcance:** únicamente las correcciones descritas en este documento.
 
-Este documento registra el acuerdo explícito del usuario para continuar la implementación. No es evidencia de que los cambios estén hechos.
+Este documento registra el acuerdo explícito y los criterios de aceptación. El estado de implementación y la evidencia ejecutada se actualizan en la sección 7.
 
 ## 1. Refugio temporal de SoulShieldVine
 
@@ -52,14 +52,14 @@ Cambiar únicamente la habilidad de bloqueo/escudo de hombre lobo (`SkillWerewol
 ## 4. Secuencia de implementación autorizada
 
 1. Revisar el estado Git y la documentación/código reales antes de editar. Mantener el commit local no publicado existente y todos los archivos no relacionados; no hacer reset, limpieza destructiva ni stash.
-2. Crear una rama temática desde el estado de trabajo que contiene los cambios actuales de `feature/autonomous-village`, preservando el commit local existente. No intentar crearla desde un default branch distinto ni descartar commits.
+2. Trabajar directamente en `feature/autonomous-village`, conforme a la regla permanente de `/workspace/AGENTS.md`. No crear ramas ni worktrees nuevos; preservar todos los commits y archivos ajenos.
 3. Revisar la capability/persistencia de jugador existente para almacenar el timestamp de expiración del cooldown del refugio sin añadir un sistema global nuevo.
 4. Implementar el cooldown persistente del refugio y la validación previa al consumo/colocación.
 5. Corregir el menú de la mesa temporal reutilizando `CraftingMenu` y `CraftingScreen` vanilla.
 6. Ajustar solo duración y cooldown de `SkillWerewolfBlocking`, preservando Rage y las reglas restantes.
 7. Añadir o ajustar pruebas focalizadas de estas correcciones; no crear ni ejecutar pruebas de Ice Spear.
 8. Actualizar documentación con resultados reales y distinguir PASS, FAIL, NOT_RUN y BLOCKED.
-9. No hacer commit ni push como parte de este plan salvo autorización específica posterior. No publicar cambios sin verificar el diff y el estado de la rama.
+9. La autorización operativa permanente del usuario y `/workspace/AGENTS.md` permiten commit y push sin pedir aprobación repetida. Publicar únicamente después de validar, revisar el diff, stagear rutas exactas y confirmar estado/sincronización; nunca hacer force-push.
 
 ## 5. Criterios de aceptación
 
@@ -90,7 +90,26 @@ Cambiar únicamente la habilidad de bloqueo/escudo de hombre lobo (`SkillWerewol
 ## 6. Estado inicial conocido (24-dic-2026)
 
 - Rama observada: `feature/autonomous-village`.
-- HEAD local observado: `073ab456`; la rama estaba un commit por delante de `origin/feature/autonomous-village`.
-- Árbol rastreado limpio en esa observación. Había archivos/directorios locales sin seguimiento de entorno y recursos de diagnóstico; deben preservarse y no incluirse en cambios de esta tarea.
-- El commit local de renderizado de Glow Vine no debe perderse ni publicarse incidentalmente.
+- HEAD al iniciar: `f2ddc5a8`, idéntico a `origin/feature/autonomous-village`.
+- Había archivos/directorios locales sin seguimiento de entorno y recursos de diagnóstico; se preservaron y no se incluyeron en los cambios.
+- El commit de renderizado de Glow Vine `073ab456` se conservó intacto en el historial.
 - La propuesta histórica del refugio documenta la implementación anterior; este plan añade las decisiones aprobadas ahora sobre cooldown persistente y corrección del menú. Si hubiera contradicción, para estos puntos prevalece este plan aprobado.
+
+## 7. Implementación y validación (24-dic-2026)
+
+### Cambios incorporados
+- **Cooldown SoulShieldVine:** expiración absoluta en milisegundos guardada en `PlayerAuxiliaryCapability`; se serializa en NBT y se restaura desde el attachment del jugador. El gate se evalúa antes del consumo de recursos; al aceptar la invocación, el timestamp se establece antes de crear el domo. No se añadió almacenamiento global.
+- **Mesa temporal:** `ShelterCraftingMenu` deriva de `CraftingMenu`, reporta su propio `MenuType`, conserva `CraftingScreen` vanilla y valida `SHELTER_CRAFTING_TABLE_BLOCK` mediante `ContainerLevelAccess`. `ShelterCraftingTableBlock` abre ese menú.
+- **Escudo hombre lobo:** `WerewolfBlockingPolicy` define 160 ticks base + puntos y cooldown de 40 ticks. No se modificó el coste de Rage ni el administrador general de cooldowns.
+
+### Evidencia ejecutada
+- **PASS — `compileJava`:** Gradle Wrapper 8.8 / Java 21; compilación correcta usando los artefactos Minecraft ya generados (`-x createMinecraftArtifacts`) para evitar repetir la descompilación larga de Vineflower.
+- **PASS — `shelterCombatPolicyTest`:** 10 comprobaciones; duración y vencimiento, expiración exacta, serialización/restauración NBT del cooldown, duración del escudo y posibilidad de reactivación antes de que expire la absorción.
+- **PASS — `shelterPlacementPolicyTest`:** 17 comprobaciones de la política existente del refugio; geometría, interior/caparazón y duración sin regresiones.
+- **NOT_RUN — cliente gráfico de la mesa:** no se ha ejecutado una sesión Quick Play desechable que abra el menú y verifique clics/shift-click/cierre. La compilación confirma las clases y registros, no la interacción gráfica real.
+- **NOT_AVAILABLE — `lint --strict`:** el proyecto no define una tarea Gradle `lint`; la invocación terminó con `Task 'lint' not found`. No se declara PASS.
+- Las primeras ejecuciones completas de Gradle se interrumpieron durante `createMinecraftArtifacts`/Vineflower. No se contabilizaron como PASS; la compilación posterior con artefactos cacheados sí terminó correctamente.
+
+### Pendiente de cierre
+- Validar la mesa en cliente real usando GameDir desechable y Quick Play conforme a `TESTING-UNATTENDED-RUNTIME.md`.
+- Revisar diff/estado final, stagear solo rutas de esta tarea, crear commit y hacer push sin force.

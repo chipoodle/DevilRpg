@@ -769,3 +769,20 @@ tasks.named('test') {
     // Food · despensa física + codec NBT real (los tests ya existían fuera de git; ahora son gate).
     dependsOn tasks.named('foodTestSuite')
 }
+
+// Focal tests for the approved temporary shelter and werewolf shield timing corrections.
+tasks.register('shelterCombatPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Validates temporary shelter cooldown and werewolf shield timing policies.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.blockentity.ShelterCombatPolicyTest'
+}
+
+tasks.register('shelterPlacementPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs the existing focused shelter placement and lifetime policy tests.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.blockentity.SoulShieldVineShelterPolicyTest'
+}

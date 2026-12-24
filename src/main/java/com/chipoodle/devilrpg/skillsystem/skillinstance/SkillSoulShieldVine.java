@@ -4,10 +4,13 @@ import com.chipoodle.devilrpg.block.SoulShieldVineBlock;
 import com.chipoodle.devilrpg.blockentity.SoulShieldVineBlockEntity;
 import com.chipoodle.devilrpg.blockentity.TemporaryShelterBlockEntity;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
+import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapability;
+import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInterface;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityImplementation;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
 import com.chipoodle.devilrpg.init.ModBlocks;
+import com.chipoodle.devilrpg.init.ModCapabilities;
 import com.chipoodle.devilrpg.skillsystem.AbstractSkillExecutor;
 import com.chipoodle.devilrpg.skillsystem.AbstractSkillSeedsInInventoryExecutor;
 import com.chipoodle.devilrpg.util.SkillEnum;
@@ -52,13 +55,15 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
                 && player.level().getBlockState(newBlockpos).getBlock().equals(Blocks.AIR);*/
 
         boolean hasSeeds = super.arePreconditionsMetBeforeConsumingResource(player);
+        boolean shelterEnabled = parentCapability.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
 
-        return isCooldownReady(player) && /*canPlace &&*/ hasSeeds;
+        return isCooldownReady(player) && (!shelterEnabled || isShelterCooldownReady(player)) && /*canPlace &&*/ hasSeeds;
     }
 
     @Override
     public void execute(Level levelIn, Player player, HashMap<String, String> parameters) {
-        if (isCooldownReady(player)) {
+        boolean shelterCooldownRequired = parentCapability.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
+        if (isCooldownReady(player) && (!shelterCooldownRequired || isShelterCooldownReady(player))) {
             if (!levelIn.isClientSide) {
                 Random rand = new Random();
                 levelIn.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -66,11 +71,27 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
                         0.4F / (rand.nextFloat() * 0.4F + 0.8F));
 
                 PlayerSkillCapabilityInterface skillCap = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerSkillCapability.INSTANCE);
+                boolean shelterEnabled = skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
+                if (shelterEnabled) {
+                    long expiresAt = SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(System.currentTimeMillis());
+                    PlayerAuxiliaryCapabilityInterface auxiliary = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
+                    auxiliary.setSoulShieldVineShelterCooldownExpiresAt(expiresAt);
+                    player.setData(ModCapabilities.PLAYER_AUXILIARY, auxiliary);
+                }
                 //setVine(levelIn, player, skillCap);
                 createDome(levelIn, player, skillCap);
-                applyCooldown(player, 20);
+                if (shelterEnabled) {
+                    player.getCooldowns().addCooldown(icon.getItem(), (int) SHELTER_DURATION_TICKS);
+                } else {
+                    applyCooldown(player, 20);
+                }
             }
         }
+    }
+
+    private boolean isShelterCooldownReady(Player player) {
+        PlayerAuxiliaryCapabilityInterface auxiliary = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
+        return SoulShieldVineShelterPolicy.isCooldownReady(System.currentTimeMillis(), auxiliary.getSoulShieldVineShelterCooldownExpiresAt());
     }
 
     private void createDome(Level level, Player playerIn, PlayerSkillCapabilityInterface skillCap) {

@@ -6,6 +6,7 @@
 package com.chipoodle.devilrpg.eventsubscriber.client;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.client.gui.hud.ManaBarHudOverlay;
 import com.chipoodle.devilrpg.client.gui.hud.MinionPortraitHudOverlay;
@@ -115,6 +116,7 @@ public final class ClientModRegistryEventSubscriber {
     @SubscribeEvent
     public static void onRegisterMenuScreens(final RegisterMenuScreensEvent event) {
         event.register(ModContainers.MOUNTABLE_PET_MENU.get(), MountablePetScreen::new);
+        event.register(ModContainers.SHELTER_CRAFTING_MENU.get(), CraftingScreen::new);
     }
 
     @SubscribeEvent

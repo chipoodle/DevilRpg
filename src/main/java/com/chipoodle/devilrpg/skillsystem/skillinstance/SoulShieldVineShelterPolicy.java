@@ -3,9 +3,18 @@ package com.chipoodle.devilrpg.skillsystem.skillinstance;
 /** Pure placement and lifetime rules for the optional SoulShieldVine shelter mode. */
 public final class SoulShieldVineShelterPolicy {
     public static final int MINIMUM_DOME_RADIUS = 5;
-    public static final long DURATION_TICKS = 12_000L; // Half a Minecraft day.
+    public static final long DURATION_TICKS = 12_000L; // 10 minutes at 20 TPS.
+    public static final long COOLDOWN_DURATION_MILLIS = DURATION_TICKS * 50L;
 
     private SoulShieldVineShelterPolicy() {
+    }
+
+    public static long cooldownExpiresAtMillis(long nowMillis) {
+        return nowMillis + COOLDOWN_DURATION_MILLIS;
+    }
+
+    public static boolean isCooldownReady(long nowMillis, long expiresAtMillis) {
+        return nowMillis >= expiresAtMillis;
     }
 
     public static int effectiveRadius(int configuredRadius) {

@@ -17,7 +17,8 @@ import java.util.Random;
 
 public class SkillWerewolfBlocking extends AbstractPlayerPassiveAttributeExecutor {
 
-    public static final int ABSORPTION_TICKS = 800;
+    public static final int ABSORPTION_TICKS = WerewolfBlockingPolicy.BASE_ABSORPTION_TICKS;
+    public static final int COOLDOWN_TICKS = WerewolfBlockingPolicy.COOLDOWN_TICKS;
 
     public SkillWerewolfBlocking(PlayerSkillCapabilityInterface parentCapability) {
         super(parentCapability);
@@ -55,16 +56,16 @@ public class SkillWerewolfBlocking extends AbstractPlayerPassiveAttributeExecuto
                 int absorptionLevel = blockPoints / 5; //4to nivel de absorption (blockPoints ya es >= 0)
                 //DevilRpg.LOGGER.debug("Absorption level: {}",absorptionLevel);
 
-                // Aplica el efecto de resistencia al daño por 2 segundos
-                MobEffectInstance resistanceEffect = new MobEffectInstance(MobEffects.ABSORPTION, ABSORPTION_TICKS + blockPoints, absorptionLevel); // 40 ticks = 2 segundos
+                // Aplica absorción durante ocho segundos más un tick por punto de habilidad.
+                MobEffectInstance resistanceEffect = new MobEffectInstance(MobEffects.ABSORPTION, WerewolfBlockingPolicy.absorptionDurationTicks(blockPoints), absorptionLevel); // 40 ticks = 2 segundos
                 player.addEffect(resistanceEffect);
-                parameters.put("ABSORPTION_TICKS", Integer.toString(ABSORPTION_TICKS));
+                parameters.put("ABSORPTION_TICKS", Integer.toString(WerewolfBlockingPolicy.absorptionDurationTicks(blockPoints)));
                 parameters.put("BLOCK_POINTS", Integer.toString(blockPoints));
 
                 super.executePassiveChildren(getSkillEnum(), levelIn, player, parameters);
             }
-            // Cancela el uso de este poder durante el tiempo que dura el efecto
-            player.getCooldowns().addCooldown(icon.getItem(), (ABSORPTION_TICKS + blockPoints)); // 40 ticks = 2 segundos
+            // El cooldown comienza al activar y permite reactivar aunque la absorción siga activa.
+            player.getCooldowns().addCooldown(icon.getItem(), COOLDOWN_TICKS); // Cooldown desde la activación: 40 ticks = 2 segundos.
             // }
 
         }

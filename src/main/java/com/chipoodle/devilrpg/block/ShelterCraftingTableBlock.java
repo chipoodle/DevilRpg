@@ -4,6 +4,13 @@ import com.chipoodle.devilrpg.blockentity.TemporaryShelterBlockEntity;
 import com.chipoodle.devilrpg.init.ModEntityBlocks;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.phys.BlockHitResult;
+import com.chipoodle.devilrpg.entity.container.ShelterCraftingMenu;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.CraftingTableBlock;
@@ -25,6 +32,18 @@ public class ShelterCraftingTableBlock extends CraftingTableBlock implements Ent
     @Override
     public MapCodec<? extends CraftingTableBlock> codec() {
         return CODEC;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                                   BlockHitResult hit) {
+        if (!level.isClientSide) {
+            player.openMenu(new SimpleMenuProvider(
+                    (containerId, inventory, user) -> new ShelterCraftingMenu(
+                            containerId, inventory, ContainerLevelAccess.create(level, pos)),
+                    Component.translatable("container.crafting")));
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Nullable

@@ -7,6 +7,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 public interface PlayerAuxiliaryCapabilityInterface extends IGenericCapability {
+    /** Unix epoch millis at which the player's temporary SoulShieldVine shelter cooldown expires. */
+    long getSoulShieldVineShelterCooldownExpiresAt();
+
+    /** Persist the shelter cooldown expiry for this player; server-authoritative. */
+    void setSoulShieldVineShelterCooldownExpiresAt(long expiresAtMillis);
     boolean isWerewolfAttack();
 
     void setWerewolfAttack(boolean active, Player player);

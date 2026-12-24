@@ -8,7 +8,7 @@ DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas 
 
 Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Git al iniciar esta continuación:** `feature/autonomous-village`, HEAD `48031593`, árbol limpio y sincronizado con origin. El commit de cierre documental se consulta con `git log -1`.
+**Git al iniciar la implementación del 24-dic:** `feature/autonomous-village`, HEAD `f2ddc5a8`, sincronizado con origin. El commit `073ab456` de Glow Vine permanece intacto en el historial; los archivos locales sin seguimiento se preservaron.
 
 ## Cierre runtime 22-dic-2026
 
@@ -20,12 +20,12 @@ Servidor dedicado real con GameDir desechable:
 - Mana Pool `SkillPointSpendPayload.handle`: PASS server-side.
 - Mana Berry y Arcane Seed en tres dimensiones: PASS.
 
-No hay defectos de producción adicionales confirmados en los sistemas cerrados. La tarea aprobada de refugio/mesa y escudo de hombre lobo está pendiente según el plan del 24-dic. Skills/Mana Pool se consideran cerradas: existe prueba de cliente real de UI del 1-dic y el usuario confirmó posteriormente la compra/asignación de Mana Pool; el handler server-side también pasó. La falta de una traza automatizada correlacionada de clic→paquete→HUD es solo un límite de instrumentación, no backlog. Ver [PENDIENTE.md](PENDIENTE.md).
+No hay defectos de producción adicionales confirmados en los sistemas cerrados. Las correcciones aprobadas de refugio/mesa y escudo de hombre lobo están implementadas; `compileJava`, `shelterCombatPolicyTest` (10 checks) y `shelterPlacementPolicyTest` (17 checks) pasaron. La interfaz gráfica de la mesa sigue NOT_RUN y debe validarse en cliente real. `lint --strict` no está disponible como tarea Gradle (`Task 'lint' not found`). Skills/Mana Pool se consideran cerradas: existe prueba de cliente real de UI del 1-dic y el usuario confirmó posteriormente la compra/asignación de Mana Pool; el handler server-side también pasó. Ver [PENDIENTE.md](PENDIENTE.md).
 
-## Próxima tarea aprobada (24-dic-2026)
+## Cierre de implementación (24-dic-2026)
 
-Continuar con [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md): persistir el cooldown del refugio por UUID durante 12,000 ticks; corregir el menú de la mesa temporal para reutilizar la pantalla vanilla; ajustar duración/cooldown del escudo de hombre lobo. El plan está aprobado, pero las correcciones aún no están implementadas ni validadas.
+Se implementó el [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md): cooldown persistente del refugio en la capability del jugador, menú de mesa derivado de `CraftingMenu` con `CraftingScreen` vanilla y ajuste de duración/cooldown del escudo de hombre lobo. La evidencia PASS/NOT_RUN está documentada en ese plan.
 
-Límites: no tocar Ice Spear, HUD general, gestor general de cooldowns ni otras habilidades. Mantener cooldowns agrupados por familia/icono. No crear registro global de refugios. Preservar el commit local `073ab456` y los archivos no relacionados observados al iniciar. Crear una rama temática desde el estado local que contiene ese commit; no descartar ni stashear cambios.
+Pendiente para cerrar: prueba de cliente gráfico de la mesa en GameDir desechable y luego revisión final, commit y push. Trabajar directamente en `feature/autonomous-village` conforme a `/workspace/AGENTS.md`; no crear ramas ni worktrees. No tocar Ice Spear, HUD general, gestor general de cooldowns ni otras habilidades. Mantener cooldowns agrupados por familia/icono. No crear registro global de refugios. Preservar el commit `073ab456`, los archivos no relacionados y los GameDirs originales.
 
 No volver a usar checkpoints históricos como estado actual.

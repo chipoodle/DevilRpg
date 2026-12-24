@@ -6,14 +6,14 @@
 
 ## Pendientes confirmados
 
-No hay defectos adicionales confirmados en los sistemas ya cerrados. Sí existe una tarea de código aprobada y pendiente: las correcciones acotadas de refugio/mesa y escudo descritas abajo. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
+No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcciones acotadas de refugio/mesa y escudo descritas abajo ya están implementadas; compilación y pruebas focalizadas PASS. El pendiente restante es validar la interfaz de mesa en cliente real y publicar el cambio. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
 
-### Correcciones aprobadas — refugio y escudo de hombre lobo (24-dic-2026)
+### Correcciones implementadas — refugio y escudo de hombre lobo (24-dic-2026)
 
-- **Refugio SoulShieldVine:** implementar cooldown fijo de 12,000 ticks por UUID, persistente tras destrucción del refugio, cambio de dimensión, desconexión y reinicio. Guardar el vencimiento en la persistencia/capability de jugador existente; no introducir `ShelterSavedData` ni registro global.
-- **Mesa temporal:** corregir el cierre inmediato del menú. Reutilizar `CraftingMenu` y `CraftingScreen` vanilla; solo añadir el tipo de menú derivado mínimo que valide el bloque temporal propio.
-- **Escudo de hombre lobo:** duración de 160 ticks + puntos de habilidad; cooldown de 40 ticks desde la activación. Permitir reactivar si hay Rage suficiente aunque la absorción anterior siga activa. Mantener coste y condiciones actuales de Rage.
-- Especificación y criterios de aceptación: [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
+- **Refugio SoulShieldVine — PASS en compilación/prueba NBT:** cooldown fijo de 12,000 ticks por jugador; timestamp de vencimiento serializado en la capability existente. Gate antes de consumir recursos y sin `ShelterSavedData` ni registro global.
+- **Mesa temporal — compilación PASS, UI NOT_RUN:** `ShelterCraftingMenu` deriva de `CraftingMenu`, reporta tipo propio y valida el bloque temporal; pantalla registrada como `CraftingScreen` vanilla. Falta abrirla y probarla en cliente real.
+- **Escudo de hombre lobo — PASS en prueba focalizada:** duración de 160 ticks + puntos; cooldown de 40 ticks desde la activación; permite reactivar antes de que termine la absorción. Coste y condiciones de Rage preservados.
+- Evidencia de validación, criterios de aceptación y limitaciones: [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
 - Diseño/evidencia anterior del refugio: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
 - No tocar Ice Spear, `SkillsIconHudOverlay`, el administrador general de cooldowns ni otras habilidades. No cambiar los cooldowns compartidos por familia/icono.
 

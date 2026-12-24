@@ -35,6 +35,11 @@ public final class SoulShieldVineShelterPolicyTest {
                 PlantLifetimePolicy.expired(SoulShieldVineShelterPolicy.DURATION_TICKS + 1L,
                         SoulShieldVineShelterPolicy.DURATION_TICKS));
 
+        check("shelter cooldown is exactly 10 minutes at 20 TPS", SoulShieldVineShelterPolicy.COOLDOWN_DURATION_MILLIS == 600_000L);
+        check("shelter cooldown is not ready one millisecond before expiry", !SoulShieldVineShelterPolicy.isCooldownReady(1_599_999L, 1_600_000L));
+        check("shelter cooldown is ready at its exact expiry", SoulShieldVineShelterPolicy.isCooldownReady(1_600_000L, 1_600_000L));
+        check("shelter cooldown expiry is persisted as an absolute timestamp", SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(1_000_000L) == 1_600_000L);
+
         System.out.println("SOULSHIELDVINE_SHELTER_POLICY_TEST PASS checks=" + checks);
     }
 
