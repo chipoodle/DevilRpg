@@ -103,7 +103,7 @@ Cambiar únicamente la habilidad de bloqueo/escudo de hombre lobo (`SkillWerewol
 - **Escudo hombre lobo:** `WerewolfBlockingPolicy` define 160 ticks base + puntos y cooldown de 40 ticks. No se modificó el coste de Rage ni el administrador general de cooldowns.
 
 ### Evidencia ejecutada
-- **PASS — `compileJava`:** Gradle Wrapper 8.8 / Java 21; compilación correcta usando los artefactos Minecraft ya generados (`-x createMinecraftArtifacts`) para evitar repetir la descompilación larga de Vineflower.
+- **PASS — repetición aislada `compileJava` + pruebas focalizadas (24-dic-2026 local / 25-dic UTC):** Gradle Wrapper 8.8 / Java 21, con init script que redirigió `buildDir` a `build/visual-tests/isolated-build/root` para no tocar el output normal de IntelliJ. `createMinecraftArtifacts` completó usando el caché NeoForm; `compileJava`, `compileTestJava`, `shelterCombatPolicyTest` (10 checks) y `shelterPlacementPolicyTest` (17 checks) terminaron correctamente. Resultado: `BUILD SUCCESSFUL` (3m 50s).
 - **PASS — `shelterCombatPolicyTest`:** 10 comprobaciones; duración y vencimiento, expiración exacta, serialización/restauración NBT del cooldown, duración del escudo y posibilidad de reactivación antes de que expire la absorción.
 - **PASS — `shelterPlacementPolicyTest`:** 17 comprobaciones de la política existente del refugio; geometría, interior/caparazón y duración sin regresiones.
 - **PASS — arranque gráfico y entrada al mundo (AegisDesk, 24-dic-2026 local / 25-dic UTC):** se habilitó Xvfb `:90` a 1280×720 con Mesa llvmpipe (OpenGL 4.6); Minecraft 1.21.1 / NeoForge 21.1.249 arrancó con Java 21 y LWJGL 3.3.3+5. La sesión `ad1443c1-e80e-4dff-93fe-9f19d2e8aae7` confirmó `worldReady=true`, `integratedServerStarted=true` y `playerJoinedGame=true` en el mundo desechable `VisualWorld`. El servidor integrado ejecutó ticks y emitió logs de DevilRPG (CustomSpawner y persistencia periódica de minions). Captura de evidencia: `build/visual-tests/captures/ad1443c1-e80e-4dff-93fe-9f19d2e8aae7/world-ready-20261225-015733-560-76b07108.png` (1280×720, 165784 bytes, SHA-256 `3003f7ebcbe4ff1ae4d70b513bb33c7be2310e3f408b7abc91b3a3e921c808c5`). El proceso se detuvo de forma controlada después de capturar evidencia (exitCode 143 por terminación solicitada; no es un crash).
@@ -112,6 +112,5 @@ Cambiar únicamente la habilidad de bloqueo/escudo de hombre lobo (`SkillWerewol
 - Las primeras ejecuciones completas de Gradle se interrumpieron durante `createMinecraftArtifacts`/Vineflower. No se contabilizaron como PASS; la compilación posterior con artefactos cacheados sí terminó correctamente.
 
 ### Pendiente de cierre
-- Diseñar una sonda de cliente unattended que invoque el flujo real de apertura y verifique `ShelterCraftingMenu`/`CraftingScreen`, sin teclado ni clics sintéticos; alternativamente, validar manualmente en un cliente controlado por el usuario.
-- Ejecutar las pruebas focalizadas de regresión y la compilación en un directorio de salida aislado.
-- Revisar diff/estado final, stagear solo rutas de esta tarea, crear commit y hacer push sin force.
+- La única validación funcional abierta es la interacción real de la mesa: crear una sonda de cliente unattended que invoque el flujo real de apertura y verifique `ShelterCraftingMenu`/`CraftingScreen`, sin teclado ni clics sintéticos; alternativamente, validarla manualmente en un cliente controlado por el usuario.
+- La compilación y las dos pruebas focalizadas se repitieron en salida aislada y pasaron. Documentación y commit de seguimiento completados; publicar el commit final en origin.
