@@ -1,7 +1,7 @@
 # Plan aprobado — refugio, mesa de crafteo y escudo de hombre lobo
 
 **Fecha de aprobación:** 24-dic-2026  
-**Estado:** IMPLEMENTACIÓN INCORPORADA; compilación y pruebas focalizadas PASS. Cliente Minecraft 1.21.1/NeoForge iniciado en AegisDesk, backend LWJGL activo y entrada al mundo desechable confirmada. La interacción de abrir/usar la mesa sigue NOT_RUN porque el arnés no dispone de entrada automatizada de teclado/ratón; documentación actualizada y commit/push pendientes de esta sesión.  
+**Estado:** IMPLEMENTACIÓN INCORPORADA; compilación y pruebas focalizadas PASS. Cliente Minecraft 1.21.1/NeoForge iniciado en AegisDesk, backend LWJGL activo y entrada al mundo desechable confirmada. La interacción de abrir/usar la mesa sigue NOT_RUN porque el arnés no dispone de entrada automatizada de teclado/ratón; documentación actualizada y publicada en `feature/autonomous-village` (commits `bce5577f` y `c3ca6161`).  
 **Rama base de trabajo:** `feature/autonomous-village` (conservar el commit local existente y los cambios ajenos).  
 **Alcance:** únicamente las correcciones descritas en este documento.
 
@@ -113,4 +113,4 @@ Cambiar únicamente la habilidad de bloqueo/escudo de hombre lobo (`SkillWerewol
 
 ### Pendiente de cierre
 - La única validación funcional abierta es la interacción real de la mesa: crear una sonda de cliente unattended que invoque el flujo real de apertura y verifique `ShelterCraftingMenu`/`CraftingScreen`, sin teclado ni clics sintéticos; alternativamente, validarla manualmente en un cliente controlado por el usuario.
-- La compilación y las dos pruebas focalizadas se repitieron en salida aislada y pasaron. Documentación y commit de seguimiento completados; publicar el commit final en origin.
+- La compilación y las dos pruebas focalizadas se repitieron en salida aislada y pasaron. Documentación y commits de seguimiento publicados en `origin/feature/autonomous-village` (`bce5577f`, `c3ca6161`).

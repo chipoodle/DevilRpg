@@ -6,7 +6,7 @@
 
 ## Pendientes confirmados
 
-No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcciones acotadas de refugio/mesa y escudo descritas abajo ya están implementadas; compilación y pruebas focalizadas PASS. El pendiente restante es validar la interfaz de mesa en cliente real y publicar el cambio. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
+No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcciones acotadas de refugio/mesa y escudo descritas abajo ya están implementadas; compilación y pruebas focalizadas PASS. El único pendiente funcional restante es validar la apertura y el uso de la mesa temporal en cliente real; las actualizaciones documentales ya están publicadas. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
 
 ### Correcciones implementadas — refugio y escudo de hombre lobo (24-dic-2026)
 

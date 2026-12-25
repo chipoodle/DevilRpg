@@ -54,7 +54,7 @@ El detalle de cada prueba, comandos, jobs y archivos está en el [addendum de ru
 
 ## 3. Pendientes y límites de evidencia
 
-No hay defectos adicionales confirmados en los sistemas ya cerrados. La implementación de refugio/mesa y escudo está incorporada y validada en compilación/pruebas focalizadas previas. La prueba gráfica confirmó que el cliente real inicia y entra a un mundo desechable con servidor integrado; no se ha probado aún el clic/apertura de la mesa, por lo que esa interacción permanece NOT_RUN. El arnés actual no permite entrada de teclado/ratón y prohíbe automatización sintética; hace falta una sonda de cliente que verifique el flujo real sin intervención humana o una prueba manual controlada.
+No hay defectos adicionales confirmados en los sistemas ya cerrados. La implementación de refugio/mesa y escudo está incorporada y validada en la repetición aislada de compilación/pruebas focalizadas. La prueba gráfica confirmó que el cliente real inicia y entra a un mundo desechable con servidor integrado; no se ha probado aún el clic/apertura de la mesa, por lo que esa interacción permanece NOT_RUN. El arnés actual no permite entrada de teclado/ratón y prohíbe automatización sintética; hace falta una sonda de cliente que verifique el flujo real sin intervención humana o una prueba manual controlada.
 
 ### Skills — funcionalidad cerrada
 
