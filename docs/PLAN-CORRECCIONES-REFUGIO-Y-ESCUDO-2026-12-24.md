@@ -1,7 +1,7 @@
 # Plan aprobado — refugio, mesa de crafteo y escudo de hombre lobo
 
 **Fecha de aprobación:** 24-dic-2026  
-**Estado:** IMPLEMENTACIÓN INCORPORADA; compilación y pruebas focalizadas PASS. Validación gráfica de la mesa NOT_RUN; pendiente revisión final y publicación.  
+**Estado:** IMPLEMENTACIÓN INCORPORADA; compilación y pruebas focalizadas PASS. Cliente Minecraft 1.21.1/NeoForge iniciado en AegisDesk, backend LWJGL activo y entrada al mundo desechable confirmada. La interacción de abrir/usar la mesa sigue NOT_RUN porque el arnés no dispone de entrada automatizada de teclado/ratón; documentación actualizada y commit/push pendientes de esta sesión.  
 **Rama base de trabajo:** `feature/autonomous-village` (conservar el commit local existente y los cambios ajenos).  
 **Alcance:** únicamente las correcciones descritas en este documento.
 
@@ -106,10 +106,12 @@ Cambiar únicamente la habilidad de bloqueo/escudo de hombre lobo (`SkillWerewol
 - **PASS — `compileJava`:** Gradle Wrapper 8.8 / Java 21; compilación correcta usando los artefactos Minecraft ya generados (`-x createMinecraftArtifacts`) para evitar repetir la descompilación larga de Vineflower.
 - **PASS — `shelterCombatPolicyTest`:** 10 comprobaciones; duración y vencimiento, expiración exacta, serialización/restauración NBT del cooldown, duración del escudo y posibilidad de reactivación antes de que expire la absorción.
 - **PASS — `shelterPlacementPolicyTest`:** 17 comprobaciones de la política existente del refugio; geometría, interior/caparazón y duración sin regresiones.
-- **NOT_RUN — cliente gráfico de la mesa:** no se ha ejecutado una sesión Quick Play desechable que abra el menú y verifique clics/shift-click/cierre. La compilación confirma las clases y registros, no la interacción gráfica real.
+- **PASS — arranque gráfico y entrada al mundo (AegisDesk, 24-dic-2026 local / 25-dic UTC):** se habilitó Xvfb `:90` a 1280×720 con Mesa llvmpipe (OpenGL 4.6); Minecraft 1.21.1 / NeoForge 21.1.249 arrancó con Java 21 y LWJGL 3.3.3+5. La sesión `ad1443c1-e80e-4dff-93fe-9f19d2e8aae7` confirmó `worldReady=true`, `integratedServerStarted=true` y `playerJoinedGame=true` en el mundo desechable `VisualWorld`. El servidor integrado ejecutó ticks y emitió logs de DevilRPG (CustomSpawner y persistencia periódica de minions). Captura de evidencia: `build/visual-tests/captures/ad1443c1-e80e-4dff-93fe-9f19d2e8aae7/world-ready-20261225-015733-560-76b07108.png` (1280×720, 165784 bytes, SHA-256 `3003f7ebcbe4ff1ae4d70b513bb33c7be2310e3f408b7abc91b3a3e921c808c5`). El proceso se detuvo de forma controlada después de capturar evidencia (exitCode 143 por terminación solicitada; no es un crash).
+- **NOT_RUN — interacción real con la mesa:** el arnés AegisDesk no expone entrada de teclado/ratón ni interacción de cliente; las reglas de pruebas unattended prohíben simular clics/SendKeys. El arranque Quick Play prueba que el cliente y el servidor integrado cargan, pero no prueba que la mesa temporal abra su menú. No declarar PASS hasta disponer de un probe de cliente no interactivo o una vía de prueba autorizada que invoque el flujo real `openMenu` y verifique `ShelterCraftingMenu`/`CraftingScreen`.
 - **NOT_AVAILABLE — `lint --strict`:** el proyecto no define una tarea Gradle `lint`; la invocación terminó con `Task 'lint' not found`. No se declara PASS.
 - Las primeras ejecuciones completas de Gradle se interrumpieron durante `createMinecraftArtifacts`/Vineflower. No se contabilizaron como PASS; la compilación posterior con artefactos cacheados sí terminó correctamente.
 
 ### Pendiente de cierre
-- Validar la mesa en cliente real usando GameDir desechable y Quick Play conforme a `TESTING-UNATTENDED-RUNTIME.md`.
+- Diseñar una sonda de cliente unattended que invoque el flujo real de apertura y verifique `ShelterCraftingMenu`/`CraftingScreen`, sin teclado ni clics sintéticos; alternativamente, validar manualmente en un cliente controlado por el usuario.
+- Ejecutar las pruebas focalizadas de regresión y la compilación en un directorio de salida aislado.
 - Revisar diff/estado final, stagear solo rutas de esta tarea, crear commit y hacer push sin force.

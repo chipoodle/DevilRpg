@@ -1,10 +1,10 @@
 # DevilRPG — Estado actual y continuidad
 
-**Actualizado:** 24-dic-2026  
+**Actualizado:** 24-dic-2026 (validación gráfica UTC 25-dic)  
 **Repositorio:** chipoodle/DevilRpg  
 **Rama observada al documentar:** feature/autonomous-village  
 **HEAD local observado al iniciar esta implementación:** f2ddc5a8 (sincronizado con origin/feature/autonomous-village).  
-**Estado tras la implementación:** cambios de refugio/mesa y escudo incorporados; `compileJava` y pruebas focalizadas PASS. La interfaz gráfica de la mesa sigue NOT_RUN. Archivos locales sin seguimiento preservados.
+**Estado tras la implementación:** cambios de refugio/mesa y escudo incorporados; compilación y pruebas focalizadas previas PASS. Cliente Minecraft 1.21.1/NeoForge arrancó con LWJGL y entró al mundo desechable `VisualWorld` (`worldReady=true`, servidor integrado y jugador dentro). La interacción de abrir la mesa sigue NOT_RUN porque el arnés no ofrece entrada automatizada de cliente. Archivos locales sin seguimiento preservados.
 
 > Fuente operativa de diseño y estado. La auditoría técnica base está en [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md) y la evidencia nueva de runtime en [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md). Los informes antiguos de aldeas/asedios/A2/C4 son historia, no backlog.
 
@@ -29,9 +29,9 @@ Las aldeas vanilla de Minecraft permanecen intactas.
 - Mana Berry, Arcane Seed, Flora's Vigor y Blooming Sanctuary.
 - Worker Wisps: recolección, agricultura, tala, minería y combate según contrato.
 
-### Refugio temporal del domo — correcciones implementadas; falta validar cliente
+### Refugio temporal del domo — implementación integrada; cliente cargado; mesa pendiente de interacción
 
-El refugio ya está integrado en `feature/autonomous-village`; no se debe duplicar la habilidad ni volver a plantear su integración desde una rama anterior. Las correcciones aprobadas el 24-dic-2026 están implementadas: cooldown persistente de 12,000 ticks por jugador, mesa temporal con `CraftingMenu`/`CraftingScreen` vanilla y escudo de hombre lobo con duración 160 ticks + puntos y cooldown de 40 ticks. `compileJava` y las dos pruebas focalizadas pasan. Falta la validación de la interfaz de mesa en cliente real; no se declara como verificada por compilación. Evidencia y criterios: [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md). Diseño/evidencia histórica: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
+El refugio ya está integrado en `feature/autonomous-village`; no se debe duplicar la habilidad ni volver a plantear su integración desde una rama anterior. Las correcciones aprobadas el 24-dic-2026 están implementadas: cooldown persistente de 12,000 ticks por jugador, mesa temporal con `CraftingMenu`/`CraftingScreen` vanilla y escudo de hombre lobo con duración 160 ticks + puntos y cooldown de 40 ticks. La compilación y las dos pruebas focalizadas anteriores pasan. El 24-dic local / 25-dic UTC AegisDesk arrancó Minecraft 1.21.1/NeoForge 21.1.249 con Java 21, LWJGL 3.3.3+5 y OpenGL llvmpipe; el mundo desechable `VisualWorld` llegó a `worldReady=true`, `integratedServerStarted=true` y `playerJoinedGame=true`. La mesa no se abrió: la interacción UI permanece NOT_RUN porque el arnés no ofrece entrada de teclado/ratón. Captura y SHA-256 están registrados en el plan. Evidencia y criterios: [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md). Diseño/evidencia histórica: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
 
 **Límites obligatorios:** no tocar Ice Spear, `SkillsIconHudOverlay`, el administrador general de cooldowns ni otras habilidades. Mantener los cooldowns compartidos por familia/icono. El cooldown del refugio no se cancela al romperlo, cambiar de dimensión, desconectarse o reiniciar; no crear `ShelterSavedData` ni un registro global de refugios.
 
@@ -54,7 +54,7 @@ El detalle de cada prueba, comandos, jobs y archivos está en el [addendum de ru
 
 ## 3. Pendientes y límites de evidencia
 
-No hay defectos adicionales confirmados en los sistemas ya cerrados. La implementación de refugio/mesa y escudo está incorporada y validada en compilación/pruebas focalizadas. Queda pendiente la prueba gráfica de la mesa y la publicación del cambio.
+No hay defectos adicionales confirmados en los sistemas ya cerrados. La implementación de refugio/mesa y escudo está incorporada y validada en compilación/pruebas focalizadas previas. La prueba gráfica confirmó que el cliente real inicia y entra a un mundo desechable con servidor integrado; no se ha probado aún el clic/apertura de la mesa, por lo que esa interacción permanece NOT_RUN. El arnés actual no permite entrada de teclado/ratón y prohíbe automatización sintética; hace falta una sonda de cliente que verifique el flujo real sin intervención humana o una prueba manual controlada.
 
 ### Skills — funcionalidad cerrada
 

@@ -1,6 +1,6 @@
 # PENDIENTES CONFIRMADOS — DevilRPG
 
-**Actualizado:** 24-dic-2026  
+**Actualizado:** 24-dic-2026 (validación gráfica completada; UTC 25-dic)  
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
@@ -11,7 +11,7 @@ No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcc
 ### Correcciones implementadas — refugio y escudo de hombre lobo (24-dic-2026)
 
 - **Refugio SoulShieldVine — PASS en compilación/prueba NBT:** cooldown fijo de 12,000 ticks por jugador; timestamp de vencimiento serializado en la capability existente. Gate antes de consumir recursos y sin `ShelterSavedData` ni registro global.
-- **Mesa temporal — compilación PASS, UI NOT_RUN:** `ShelterCraftingMenu` deriva de `CraftingMenu`, reporta tipo propio y valida el bloque temporal; pantalla registrada como `CraftingScreen` vanilla. Falta abrirla y probarla en cliente real.
+- **Mesa temporal — compilación PASS; cliente arranca, interacción UI NOT_RUN:** `ShelterCraftingMenu` deriva de `CraftingMenu`, reporta tipo propio y valida el bloque temporal; pantalla registrada como `CraftingScreen` vanilla. AegisDesk ya inició Minecraft 1.21.1/NeoForge con LWJGL y entró a `VisualWorld` (GameDir desechable); la captura y logs confirman mundo listo y servidor integrado. El arnés no dispone de entrada automatizada de teclado/ratón, por lo que no se abrió la mesa ni se validó el menú. Evidencia y limitación documentadas en el plan.
 - **Escudo de hombre lobo — PASS en prueba focalizada:** duración de 160 ticks + puntos; cooldown de 40 ticks desde la activación; permite reactivar antes de que termine la absorción. Coste y condiciones de Rage preservados.
 - Evidencia de validación, criterios de aceptación y limitaciones: [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
 - Diseño/evidencia anterior del refugio: [PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md](PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md).
