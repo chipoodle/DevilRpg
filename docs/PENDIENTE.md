@@ -15,7 +15,7 @@ No quedan pendientes administrativos confirmados de la sincronización/limpieza 
 - **GitHub Actions:** filtros cambiados a `feature/autonomous-village`; ejecución #20 en `bcb15133` con Java 21 y `./gradlew build`: PASS.
 - **Stashes:** ambos históricos fueron auditados y eliminados al confirmar que sus cambios están integrados o reemplazados. `git stash list` vacío.
 - **Rama temporal:** `feature/soulshieldvine-temporary-shelter` (`b81c074b`) estaba integrada; referencias local y remota eliminadas. Solo queda `feature/autonomous-village`.
-- **Sincronización:** HEAD local y origin coinciden en `bcb15133`; 0/0 divergencia, sin cambios rastreados pendientes.
+- **Sincronización:** HEAD local y origin coinciden después del push documental final; 0/0 divergencia, sin cambios rastreados pendientes. El build CI PASS del código/workflow se ejecutó sobre `bcb15133`.
 - **Entorno local:** se preservaron y restauraron los 143 archivos/rutas no rastreados (AppData/Python, JAR, fuentes extraídas y texturas). Siguen sin incluirse en Git.
 
 La repetición local adicional de `gradle build` se detuvo después de que la misma tarea terminara PASS en GitHub Actions; se clasifica como CANCELADA/REDUNDANTE, no como fallo. Las pruebas focalizadas locales anteriores (compilación y 27 checks del refugio/escudo) habían pasado.

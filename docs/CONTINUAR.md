@@ -8,7 +8,7 @@ DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas 
 
 Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Git verificado al cierre del 26-dic:** rama predeterminada `feature/autonomous-village`; HEAD `bcb15133f69390d03a7accf02c8aec199ba1bb0f`, idéntico a `origin/feature/autonomous-village` (0/0 divergencia). Única rama local y remota. Se preservaron y restauraron los 143 elementos locales no rastreados; stashes vacíos. Las referencias de `feature/soulshieldvine-temporary-shelter` fueron eliminadas tras comprobar su integración. El workflow GitHub Actions está corregido y CI PASS. Auditoría: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
+**Git verificado al cierre del 26-dic:** rama predeterminada `feature/autonomous-village`; HEAD local y `origin/feature/autonomous-village` idénticos después del push documental final (0/0 divergencia). El commit de código/workflow `bcb15133` obtuvo CI PASS en la ejecución #20; el commit posterior solo actualizó documentación. Única rama local y remota. Se preservaron y restauraron los 143 elementos locales no rastreados; stashes vacíos. Las referencias de `feature/soulshieldvine-temporary-shelter` fueron eliminadas tras comprobar su integración. El workflow GitHub Actions está corregido y CI PASS. Auditoría: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
 ## Cierre runtime 22-dic-2026
 

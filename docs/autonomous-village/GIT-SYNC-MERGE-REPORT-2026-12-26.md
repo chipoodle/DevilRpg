@@ -2,7 +2,7 @@
 
 **Repositorio:** `chipoodle/DevilRpg`  
 **Rama predeterminada y de trabajo:** `feature/autonomous-village`  
-**HEAD final verificado:** `bcb15133f69390d03a7accf02c8aec199ba1bb0f` (`origin/feature/autonomous-village`)
+**Commit de código/workflow con CI PASS:** `bcb15133f69390d03a7accf02c8aec199ba1bb0f`. El cierre documental se publicó posteriormente en `feature/autonomous-village`; HEAD local y origin se verificaron idénticos después del último push.
 
 ## 1. Sincronización de la rama principal
 
