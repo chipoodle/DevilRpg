@@ -3,8 +3,8 @@
 **Actualizado:** 26-dic-2026 (prueba unattended de menú de refugio)  
 **Repositorio:** chipoodle/DevilRpg  
 **Rama observada al documentar:** feature/autonomous-village  
-**HEAD local observado al iniciar esta implementación:** f2ddc5a8 (sincronizado con origin/feature/autonomous-village).  
-**Estado tras la implementación:** cambios de refugio/mesa y escudo incorporados; compilación y pruebas focalizadas PASS. El 26-dic-2026 una prueba unattended real confirmó que el servidor abre `ShelterCraftingMenu` y el cliente muestra `CraftingScreen` estable durante 40 ticks (46 slots). Recetas, resultado, shift-click y cierre no se han probado explícitamente. Archivos locales sin seguimiento preservados.
+**HEAD verificado al cierre del 26-dic-2026:** `017eeb0c808d9e88bcc2b56c41487528737f2e9e`, idéntico a `origin/feature/autonomous-village` tras `git fetch` (0 commits locales/remotos de divergencia).  
+**Estado de implementación y validación:** refugio/mesa y escudo incorporados; compilación y 27 comprobaciones focalizadas PASS. El 26-dic-2026 una prueba real unattended confirmó `ShelterCraftingMenu`, `CraftingScreen` vanilla estable durante 40 ticks (46 slots), receta `OAK_LOG` → `4 OAK_PLANKS`, resultado, `QUICK_MOVE`, consumo del ingrediente y cierre normal iniciado por el cliente. Resultado server/client: `verdict=PASS`; cliente y servidor terminaron con `exitCode=0`. Evidencia en `build/visual-tests/shelter-menu-full-probe/server-result.txt` y `client-result.txt`, y en [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md). Los archivos locales no rastreados se preservan sin incorporarlos al commit.
 
 > Fuente operativa de diseño y estado. La auditoría técnica base está en [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md) y la evidencia nueva de runtime en [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md). Los informes antiguos de aldeas/asedios/A2/C4 son historia, no backlog.
 
