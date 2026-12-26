@@ -21,11 +21,14 @@ import java.nio.file.Path;
 @EventBusSubscriber(modid = DevilRpg.MODID, value = Dist.CLIENT)
 public final class ShelterMenuClientProbe {
     private static final boolean ON = Boolean.getBoolean("devilrpg.shelterMenuProbe");
-    private static final int OPEN_TIMEOUT_TICKS = 160;
+    private static final int OPEN_TIMEOUT_TICKS = 400;
     private static final int REQUIRED_STABLE_TICKS = 40;
     private static int ticks;
     private static int stableTicks;
     private static boolean finished;
+    private static boolean sawMenu;
+    private static int closedTicks;
+    private static boolean closeRequested;
 
     private ShelterMenuClientProbe() {}
 
@@ -50,22 +53,43 @@ public final class ShelterMenuClientProbe {
             boolean correctScreen = mc.screen instanceof CraftingScreen;
             boolean vanillaSlots = correctMenu && mc.player.containerMenu.slots.size() == 46;
             if (correctMenu && correctScreen && vanillaSlots) {
+                sawMenu = true;
                 stableTicks++;
-                if (stableTicks >= REQUIRED_STABLE_TICKS) {
-                    finish(mc, "PASS", "ShelterCraftingMenu + CraftingScreen stable for "
-                            + stableTicks + " ticks; vanillaSlots=46");
+                if (stableTicks >= REQUIRED_STABLE_TICKS && !closeRequested
+                        && readServerResult().contains("closeReady=true")) {
+                    closeRequested = true;
+                    mc.player.closeContainer();
                 }
                 return;
             }
-            if (stableTicks > 0) {
-                finish(mc, "FAIL", "menu/screen closed before stability window; menu="
-                        + mc.player.containerMenu.getClass().getName() + ", screen="
-                        + (mc.screen == null ? "null" : mc.screen.getClass().getName()));
+            if (sawMenu && mc.player.containerMenu == mc.player.inventoryMenu && mc.screen == null) {
+                closedTicks++;
+                if (stableTicks >= REQUIRED_STABLE_TICKS && closedTicks >= 5) {
+                    String serverResult = readServerResult();
+                    boolean serverPass = serverResult.contains("verdict=PASS");
+                    finish(mc, serverPass ? "PASS" : "FAIL",
+                            "CraftingScreen stable for " + stableTicks + " ticks; closed vanilla; server checks: "
+                                    + serverResult.replace('\n', ' '));
+                }
+                return;
+            }
+            if (sawMenu && stableTicks < REQUIRED_STABLE_TICKS) {
+                finish(mc, "FAIL", "menu/screen closed before stability window");
                 return;
             }
         }
         if (ticks >= OPEN_TIMEOUT_TICKS) {
             finish(mc, "FAIL", "timed out waiting for ShelterCraftingMenu and CraftingScreen");
+        }
+    }
+
+    private static String readServerResult() {
+        try {
+            Path root = Path.of(System.getProperty("devilrpg.shelterMenuProbe.root",
+                    "build/visual-tests/shelter-menu-probe")).toAbsolutePath().normalize();
+            return Files.readString(root.resolve("server-result.txt"), StandardCharsets.UTF_8);
+        } catch (Exception error) {
+            return "server-result-unavailable: " + error.getClass().getSimpleName();
         }
     }
 

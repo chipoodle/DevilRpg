@@ -128,14 +128,16 @@ Get-CimInstance Win32_Process -Filter "Name like 'java%'" |
 
 ## 8. Evidencia de referencia
 
-### Prueba unattended de la mesa temporal — 26-dic-2026
+### Prueba unattended de mesa temporal — matriz funcional completada (26-dic-2026)
 
-- **PASS — servidor integrado:** Minecraft 1.21.1/NeoForge inició en el GameDir desechable `build/visual-tests/game/shelter-menu-probe-20261226`; `worldReady=true`, `integratedServerStarted=true`, `playerJoinedGame=true`, salida Gradle `BUILD SUCCESSFUL` y `exitCode=0`.
-- **PASS — apertura server-side:** el probe colocó una mesa temporal junto al jugador y llamó a `ShelterCraftingTableBlock.openCraftingMenu`, el mismo método usado por `useWithoutItem`. El servidor confirmó `serverMenuValid=true` y `ShelterCraftingMenu`.
-- **PASS — pantalla cliente:** el cliente recibió `ShelterCraftingMenu` y `CraftingScreen`, con 46 slots, estables durante 40 ticks. Resultado: `client-result.txt`, `verdict=PASS`, `ticks=149`, `stableTicks=40`.
-- **Cierre:** cliente y servidor integrado terminaron normalmente; `exitCode=0`. No se usaron clics, teclado ni cambios de foco. No se generó captura de pantalla en esta ejecución.
-- **No cubierto:** recetas concretas, resultado de crafteo, shift-click y cierre manual/vanilla no se probaron explícitamente. El PASS demuestra apertura y estabilidad del menú, no toda la matriz de aceptación de crafteo.
-- **Segundo intento:** se abortó de forma controlada antes de que el mundo estuviera listo (`worldReady=false`, `exitCode=143`); no se contabiliza como prueba ni como fallo del producto.
+- **PASS — cliente/servidor real:** sesión `91a7953b-de94-42ed-870c-c82f46d11252`, Minecraft 1.21.1 / NeoForge 21.1.249, Java 21, LWJGL 3.3.3+5; GameDir desechable `build/visual-tests/game/shelter-menu-full-20261226e`, mundo `VisualWorld`. `worldReady=true`, `integratedServerStarted=true`, `playerJoinedGame=true`, `BUILD SUCCESSFUL`, `exitCode=0`.
+- **PASS — apertura:** el servidor colocó la mesa temporal y llamó al método compartido `ShelterCraftingTableBlock.openCraftingMenu` (el mismo camino que `useWithoutItem`). `ShelterCraftingMenu.stillValid=true`; el cliente mostró `CraftingScreen` vanilla con 46 slots durante 40 ticks.
+- **PASS — receta y resultado:** el probe colocó un `OAK_LOG` en la cuadrícula mediante los slots de inventario y crafting del menú; vanilla resolvió la receta y mostró `4 OAK_PLANKS` en el slot de resultado (`recipeResult=true`).
+- **PASS — shift-click:** `ClickType.QUICK_MOVE` sobre el slot de resultado transfirió las cuatro tablas al inventario (`shiftClickTransferred=true`) y consumió el ingrediente (`craftingInputConsumed=true`). El menú siguió siendo válido tras el crafteo (`stillValidAfterCraft=true`).
+- **PASS — cierre vanilla desde cliente:** el cliente ejecutó `LocalPlayer.closeContainer()`, que envía el paquete normal de cierre; el servidor confirmó el regreso a `inventoryMenu` (`clientRequestedClose=true`). La pantalla quedó cerrada y el cliente verificó el resultado final.
+- **Evidencia:** `build/visual-tests/shelter-menu-full-probe/server-result.txt` y `client-result.txt`. Ambos reportan `verdict=PASS`; el cliente registró `ticks=154`, `stableTicks=40`. Logs: `[SHELTER_MENU_PROBE] server opened`, `recipe/shift-click checks complete`, `crafting and client close verification: verdict=PASS` y `CLIENT PASS`.
+- **Cierre unattended:** cliente y servidor integrado terminaron normalmente, guardaron las dimensiones y finalizaron con `exitCode=0`. No se usaron clics, teclado, SendKeys ni cambios de foco. El backend de audio no estuvo disponible (errores no fatales de narrator/OpenAL); no afectó la carga del mundo ni las comprobaciones.
+- **Intentos abortados anteriores:** los intentos `c4d26e63`, `5292a503`, `b9a9d74f` y `755924b9` se detuvieron durante el arranque, antes de `worldReady`; no se contabilizan como fallos del producto. La ejecución válida y completa es la sesión indicada arriba.
 
 Los probes son opt-in mediante `-Ddevilrpg.shelterMenuProbe=true`; su salida se dirige con `-Ddevilrpg.shelterMenuProbe.root=<directorio>`. En ejecución normal, la propiedad está desactivada y los handlers retornan sin ejecutar la sonda.
 
