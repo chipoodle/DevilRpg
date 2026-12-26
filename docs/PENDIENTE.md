@@ -4,9 +4,18 @@
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
-## Pendientes confirmados
+## Pendientes funcionales confirmados
 
-No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcciones acotadas de refugio/mesa y escudo ya están implementadas; compilación y pruebas focalizadas PASS. La matriz runtime unattended de la mesa también PASS: apertura, `CraftingScreen` estable, receta vanilla representativa, resultado, shift-click, consumo del ingrediente y cierre iniciado desde cliente. No quedan pendientes de validación de esta tarea. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
+No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcciones acotadas de refugio/mesa y escudo ya están implementadas; compilación y pruebas focalizadas PASS. La matriz runtime unattended de la mesa también PASS: apertura, `CraftingScreen` estable, receta vanilla representativa, resultado, shift-click, consumo del ingrediente y cierre iniciado desde cliente. No quedan pendientes funcionales de esta tarea. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
+
+## Pendientes administrativos del repositorio (no funcionales)
+
+1. **GitHub Actions:** `.github/workflows/gradle.yml` todavía usa `master` para `push` y `pull_request`, pero el default del repositorio es `feature/autonomous-village` y no hay rama `master`. No se encontró una ejecución `push` para HEAD `141c84c7`. Falta ajustar los filtros y verificar CI. La compilación local con Gradle Wrapper 8.8/Java 21 y las dos suites del refugio/escudo pasó.
+2. **Stashes:** conservar `stash@{0}` (`b936ae44...`, resumable zombie pursuit + Qwen probe) y `stash@{1}` (`1ea2b1c6...`, respaldo de sincronización) hasta poder revisar sus diffs completos. AegisDesk solo permite listar; en esta sesión el Desktop Commander registrado estaba offline. No aplicar ni eliminar a ciegas.
+3. **Rama temporal integrada:** `feature/soulshieldvine-temporary-shelter` (`b81c074b`) ya es ancestro de la principal; comparación remota reporta 11 commits de avance desde esa base y 0 de retroceso. No requiere merge. Las refs local y remota siguen presentes. La limpieza local espera a que pueda hacerse con el árbol limpio, sin tocar los 143 elementos no rastreados.
+4. **Entorno local:** preservar los 143 archivos/rutas no rastreados (AppData/Python, JAR, fuentes extraídas y texturas). No borrarlos ni agregarlos al repo como parte de la limpieza.
+
+Detalle y evidencia: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
 ### Correcciones implementadas — refugio y escudo de hombre lobo (24-dic-2026)
 

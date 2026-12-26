@@ -8,7 +8,7 @@ DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas 
 
 Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Git verificado al cierre del 26-dic:** `feature/autonomous-village`, HEAD `017eeb0c808d9e88bcc2b56c41487528737f2e9e`, idéntico a `origin/feature/autonomous-village` tras `git fetch` (0 commits de divergencia). El commit `073ab456` de Glow Vine permanece intacto en el historial. Se preservaron los archivos locales no rastreados y los dos stashes preexistentes.
+**Git verificado el 26-dic:** rama predeterminada `feature/autonomous-village`; HEAD base `141c84c72837ac774fa12d8e0b5520412405d6e4`, idéntico a origin después de `git fetch` (0/0 divergencia). El commit `073ab456` de Glow Vine permanece en el historial. Se preservan los 143 elementos locales no rastreados y los dos stashes históricos. La auditoría de integración, ramas, stashes y CI está en [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
 ## Cierre runtime 22-dic-2026
 
@@ -26,7 +26,7 @@ No hay defectos de producción adicionales confirmados en los sistemas cerrados.
 
 Se completó el [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md): cooldown persistente del refugio en la capability del jugador, menú temporal derivado de `CraftingMenu` con `CraftingScreen` vanilla y ajuste de duración/cooldown del escudo de hombre lobo. La compilación y las 27 comprobaciones focalizadas pasaron. La prueba runtime unattended cubrió apertura real, estabilidad de 46 slots por 40 ticks, receta/resultados vanilla, `QUICK_MOVE`, consumo del ingrediente y cierre iniciado por el cliente. Evidencia: `build/visual-tests/shelter-menu-full-probe/server-result.txt` y `client-result.txt`, además de [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
 
-**No quedan pendientes funcionales confirmados de esta tarea.** El último commit `017eeb0c` ya está publicado y coincide con origin. `lint --strict` no se considera aprobado: el proyecto no define la tarea Gradle `lint`.
+**No quedan pendientes funcionales confirmados de esta tarea.** La rama de trabajo está sincronizada; la rama temporal de refugio ya está integrada (no requiere otro merge), aunque su referencia sigue presente. `lint --strict` no se considera aprobado: el proyecto no define la tarea Gradle `lint`. El workflow de GitHub Actions aún apunta a `master`, no al default actual; está registrado como pendiente de CI en el informe Git.
 
 Al continuar, no reabrir sistemas cerrados ni tocar Ice Spear, HUD general, gestor general de cooldowns u otras habilidades. Mantener cooldowns agrupados por familia/icono. No crear registro global de refugios. Preservar el commit `073ab456`, los archivos locales no rastreados, GameDirs y evidencia.
 
@@ -37,8 +37,12 @@ Al continuar, no reabrir sistemas cerrados ni tocar Ice Spear, HUD general, gest
 
 La interfaz AegisDesk disponible en esta sesión lista los stashes pero no expone una operación de lectura `stash show`; GitHub tampoco conoce esos objetos locales. No se aplicaron ni eliminaron. **Disposición segura actual: conservar ambos** hasta que se pueda inspeccionar su diff local completo; no es responsable recomendar merge o drop usando solo sus mensajes.
 
-### Rama local residual
+### Rama temporal de refugio — ya integrada, referencias conservadas
 
-`feature/soulshieldvine-temporary-shelter` apunta a `b81c074b`, commit que ya aparece integrado en el historial actual de `feature/autonomous-village`. Es candidata a eliminación local, pero el borrado seguro exige árbol limpio. Los archivos no rastreados del entorno hacen que el worktree no esté limpio; se conserva la rama y no se usa.
+`feature/soulshieldvine-temporary-shelter` apunta a `b81c074b` tanto localmente como en origin. La comparación `b81c074b...141c84c7` reportó `ahead_by=11`, `behind_by=0` y merge-base igual a `b81c074b`: la rama completa ya es ancestro de la principal y no requiere merge adicional. No hay PR abierto. Las referencias local/remota permanecen por ahora; la eliminación local exige árbol limpio y hoy hay 143 rutas no rastreadas que se preservan. La referencia remota tampoco se borró.
+
+### GitHub Actions — pendiente de CI
+
+`.github/workflows/gradle.yml` filtra `push` y `pull_request` por `master`, pero el repositorio no tiene esa rama: el default es `feature/autonomous-village`. No apareció ejecución `push` para HEAD `141c84c7`. La compilación y pruebas focalizadas pasaron localmente; falta corregir el filtro y comprobar una ejecución de Actions.
 
 No volver a usar checkpoints históricos como estado actual.
