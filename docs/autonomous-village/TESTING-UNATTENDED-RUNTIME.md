@@ -128,6 +128,17 @@ Get-CimInstance Win32_Process -Filter "Name like 'java%'" |
 
 ## 8. Evidencia de referencia
 
+### Prueba unattended de la mesa temporal — 26-dic-2026
+
+- **PASS — servidor integrado:** Minecraft 1.21.1/NeoForge inició en el GameDir desechable `build/visual-tests/game/shelter-menu-probe-20261226`; `worldReady=true`, `integratedServerStarted=true`, `playerJoinedGame=true`, salida Gradle `BUILD SUCCESSFUL` y `exitCode=0`.
+- **PASS — apertura server-side:** el probe colocó una mesa temporal junto al jugador y llamó a `ShelterCraftingTableBlock.openCraftingMenu`, el mismo método usado por `useWithoutItem`. El servidor confirmó `serverMenuValid=true` y `ShelterCraftingMenu`.
+- **PASS — pantalla cliente:** el cliente recibió `ShelterCraftingMenu` y `CraftingScreen`, con 46 slots, estables durante 40 ticks. Resultado: `client-result.txt`, `verdict=PASS`, `ticks=149`, `stableTicks=40`.
+- **Cierre:** cliente y servidor integrado terminaron normalmente; `exitCode=0`. No se usaron clics, teclado ni cambios de foco. No se generó captura de pantalla en esta ejecución.
+- **No cubierto:** recetas concretas, resultado de crafteo, shift-click y cierre manual/vanilla no se probaron explícitamente. El PASS demuestra apertura y estabilidad del menú, no toda la matriz de aceptación de crafteo.
+- **Segundo intento:** se abortó de forma controlada antes de que el mundo estuviera listo (`worldReady=false`, `exitCode=143`); no se contabiliza como prueba ni como fallo del producto.
+
+Los probes son opt-in mediante `-Ddevilrpg.shelterMenuProbe=true`; su salida se dirige con `-Ddevilrpg.shelterMenuProbe.root=<directorio>`. En ejecución normal, la propiedad está desactivada y los handlers retornan sin ejecutar la sonda.
+
 Ejecuciones del 03-dic-2026 con esta configuración entraron directo al servidor integrado y terminaron solas; la
 primera versión del probe del incidente falló exactamente por no tener `options.txt`, no tener `LevelName`
 coincidente y no cerrar el menú. Esa es la regresión que esta política evita.

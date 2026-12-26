@@ -1,6 +1,7 @@
 package com.chipoodle.devilrpg.block;
 
 import com.chipoodle.devilrpg.blockentity.TemporaryShelterBlockEntity;
+import com.chipoodle.devilrpg.init.ModBlocks;
 import com.chipoodle.devilrpg.init.ModEntityBlocks;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -38,12 +39,23 @@ public class ShelterCraftingTableBlock extends CraftingTableBlock implements Ent
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                    BlockHitResult hit) {
         if (!level.isClientSide) {
-            player.openMenu(new SimpleMenuProvider(
-                    (containerId, inventory, user) -> new ShelterCraftingMenu(
-                            containerId, inventory, ContainerLevelAccess.create(level, pos)),
-                    Component.translatable("container.crafting")));
+            openCraftingMenu(level, pos, player);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /**
+     * Shared server-side opening path used by the block interaction and the unattended
+     * integration probe. The probe therefore exercises the same MenuProvider factory.
+     */
+    public static void openCraftingMenu(Level level, BlockPos pos, Player player) {
+        if (level.isClientSide || !level.getBlockState(pos).is(ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK.get())) {
+            return;
+        }
+        player.openMenu(new SimpleMenuProvider(
+                (containerId, inventory, user) -> new ShelterCraftingMenu(
+                        containerId, inventory, ContainerLevelAccess.create(level, pos)),
+                Component.translatable("container.crafting")));
     }
 
     @Nullable
