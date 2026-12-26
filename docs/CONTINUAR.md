@@ -8,7 +8,7 @@ DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas 
 
 Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Git verificado el 26-dic:** rama predeterminada `feature/autonomous-village`; HEAD base `141c84c72837ac774fa12d8e0b5520412405d6e4`, idéntico a origin después de `git fetch` (0/0 divergencia). El commit `073ab456` de Glow Vine permanece en el historial. Se preservan los 143 elementos locales no rastreados y los dos stashes históricos. La auditoría de integración, ramas, stashes y CI está en [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
+**Git verificado al cierre del 26-dic:** rama predeterminada `feature/autonomous-village`; HEAD `bcb15133f69390d03a7accf02c8aec199ba1bb0f`, idéntico a `origin/feature/autonomous-village` (0/0 divergencia). Única rama local y remota. Se preservaron y restauraron los 143 elementos locales no rastreados; stashes vacíos. Las referencias de `feature/soulshieldvine-temporary-shelter` fueron eliminadas tras comprobar su integración. El workflow GitHub Actions está corregido y CI PASS. Auditoría: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
 ## Cierre runtime 22-dic-2026
 
@@ -26,23 +26,23 @@ No hay defectos de producción adicionales confirmados en los sistemas cerrados.
 
 Se completó el [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md): cooldown persistente del refugio en la capability del jugador, menú temporal derivado de `CraftingMenu` con `CraftingScreen` vanilla y ajuste de duración/cooldown del escudo de hombre lobo. La compilación y las 27 comprobaciones focalizadas pasaron. La prueba runtime unattended cubrió apertura real, estabilidad de 46 slots por 40 ticks, receta/resultados vanilla, `QUICK_MOVE`, consumo del ingrediente y cierre iniciado por el cliente. Evidencia: `build/visual-tests/shelter-menu-full-probe/server-result.txt` y `client-result.txt`, además de [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
 
-**No quedan pendientes funcionales confirmados de esta tarea.** La rama de trabajo está sincronizada; la rama temporal de refugio ya está integrada (no requiere otro merge), aunque su referencia sigue presente. `lint --strict` no se considera aprobado: el proyecto no define la tarea Gradle `lint`. El workflow de GitHub Actions aún apunta a `master`, no al default actual; está registrado como pendiente de CI en el informe Git.
+**No quedan pendientes funcionales ni administrativos confirmados de esta tarea.** La rama principal está sincronizada con origin. La rama temporal de refugio estaba integrada y sus referencias local/remota ya fueron retiradas. Ambos stashes históricos fueron auditados y eliminados al comprobar que no contenían cambios únicos vigentes. GitHub Actions ejecutó `./gradlew build` en Java 21 para `bcb15133` y terminó PASS. `lint --strict` no se declara aprobado: el proyecto no define la tarea Gradle `lint`.
 
 Al continuar, no reabrir sistemas cerrados ni tocar Ice Spear, HUD general, gestor general de cooldowns u otras habilidades. Mantener cooldowns agrupados por familia/icono. No crear registro global de refugios. Preservar el commit `073ab456`, los archivos locales no rastreados, GameDirs y evidencia.
 
-### Stashes históricos — preservados, sin decisión destructiva
+### Stashes históricos — auditados y retirados
 
-- `stash@{0}` (`b936ae44ebdab082ae33900763696dbfddd03316`): creado sobre `fix/nav-planner-resumable-zombies`; mensaje: `WIP resumable zombie pursuit + temporary Qwen connectivity probe preserved before Soul Wolf integration`.
-- `stash@{1}` (`1ea2b1c6aa2aa98d5cabdc63316159e755d16403`): creado sobre `feature/autonomous-village`; mensaje: `ChatGPT sync backup before integrating origin/feature/autonomous-village`.
+- `b936ae44...` (7-dic, resumable zombie pursuit/Qwen probe): sus cinco cambios rastreados y cuatro archivos del tercer padre aparecen en el historial publicado desde `2d152fb2`; el probe Qwen fue retirado explícitamente en `ab2f3eef`. Sin cambios exclusivos vigentes.
+- `1ea2b1c6...` (4-dic, respaldo de sincronización): contenido cotejado contra el historial. GuardMarchPolicy y su prueba, política de colaboración y documentos históricos están integrados. La antigua prueba de salud de minions fue reemplazada por una aserción más estricta en HEAD; el checkpoint maestro ya existe archivado con advertencia de solo consulta.
 
-La interfaz AegisDesk disponible en esta sesión lista los stashes pero no expone una operación de lectura `stash show`; GitHub tampoco conoce esos objetos locales. No se aplicaron ni eliminaron. **Disposición segura actual: conservar ambos** hasta que se pueda inspeccionar su diff local completo; no es responsable recomendar merge o drop usando solo sus mensajes.
+Ambos stashes fueron eliminados después de comparar su contenido. `git stash list` quedó vacío. Se creó y luego retiró una stash temporal de protección para devolver intactos los 143 elementos locales no rastreados.
 
-### Rama temporal de refugio — ya integrada, referencias conservadas
+### Rama temporal de refugio — referencias eliminadas
 
-`feature/soulshieldvine-temporary-shelter` apunta a `b81c074b` tanto localmente como en origin. La comparación `b81c074b...141c84c7` reportó `ahead_by=11`, `behind_by=0` y merge-base igual a `b81c074b`: la rama completa ya es ancestro de la principal y no requiere merge adicional. No hay PR abierto. Las referencias local/remota permanecen por ahora; la eliminación local exige árbol limpio y hoy hay 143 rutas no rastreadas que se preservan. La referencia remota tampoco se borró.
+`feature/soulshieldvine-temporary-shelter` apuntaba a `b81c074b`, ya integrado en `feature/autonomous-village` (11 commits posteriores, 0 de retroceso). Se eliminó la rama local con `git branch -d` y la referencia remota mediante la API GitHub DELETE ref. La lista local y la lista remota verificadas contienen únicamente `feature/autonomous-village`.
 
-### GitHub Actions — pendiente de CI
+### GitHub Actions — corregido y verificado
 
-`.github/workflows/gradle.yml` filtra `push` y `pull_request` por `master`, pero el repositorio no tiene esa rama: el default es `feature/autonomous-village`. No apareció ejecución `push` para HEAD `141c84c7`. La compilación y pruebas focalizadas pasaron localmente; falta corregir el filtro y comprobar una ejecución de Actions.
+`.github/workflows/gradle.yml` ahora filtra `push` y `pull_request` por `feature/autonomous-village`. La ejecución #20 para `bcb15133` terminó con conclusión SUCCESS; `Build with Gradle` completó `./gradlew build` con Java 21.
 
 No volver a usar checkpoints históricos como estado actual.

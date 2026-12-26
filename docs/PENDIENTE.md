@@ -8,12 +8,17 @@
 
 No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcciones acotadas de refugio/mesa y escudo ya están implementadas; compilación y pruebas focalizadas PASS. La matriz runtime unattended de la mesa también PASS: apertura, `CraftingScreen` estable, receta vanilla representativa, resultado, shift-click, consumo del ingrediente y cierre iniciado desde cliente. No quedan pendientes funcionales de esta tarea. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
 
-## Pendientes administrativos del repositorio (no funcionales)
+## Pendientes administrativos del repositorio
 
-1. **GitHub Actions:** `.github/workflows/gradle.yml` todavía usa `master` para `push` y `pull_request`, pero el default del repositorio es `feature/autonomous-village` y no hay rama `master`. No se encontró una ejecución `push` para HEAD `141c84c7`. Falta ajustar los filtros y verificar CI. La compilación local con Gradle Wrapper 8.8/Java 21 y las dos suites del refugio/escudo pasó.
-2. **Stashes:** conservar `stash@{0}` (`b936ae44...`, resumable zombie pursuit + Qwen probe) y `stash@{1}` (`1ea2b1c6...`, respaldo de sincronización) hasta poder revisar sus diffs completos. AegisDesk solo permite listar; en esta sesión el Desktop Commander registrado estaba offline. No aplicar ni eliminar a ciegas.
-3. **Rama temporal integrada:** `feature/soulshieldvine-temporary-shelter` (`b81c074b`) ya es ancestro de la principal; comparación remota reporta 11 commits de avance desde esa base y 0 de retroceso. No requiere merge. Las refs local y remota siguen presentes. La limpieza local espera a que pueda hacerse con el árbol limpio, sin tocar los 143 elementos no rastreados.
-4. **Entorno local:** preservar los 143 archivos/rutas no rastreados (AppData/Python, JAR, fuentes extraídas y texturas). No borrarlos ni agregarlos al repo como parte de la limpieza.
+No quedan pendientes administrativos confirmados de la sincronización/limpieza del 26-dic-2026:
+
+- **GitHub Actions:** filtros cambiados a `feature/autonomous-village`; ejecución #20 en `bcb15133` con Java 21 y `./gradlew build`: PASS.
+- **Stashes:** ambos históricos fueron auditados y eliminados al confirmar que sus cambios están integrados o reemplazados. `git stash list` vacío.
+- **Rama temporal:** `feature/soulshieldvine-temporary-shelter` (`b81c074b`) estaba integrada; referencias local y remota eliminadas. Solo queda `feature/autonomous-village`.
+- **Sincronización:** HEAD local y origin coinciden en `bcb15133`; 0/0 divergencia, sin cambios rastreados pendientes.
+- **Entorno local:** se preservaron y restauraron los 143 archivos/rutas no rastreados (AppData/Python, JAR, fuentes extraídas y texturas). Siguen sin incluirse en Git.
+
+La repetición local adicional de `gradle build` se detuvo después de que la misma tarea terminara PASS en GitHub Actions; se clasifica como CANCELADA/REDUNDANTE, no como fallo. Las pruebas focalizadas locales anteriores (compilación y 27 checks del refugio/escudo) habían pasado.
 
 Detalle y evidencia: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
@@ -40,7 +45,7 @@ Detalle y evidencia: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GI
 - **Worker Wisp:** nueve slots, cuotas, timestamps y offhand restaurados por NBT.
 - **Minions:** restauración de Soul Wolf, Soul Bear, Wisp Health, Wisp Archer y Worker Wisp; owner/UUID/listas e inventario Worker conservados.
 - **Plantas:** Mana Berry y Arcane Seed colocables/supervivientes en Overworld, Nether y End.
-- **Skills:** handler server-side `SkillPointSpendPayload` para Mana Pool verificado; solo falta el click/transporte real desde cliente.
+- **Skills:** handler server-side `SkillPointSpendPayload` para Mana Pool verificado. La UI de cliente tiene pruebas reales previas y el usuario confirmó la compra/asignación en el juego; la traza correlacionada clic→paquete→HUD no está instrumentada, pero no es un pendiente funcional.
 
 ## Condición conocida, no backlog
 
