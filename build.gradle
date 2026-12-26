@@ -1,5 +1,6 @@
 plugins {
     id 'java-library'
+    id 'checkstyle'
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
@@ -461,6 +462,28 @@ publishing {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
     options.compilerArgs += ['-Xmaxerrs', '5000'] // Show all errors during migration
+}
+
+// Static analysis is a development/verification tool only; it is never packaged with the mod.
+checkstyle {
+    toolVersion = '14.5.0'
+    configFile = layout.projectDirectory.file('checkstyle.xml').asFile
+}
+
+tasks.withType(org.gradle.api.plugins.quality.Checkstyle).configureEach {
+    // Initial baseline: publish findings without making legacy violations fail build/check.
+    ignoreFailures = true
+    showViolations = true
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.register('lint') {
+    group = 'verification'
+    description = 'Runs Checkstyle on production and standard test Java sources (informational baseline).'
+    dependsOn tasks.named('checkstyleMain'), tasks.named('checkstyleTest')
 }
 
 // A2 REMEDIACIÓN 2 · pruebas enfocadas puras (sin servidor de Minecraft).

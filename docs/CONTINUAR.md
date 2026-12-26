@@ -20,7 +20,7 @@ Servidor dedicado real con GameDir desechable:
 - Mana Pool `SkillPointSpendPayload.handle`: PASS server-side.
 - Mana Berry y Arcane Seed en tres dimensiones: PASS.
 
-No hay defectos de producción adicionales confirmados en los sistemas cerrados. Las correcciones aprobadas de refugio/mesa y escudo de hombre lobo están implementadas; `compileJava`, `compileTestJava`, `shelterCombatPolicyTest` (10 checks) y `shelterPlacementPolicyTest` (17 checks) pasaron. La matriz de cliente real unattended de la mesa también pasó: apertura, `CraftingScreen` vanilla, 46 slots estables, receta `OAK_LOG` → `4 OAK_PLANKS`, `QUICK_MOVE`, consumo del ingrediente y cierre vanilla desde el cliente. `lint --strict` no está disponible como tarea Gradle (`Task 'lint' not found`). Skills/Mana Pool se consideran cerradas: existe prueba de cliente real de UI del 1-dic y el usuario confirmó posteriormente la compra/asignación de Mana Pool; el handler server-side también pasó. Ver [PENDIENTE.md](PENDIENTE.md) y el plan de correcciones.
+No hay defectos de producción adicionales confirmados en los sistemas cerrados. Las correcciones aprobadas de refugio/mesa y escudo de hombre lobo están implementadas; `compileJava`, `compileTestJava`, `shelterCombatPolicyTest` (10 checks) y `shelterPlacementPolicyTest` (17 checks) pasaron. La matriz de cliente real unattended de la mesa también pasó: apertura, `CraftingScreen` vanilla, 46 slots estables, receta `OAK_LOG` → `4 OAK_PLANKS`, `QUICK_MOVE`, consumo del ingrediente y cierre vanilla desde el cliente. El análisis estático ahora está disponible con `./gradlew lint` (Checkstyle 14.5.0, baseline informativo). Skills/Mana Pool se consideran cerradas: existe prueba de cliente real de UI del 1-dic y el usuario confirmó posteriormente la compra/asignación de Mana Pool; el handler server-side también pasó. Ver [PENDIENTE.md](PENDIENTE.md) y el plan de correcciones.
 
 ## Cierre de implementación y validación (26-dic-2026)
 
@@ -46,3 +46,7 @@ Ambos stashes fueron eliminados después de comparar su contenido. `git stash li
 `.github/workflows/gradle.yml` ahora filtra `push` y `pull_request` por `feature/autonomous-village`. La ejecución #20 para `bcb15133` terminó con conclusión SUCCESS; `Build with Gradle` completó `./gradlew build` con Java 21.
 
 No volver a usar checkpoints históricos como estado actual.
+
+## Análisis estático Java (26-dic-2026)
+
+`./gradlew lint` ejecuta Checkstyle 14.5.0 sobre `main` y `test`. Inicialmente los hallazgos son informativos y no bloquean build/check; GitHub Actions ejecuta lint y publica `build/reports/checkstyle/` como artefacto. La herramienta no se empaqueta con el mod. Ver [STATIC-ANALYSIS.md](STATIC-ANALYSIS.md).

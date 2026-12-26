@@ -67,6 +67,10 @@ La ausencia de caller de gameplay de `GuardProgression.addTraining` es una condi
 
 No se confirmó ningún defecto de producción que justifique cambiar código o balance. No reabrir sistemas retirados ni validaciones funcionales cerradas.
 
+## Análisis estático Java (26-dic-2026)
+
+Se añadió Checkstyle 14.5.0 con el plugin integrado de Gradle. La tarea `./gradlew lint` analiza `src/main/java` y `src/test/java`; produce reportes HTML/XML en `build/reports/checkstyle/`. La fase inicial es informativa (`ignoreFailures = true`) para medir el baseline legado sin bloquear `build`/`check`. El primer baseline final produjo 242 advertencias en `main` y 19 en `test` (261 en total), sin regla de tabuladores por su ruido heredado. GitHub Actions ejecuta `lint`, luego `build`, y conserva los reportes como artefacto. Checkstyle es una herramienta de desarrollo: no está en `implementation`/`runtimeOnly` ni se empaqueta en el JAR. Configuración y alcance: [STATIC-ANALYSIS.md](STATIC-ANALYSIS.md) y `checkstyle.xml`.
+
 ## 4. Reglas de trabajo
 
 - Para la tarea aprobada del 24-dic, trabajar directamente en `feature/autonomous-village`, conforme a `/workspace/AGENTS.md`; no crear ramas ni worktrees nuevos. Preservar el historial publicado y los archivos locales ajenos.
