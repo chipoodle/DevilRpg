@@ -1,9 +1,11 @@
 # SpawnScaleProfile — Entidades con spawnRule y atributos dinámicos
 
+> **Estado vigente — 26-dic-2026:** el `record` contiene también `maxThreatExtraDifficulty` y `threatFullHours` por perfil. `combinedScaleFactor(distance, threat)` combina el escalado geográfico y temporal; `maximumScaleFactor()` da el límite total para la progresión de guardias. El multiplicador global temporal fue eliminado. Zombie/Vex conservan +80% para preservar el balance anterior. Consulta [el diseño vigente](autonomous-village/WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md); los ejemplos históricos inferiores se han actualizado donde su firma quedó obsoleta.
+
 > **ESTADO DE ESTE DOCUMENTO (puesto al día el 9-oct-2026).** Esto es un **documento de PATRÓN**: explica cómo está
 > montado el escalado por distancia para poder copiarlo en una entidad nueva; **no es una lista de tareas**.
 > **Lo que describe está HECHO y en uso** (comprobado contra el código el 9-oct-2026): las clases de la tabla del §3
-> existen y los métodos del §3 son los del `record` (`spawnprofile/SpawnScaleProfile.java` L37-118).
+> existen y los métodos del patrón siguen en `spawnprofile/SpawnScaleProfile.java`; el estado vigente incluye la fórmula de amenaza temporal por perfil.
 > **El único traspaso vivo es `docs/CONTINUAR.md` (§2.0 = lo abierto HOY)**, y no tiene nada de este fichero.
 >
 > - ⚠️ **OJO: la tabla del §8 no son los números del código de hoy.** Dice `minDistance` 200, `maxDistance` 1500,
@@ -36,6 +38,7 @@ Se crea un **objeto de configuración neutro** (`SpawnScaleProfile`, un `record`
 
 - Los **límites de distancia** (`minDistance`, `maxDistance`).
 - La **base/escala de atributos** (`baseHealth`, `baseSpeed`, `baseDamage`, `maxScaleMultiplier`).
+- La **respuesta temporal por especie** (`threatFullHours`, `maxThreatExtraDifficulty`), sin un multiplicador máximo global.
 - Los **métodos** que derivan las curvas: `probability()`, `normalize()` y `scaleFactor()`.
 
 Lo comparten **la entidad** (para aplicar el escalado) y **su spawnRule** (para la probabilidad de spawn):
@@ -58,7 +61,7 @@ entidad. Ambas dependen solo del perfil (un `record` puro).
 
 | Archivo | Rol |
 |---|---|
-| `SpawnScaleProfile.java` | Record genérico + métodos (`probability`, `normalize`, `scaleFactor`). **El patrón reutilizable.** |
+| `SpawnScaleProfile.java` | Record genérico + métodos (`probability`, `normalizeSpawn`, `normalizePower`, `scaleFactor`, `threatScaleFactor`, `combinedScaleFactor`, `maximumScaleFactor`). **El patrón reutilizable.** |
 | `AggressiveZombieSpawnProfile.java` | Clase neutra que expone la `INSTANCE` concreta del zombie. |
 | `AggressiveZombieEntity.java` | Entidad que se configura sola (captura distancia y escale atributos). |
 | `AggressiveZombieSpawnRule.java` | `CustomSpawnRule` que registra la probabilidad/spawn. |
@@ -75,13 +78,19 @@ entidad. Ambas dependen solo del perfil (un `record` puro).
 ### Métodos de `SpawnScaleProfile`
 
 ```java
-SpawnScaleProfile p = new SpawnScaleProfile(200, 1500, 50, 1.5, 20.0, 0.2, 3.25, 20, 4.0);
-// campos: minDistance, maxDistance, minHardDistance, maxScaleMultiplier,
-//         baseHealth, baseSpeed, baseDamage, baseXp, maxXpMultiplier
+SpawnScaleProfile p = new SpawnScaleProfile(
+        40, 1500, 3000, 13, 3.0, 0.8,
+        10.0, 0.23, 0.7, 20, 4.5, 3.0);
+// campos: minDistance, maxSpawnDistance, maxPowerDistance, minHardDistance,
+//         maxScaleMultiplier, maxThreatExtraDifficulty, baseHealth, baseSpeed,
+//         baseDamage, baseXp, maxXpMultiplier, threatFullHours
 
 p.probability(distance, threat); // 0..1 -> probabilidad de spawn (0 bajo el minimo EFECTIVO, 1 sobre max, lineal)
 p.normalize(distance, threat);   // 0..1 -> (distance-minEfectivo)/(max-minEfectivo), satura en los bordes
-p.scaleFactor(distance, threat); // 1.0 + normalize*maxScaleMultiplier -> multiplicador de atributos
+p.scaleFactor(distance, threat); // curva geográfica -> multiplicador de distancia
+p.threatScaleFactor(threat); // 1 + threat*maxThreatExtraDifficulty -> multiplicador temporal
+p.combinedScaleFactor(distance, threat); // producto de ambos multiplicadores
+p.maximumScaleFactor(); // tope del perfil para progresión de guardias
 p.experienceReward(distance, threat); // baseXp * (1 + normalize*maxXpMultiplier) -> experiencia que suelta
 // Los overloads sin threat usan amenaza 0 (zona protegida sin encoger).
 ```

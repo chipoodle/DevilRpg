@@ -2,7 +2,6 @@ package com.chipoodle.devilrpg.guard;
 
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveZombieSpawnProfile;
-import com.chipoodle.devilrpg.survival.ThreatLevel;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -119,8 +118,7 @@ public final class GuardProgression {
     }
 
     private static double topScale() {
-        var profile = AggressiveZombieSpawnProfile.INSTANCE;
-        return (1.0D + profile.maxScaleMultiplier()) * (1.0D + ThreatLevel.maxExtraDifficulty());
+        return AggressiveZombieSpawnProfile.INSTANCE.maximumScaleFactor();
     }
 
     private static double attribute(Villager guard, Holder<Attribute> attribute) {

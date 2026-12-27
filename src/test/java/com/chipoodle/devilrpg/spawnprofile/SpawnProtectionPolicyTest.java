@@ -125,7 +125,7 @@ public final class SpawnProtectionPolicyTest {
     }
 
     private static SpawnScaleProfile profileWith(int minDistance, int maxSpawnDistance) {
-        return new SpawnScaleProfile(minDistance, maxSpawnDistance, 3000, 13, 2.5, 2.5, 0.071, 0.34, 15, 4.5, 3.0);
+        return new SpawnScaleProfile(minDistance, maxSpawnDistance, 3000, 13, 2.5, 0.8, 2.5, 0.071, 0.34, 15, 4.5, 3.0);
     }
 
     private static boolean outside(double distance) {

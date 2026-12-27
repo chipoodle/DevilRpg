@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
@@ -48,6 +49,10 @@ public final class SoulShieldVineShelterHarness {
     }
 
     public static void run(MinecraftServer server, Path outputDirectory) throws Exception {
+        run(server, outputDirectory, false);
+    }
+
+    public static void run(MinecraftServer server, Path outputDirectory, boolean preserveForPersistence) throws Exception {
         FAILS.clear();
         checks = 0;
         ServerLevel level = server.overworld();
@@ -161,6 +166,49 @@ public final class SoulShieldVineShelterHarness {
                         && level.getBlockState(bedHead).getRenderShape() == RenderShape.MODEL,
                 "temporary bed uses its custom models with the lifetime BlockEntity");
 
+        // Exercise the same BlockState interaction dispatch used by a normal right-click.
+        level.setDayTime(18_000L);
+        // Vanilla also permits sleeping during a thunderstorm; enable it as a robust fallback for the headless dedicated-server clock.
+        level.setWeatherParameters(0, 12_000, true, true);
+        BlockHitResult bedHit = new BlockHitResult(
+                new net.minecraft.world.phys.Vec3(bedFoot.getX() + 0.5D, bedFoot.getY() + 0.5D,
+                        bedFoot.getZ() + 0.5D),
+                Direction.UP, bedFoot, false);
+        net.minecraft.world.InteractionResult bedInteractionResult =
+                level.getBlockState(bedFoot).useWithoutItem(level, player, bedHit);
+        boolean interactionStartedSleeping = player.isSleeping();
+        boolean interactionOccupiedBothHalves = level.getBlockState(bedFoot).getValue(BedBlock.OCCUPIED)
+                && level.getBlockState(bedHead).getValue(BedBlock.OCCUPIED);
+        String directSleepDiagnostic = "not-needed";
+        if (!interactionStartedSleeping) {
+            var directSleepResult = player.startSleepInBed(bedHead);
+            directSleepDiagnostic = directSleepResult.map(
+                    problem -> "rejected:" + problem,
+                    ignored -> "accepted");
+        }
+        boolean sleepingStarted = player.isSleeping();
+        boolean bothHalvesOccupied = level.getBlockState(bedFoot).getValue(BedBlock.OCCUPIED)
+                && level.getBlockState(bedHead).getValue(BedBlock.OCCUPIED);
+        boolean bedSleepPass = interactionStartedSleeping && interactionOccupiedBothHalves;
+        check(bedSleepPass,
+                "bedWorks=" + level.dimensionType().bedWorks()
+                        + ",dayTime=" + level.getDayTime()
+                        + ",isDay=" + level.isDay()
+                        + ",isThundering=" + level.isThundering()
+                        + ",interactionResult=" + bedInteractionResult
+                        + ",interactionSleep=" + interactionStartedSleeping
+                        + ",interactionOccupied=" + interactionOccupiedBothHalves
+                        + ",directSleep=" + directSleepDiagnostic
+                        + ",sleepingPos=" + player.getSleepingPos()
+                        + ",playerPos=" + player.blockPosition()
+                        + ",bedFoot=" + bedFoot
+                        + ",bedHead=" + bedHead);
+        if (player.isSleeping()) {
+            player.stopSleeping();
+        }
+        level.setBlock(bedFoot, level.getBlockState(bedFoot).setValue(BedBlock.OCCUPIED, false), 3);
+        level.setBlock(bedHead, level.getBlockState(bedHead).setValue(BedBlock.OCCUPIED, false), 3);
+
         List<BlockPos> temporaryPositions = new ArrayList<>();
         temporaryPositions.add(tablePos);
         temporaryPositions.add(bedFoot);
@@ -209,6 +257,20 @@ public final class SoulShieldVineShelterHarness {
         }
         check(temporaryOwnershipConsistent,
                 "crafting table, both bed halves and each placed light share the dome invocation UUID");
+
+        if (preserveForPersistence) {
+            boolean saved = server.saveEverything(false, true, true);
+            check(saved, "dedicated server saves shelter blocks and their BlockEntity NBT before shutdown");
+            Files.createDirectories(outputDirectory);
+            Files.writeString(outputDirectory.resolve("shelter-persistence-seed.txt"),
+                    center.getX() + "," + center.getY() + "," + center.getZ() + "\n"
+                            + invocationId + "\n",
+                    StandardCharsets.UTF_8);
+            writeReport(outputDirectory);
+            DevilRpg.LOGGER.info("[SoulShieldShelterHarness] persistence seed: {}",
+                    reportText().replace('\n', ' '));
+            return;
+        }
 
         if (invocationId != null && representativeDomePos != null) {
             // Force the shared expiration clock just past its deadline. This exercises the same
@@ -336,11 +398,116 @@ public final class SoulShieldVineShelterHarness {
         DevilRpg.LOGGER.info("[SoulShieldShelterHarness] {}", reportText().replace('\n', ' '));
     }
 
+    /**
+     * Second-JVM acceptance phase. Opens the same disposable world, reloads the chunk from disk,
+     * checks every persisted temporary furniture BlockEntity, then exercises expiry after reload.
+     */
+    public static void verifyPersistence(MinecraftServer server, Path outputDirectory) throws Exception {
+        FAILS.clear();
+        checks = 0;
+        ServerLevel level = server.overworld();
+        BlockPos center = new BlockPos(128, 100, 128);
+        BlockPos tablePos = center.offset(-1, 0, 0);
+        BlockPos bedFoot = center.offset(1, 0, 0);
+        BlockPos bedHead = center.offset(2, 0, 0);
+
+        List<BlockPos> furnitureAndLights = new ArrayList<>();
+        List<TemporaryShelterBlockEntity> persistedEntities = new ArrayList<>();
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                level.getChunkAt(center.offset(x, 0, z));
+            }
+        }
+        check(level.getBlockState(tablePos).is(ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK.get()),
+                "temporary crafting table block state survives dedicated-server shutdown and world reload");
+        check(level.getBlockState(bedFoot).is(ModBlocks.SHELTER_BED_BLOCK.get())
+                        && level.getBlockState(bedFoot).getValue(BedBlock.PART) == BedPart.FOOT,
+                "temporary bed foot block state survives world reload");
+        check(level.getBlockState(bedHead).is(ModBlocks.SHELTER_BED_BLOCK.get())
+                        && level.getBlockState(bedHead).getValue(BedBlock.PART) == BedPart.HEAD,
+                "temporary bed head block state survives world reload");
+
+        UUID invocationId = null;
+        long gameCreation = Long.MIN_VALUE;
+        long realCreation = Long.MIN_VALUE;
+        long durationTicks = Long.MIN_VALUE;
+        boolean allMetadataMatches = true;
+        for (int x = -5; x <= 5; x++) {
+            for (int y = -5; y <= 5; y++) {
+                for (int z = -5; z <= 5; z++) {
+                    BlockPos pos = center.offset(x, y, z);
+                    if (level.getBlockEntity(pos) instanceof TemporaryShelterBlockEntity temporary) {
+                        furnitureAndLights.add(pos.immutable());
+                        persistedEntities.add(temporary);
+                        if (invocationId == null) {
+                            invocationId = temporary.getInvocationId();
+                            gameCreation = temporary.getGameCreation();
+                            realCreation = temporary.getRealCreation();
+                            durationTicks = temporary.getDurationTicks();
+                        }
+                        if (invocationId == null || !invocationId.equals(temporary.getInvocationId())
+                                || gameCreation != temporary.getGameCreation()
+                                || realCreation != temporary.getRealCreation()
+                                || durationTicks != temporary.getDurationTicks()) {
+                            allMetadataMatches = false;
+                        }
+                    }
+                }
+            }
+        }
+        List<String> seedMetadata = Files.readAllLines(
+                outputDirectory.resolve("shelter-persistence-seed.txt"), StandardCharsets.UTF_8);
+        UUID seedInvocationId = UUID.fromString(seedMetadata.get(1).trim());
+        check(seedInvocationId.equals(invocationId),
+                "reloaded BlockEntities preserve the exact invocation UUID written before the first server shutdown");
+        check(furnitureAndLights.size() >= 5,
+                "all temporary furniture and placed shelter lights reload as registered BlockEntities");
+        check(invocationId != null && gameCreation != Long.MIN_VALUE && realCreation > 0L
+                        && durationTicks == SoulShieldVineShelterPolicy.DURATION_TICKS && allMetadataMatches,
+                "invocation UUID, game-time origin, real-time origin and duration persist consistently in NBT");
+        check(level.getBlockEntity(tablePos) instanceof TemporaryShelterBlockEntity
+                        && level.getBlockEntity(bedFoot) instanceof TemporaryShelterBlockEntity
+                        && level.getBlockEntity(bedHead) instanceof TemporaryShelterBlockEntity,
+                "crafting table and both halves of the bed restore their lifetime BlockEntities");
+
+        boolean savedAfterReload = server.saveEverything(false, true, true);
+        check(savedAfterReload, "reloaded shelter world can be saved again before expiry");
+
+        long expiredGameCreation = level.getGameTime()
+                - SoulShieldVineShelterPolicy.DURATION_TICKS - 1L;
+        long now = System.currentTimeMillis();
+        for (TemporaryShelterBlockEntity temporary : persistedEntities) {
+            temporary.initializeLifetime(invocationId, expiredGameCreation, now,
+                    SoulShieldVineShelterPolicy.DURATION_TICKS);
+        }
+        for (TemporaryShelterBlockEntity temporary : persistedEntities) {
+            temporary.tick(level);
+        }
+        int removed = 0;
+        for (BlockPos pos : furnitureAndLights) {
+            if (level.getBlockState(pos).isAir()) {
+                removed++;
+            }
+        }
+        check(removed == furnitureAndLights.size(),
+                "persisted table, bed pair and lights expire cleanly after world reload");
+        check(level.getEntitiesOfClass(ItemEntity.class, new AABB(center).inflate(7.0D)).isEmpty(),
+                "post-reload shelter expiry does not create item drops");
+        check(server.saveEverything(false, true, true),
+                "dedicated server persists the post-expiry state after reload");
+
+        writeReport(outputDirectory);
+        DevilRpg.LOGGER.info("[SoulShieldShelterHarness] reload verification: {}",
+                reportText().replace('\n', ' '));
+    }
+
     private static int countInventoryItem(FakePlayer player, net.minecraft.world.item.Item item) {
         int count = 0;
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.is(item)) count += stack.getCount();
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
         }
         return count;
     }

@@ -21,6 +21,7 @@ Este archivo es el punto de entrada de continuidad. No depende de memoria de cha
    - [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
    - Contratos Worker Wisp y plantas, enlazados desde el [índice documental](autonomous-village/ARCHIVE-AND-REFERENCE-INDEX.md).
    - [Política de pruebas runtime unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
+   - [Resultados de servidor dedicado del 26-dic](autonomous-village/DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md).
    - [Plan implementado de refugio y escudo](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
 
 No empieces leyendo checkpoints antiguos de `docs/autonomous-village/`. Son principalmente evidencia histórica. Consulta [ARCHIVE-AND-REFERENCE-INDEX.md](autonomous-village/ARCHIVE-AND-REFERENCE-INDEX.md) para entender qué sigue vigente.
@@ -57,8 +58,8 @@ El índice vigente [PENDIENTE.md](PENDIENTE.md) no confirma defectos funcionales
 |---|---|---|
 | Skills, minions, guardias existentes, ritual, spawns globales, plantas y refugio/mesa | Implementados según los contratos y evidencias vigentes | No requieren reimplementación; reabrir solo por regresión o nueva petición |
 | Obtener/reclutar guardias nuevos dentro del juego | No hay menú, comando, coste ni interacción de reclutamiento. Existe `GuardService.recruit(Villager, role)` como API desacoplada. Se retiró su único caller productivo al retirar VillageGenerator | **No. Decisión de producto pendiente**, únicamente si el usuario desea esa mecánica |
-| Dificultad por criatura | La referencia geográfica usa directamente el spawn compartido; el tiempo hasta amenaza máxima ya puede ser propio del `SpawnScaleProfile`. El multiplicador máximo de amenaza continúa siendo global | **No. Extensión de arquitectura opcional**, no autorizada como cambio de balance |
-| Sueño real en cama temporal y save/unload/reload real de todos los bloques del refugio | El código de cama y la serialización de BlockEntity existen; la matriz runtime de cliente probó la mesa/crafting, no esos escenarios | **Brecha de evidencia**, no defecto funcional confirmado |
+| Dificultad por criatura | `SpawnScaleProfile` posee tanto `threatFullHours` como `maxThreatExtraDifficulty`; el multiplicador global fue eliminado. Zombie/Vex conservan +80%. La sonda dedicada server-side de dos FakePlayers y dos Aggressive Zombies pasó 10 checks; no es una sesión TCP | Migración implementada y validada; no volver a plantearla como pendiente |
+| Sueño real en cama temporal | Persistencia de mesa/cama/muebles/luces pasó tras guardar, apagar y reabrir en otra JVM (11 checks). El FakePlayer headless no logró dormir porque el servidor seguía reportando `isDay=true`/`NOT_POSSIBLE_NOW` | **Brecha de evidencia**, no defecto confirmado; consultar el informe runtime dedicado |
 | Notas del compilador sobre APIs Java deprecated/unchecked | CI #29 pasó; son notas del compilador, distintas de las deprecaciones Gradle 9 ya corregidas | Limpieza técnica opcional, no bloquea build |
 
 No implementes esos temas por iniciativa propia. Mantén la diferencia entre: **defecto reproducible**, **requisito confirmado**, **decisión de producto no tomada** y **escenario no verificado**. La prioridad de backlog solo cambia con una petición del usuario o una regresión demostrada.

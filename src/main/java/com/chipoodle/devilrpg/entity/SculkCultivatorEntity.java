@@ -8,7 +8,6 @@ import com.chipoodle.devilrpg.config.DevilRpgConfig;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveZombieSpawnProfile;
 import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
 import com.chipoodle.devilrpg.survival.LairManager;
-import com.chipoodle.devilrpg.survival.ThreatLevel;
 import com.chipoodle.devilrpg.world.LairGenerator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -518,8 +517,7 @@ public class SculkCultivatorEntity extends AbstractIllager implements RangedAtta
             return; // Si está en la zona de spawn, no cambia atributos
         }
 
-        double scaleFactor = SPAWN_PROFILE.scaleFactor(spawnDistance, spawnThreat)
-                * (1.0 + spawnThreat * ThreatLevel.maxExtraDifficulty());
+        double scaleFactor = SPAWN_PROFILE.combinedScaleFactor(spawnDistance, spawnThreat);
         Objects.requireNonNull(this.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(SPAWN_PROFILE.baseHealth() * scaleFactor);
         Objects.requireNonNull(this.getAttribute(Attributes.MOVEMENT_SPEED)).setBaseValue(SPAWN_PROFILE.baseSpeed() * scaleFactor);
         Objects.requireNonNull(this.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(SPAWN_PROFILE.baseDamage() * scaleFactor);

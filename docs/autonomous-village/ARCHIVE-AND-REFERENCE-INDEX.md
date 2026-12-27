@@ -7,6 +7,7 @@ La fuente operativa del proyecto está en los documentos del directorio `docs/`.
 - [AI — inicio y contexto](../AI-START-HERE.md): resumen del diseño, estado, pendientes y jerarquía documental.
 - [AI — herramientas y flujo](../AI-TOOLS-AND-WORKFLOW.md): AegisDesk, comandos, pruebas, Git y publicación.
 - [AI — arquitectura y componentes](../ARCHITECTURE-AND-COMPONENTS.md): inventario técnico y puntos de extensión.
+- [Validación runtime en servidor dedicado (26-dic)](DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md): resultados de persistencia, dificultad compartida y límites de prueba de la cama.
 - [Estado actual](../ESTADO-ACTUAL.md): diseño vigente y sistemas conservados/retirados.
 - [Pendientes](../PENDIENTE.md): trabajo abierto confirmado.
 - [Continuidad](../CONTINUAR.md): instrucciones para la siguiente sesión.

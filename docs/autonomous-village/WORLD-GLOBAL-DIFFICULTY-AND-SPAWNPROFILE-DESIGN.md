@@ -7,12 +7,12 @@
 - **Referencia geográfica de escalado de atributos:** implementada. `AggressiveZombieEntity.setPos` y `AggressiveVexEntity.setPos` leen directamente `ServerLevel.getSharedSpawnPos()` y usan `SharedSpawnReferencePolicy`; no consultan al jugador más cercano ni hacen fallback a una cama/spawn personal. Para el Vex, el veto también usa la posición candidata y la referencia compartida.
 - **Probabilidad de intento de spawn:** `AggressiveZombieSpawnRule.getSpawnChance` mide la posición actual del jugador contra `PlayerAuxiliaryCapability.anchorPoint`, que se inicializa al entrar desde `ServerLevel.getSharedSpawnPos()`. Si falta, todavía cae al `cap.getSpawnPoint()` personal. Este fallback afecta la probabilidad del intento, no la distancia ni los atributos capturados por la entidad; no se ha reproducido como fallo. `AggressiveVexSpawnRule` usa el spawn compartido para probabilidad y protección.
 - **Candidatos de aparición:** el custom spawner coloca mobs cerca del jugador; no confundir esa distancia local con el origen usado para escalar atributos.
-- **Amenaza temporal:** `SpawnScaleProfile` tiene `threatFullHours` y `threat(Level)`; cada perfil puede definir sus horas hasta amenaza 1. Zombie y Vex usan actualmente 3 horas.
-- **Multiplicador máximo:** `ThreatLevel.maxExtraDifficulty()` sigue siendo global/configurable y las dos entidades lo combinan con su `scaleFactor`. Un máximo temporal distinto por especie no está implementado ni aprobado.
+- **Amenaza temporal:** `SpawnScaleProfile` tiene `threatFullHours` y `threat(Level)`; Zombie y Vex usan actualmente 3 horas por perfil. La sección global `[threat].threatFullHours` permanece solo como fallback para perfiles con `threatFullHours <= 0` y para consumidores legacy.
+- **Multiplicador máximo temporal:** migrado al campo `SpawnScaleProfile.maxThreatExtraDifficulty`; `ThreatLevel.maxExtraDifficulty()`, su accessor y el parámetro `threatMaxExtraDifficulty` de `[threat]` fueron eliminados. Zombie y Vex conservan `0.8` (+80%) para mantener el balance anterior. Sculk Cultivator reutiliza el perfil Zombie y las guardias toman el máximo de ese mismo perfil. La fórmula unificada es `profile.combinedScaleFactor(distance, threat)`.
 - **Snapshot:** `spawnThreat` y `spawnDistance` se capturan al colocar la criatura; los atributos existentes no se vuelven a escalar conforme avanza el reloj.
 - **Vex:** la clase Java ya se llama `AggressiveVexEntity`. El ID de registro guardado sigue siendo `frost_vex`; se conserva deliberadamente para compatibilidad de mundos e inventarios.
-- **Limitación de evidencia:** no hay una prueba runtime multiplayer dedicada en la evidencia vigente; la política/unidad y la lectura directa del spawn compartido sí están implementadas.
-- **No es backlog:** migrar el máximo global a cada especie, renombrar IDs de registro o ejecutar una campaña A2/C4 son decisiones separadas, no tareas autorizadas por este documento.
+- **Evidencia runtime server-side — 26/27-dic-2026:** `MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`. Dos FakePlayers con posiciones/spawn/anchors distintos y dos `AggressiveZombieEntity` confirmaron que ambas distancias se capturan desde el spawn compartido, y sus atributos coinciden con el perfil. La prueba no utiliza dos clientes TCP y ejecuta explícitamente la rutina de ajuste de atributos, porque los mobs no recibían AI ticks naturales en el servidor headless.
+- **Estado del cambio solicitado:** la migración del máximo global a `SpawnScaleProfile` está implementada en el código vigente y se valida en esta tarea. No renombrar IDs de registro ni reintroducir campañas A2/C4.
 
 Los apartados históricos siguientes describen el razonamiento y el diseño original. En particular, cualquier texto anterior que sugiera fallback a spawn personal, ausencia de `threatFullHours` por perfil, renombrado Java de Vex o implementación no autorizada debe leerse como snapshot anterior y no como estado del código.
 
@@ -92,24 +92,24 @@ This is harness instrumentation, not production behavior.
 `ThreatLevel.current`, then `adjustAttributesBasedOnSpawnDistance()` uses `AggressiveVexSpawnProfile`.
 Same global inputs as the zombie, in the normal path.
 
-## 4. Temporal difficulty — formula retained in current code
+## 4. Historical temporal formula before per-profile migration — superseded
 
 - `spawnThreat = ThreatLevel.current(level())` at spawn only.
 - Existing entities do not re-evaluate as world time advances.
 - Threat is world-derived, not per-player session time.
 - New spawns receive the higher threat. This matches the owner design; no change recommended.
 
-Formula currently combines distance and threat:
+The historical formula combined the distance profile with a global threat multiplier:
 
 ```text
 scale = profile.scaleFactor(distance, threat)
       * (1 + threat * ThreatLevel.maxExtraDifficulty())
 ```
 
-`ThreatLevel.maxExtraDifficulty` is global config, not per creature. This is the main thing to
-move into each profile.
+That global term was removed on 26-Dec-2026. Current code uses `profile.combinedScaleFactor(distance, threat)`;
+`maxThreatExtraDifficulty` and `threatFullHours` now live together on the profile (with global hours only as fallback).
 
-## 5. Multiplayer consistency — design matrix; runtime not verified
+## 5. Multiplayer consistency — historical design matrix
 
 | Scenario | Current behavior | Design |
 |---|---|---|
@@ -139,7 +139,7 @@ Profiles are static singletons:
 Distance configuration lives in the profile. Temporal response lives outside it, in
 `ThreatLevel.maxExtraDifficulty()` and the shared formula.
 
-## 7. Optional per-creature maximum multiplier extension (design only; not authorized)
+## 7. Historical proposal for a per-creature maximum multiplier — superseded by direct profile fields
 
 Add an immutable `TemporalDifficultyProfile` referenced by `SpawnScaleProfile`:
 
@@ -180,7 +180,7 @@ Defaults must preserve current `AggressiveZombie` values: base 1.0, max 1.8, ful
 Vex may later choose its own values without changing the zombie. Species capabilities (health,
 damage, speed) remain profile-specific.
 
-This refactor is **design only**; no class or profile was modified.
+This document proposed a separate `TemporalDifficultyProfile`, but the implemented design is simpler: `SpawnScaleProfile` itself stores `maxThreatExtraDifficulty` and exposes `combinedScaleFactor`/`maximumScaleFactor`.
 
 ## 8. Historical AggressiveVex rename inventory — source rename already implemented
 
@@ -231,7 +231,7 @@ IDs `frost_vex` and `frost_vex_spawn_egg`** for save compatibility; then optiona
 - Runtime multiplayer behavior and measured attribute values across multiple simultaneous players are **NOT RUNTIME VERIFIED** in the evidence reviewed. The production attribute reference is direct: `ServerLevel.getSharedSpawnPos()`.
 - The Zombie spawn-chance rule retains a fallback to the player's personal spawn if the player anchor has not been initialized. The normal join event initializes that anchor from the shared world spawn; the fallback path has not been reproduced. It affects attempt probability only, not entity attribute scaling.
 - A2 harnesses historically overrode a per-player anchor for their synthetic scenario; that override is inert for the current entity difficulty calculation, which reads the world spawn directly. The old A2 acceptance result is not current game backlog.
-- Each profile already owns `threatFullHours`; `ThreatLevel.maxExtraDifficulty()` remains one shared configurable maximum. A per-species maximum is only an optional extension, not approved work.
+- **Historical snapshot before the per-profile migration:** each profile owned `threatFullHours`, while `ThreatLevel.maxExtraDifficulty()` remained shared. This state was superseded on 26-Dec-2026; current code owns both values in `SpawnScaleProfile`.
 - The Java class is already `AggressiveVexEntity`. The registry ID `frost_vex` is deliberately retained for saved entity compatibility.
 - The remaining verification gap is multiplayer runtime, not missing shared-spawn source code.
 

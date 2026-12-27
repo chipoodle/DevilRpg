@@ -4,7 +4,6 @@ import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.spawnprofile.SpawnProtectionPolicy;
 import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveVexSpawnProfile;
-import com.chipoodle.devilrpg.survival.ThreatLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -169,8 +168,7 @@ public class AggressiveVexEntity extends Vex {
 
     /** Escala vida/velocidad/daño por distancia y amenaza (misma fórmula que el zombie agresivo). */
     private void adjustAttributesBasedOnSpawnDistance() {
-        double scaleFactor = SPAWN_PROFILE.scaleFactor(spawnDistance, spawnThreat)
-                * (1.0 + spawnThreat * ThreatLevel.maxExtraDifficulty());
+        double scaleFactor = SPAWN_PROFILE.combinedScaleFactor(spawnDistance, spawnThreat);
         Objects.requireNonNull(this.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(SPAWN_PROFILE.baseHealth() * scaleFactor);
         Objects.requireNonNull(this.getAttribute(Attributes.MOVEMENT_SPEED)).setBaseValue(SPAWN_PROFILE.baseSpeed() * scaleFactor);
         Objects.requireNonNull(this.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(SPAWN_PROFILE.baseDamage() * scaleFactor);

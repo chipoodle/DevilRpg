@@ -204,6 +204,28 @@ La regla completa está en [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TE
 
 La captura de pantalla no reemplaza un probe ni una aserción. Cliente real es necesario para validar GUI/render/sonido/entrada del cliente; servidor dedicado no demuestra eso.
 
+### 5.1 Escenarios de servidor dedicado
+
+Los probes que usan `runServer` también deben usar un GameDir desechable. Los escenarios server-side disponibles incluyen:
+
+- `soulshieldvine-shelter-persist-seed`: ejecutar la habilidad/refugio y guardar mundo/BlockEntities antes de detener el servidor.
+- `soulshieldvine-shelter-persist-verify`: reabrir el mismo GameDir en otra JVM y comprobar UUID/metadata, mesa, cama, luces y expiración.
+- `multiplayer-difficulty`: dos FakePlayers y dos zombies reales dentro del mismo servidor; evidencia server-side, no sesión TCP de varios clientes.
+
+Ejemplo de argumentos Gradle (cada token va como argumento separado en AegisDesk):
+
+```text
+--init-script build/soulshieldvine-jna-fix.init.gradle
+runServer
+-PskillHarness=true
+-PskillScenario=multiplayer-difficulty
+-PskillGameDirectory=/workspace/build/<game-dir-desechable>
+-PskillHarnessOutput=/workspace/build/<salida>
+--console=plain
+```
+
+En algunos contenedores `/tmp` tiene montaje `noexec`, y JNA no puede extraer/cargar su biblioteca nativa. En ese entorno se puede configurar `-Djna.tmpdir` hacia `build/jna-tmp` mediante un init script de Gradle. El helper actual está en `build/soulshieldvine-jna-fix.init.gradle`, dentro del directorio ignorado `build/`; no asumir que existe en otro workspace ni añadirlo al repositorio sin convertirlo primero en una herramienta reproducible y revisada. Revisa el límite de evidencia de cada harness: una prueba con FakePlayer no es una prueba TCP; una interacción de cama rechazada porque `isDay=true` no es PASS ni prueba un defecto.
+
 ## 6. Política de Git
 
 Rama única: `feature/autonomous-village`. No crear ramas ni worktrees nuevos.

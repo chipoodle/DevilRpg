@@ -24,6 +24,7 @@ public final class AggressiveVexSpawnProfile {
             3000,    // maxPowerDistance: atributos/XP máximos a partir de 3000
             13,      // minHardDistance: solo para la rampa heredada de effectiveMinDistance (no abre la puerta de spawn)
             2.5,    // maxScaleMultiplier: escala mas leve que el agresivo (+250%)
+            0.8,    // maxThreatExtraDifficulty: +80% adicional a amenaza temporal máxima (valor previo global)
             2.5,   // baseHealth (un tercio de la base del vex)
             0.071,  // baseSpeed (un tercio de la base anterior)
             0.34,    // baseDamage (un tercio de la base anterior)

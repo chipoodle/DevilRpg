@@ -60,6 +60,35 @@ public final class SkillsServerHarness {
             }
             return;
         }
+        if ("multiplayer-difficulty".equals(System.getProperty("skills.scenario", ""))) {
+            try {
+                MultiplayerDifficultyHarness.begin(server, OUT);
+            } catch (Throwable t) {
+                t.printStackTrace();
+                server.halt(false);
+            }
+            return;
+        }
+        if ("soulshieldvine-shelter-persist-verify".equals(System.getProperty("skills.scenario", ""))) {
+            try {
+                SoulShieldVineShelterHarness.verifyPersistence(server, OUT);
+            } catch (Throwable t) {
+                t.printStackTrace();
+            } finally {
+                server.halt(false);
+            }
+            return;
+        }
+        if ("soulshieldvine-shelter-persist-seed".equals(System.getProperty("skills.scenario", ""))) {
+            try {
+                SoulShieldVineShelterHarness.run(server, OUT, true);
+            } catch (Throwable t) {
+                t.printStackTrace();
+            } finally {
+                server.halt(false);
+            }
+            return;
+        }
         if ("soulshieldvine-shelter".equals(System.getProperty("skills.scenario", ""))) {
             try {
                 SoulShieldVineShelterHarness.run(server, OUT);
@@ -70,6 +99,7 @@ public final class SkillsServerHarness {
             }
             return;
         }
+
         if (System.getProperty("skills.scenario", "").startsWith("soul-wolf-")) {
             if ("soul-wolf-reload".equals(System.getProperty("skills.scenario", ""))) {
                 try {

@@ -144,3 +144,27 @@ Los probes son opt-in mediante `-Ddevilrpg.shelterMenuProbe=true`; su salida se 
 Ejecuciones del 03-dic-2026 con esta configuración entraron directo al servidor integrado y terminaron solas; la
 primera versión del probe del incidente falló exactamente por no tener `options.txt`, no tener `LevelName`
 coincidente y no cerrar el menú. Esa es la regresión que esta política evita.
+
+## 9. Validación con servidor dedicado (26-dic local / 27-dic UTC)
+
+Los escenarios de servidor dedicado usan un GameDir absoluto y desechable, `-PskillHarness=true`,
+`-PskillScenario=<scenario>`, `-PskillGameDirectory=<GameDir>` y `-PskillHarnessOutput=<output>`.
+No usan cliente GUI ni sustituyen las pruebas cliente reales de esta política.
+
+### Persistencia del refugio
+
+- **PASS — dos JVM separadas:** `soulshieldvine-shelter-persist-seed` creó el refugio mediante la habilidad existente y guardó mundo/bloques/BlockEntities. Después se cerró el proceso.
+- **PASS — reapertura:** `soulshieldvine-shelter-persist-verify` abrió el mismo GameDir en otro proceso y pasó 11 checks: mesa, las dos mitades de cama, mobiliario, luces, BlockEntities, UUID y metadata idénticos al seed, expiración y ausencia de drops tras recarga.
+- **No verificado — sueño:** la interacción real devolvió `SUCCESS`, pero el FakePlayer fue rechazado por `NOT_POSSIBLE_NOW`; el servidor headless todavía reportaba `isDay=true` con `dayTime=18000` y no mantenía tormenta. Esto no demuestra un bug del bloque ni demuestra que dormir funcione. Repetir solo con la hora/sky state vanilla actualizado o un ServerPlayer conectado.
+
+### Dificultad con dos actores en un servidor
+
+- **PASS — 10 checks:** `multiplayer-difficulty` creó dos FakePlayers, dos AggressiveZombieEntity, diferentes anclas personales y distancias 1,000/2,000 desde el mismo spawn compartido.
+- Los atributos finales fueron vida máxima `19.7309126` y `29.8666415`, exactamente iguales a los valores calculados con `SpawnScaleProfile.combinedScaleFactor(distance, threat)`.
+- **Límite:** son dos entidades FakePlayer dentro de un servidor dedicado, no dos clientes TCP. Como no se produjeron AI ticks naturales en el fixture headless (`aiStep=0`), el harness invocó la misma rutina one-shot de producción `adjustAttributesBasedOnSpawnDistance()` para verificar el snapshot de atributos.
+
+Detalle, comandos y evidencia local: [DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md](DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md).
+
+### JNA en contenedores con /tmp no ejecutable
+
+Cuando la carga nativa JNA falla por un `/tmp` montado `noexec`, configurar `-Djna.tmpdir=<directorio-escribible-y-ejecutable>` dentro de un init script de Gradle y mantenerlo bajo `build/`. La sesión usó `build/soulshieldvine-jna-fix.init.gradle` y `build/jna-tmp`; son artefactos locales ignorados, no dependencias del mod. No copiar ni versionar GameDirs, init scripts temporales ni reportes generados.

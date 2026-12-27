@@ -14,7 +14,6 @@ import com.chipoodle.devilrpg.config.DevilRpgConfig;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveZombieSpawnProfile;
 import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
 import com.chipoodle.devilrpg.init.ModBlocks;
-import com.chipoodle.devilrpg.survival.ThreatLevel;
 import com.chipoodle.devilrpg.world.LairGenerator;
 import com.chipoodle.devilrpg.world.VillageCorePolicy;
 import com.chipoodle.devilrpg.world.VillageCoreRuntime;
@@ -569,7 +568,7 @@ public class AggressiveZombieEntity extends Zombie {
     }
 
     private double spawnDistance = 0;  // Se guarda al spawnear el zombie
-    private double spawnThreat = 1.0;  // Amenaza global al spawnear (combina con la distancia)
+    private double spawnThreat = 1.0;  // Amenaza temporal capturada al spawnear con el perfil Zombie
     private boolean attributesAdjusted = false; // Para asegurarnos de que solo se ajusta una vez
 
     /** Centro de la aldea objetivo (para que los zombies del asedio converjan hacia él). */
@@ -3707,8 +3706,7 @@ public class AggressiveZombieEntity extends Zombie {
 
         // Escalado lineal por distancia (con la zona protegida que se encoge con la amenaza), multiplicado
         // por la fuerza que aporta el tiempo (amenaza) al momento del spawn.
-        double scaleFactor = SPAWN_PROFILE.scaleFactor(spawnDistance, spawnThreat)
-                * (1.0 + spawnThreat * ThreatLevel.maxExtraDifficulty());
+        double scaleFactor = SPAWN_PROFILE.combinedScaleFactor(spawnDistance, spawnThreat);
 
         // Aplicar el escalado sobre los valores base del perfil
         Objects.requireNonNull(this.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(SPAWN_PROFILE.baseHealth() * scaleFactor);

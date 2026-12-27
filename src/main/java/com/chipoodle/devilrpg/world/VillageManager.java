@@ -4482,11 +4482,10 @@ public final class VillageManager {
     // --- LA MILICIA APRENDE: más vida y más daño conforme mata (I62) --------------------------------
 
     /**
-     * <b>La vida y el daño del zombie agresivo MÁS FUERTE que puede salir</b>, con la misma cuenta que usa su
-     * escalado ({@code AggressiveZombieEntity.adjustAttributesBasedOnSpawnDistance}): el factor de la distancia
-     * máxima ({@code 1 + maxScaleMultiplier}) por el de la amenaza máxima
-     * ({@code 1 + ThreatLevel.maxExtraDifficulty()}). Con los valores de hoy (10 de vida, 0,7 de daño, +300 % de
-     * escala y +80 % de amenaza) sale <b>72 de vida y 5,04 de daño</b> (y si le toca espada de hierro, más daño).
+     * <b>La vida y el daño del zombie agresivo MÁS FUERTE que puede salir</b>, con el máximo combinado que
+     * devuelve el perfil Zombie. El perfil define tanto la curva geográfica como el incremento adicional de la
+     * amenaza temporal. Con los valores actuales (10 de vida, 0,7 de daño, +300 % de distancia y +80 % de
+     * amenaza) sale <b>72 de vida y 5,04 de daño</b> (y si le toca espada de hierro, más daño).
      * <p>
      * Se calcula <b>del perfil</b> a propósito, no de números escritos aquí: es el tope que pidió el jugador
      * (*"el tope es prácticamente tan fuerte como el zombie agresivo más fuerte que puede generarse después de
@@ -4501,9 +4500,7 @@ public final class VillageManager {
     }
 
     private static double topeDeEscala() {
-        var perfil = com.chipoodle.devilrpg.spawnprofile.AggressiveZombieSpawnProfile.INSTANCE;
-        return (1.0D + perfil.maxScaleMultiplier())
-                * (1.0D + com.chipoodle.devilrpg.survival.ThreatLevel.maxExtraDifficulty());
+        return com.chipoodle.devilrpg.spawnprofile.AggressiveZombieSpawnProfile.INSTANCE.maximumScaleFactor();
     }
 
     /** Cuántos enemigos ha matado ese guardia (0 si nunca ha matado o no es guardia). */

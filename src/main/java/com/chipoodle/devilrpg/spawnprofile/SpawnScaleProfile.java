@@ -14,9 +14,10 @@ import net.minecraft.world.level.Level;
  * escalado de vida/velocidad/daño) y su {@code SpawnRule} (para calcular la probabilidad de spawn),
  * <b>sin que se acoplen entre sí</b> — ambos dependen solo de este perfil, no el uno del otro.
  * <p>
- * <b>El tiempo es por perfil:</b> {@link #threat(Level)} usa {@link #threatFullHours()} de este
- * perfil, no {@code [threat].threatFullHours} global. La config global sigue existiendo para las
- * hordas y el resto del mundo; cada mob puede encoger su zona protegida a su propio ritmo.
+ * <b>La amenaza y su intensidad son por perfil:</b> {@link #threat(Level)} usa {@link #threatFullHours()} y
+ * {@link #maxThreatExtraDifficulty()} pertenece a este mismo perfil. Solo el tiempo de maduración puede usar
+ * {@code [threat].threatFullHours} como fallback cuando el perfil declara {@code threatFullHours <= 0}; la
+ * intensidad máxima temporal ya no tiene una configuración global.
  * <p>
  * <b>Dos consumidores, dos semánticas (01-dic-2026):</b> el Vex usa {@link #minDistance()} como <b>puerta dura</b> de
  * spawn a través de {@link SpawnProtectionPolicy} (sin amenaza, sobre la posición real de aparición); el zombi
@@ -29,6 +30,7 @@ import net.minecraft.world.level.Level;
  * @param maxPowerDistance  distancia a partir de la cual el <b>escalado de atributos/XP</b> es 1
  * @param minHardDistance   a lo que se reduce la zona protegida con la amenaza máxima
  * @param maxScaleMultiplier incremento del factor de escala en la distancia máxima
+ * @param maxThreatExtraDifficulty incremento de atributo adicional a amenaza temporal máxima (0.8 = +80%)
  * @param baseHealth        vida base sobre la que se aplica el factor de escala
  * @param baseSpeed         velocidad base sobre la que se aplica el factor de escala
  * @param baseDamage        daño base sobre el que se aplica el factor de escala
@@ -47,6 +49,8 @@ public record SpawnScaleProfile(
         int minHardDistance,
         /** Incremento del factor de escala en la distancia máxima (ej. 1.5 = +50%). */
         double maxScaleMultiplier,
+        /** Incremento adicional de atributos al alcanzar la amenaza temporal máxima (ej. 0.8 = +80%). */
+        double maxThreatExtraDifficulty,
         /** Vida base sobre la que se aplica el factor de escala. */
         double baseHealth,
         /** Velocidad base sobre la que se aplica el factor de escala. */
@@ -137,6 +141,22 @@ public record SpawnScaleProfile(
     /** {@link #scaleFactor(double, double)} con amenaza 0. */
     public double scaleFactor(double distance) {
         return scaleFactor(distance, 0.0);
+    }
+
+    /** Multiplicador temporal propio de este perfil; la amenaza de entrada se limita al intervalo [0, 1]. */
+    public double threatScaleFactor(double threat) {
+        double boundedThreat = Math.max(0.0D, Math.min(1.0D, threat));
+        return 1.0D + boundedThreat * maxThreatExtraDifficulty;
+    }
+
+    /** Combina el escalado geográfico y el multiplicador temporal configurado en este perfil. */
+    public double combinedScaleFactor(double distance, double threat) {
+        return scaleFactor(distance, threat) * threatScaleFactor(threat);
+    }
+
+    /** Escala total máxima de este perfil, alcanzada en la distancia y amenaza máximas. */
+    public double maximumScaleFactor() {
+        return (1.0D + maxScaleMultiplier) * (1.0D + maxThreatExtraDifficulty);
     }
 
     /**

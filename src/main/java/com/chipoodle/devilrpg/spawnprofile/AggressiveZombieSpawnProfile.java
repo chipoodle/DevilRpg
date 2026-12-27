@@ -13,6 +13,7 @@ public final class AggressiveZombieSpawnProfile {
             3000,   // maxPowerDistance: vida/daño/XP máximos a partir de 3000 bloques
             13,     // minHardDistance: la zona protegida se encoge hasta 13 bloques a máxima amenaza
             3.0,    // maxScaleMultiplier: +300% de atributos en la distancia máxima
+            0.8,    // maxThreatExtraDifficulty: +80% adicional a amenaza temporal máxima (valor previo global)
             10,   // baseHealth
             0.23,  // baseSpeed: LA DEL ZOMBI DEL JUEGO (antes 0.071 = un 31 % de él: los asaltantes de la primera
                    //           aldea iban lentísimos y solo parecían normales con el ×4 del escalado. I165)
