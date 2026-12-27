@@ -1,7 +1,6 @@
 package com.chipoodle.devilrpg.skillsystem.skillinstance;
 
 import net.minecraft.world.item.ItemStack;
-import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
 import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapability;
 import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInterface;

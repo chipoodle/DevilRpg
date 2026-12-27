@@ -471,8 +471,11 @@ checkstyle {
 }
 
 tasks.withType(org.gradle.api.plugins.quality.Checkstyle).configureEach {
-    // Initial baseline: publish findings without making legacy violations fail build/check.
-    ignoreFailures = true
+    // These rules inspect Java source/AST only; they do not resolve Minecraft or project types.
+    // An empty classpath keeps lint independent from compileJava/compileTestJava and NeoForge artifacts.
+    classpath = files()
+    // Strict mode: the initial warning baseline has been fully remediated for main and test.
+    ignoreFailures = false
     showViolations = true
     reports {
         xml.required = true
@@ -482,7 +485,7 @@ tasks.withType(org.gradle.api.plugins.quality.Checkstyle).configureEach {
 
 tasks.register('lint') {
     group = 'verification'
-    description = 'Runs Checkstyle on production and standard test Java sources (informational baseline).'
+    description = 'Runs strict Checkstyle validation on production and standard test Java sources.'
     dependsOn tasks.named('checkstyleMain'), tasks.named('checkstyleTest')
 }
 

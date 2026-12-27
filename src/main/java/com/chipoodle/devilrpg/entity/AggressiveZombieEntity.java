@@ -26,9 +26,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -37,7 +35,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -3780,7 +3777,7 @@ public class AggressiveZombieEntity extends Zombie {
         private int recoveryBreaks;
         private BlockPos lastRequestedShore;
 
-        public EscapeWaterGoal(AggressiveZombieEntity zombie) {
+        EscapeWaterGoal(AggressiveZombieEntity zombie) {
             this.zombie = zombie;
             // El controlador compartido administra todo el episodio; este Goal solo aporta callbacks
             // propios del zombi (NavExecutor como autoridad de movimiento y rotura de orilla).
@@ -3975,7 +3972,7 @@ public class AggressiveZombieEntity extends Zombie {
         private int accionesDePicadoSinAvance;
         private boolean excavacionPausada;
 
-        public BreakBlockGoal(AggressiveZombieEntity zombie) {
+        BreakBlockGoal(AggressiveZombieEntity zombie) {
             this.zombie = zombie;
             // A PROPÓSITO sin flags: este goal es un observador pasivo que solo rompe bloques cuando detecta
             // que el zombie no progresa. NO navega ni mira, así que no debe pedir MOVE/LOOK; si los pidiera,
@@ -4340,7 +4337,7 @@ public class AggressiveZombieEntity extends Zombie {
         private int enfriamiento;
         private int fallosConsecutivos;
 
-        public TraverseGoal(AggressiveZombieEntity zombie) {
+        TraverseGoal(AggressiveZombieEntity zombie) {
             this.zombie = zombie;
             // A PROPÓSITO sin flags (igual que BreakBlockGoal): no navega ni mira, solo aparta el estorbo.
         }
@@ -4940,7 +4937,7 @@ public class AggressiveZombieEntity extends Zombie {
         private int wanderTicks = 0;
         private double wanderX, wanderZ;
 
-        public PatrolHomeGoal(AggressiveZombieEntity zombie) {
+        PatrolHomeGoal(AggressiveZombieEntity zombie) {
             this.zombie = zombie;
             // Navega (vuelve al hogar o ronda): declara MOVE/LOOK. Es el goal de menor prioridad (8), así que
             // con los flags cualquier goal de combate puede interrumpirlo, que es lo que se quiere.
@@ -5098,7 +5095,7 @@ public class AggressiveZombieEntity extends Zombie {
         /** Empieza vacío al crear el goal/entidad; se conserva aunque el objetivo salga temporalmente de tiro. */
         private int chargeTicks = 0;
 
-        public FireballAttackGoal(AggressiveZombieEntity zombie) {
+        FireballAttackGoal(AggressiveZombieEntity zombie) {
             this.zombie = zombie;
             // A PROPÓSITO sin flags: cargar/disparar no reclama MOVE ni LOOK y nunca bloquea la persecución.
         }

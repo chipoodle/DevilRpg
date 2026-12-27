@@ -5,7 +5,6 @@ import com.chipoodle.devilrpg.spawner.AggressiveZombieSpawnRule;
 import com.chipoodle.devilrpg.spawner.CustomSpawner;
 import com.chipoodle.devilrpg.spawner.AggressiveVexSpawnRule;
 import com.chipoodle.devilrpg.survival.HordeManager;
-import com.chipoodle.devilrpg.survival.LairManager;
 import com.chipoodle.devilrpg.world.VillageManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;

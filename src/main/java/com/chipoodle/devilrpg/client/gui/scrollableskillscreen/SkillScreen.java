@@ -32,7 +32,11 @@ import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import java.text.DecimalFormat;
-import java.util.*;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 @OnlyIn(Dist.CLIENT)
 public class SkillScreen extends Screen implements ClientSkillBuilderFromJson.IListener {

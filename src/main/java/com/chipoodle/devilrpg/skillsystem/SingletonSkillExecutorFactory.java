@@ -2,7 +2,8 @@ package com.chipoodle.devilrpg.skillsystem;
 
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityImplementation;
-import com.chipoodle.devilrpg.skillsystem.skillinstance.*;
+import com.chipoodle.devilrpg.skillsystem.skillinstance.SkillArcaneSeed;
+import com.chipoodle.devilrpg.skillsystem.skillinstance.SkillShapeshiftWerewolf;
 import com.chipoodle.devilrpg.util.SkillEnum;
 
 import java.util.Hashtable;

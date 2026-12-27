@@ -1,6 +1,5 @@
 package com.chipoodle.devilrpg.guard;
 
-import com.chipoodle.devilrpg.entity.goal.VillagerGuardGoal;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 

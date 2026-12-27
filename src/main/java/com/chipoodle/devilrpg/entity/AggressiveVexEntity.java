@@ -202,7 +202,7 @@ public class AggressiveVexEntity extends Vex {
     static class LaunchSnowballGoal extends Goal {
         private final AggressiveVexEntity vex;
 
-        public LaunchSnowballGoal(AggressiveVexEntity vex) {
+        LaunchSnowballGoal(AggressiveVexEntity vex) {
             this.vex = vex;
         }
 

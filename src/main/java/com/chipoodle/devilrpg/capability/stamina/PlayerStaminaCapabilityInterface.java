@@ -18,5 +18,5 @@ public interface PlayerStaminaCapabilityInterface extends IGenericCapability {
 
     void setRegeneration(float regeneration, Player player);
 
-    void onPlayerTickEventRegeneration(Player player, final float degeneration);
+    void onPlayerTickEventRegeneration(Player player, float degeneration);
 }

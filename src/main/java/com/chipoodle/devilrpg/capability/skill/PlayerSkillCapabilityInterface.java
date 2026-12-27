@@ -7,14 +7,12 @@ import com.chipoodle.devilrpg.client.gui.scrollableskillscreen.model.ClientSkill
 import com.chipoodle.devilrpg.skillsystem.AbstractSkillExecutor;
 import com.chipoodle.devilrpg.util.PowerEnum;
 import com.chipoodle.devilrpg.util.SkillEnum;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.HashMap;
 import java.util.List;
-import java.util.UUID;
 
 public interface PlayerSkillCapabilityInterface extends IGenericCapability {
     HashMap<PowerEnum, SkillEnum> getSkillsNameOfPowers();

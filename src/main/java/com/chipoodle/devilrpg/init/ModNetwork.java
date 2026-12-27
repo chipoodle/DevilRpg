@@ -1,6 +1,18 @@
 package com.chipoodle.devilrpg.init;
 
-import com.chipoodle.devilrpg.network.payload.*;
+import com.chipoodle.devilrpg.network.payload.DirectSkillExecutionPayload;
+import com.chipoodle.devilrpg.network.payload.KeyboardSkillPayload;
+import com.chipoodle.devilrpg.network.payload.PlayerAuxiliarPayload;
+import com.chipoodle.devilrpg.network.payload.PlayerExperiencePayload;
+import com.chipoodle.devilrpg.network.payload.PlayerManaPayload;
+import com.chipoodle.devilrpg.network.payload.PlayerMinionPayload;
+import com.chipoodle.devilrpg.network.payload.PlayerSkillTreePayload;
+import com.chipoodle.devilrpg.network.payload.PlayerStaminaPayload;
+import com.chipoodle.devilrpg.network.payload.PotionPayload;
+import com.chipoodle.devilrpg.network.payload.SkillLoadoutPayload;
+import com.chipoodle.devilrpg.network.payload.SkillPointSpendPayload;
+import com.chipoodle.devilrpg.network.payload.SkillSetRotatePayload;
+import com.chipoodle.devilrpg.network.payload.WerewolfAttackPayload;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 

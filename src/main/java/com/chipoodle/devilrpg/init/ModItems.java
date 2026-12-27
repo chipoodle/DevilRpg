@@ -8,7 +8,7 @@ import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import com.chipoodle.devilrpg.item.*;
+import com.chipoodle.devilrpg.item.ManaBerryItem;
 
 import java.util.Map;
 import java.util.stream.Collectors;

@@ -19,7 +19,6 @@ import com.chipoodle.devilrpg.entity.SoulWispWorker;
 import com.chipoodle.devilrpg.entity.SoulWolf;
 import com.chipoodle.devilrpg.init.ModDamageTypes;
 import com.chipoodle.devilrpg.init.ModEntities;
-import com.chipoodle.devilrpg.init.ModNetwork;
 import com.chipoodle.devilrpg.network.payload.PlayerMinionPayload;
 import com.chipoodle.devilrpg.util.BytesUtil;
 import com.chipoodle.devilrpg.util.SkillEnum;

@@ -39,7 +39,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.chipoodle.devilrpg.block.BloomingSanctuaryBlock.*;
+import static com.chipoodle.devilrpg.block.BloomingSanctuaryBlock.DECAY_STAGE;
+import static com.chipoodle.devilrpg.block.BloomingSanctuaryBlock.DIRECTIONS;
+import static com.chipoodle.devilrpg.block.BloomingSanctuaryBlock.IS_TOP;
+import static com.chipoodle.devilrpg.block.BloomingSanctuaryBlock.LEVEL;
 
 public class BloomingSanctuaryBlockEntity extends BlockEntity {
 

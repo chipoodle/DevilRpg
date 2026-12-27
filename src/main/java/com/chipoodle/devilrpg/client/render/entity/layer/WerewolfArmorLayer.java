@@ -1,6 +1,5 @@
 package com.chipoodle.devilrpg.client.render.entity.layer;
 
-import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.client.render.entity.model.WerewolfTransformedModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;

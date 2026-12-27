@@ -23,7 +23,12 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 
-import static com.chipoodle.devilrpg.block.SoulMinerVineBlock.*;
+import static com.chipoodle.devilrpg.block.SoulMinerVineBlock.AGE;
+import static com.chipoodle.devilrpg.block.SoulMinerVineBlock.DECAY_STAGE;
+import static com.chipoodle.devilrpg.block.SoulMinerVineBlock.DIRECTIONS;
+import static com.chipoodle.devilrpg.block.SoulMinerVineBlock.HAS_CHILDREN;
+import static com.chipoodle.devilrpg.block.SoulMinerVineBlock.SOULVINE_FACING;
+import static com.chipoodle.devilrpg.block.SoulMinerVineBlock.canStay;
 
 
 public class SoulMinerVineBlockEntity extends BlockEntity {

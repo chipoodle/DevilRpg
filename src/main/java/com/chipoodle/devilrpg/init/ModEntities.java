@@ -1,7 +1,20 @@
 package com.chipoodle.devilrpg.init;
 
 import com.chipoodle.devilrpg.DevilRpg;
-import com.chipoodle.devilrpg.entity.*;
+import com.chipoodle.devilrpg.entity.AggressiveVexEntity;
+import com.chipoodle.devilrpg.entity.AggressiveZombieEntity;
+import com.chipoodle.devilrpg.entity.ExplodingSporeBullet;
+import com.chipoodle.devilrpg.entity.FrostBall;
+import com.chipoodle.devilrpg.entity.IceSpear;
+import com.chipoodle.devilrpg.entity.LichenSeedBall;
+import com.chipoodle.devilrpg.entity.SculkCultivatorEntity;
+import com.chipoodle.devilrpg.entity.SoulBear;
+import com.chipoodle.devilrpg.entity.SoulWispArcher;
+import com.chipoodle.devilrpg.entity.SoulWispHealth;
+import com.chipoodle.devilrpg.entity.SoulWispWorker;
+import com.chipoodle.devilrpg.entity.SoulWolf;
+import com.chipoodle.devilrpg.entity.SunflowerShulker;
+import com.chipoodle.devilrpg.entity.VineFleshPuppetSeedBall;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;

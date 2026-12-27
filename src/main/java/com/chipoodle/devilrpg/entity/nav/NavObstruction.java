@@ -95,8 +95,8 @@ public final class NavObstruction {
 
     /** ¿Cabe el cuerpo (2 bloques) en esta celda sin colisionar? */
     public static boolean fits(CollisionGetter level, Mob mob, BlockPos pos) {
-        return level.getBlockCollisions(mob, cellBox(pos)).iterator().hasNext() == false
-                && level.getBlockCollisions(mob, upperBox(pos)).iterator().hasNext() == false;
+        return !level.getBlockCollisions(mob, cellBox(pos)).iterator().hasNext()
+                && !level.getBlockCollisions(mob, upperBox(pos)).iterator().hasNext();
     }
 
     /**
@@ -126,7 +126,7 @@ public final class NavObstruction {
 
     /** ¿Hay hueco para la cabeza si se sube un bloque? */
     public static boolean headClearOneUp(CollisionGetter level, Mob mob, BlockPos pos) {
-        return level.getBlockCollisions(mob, upperBox(pos)).iterator().hasNext() == false;
+        return !level.getBlockCollisions(mob, upperBox(pos)).iterator().hasNext();
     }
 
     /** ¿Hay un bloque con forma sólida justo debajo (suelo firme)? */

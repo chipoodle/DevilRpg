@@ -1,7 +1,6 @@
 package com.chipoodle.devilrpg.client.gui.screen;
 
 import com.chipoodle.devilrpg.entity.container.MountablePetContainerMenu;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;

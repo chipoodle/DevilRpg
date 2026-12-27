@@ -1,7 +1,17 @@
 package com.chipoodle.devilrpg.init;
 
 import com.chipoodle.devilrpg.DevilRpg;
-import com.chipoodle.devilrpg.block.*;
+import com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock;
+import com.chipoodle.devilrpg.block.BloomingSanctuaryBlock;
+import com.chipoodle.devilrpg.block.DoubleGateBlock;
+import com.chipoodle.devilrpg.block.LoreStoneBlock;
+import com.chipoodle.devilrpg.block.ManaBerryBushBlock;
+import com.chipoodle.devilrpg.block.ShelterCraftingTableBlock;
+import com.chipoodle.devilrpg.block.SoulLichenBlock;
+import com.chipoodle.devilrpg.block.SoulMinerVineBlock;
+import com.chipoodle.devilrpg.block.SoulShieldVineBlock;
+import com.chipoodle.devilrpg.block.SoulVineBlock;
+import com.chipoodle.devilrpg.block.VillageCoreBlock;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;

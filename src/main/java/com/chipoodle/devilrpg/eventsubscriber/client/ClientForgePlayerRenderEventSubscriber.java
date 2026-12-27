@@ -12,11 +12,9 @@ import com.chipoodle.devilrpg.client.render.entity.renderer.WerewolfItemInHandRe
 import com.chipoodle.devilrpg.client.render.entity.renderer.WerewolfRenderer;
 import com.chipoodle.devilrpg.util.EventUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;

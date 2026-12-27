@@ -12,7 +12,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 import java.util.HashMap;
-import java.util.UUID;
 
 public class PlayerPassiveWerewolfVitalityAttributeExecutor extends AbstractPlayerPassiveAttributeExecutor implements ICapabilityAttributeModifier {
     public static final String ATTRIBUTE_MODIFIER_UNIQUE_NAME = SkillEnum.WEREWOLF_VITALITY.name() + "_" + "ADDITION";

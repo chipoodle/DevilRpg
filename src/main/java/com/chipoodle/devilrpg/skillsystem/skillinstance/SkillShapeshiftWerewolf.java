@@ -13,7 +13,6 @@ import com.chipoodle.devilrpg.network.payload.WerewolfAttackPayload;
 import com.chipoodle.devilrpg.util.IRenderUtilities;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import com.chipoodle.devilrpg.util.TargetUtils;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -33,7 +32,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import java.util.HashMap;
 import java.util.Objects;
 import java.util.Random;
-import java.util.UUID;
 
 public class SkillShapeshiftWerewolf extends AbstractPlayerPassiveAttributeExecutor implements ICapabilityAttributeModifier {
     // public static final String HEALTH = "HEALTH";

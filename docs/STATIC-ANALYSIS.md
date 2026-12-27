@@ -20,6 +20,8 @@ El análisis cubre los source sets Java estándar:
 
 Se generan reportes HTML y XML en `build/reports/checkstyle/`.
 
+Las tareas Checkstyle usan deliberadamente un classpath vacío: las reglas activas inspeccionan únicamente el código fuente/AST y no necesitan resolver tipos de Minecraft. Esto mantiene `lint` independiente de `compileJava`, `compileTestJava` y de la preparación de artefactos de NeoForge; no sustituye ni relaja la compilación normal del mod.
+
 El plugin también conecta las tareas Checkstyle con la tarea Gradle `check`; por tanto, `build` puede generar los informes automáticamente. El workflow de GitHub Actions ejecuta explícitamente `lint` y publica los reportes como artefacto.
 
 ## Reglas iniciales
@@ -35,13 +37,13 @@ La comprobación de tabuladores queda aplazada: la primera medición detectó 1,
 
 Configuración: `checkstyle.xml`.
 
-## Política de baseline
+## Política de baseline y modo estricto
 
-La primera fase es **informativa**: `ignoreFailures = true`. Checkstyle publica los hallazgos, pero las infracciones preexistentes no bloquean `build`, `check` ni el desarrollo del mod. Un error al descargar o ejecutar Checkstyle sí debe tratarse como fallo de infraestructura/configuración.
+La primera fase fue **informativa** (`ignoreFailures = true`) para medir el estado legado sin bloquear `build` ni `check`. El baseline inicial del 26-dic-2026, con la regla de tabuladores aplazada, produjo **242 advertencias en `main` y 19 en `test` (261 en total)**: imports no utilizados (145), imports comodín (51), ausencia de salto de línea final (33), modificadores redundantes (16) y expresiones booleanas simplificables (16).
 
-El baseline inicial del 26-dic-2026, con la regla de tabuladores aplazada, produjo **242 advertencias en `main` y 19 en `test` (261 en total)**. Las categorías principales fueron imports no utilizados (145), imports comodín (51), ausencia de salto de línea final (33), modificadores redundantes (16) y expresiones booleanas simplificables (16). Son hallazgos de mantenimiento/estilo; no se deben interpretar automáticamente como defectos de ejecución.
+La remediación de ese baseline quedó completada el 26-dic-2026: se eliminaron los 145 imports no usados, se reemplazaron los 51 imports comodín por imports explícitos (o se retiraron cuando no tenían referencias), se añadieron los 33 finales de línea faltantes y se corrigieron los 16 modificadores y las 16 expresiones booleanas equivalentes. Las comprobaciones finales generaron **0 advertencias en `main` y 0 en `test`**.
 
-No se deben silenciar reglas para esconder errores nuevos. Primero hay que revisar los reportes, clasificar hallazgos preexistentes y corregir problemas confirmados; después se puede activar gradualmente el modo estricto por regla o source set.
+A partir de ese baseline limpio, Checkstyle queda en **modo estricto** (`ignoreFailures = false`) para los source sets `main` y `test`: cualquier advertencia nueva de las reglas activas hace fallar la tarea `lint` y, por su integración, `check`/`build`. No se deben silenciar reglas para esconder errores nuevos. Las reglas aplazadas (como tabuladores y source sets auxiliares) no forman parte de este contrato hasta que se incorporen expresamente.
 
 ## Límites
 

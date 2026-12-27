@@ -1,6 +1,6 @@
 package com.chipoodle.devilrpg.util;
 
-import java.io.*;
+import java.io.IOException;
 
 public class BytesUtil {
 

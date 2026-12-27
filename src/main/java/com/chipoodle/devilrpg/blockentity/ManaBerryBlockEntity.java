@@ -10,15 +10,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.NotNull;
 
-import static com.chipoodle.devilrpg.block.ManaBerryBushBlock.*;
+import static com.chipoodle.devilrpg.block.ManaBerryBushBlock.AGE;
+import static com.chipoodle.devilrpg.block.ManaBerryBushBlock.DECAY_STAGE;
+import static com.chipoodle.devilrpg.block.ManaBerryBushBlock.LEVEL;
 
 public class ManaBerryBlockEntity extends BlockEntity {
 

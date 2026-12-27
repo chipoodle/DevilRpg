@@ -1,7 +1,14 @@
 package com.chipoodle.devilrpg;
 
 import com.chipoodle.devilrpg.config.ConfigHolder;
-import com.chipoodle.devilrpg.init.*;
+import com.chipoodle.devilrpg.init.ModBlocks;
+import com.chipoodle.devilrpg.init.ModCapabilities;
+import com.chipoodle.devilrpg.init.ModContainers;
+import com.chipoodle.devilrpg.init.ModEffects;
+import com.chipoodle.devilrpg.init.ModEntities;
+import com.chipoodle.devilrpg.init.ModEntityBlocks;
+import com.chipoodle.devilrpg.init.ModItems;
+import com.chipoodle.devilrpg.init.ModSounds;
 import com.chipoodle.devilrpg.world.A2HarnessTicketController;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;

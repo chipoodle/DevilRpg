@@ -3,7 +3,6 @@ package com.chipoodle.devilrpg.capability.stamina;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.neoforged.neoforge.network.PacketDistributor;
-import com.chipoodle.devilrpg.init.ModNetwork;
 import com.chipoodle.devilrpg.network.payload.PlayerStaminaPayload;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;

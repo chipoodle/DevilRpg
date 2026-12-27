@@ -2,13 +2,14 @@ package com.chipoodle.devilrpg.client.gui.scrollableskillscreen;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import java.util.Optional;
 import net.minecraft.world.level.storage.loot.LootParams;
 import java.util.Arrays;
 import net.minecraft.server.level.ServerLevel;
 import com.google.common.collect.Lists;
-import com.google.gson.*;
-import net.minecraft.commands.functions.CommandFunction;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,7 +18,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 

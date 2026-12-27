@@ -3,19 +3,19 @@ package com.chipoodle.devilrpg.world;
 public final class FoodHungerPolicyTest {
     private static int fallos;
     public static void main(String[] args) {
-        check(FoodHungerPolicy.hungry(59) == false, "59 no elegible");
-        check(FoodHungerPolicy.hungry(60) == true, "60 elegible");
-        check(FoodHungerPolicy.hungry(61) == true, "61 elegible");
-        check(FoodHungerPolicy.critical(89) == false, "89 no critico");
-        check(FoodHungerPolicy.critical(90) == true, "90 critico");
+        check(!FoodHungerPolicy.hungry(59), "59 no elegible");
+        check(FoodHungerPolicy.hungry(60), "60 elegible");
+        check(FoodHungerPolicy.hungry(61), "61 elegible");
+        check(!FoodHungerPolicy.critical(89), "89 no critico");
+        check(FoodHungerPolicy.critical(90), "90 critico");
         check(FoodHungerPolicy.add(99, 10) == 100, "cap 100");
         check(FoodHungerPolicy.reduce(5, 25) == 0, "no negativo");
         check(FoodHungerPolicy.reduce(60, 25) == 35, "comida 25");
         check(FoodHungerPolicy.reduce(90, 25) == 65, "critico 90->65");
-        check(FoodHungerPolicy.effects(3599) == false, "efectos antes 3600");
-        check(FoodHungerPolicy.effects(3600) == true, "efectos en 3600");
-        check(FoodHungerPolicy.death(11999) == false, "muerte antes 12000");
-        check(FoodHungerPolicy.death(12000) == true, "muerte en 12000");
+        check(!FoodHungerPolicy.effects(3599), "efectos antes 3600");
+        check(FoodHungerPolicy.effects(3600), "efectos en 3600");
+        check(!FoodHungerPolicy.death(11999), "muerte antes 12000");
+        check(FoodHungerPolicy.death(12000), "muerte en 12000");
         check(FoodHungerPolicy.startCritical(0, 500) == 500, "inicio timestamp");
         check(FoodHungerPolicy.startCritical(500, 900) == 500, "timestamp solo una vez");
         check(FoodHungerPolicy.workForDay(3, 3, 9) == 9, "trabajo mismo dia");

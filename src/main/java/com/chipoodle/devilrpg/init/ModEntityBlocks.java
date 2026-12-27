@@ -1,9 +1,17 @@
 package com.chipoodle.devilrpg.init;
 
 import com.chipoodle.devilrpg.DevilRpg;
-import com.chipoodle.devilrpg.blockentity.*;
+import com.chipoodle.devilrpg.blockentity.ArcaneSeedPlantBlockEntity;
+import com.chipoodle.devilrpg.blockentity.BloomingSanctuaryBlockEntity;
+import com.chipoodle.devilrpg.blockentity.ManaBerryBlockEntity;
+import com.chipoodle.devilrpg.blockentity.PortonDobleBlockEntity;
+import com.chipoodle.devilrpg.blockentity.SoulLichenBlockEntity;
+import com.chipoodle.devilrpg.blockentity.SoulMinerVineBlockEntity;
+import com.chipoodle.devilrpg.blockentity.SoulShieldVineBlockEntity;
+import com.chipoodle.devilrpg.blockentity.SoulVineBlockEntity;
+import com.chipoodle.devilrpg.blockentity.TemporaryShelterBlockEntity;
+import com.chipoodle.devilrpg.blockentity.VillageCoreBlockEntity;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;

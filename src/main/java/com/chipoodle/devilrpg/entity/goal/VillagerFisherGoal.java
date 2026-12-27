@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.Blocks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
-import java.util.List;
 
 /**
  * El <b>PESCADOR</b> de la aldea (etapa G): el aldeano que <b>pesca en el lago de la pesquera</b> y baja el pescado

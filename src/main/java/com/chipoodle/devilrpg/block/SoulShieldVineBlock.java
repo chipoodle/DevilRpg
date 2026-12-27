@@ -27,10 +27,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
-import java.util.List;
 
 public class SoulShieldVineBlock extends Block implements EntityBlock {
     public static final MapCodec<SoulShieldVineBlock> CODEC = simpleCodec(SoulShieldVineBlock::new);

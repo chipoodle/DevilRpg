@@ -17,7 +17,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -33,7 +32,16 @@ import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.PowerableMob;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -50,7 +58,6 @@ import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -65,7 +72,11 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
-import java.util.*;
+import java.util.EnumSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Random;
+import java.util.UUID;
 
 public class SunflowerShulker extends TamableAnimal implements ITamableEntity, ISoulEntity, PowerableMob, NeutralMob, IPassiveMinionUpdater<SunflowerShulker> {
     @Override
@@ -704,7 +715,7 @@ public class SunflowerShulker extends TamableAnimal implements ITamableEntity, I
     }
 
     static class ShulkerBodyRotationControl extends BodyRotationControl {
-        public ShulkerBodyRotationControl(Mob p_149816_) {
+        ShulkerBodyRotationControl(Mob p_149816_) {
             super(p_149816_);
         }
 
@@ -713,7 +724,7 @@ public class SunflowerShulker extends TamableAnimal implements ITamableEntity, I
     }
 
     static class ShulkerDefenseAttackGoal extends NearestAttackableTargetGoal<LivingEntity> {
-        public ShulkerDefenseAttackGoal(SunflowerShulker p_33496_) {
+        ShulkerDefenseAttackGoal(SunflowerShulker p_33496_) {
             super(p_33496_, LivingEntity.class, 10, true, false, (entity) -> (!ITamableEntity.esCriaturaPacificaONeutral(entity) || ITamableEntity.elDuenoLeEstaAtacando(p_33496_.getOwner(), entity)) &&
                     !(entity instanceof Villager)
                             && !(entity instanceof Llama)
@@ -740,7 +751,7 @@ public class SunflowerShulker extends TamableAnimal implements ITamableEntity, I
     class ShulkerAttackGoal extends Goal {
         private int attackTime;
 
-        public ShulkerAttackGoal() {
+        ShulkerAttackGoal() {
             this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
         }
 
@@ -815,7 +826,7 @@ public class SunflowerShulker extends TamableAnimal implements ITamableEntity, I
     }
 
     class ShulkerLookControl extends LookControl {
-        public ShulkerLookControl(Mob p_149820_) {
+        ShulkerLookControl(Mob p_149820_) {
             super(p_149820_);
         }
 
@@ -843,7 +854,7 @@ public class SunflowerShulker extends TamableAnimal implements ITamableEntity, I
     }
 
     class ShulkerNearestAttackGoal extends NearestAttackableTargetGoal<Mob> {
-        public ShulkerNearestAttackGoal(SunflowerShulker p_33505_) {
+        ShulkerNearestAttackGoal(SunflowerShulker p_33505_) {
             // OJO: aquí NO había filtro ninguno, así que el minion ponía de objetivo a CUALQUIER monstruo de al lado,
             // aldeanos incluidos, y luego les disparaba las esporas (el aviso urgente del jugador: "las bombas que
             // sacan los mushroom de mi skill no deben ir contra los aldeanos"). Ahora usa la regla común.

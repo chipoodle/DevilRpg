@@ -14,7 +14,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
 
-import static com.chipoodle.devilrpg.block.SoulShieldVineBlock.*;
+import static com.chipoodle.devilrpg.block.SoulShieldVineBlock.DECAY_STAGE;
+import static com.chipoodle.devilrpg.block.SoulShieldVineBlock.DIRECTIONS;
 
 public class SoulShieldVineBlockEntity extends BlockEntity {
 

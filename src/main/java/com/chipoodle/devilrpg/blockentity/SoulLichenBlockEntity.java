@@ -17,7 +17,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
-import static com.chipoodle.devilrpg.block.SoulLichenBlock.*;
+import static com.chipoodle.devilrpg.block.SoulLichenBlock.SKILL_LEVEL;
+import static com.chipoodle.devilrpg.block.SoulLichenBlock.WATERLOGGED;
 
 public class SoulLichenBlockEntity extends BlockEntity {
 

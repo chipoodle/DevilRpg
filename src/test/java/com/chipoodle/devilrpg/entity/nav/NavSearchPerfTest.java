@@ -1,6 +1,5 @@
 package com.chipoodle.devilrpg.entity.nav;
 
-import net.minecraft.core.BlockPos;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

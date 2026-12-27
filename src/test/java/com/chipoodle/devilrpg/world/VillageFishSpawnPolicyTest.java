@@ -9,9 +9,9 @@ public final class VillageFishSpawnPolicyTest {
     public static void main(String[] args) {
         check(VillageFishSpawnPolicy.puedeSoltarPezEnCelda(true, true),
                 "agua líquida con agua encima permite soltar peces");
-        check(VillageFishSpawnPolicy.puedeSoltarPezEnCelda(true, false) == false,
+        check(!VillageFishSpawnPolicy.puedeSoltarPezEnCelda(true, false),
                 "agua líquida con aire o bloque sólido encima no permite soltar peces");
-        check(VillageFishSpawnPolicy.puedeSoltarPezEnCelda(false, true) == false,
+        check(!VillageFishSpawnPolicy.puedeSoltarPezEnCelda(false, true),
                 "no se crea un pez dentro de hielo aunque haya agua encima");
         check(VillageFishSpawnPolicy.puedeSoltarPezEnCelda(true, true),
                 "agua líquida bajo hielo también permite peces en bioma frío");

@@ -15,7 +15,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.NotNull;
 
-import static com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock.*;
+import static com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock.AGE;
+import static com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock.DECAY_STAGE;
+import static com.chipoodle.devilrpg.block.ArcaneSeedPlantBlock.LEVEL;
 
 /**
  * Server-side growth, periodic seed production and seasonal decay for Arcane Seed Plant.

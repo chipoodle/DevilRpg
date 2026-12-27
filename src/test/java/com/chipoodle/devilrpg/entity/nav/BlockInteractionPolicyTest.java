@@ -1,6 +1,9 @@
 package com.chipoodle.devilrpg.entity.nav;
 
-import static com.chipoodle.devilrpg.entity.nav.BlockInteractionPolicy.Action.*;
+import static com.chipoodle.devilrpg.entity.nav.BlockInteractionPolicy.Action.BREAK;
+import static com.chipoodle.devilrpg.entity.nav.BlockInteractionPolicy.Action.BRIDGE;
+import static com.chipoodle.devilrpg.entity.nav.BlockInteractionPolicy.Action.CLIMB;
+import static com.chipoodle.devilrpg.entity.nav.BlockInteractionPolicy.Action.DETOUR;
 
 public final class BlockInteractionPolicyTest {
 

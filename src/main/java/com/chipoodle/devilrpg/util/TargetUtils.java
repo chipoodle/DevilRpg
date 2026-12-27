@@ -26,11 +26,19 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import net.neoforged.neoforge.event.EventHooks;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -327,7 +335,7 @@ public class TargetUtils {
      * Returns true if the target's position is within the area that the seeker is
      * facing and the target can be seen
      */
-    private static final boolean isTargetInSight(Vec3 vec3, LivingEntity seeker, Entity target) {
+    private static boolean isTargetInSight(Vec3 vec3, LivingEntity seeker, Entity target) {
         DevilRpg.LOGGER.info("isTargetInSight-> targetName {}, canSee: {}, isTargetInFrontOfSeeker: {} ", target.getName(), seeker.hasLineOfSight(target), isTargetInFrontOf(seeker, target, 60));
 
         return seeker.hasLineOfSight(target) && isTargetInFrontOf(seeker, target, 60);

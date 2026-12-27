@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import java.util.HashMap;
-import java.util.UUID;
 
 public class PlayerPassiveSkillSkinArmorAttributeExecutor extends AbstractPlayerPassiveAttributeExecutor implements ICapabilityAttributeModifier {
     public static final String ATTRIBUTE_MODIFIER_ARMOR_UNIQUE_NAME = SkillEnum.SKIN_ARMOR.name() + "_ARMOR_" + "ADDITION";

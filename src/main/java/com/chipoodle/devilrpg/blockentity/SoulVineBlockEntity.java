@@ -17,7 +17,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import static com.chipoodle.devilrpg.block.SoulVineBlock.*;
+import static com.chipoodle.devilrpg.block.SoulVineBlock.AGE;
+import static com.chipoodle.devilrpg.block.SoulVineBlock.DECAY_STAGE;
+import static com.chipoodle.devilrpg.block.SoulVineBlock.DIRECTIONS;
+import static com.chipoodle.devilrpg.block.SoulVineBlock.HAS_CHILDREN;
+import static com.chipoodle.devilrpg.block.SoulVineBlock.SOULVINE_FACING;
+import static com.chipoodle.devilrpg.block.SoulVineBlock.canStay;
+import static com.chipoodle.devilrpg.block.SoulVineBlock.hasAtLeasOneSolidNeighbourPerpendicularToGrowDirection;
 
 public class SoulVineBlockEntity extends BlockEntity {
 

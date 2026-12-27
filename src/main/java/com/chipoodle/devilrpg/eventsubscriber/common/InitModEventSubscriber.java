@@ -3,19 +3,24 @@ package com.chipoodle.devilrpg.eventsubscriber.common;
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.config.ConfigHelper;
 import com.chipoodle.devilrpg.config.ConfigHolder;
-import com.chipoodle.devilrpg.entity.*;
+import com.chipoodle.devilrpg.entity.AggressiveVexEntity;
+import com.chipoodle.devilrpg.entity.AggressiveZombieEntity;
+import com.chipoodle.devilrpg.entity.ExplodingSporeBullet;
+import com.chipoodle.devilrpg.entity.SculkCultivatorEntity;
+import com.chipoodle.devilrpg.entity.SoulBear;
+import com.chipoodle.devilrpg.entity.SoulWispArcher;
+import com.chipoodle.devilrpg.entity.SoulWispHealth;
+import com.chipoodle.devilrpg.entity.SoulWispWorker;
+import com.chipoodle.devilrpg.entity.SoulWolf;
+import com.chipoodle.devilrpg.entity.SunflowerShulker;
 import com.chipoodle.devilrpg.init.ModBlocks;
 import com.chipoodle.devilrpg.init.ModEntities;
-import com.chipoodle.devilrpg.init.ModItems;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FireBlock;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
@@ -31,7 +36,7 @@ import java.lang.reflect.Method;
 import java.util.function.Supplier;
 
 import static com.chipoodle.devilrpg.init.ModBlocks.BLOCKS;
-import static com.chipoodle.devilrpg.init.ModItems.*;
+
 
 
 /**

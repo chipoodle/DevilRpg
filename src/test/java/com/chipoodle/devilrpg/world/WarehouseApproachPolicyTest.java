@@ -1,7 +1,6 @@
 package com.chipoodle.devilrpg.world;
 
 import java.util.List;
-import java.util.Optional;
 
 public final class WarehouseApproachPolicyTest {
 
