@@ -8,6 +8,8 @@ import com.chipoodle.devilrpg.init.ModEffects;
 import com.chipoodle.devilrpg.init.ModEntities;
 import com.chipoodle.devilrpg.init.ModEntityBlocks;
 import com.chipoodle.devilrpg.init.ModItems;
+import com.chipoodle.devilrpg.init.ModCreativeTabs;
+import com.chipoodle.devilrpg.init.ModNetwork;
 import com.chipoodle.devilrpg.init.ModSounds;
 import com.chipoodle.devilrpg.world.A2HarnessTicketController;
 import net.neoforged.bus.api.IEventBus;

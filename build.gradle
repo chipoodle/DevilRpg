@@ -468,6 +468,9 @@ tasks.withType(JavaCompile).configureEach {
 checkstyle {
     toolVersion = '14.5.0'
     configFile = layout.projectDirectory.file('checkstyle.xml').asFile
+    // Gradle permits unlimited Checkstyle warnings by default; strict mode rejects all.
+    maxWarnings = 0
+    maxErrors = 0
 }
 
 tasks.withType(org.gradle.api.plugins.quality.Checkstyle).configureEach {
@@ -476,6 +479,8 @@ tasks.withType(org.gradle.api.plugins.quality.Checkstyle).configureEach {
     classpath = files()
     // Strict mode: the initial warning baseline has been fully remediated for main and test.
     ignoreFailures = false
+    maxWarnings = 0
+    maxErrors = 0
     showViolations = true
     reports {
         xml.required = true

@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -70,7 +71,7 @@ public class ManaBerryBlockEntity extends BlockEntity {
             world.gameEvent(GameEvent.BLOCK_CHANGE, currentBlockPos, GameEvent.Context.of(blockstate));
         }
         if (currentAge == 3 && gameNow % 2 == 0) {
-            popResource(world, currentBlockPos, new ItemStack(ModItems.MANA_BERRY.get(), 1));
+            Block.popResource(world, currentBlockPos, new ItemStack(ModItems.MANA_BERRY.get(), 1));
             BlockState blockstate = state.setValue(AGE, 1);
             world.setBlock(currentBlockPos, blockstate, 2);
             world.gameEvent(GameEvent.BLOCK_CHANGE, currentBlockPos, GameEvent.Context.of(blockstate));

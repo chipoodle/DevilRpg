@@ -4,6 +4,7 @@ import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.entity.AggressiveVexEntity;
 import com.chipoodle.devilrpg.entity.AggressiveZombieEntity;
 import com.chipoodle.devilrpg.entity.ExplodingSporeBullet;
+import com.chipoodle.devilrpg.entity.GenericItemProjectile;
 import com.chipoodle.devilrpg.entity.FrostBall;
 import com.chipoodle.devilrpg.entity.IceSpear;
 import com.chipoodle.devilrpg.entity.LichenSeedBall;

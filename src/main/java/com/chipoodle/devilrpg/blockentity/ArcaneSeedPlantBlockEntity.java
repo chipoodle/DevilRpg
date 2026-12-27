@@ -10,6 +10,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -70,7 +71,7 @@ public class ArcaneSeedPlantBlockEntity extends BlockEntity {
         }
 
         if (age == 3 && gameNow % 2 == 0) {
-            popResource(level, pos, new ItemStack(ModItems.ARCANE_SEED.get(), 1));
+            Block.popResource(level, pos, new ItemStack(ModItems.ARCANE_SEED.get(), 1));
             BlockState regrowing = state.setValue(AGE, 1);
             level.setBlock(pos, regrowing, 2);
             level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(regrowing));

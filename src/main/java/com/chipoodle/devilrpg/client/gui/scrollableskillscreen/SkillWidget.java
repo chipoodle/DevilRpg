@@ -13,6 +13,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -157,7 +158,7 @@ public class SkillWidget {
     }
 
     private static float getTextWidth(StringSplitter manager, List<FormattedText> text) {
-        return (float) text.stream().mapToDouble(manager::stringWidth).max().orElse(0.0D);
+        return (float) text.stream().mapToDouble(formattedText -> manager.stringWidth(formattedText)).max().orElse(0.0D);
     }
 
     public static void changeWidgetTheme(boolean forward) {

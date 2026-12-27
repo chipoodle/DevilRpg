@@ -5,6 +5,7 @@ import com.chipoodle.devilrpg.client.render.entity.model.animation.WerewolfRende
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.ArmedModel;
+import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HeadedModel;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.HumanoidModel;
