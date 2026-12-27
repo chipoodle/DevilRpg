@@ -1,6 +1,6 @@
 # CONTINUIDAD OPERATIVA — DevilRPG
 
-**Estado:** 26-dic-2026  
+**Estado:** 27-dic-2026  
 **Fuente única de verdad:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime reciente:** [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md) y [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md)
 
@@ -47,10 +47,12 @@ Ambos stashes fueron eliminados después de comparar su contenido. `git stash li
 
 No volver a usar checkpoints históricos como estado actual.
 
-## Análisis estático Java (26-dic-2026)
+## Análisis estático Java (27-dic-2026)
 
 `./gradlew lint` ejecuta Checkstyle 14.5.0 sobre `main` y `test`, con configuración estricta explícita: `ignoreFailures = false`, `maxWarnings = 0` y `maxErrors = 0`. El baseline inicial (261 advertencias) fue remediado; además se retiraron seis imports sin uso detectados al corregir compilación. `gradle lint --dry-run` mostró únicamente `checkstyleMain`, `checkstyleTest` y `lint`, sin tareas de compilación. La tarea usa un classpath vacío porque sus reglas inspeccionan fuente/AST y no dependen de los artefactos de NeoForge. Gradle también crea tareas Checkstyle para source sets auxiliares; estas quedan informativas y no bloquean `build`, pues están fuera del alcance estricto de `lint`. Checkstyle no se empaqueta en el JAR del mod.
 
 **Validación CI #27 (commit `10f5c155`): PASS completo.** Checkstyle estricto, `compileJava`, `compileTestJava`, tareas de integración, `check` y `build` terminaron correctamente (`BUILD SUCCESSFUL in 1m 41s`). Se publicó `checkstyle-reports-27`.
 
-**CI #28 (commit `16c77177`): PASS completo con `--warning-mode all`.** Se identificaron dos avisos del `Test` estándar vacío: el framework de pruebas se carga automáticamente y no se descubre ningún test JUnit. No afectan las suites de `JavaExec` que el proyecto sí ejecuta. Se configuró el task `test` como agregador sin ejecutar su worker `Test`, preservando las dependencias de las suites. `gradle test --dry-run` mostró todas esas dependencias. Pendiente: CI #29 debe confirmar que los dos avisos desaparecen y que las suites siguen ejecutándose. El workflow ya migró a checkout v7, setup-java v6 y upload-artifact v7; CI #28 no mostró avisos Node 20. Ver [STATIC-ANALYSIS.md](STATIC-ANALYSIS.md).
+**CI #28 (commit `16c77177`): PASS completo con `--warning-mode all`.** Identificó dos avisos Gradle 9 del worker JUnit estándar vacío. Las suites reales son clases `main` ejecutadas por tareas `JavaExec`; se conservó `test` como agregador y se deshabilitó únicamente el worker vacío, sin retirar dependencias.
+
+**CI #29 (commit `e9884b74`): PASS completo y deprecaciones corregidas.** Checkstyle estricto, `Build with Gradle (show deprecations)` y publicación de reportes terminaron SUCCESS; el build registró `BUILD SUCCESSFUL in 2m 27s`. El log no contiene las dos deprecaciones Gradle 9. Se ejecutaron y aprobaron `policyTest`, `foodTestSuite`, `navScenarioContractTest`, `poiPersistenceSelftest`, `skillCapabilityTest` y `villagePersistenceTest` (incluyendo 459 assertions de Skills y 648 de persistencia). `test SKIPPED` es intencional: se omite el worker JUnit sin tests descubiertos, pero sus dependencias sí corren. El artefacto `checkstyle-reports-29` se publicó. Workflow modernizado a checkout v7, setup-java v6 y upload-artifact v7, sin avisos Node 20. Ver [STATIC-ANALYSIS.md](STATIC-ANALYSIS.md).

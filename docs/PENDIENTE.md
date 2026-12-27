@@ -1,6 +1,6 @@
 # PENDIENTES CONFIRMADOS — DevilRPG
 
-**Actualizado:** 26-dic-2026 (validación unattended de apertura de mesa)  
+**Actualizado:** 27-dic-2026 (CI #29: Checkstyle/build PASS, Gradle 9 deprecations closed)  
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
@@ -10,15 +10,15 @@ No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcc
 
 ## Pendientes administrativos del repositorio
 
-La limpieza de stashes y ramas temporales continúa cerrada. La única tarea administrativa/técnica pendiente ahora es validar la eliminación de dos advertencias de Gradle 9 detectadas en CI #28:
+No quedan pendientes administrativos ni de validación de esta corrección. CI #29 en el commit `e9884b74` confirmó el gate estricto, el build completo y la desaparición de las dos deprecaciones Gradle 9. Las suites reales `JavaExec` siguieron ejecutándose y terminaron PASS. El workflow utiliza `actions/checkout@v7`, `actions/setup-java@v6` y `actions/upload-artifact@v7`, sin avisos Node 20.
 
-- **GitHub Actions:** CI #27 para `10f5c155` y CI #28 para `16c77177` terminaron PASS. El workflow usa `actions/checkout@v7`, `actions/setup-java@v6` y `actions/upload-artifact@v7`; CI #28 no reportó avisos Node 20.
-- **Gradle 9:** CI #28 con `--warning-mode all` mostró dos avisos del `Test` estándar vacío (framework cargado automáticamente y cero pruebas JUnit descubiertas). Se deshabilitó el worker `Test` de ese agregador, manteniendo todas las dependencias `JavaExec`; `test --dry-run` confirmó el grafo. Falta CI #29 para comprobar ejecución real sin los avisos.
+- **GitHub Actions:** CI #27, #28 y #29 finalizaron PASS; CI #29 terminó `BUILD SUCCESSFUL in 2m 27s` con `--warning-mode all`.
+- **Gradle 9:** las dos advertencias del worker JUnit vacío desaparecieron. Se conserva el task `test` como agregador desactivando solamente su ejecución vacía; sus dependencias reales se ejecutan y pasan.
 - **Stashes:** `git stash list` vacío tras restaurar y retirar el stash temporal de protección.
-- **Ramas:** se conserva la única rama `feature/autonomous-village`; no se crean ramas ni worktrees.
-- **Entorno local:** siguen preservados los 11 elementos no rastreados (AppData/Python, JAR, fuentes extraídas y texturas). No se incluyen en Git.
+- **Ramas:** se conserva la única rama `feature/autonomous-village`; no se crearon ramas ni worktrees.
+- **Entorno local:** los 11 elementos no rastreados (AppData/Python, JAR, fuentes extraídas y texturas) siguen preservados y fuera de Git.
 
-La corrección del worker vacío no altera el código del mod; solo evita ejecutar un motor JUnit sin tests descubiertos. Las suites `policyTest`, `foodTestSuite`, `villagePersistenceTest`, `skillCapabilityTest`, `poiPersistenceSelftest` y `navScenarioContractTest` permanecen como dependencias del agregador `test`.
+El task `test SKIPPED` es intencional, no indica que las suites se hayan saltado: `policyTest`, `foodTestSuite`, `villagePersistenceTest`, `skillCapabilityTest`, `poiPersistenceSelftest` y `navScenarioContractTest` aparecen en los logs ejecutados y terminaron correctamente.
 
 Detalle y evidencia: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
