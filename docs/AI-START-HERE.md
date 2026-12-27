@@ -4,8 +4,8 @@
 **Repositorio:** `chipoodle/DevilRpg`  
 **Rama canónica:** `feature/autonomous-village`  
 **Workspace de AegisDesk observado:** `/workspace`  
-**Base Git auditada al iniciar la aceptación del 27-dic:** HEAD `9fe055b1` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. CI #32 para esa base terminó SUCCESS. Cada sesión debe repetir fetch/status/compare antes de editar.  
-**Último CI antes de la aceptación runtime del 27-dic:** #32, SHA `9fe055b178442cdb314fab55c19de680893cad57`, SUCCESS. Verifica el CI del commit actual después de publicarlo.
+**Base Git auditada al iniciar la aceptación del 27-dic:** HEAD `90bcd3d4` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. CI #33 para este commit terminó SUCCESS. Cada sesión debe repetir fetch/status/compare antes de editar.  
+**Último CI de implementación/harness:** #33, SHA `90bcd3d4d70ef5e375474e251eecbc3455b07d46`, SUCCESS. Completó Checkstyle estricto, `Build with Gradle (show deprecations)` y publicación de reportes.
 
 Este archivo es el punto de entrada de continuidad. No depende de memoria de chat. Lee los documentos enlazados antes de editar.
 
@@ -58,7 +58,7 @@ El índice vigente [PENDIENTE.md](PENDIENTE.md) no confirma defectos funcionales
 |---|---|---|
 | Skills, minions, guardias existentes, ritual, spawns globales, plantas y refugio/mesa | Implementados según los contratos y evidencias vigentes | No requieren reimplementación; reabrir solo por regresión o nueva petición |
 | Obtener/reclutar guardias nuevos dentro del juego | No hay menú, comando, coste ni interacción de reclutamiento. Existe `GuardService.recruit(Villager, role)` como API desacoplada. Se retiró su único caller productivo al retirar VillageGenerator | **No. Decisión de producto pendiente**, únicamente si el usuario desea esa mecánica |
-| Dificultad por criatura | `SpawnScaleProfile` posee `threatFullHours` y `maxThreatExtraDifficulty`; la opción global `threatMaxExtraDifficulty` y su getter fueron retirados. Zombie/Vex conservan +80%. Además de la sonda server-side FakePlayer, una aceptación dedicada con dos `ServerPlayer` TCP simultáneos y dos Aggressive Zombies pasó 10 checks. El ajuste de atributos se ejecutó mediante el método productivo one-shot; `aiStep=0`, por lo que no demuestra ticking natural de IA/chunks distantes. | Migración per-profile y cobertura TCP implementadas/validadas; solo queda fuera de alcance el ticking natural de esos mobs distantes |
+| Dificultad por criatura | `SpawnScaleProfile` posee `threatFullHours` y `maxThreatExtraDifficulty`; la opción global `threatMaxExtraDifficulty` y su getter fueron retirados. Zombie/Vex conservan +80%. Además del fixture FakePlayer, la aceptación dedicada TCP conectó simultáneamente `TcpClientB` y `TcpClientA`; ambos `ServerPlayer` tenían conexiones Netty abiertas y el arnés pasó 10 checks, con vidas 20.6404194/31.2322097 según perfil. | Migración per-profile y aceptación TCP **PASS**; no se validó ticking natural de mobs distantes (`aiStep=0`) |
 | Sueño real en cama temporal | La persistencia mesa/cama/muebles/luces pasó en dos JVM (11 checks). Después, un cliente real con `ServerPlayer` conectado probó la interacción vanilla de noche: `SUCCESS`, `sleeping=true`, ambas mitades ocupadas (`SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`). | **CERRADO PASS**; el rechazo previo del FakePlayer ocurría antes de que el estado vanilla reflejara noche |
 | Notas del compilador sobre APIs Java deprecated/unchecked | CI #29 pasó; son notas del compilador, distintas de las deprecaciones Gradle 9 ya corregidas | Limpieza técnica opcional, no bloquea build |
 
@@ -117,4 +117,4 @@ Clasifica cada prueba como `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Adjunta SHA pr
 - [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
 - [Diseño e implementación open-world](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md) y [evidencia de implementación](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md).
 - [Auditoría/diseño SpawnProfile](autonomous-village/WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md), ya corregida para reflejar el estado posterior del código.
-   - [Aceptación runtime del 27-dic](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md): cama con ServerPlayer real y dificultad con dos clientes TCP.
+   - [Aceptación runtime del 27-dic](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md): cama con `ServerPlayer` real PASS y dificultad con dos clientes TCP simultáneos PASS (10 checks; ticking natural de IA distante no cubierto).

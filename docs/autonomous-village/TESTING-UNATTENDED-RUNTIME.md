@@ -165,11 +165,10 @@ No usan cliente GUI ni sustituyen las pruebas cliente reales de esta política.
 
 ### Dos clientes TCP reales — cierre 27-dic-2026
 
-- **PASS — `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`:** clase `TcpMultiplayerDifficultyHarness` (`tools/skills/com/chipoodle/devilrpg/skillharness/TcpMultiplayerDifficultyHarness.java`), despachada por `SkillsServerHarness`; servidor dedicado nuevo en `build/tcp-multiplayer/server-clean` y dos procesos independientes `runClient` (`TcpClientB` y `TcpClientA`) en GameDirs separados; ambos iniciaron sesión simultáneamente y el servidor verificó que sus conexiones Netty seguían abiertas durante las aserciones.
-- Ambos `ServerPlayer` tuvieron posiciones y anchors personales deliberadamente distintos. Dos zombies reales, a 1,000 y 2,000 bloques del mismo `ServerLevel.getSharedSpawnPos()`, recibieron las vidas máximas esperadas del perfil: `20.6404194` y `31.2322097`.
-- La sonda comprobó que el escalado ignora las posiciones/anchors personales y usa el spawn compartido y `SpawnScaleProfile.combinedScaleFactor`.
-- **Límite:** se invocó el método productivo one-shot `adjustAttributesBasedOnSpawnDistance()` para hacer determinista el snapshot. Ambos mobs distantes reportaron `aiStep=0`; por tanto no se cubrió ticking natural de IA ni de chunks distantes.
-- Reporte: `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt`; log: `build/tcp-multiplayer/server-clean/logs/latest.log`.
+- **PASS — aceptación TCP final limpia (27-dic):** `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`. El servidor dedicado desechable `build/tcp-multiplayer/server-clean` escuchó en `127.0.0.1:25566`; dos procesos independientes `runClient`, `TcpClientB` y `TcpClientA`, cada uno con GameDir y display propios, se conectaron simultáneamente. El servidor confirmó dos `ServerPlayer` distintos y ambas conexiones Netty abiertas durante las aserciones.
+- Los jugadores tuvieron posiciones y anchors personales distintos. Dos `AggressiveZombieEntity` reales, a 1,000 y 2,000 bloques de `ServerLevel.getSharedSpawnPos()`, recibieron vida máxima 20.6404194 y 31.2322097, respectivamente; ambos valores coincidieron con `SpawnScaleProfile.combinedScaleFactor`. El test confirmó que el escalado no depende de la posición ni del anchor personal de ninguno de los jugadores.
+- **Evidencia final:** `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt` contiene `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`. `build/tcp-multiplayer/server-clean/logs/latest.log` registra los dos logins simultáneos, las diez aserciones PASS y ambas conexiones abiertas hasta completar la prueba. Los intentos TCP anteriores que agotaron timeout fueron supersedidos por esta corrida limpia; no deben usarse para clasificar la aceptación final como bloqueada.
+- **Límite de cobertura:** el harness invocó el método productivo one-shot `adjustAttributesBasedOnSpawnDistance()` para hacer determinista el snapshot. Los mobs distantes reportaron `aiStep=0`; no se validó ticking natural de IA ni carga/ticking natural de chunks distantes.
 
 ### Comandos de la aceptación TCP
 

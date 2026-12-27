@@ -2,7 +2,7 @@
 
 **Scope:** runtime evidence gathered after the per-profile difficulty migration. All runs used a disposable GameDir under `/workspace/build`; no personal Minecraft world was opened or modified.
 
-> **Current acceptance addendum:** the original 26-dic FakePlayer/day-state limitations documented below were closed by the real-client acceptance on 27-dic. See [RUNTIME-ACCEPTANCE-2026-12-27.md](RUNTIME-ACCEPTANCE-2026-12-27.md) for the authoritative PASS evidence: temporary bed sleep with a connected `ServerPlayer` (8 checks) and two real TCP-connected clients for shared-world difficulty (10 checks). The historical observations below remain valid only for those initial probes.
+> **Current acceptance addendum:** the bed-sleep limitation documented below was closed on 27-dic by a real client with a connected `ServerPlayer` at vanilla night (8 checks). The TCP multiplayer gap was also closed by a subsequent clean run after the earlier timed-out attempts: `TcpClientB` and `TcpClientA` joined the same dedicated server on loopback port 25566, both Netty connections remained open during assertions, and `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10` was written. See [RUNTIME-ACCEPTANCE-2026-12-27.md](RUNTIME-ACCEPTANCE-2026-12-27.md) for the exact report/log evidence. The historical FakePlayer fixture below remains a separate server-side test, not network multiplayer.
 
 ## 1. Build and static gates
 
@@ -79,6 +79,6 @@ The current local helper is `build/soulshieldvine-jna-fix.init.gradle`. It is ge
 - Build, policy tests and strict lint: closed PASS for this migration.
 - Dedicated-server shelter persistence after a real JVM shutdown/reopen: closed PASS.
 - Server-side shared-spawn / per-profile attribute snapshot with two independent player fixtures: PASS, with the evidence boundary above.
-- The initial FakePlayer bed-sleep probe did not reach vanilla night; superseded by `SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8` with a connected ServerPlayer (see 27-dic addendum).
-- The initial FakePlayer multiplayer fixture did not use TCP clients; superseded by `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10` with two simultaneous TCP clients (see 27-dic addendum).
+- The initial FakePlayer bed-sleep probe did not reach vanilla night; the gap was closed by `SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8` with a connected ServerPlayer (see 27-dic addendum).
+- The initial FakePlayer multiplayer fixture is supplemented by a successful two-client TCP acceptance on 27-dic: a clean server on `127.0.0.1:25566` logged `TcpClientB` and `TcpClientA` simultaneously, both Netty connections remained open, and `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10` was written. Earlier TCP attempts that timed out were superseded by this final clean run. See `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt` and `build/tcp-multiplayer/server-clean/logs/latest.log` (local, ignored outputs). Natural AI/chunk ticking remains outside the fixture (`aiStep=0`).
 - Natural AI/chunk ticking for distant mobs remains outside both attribute-snapshot fixtures (`aiStep=0`); do not imply it was validated.

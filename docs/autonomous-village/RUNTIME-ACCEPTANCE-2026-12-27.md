@@ -1,6 +1,6 @@
 # Runtime acceptance addendum — 27-dic-2026
 
-**Status:** current acceptance evidence; supersedes the unresolved bed-sleep and TCP multiplayer coverage gaps recorded in the 26-dic baseline below.  
+**Status:** current acceptance evidence. Both the connected-player shelter-bed sleep and the two-client TCP multiplayer acceptance are closed PASS; natural AI/chunk ticking for distant test mobs remains outside this test.  
 **Branch:** `feature/autonomous-village`.  
 **Minecraft:** 1.21.1 · **NeoForge:** 21.1.249 · **Java:** 21.  
 **Safety:** every run used disposable GameDirs/worlds under `/workspace/build`; no personal Minecraft world was opened or modified.
@@ -28,14 +28,9 @@ The older FakePlayer probe that returned `NOT_POSSIBLE_NOW` while the server sti
 
 **`TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`.**
 
-This run used:
-- a fresh disposable dedicated-server GameDir, bound only to `127.0.0.1:25566`;
-- two independent Minecraft 1.21.1 client processes, `TcpClientB` and `TcpClientA`, each with a separate GameDir and X display;
-- two simultaneously logged-in `ServerPlayer` instances whose Netty TCP connections were confirmed open by the server harness;
-- distinct player positions and deliberately different personal spawn/anchor points;
-- two real `AggressiveZombieEntity` instances at 1,000 and 2,000 blocks from the same `ServerLevel.getSharedSpawnPos()`.
+The final clean acceptance used a disposable dedicated server bound to `127.0.0.1:25566`, with a fresh world and low view/simulation distances. Two independent Minecraft 1.21.1 client processes (`TcpClientB` then `TcpClientA`) connected from separate GameDirs and virtual displays. The server confirmed two distinct, simultaneously logged-in `ServerPlayer` instances and inspected both open Netty TCP connections before running the assertions.
 
-All ten assertions passed, including simultaneous TCP connectivity, two independent ServerPlayers, distinct personal anchors/current positions, production mob creation, shared-spawn distance capture, profile-owned attribute scaling, stronger attributes for the farther mob, independence from player position/anchor, and both clients still connected at assertion time.
+The players were deliberately moved to different current positions and given different personal spawn/anchor points. Two real `AggressiveZombieEntity` instances were created at 1,000 and 2,000 blocks from the same `ServerLevel.getSharedSpawnPos()`.
 
 | Measurement | Zombie A | Zombie B |
 |---|---:|---:|
@@ -43,13 +38,13 @@ All ten assertions passed, including simultaneous TCP connectivity, two independ
 | Maximum health | 20.6404194 | 31.2322097 |
 | Expected from SpawnScaleProfile | 20.6404194 | 31.2322097 |
 
-The harness invoked the exact one-shot production method `adjustAttributesBasedOnSpawnDistance()` reflectively to make the attribute snapshot deterministic. The dedicated headless server reported `aiStep=0` for the distant test mobs. Therefore this acceptance **does prove two real TCP clients connected concurrently and the shared-world/profile calculation**, but it does **not** claim natural AI execution or natural chunk/entity ticking for the distant mobs. A separate active-chunk gameplay test would be required for that.
+All ten assertions passed: simultaneous TCP-connected ServerPlayers, open Netty connections, distinct personal anchors and positions, real production mobs in the same world, shared-spawn distance capture, profile-owned attribute formula, stronger attributes at farther distance, independence from player anchors/positions, and both clients remaining connected through the assertion.
 
-Report (local build output, intentionally not versioned):
-`build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt`.
+The harness invoked the exact one-shot production method `adjustAttributesBasedOnSpawnDistance()` reflectively to make the attribute snapshot deterministic. The distant mobs reported `aiStep=0`, so the run validates real two-client TCP multiplayer and the shared-spawn/profile attribute calculation, but not natural AI execution or natural chunk/entity ticking for those distant mobs.
 
-Server log:
-`build/tcp-multiplayer/server-clean/logs/latest.log`, lines prefixed `[TCP_MULTIPLAYER_DIFFICULTY]`.
+Report: `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt` (local ignored output). The report contains `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`.
+
+Server log: `build/tcp-multiplayer/server-clean/logs/latest.log`, lines prefixed `[TCP_MULTIPLAYER_DIFFICULTY]`. Earlier TCP attempts that timed out were superseded by this final clean run.
 
 ## 3. Profile-owned temporal difficulty — confirmed
 
@@ -60,6 +55,6 @@ Any old server TOML customization of the removed global maximum is no longer con
 ## 4. Remaining validation boundary
 
 - Temporary bed sleep: **closed PASS**, eight checks with a connected `ServerPlayer` at vanilla night.
-- Two-client TCP multiplayer shared-spawn difficulty: **closed PASS**, ten checks with two simultaneous independent TCP clients.
+- Two-client TCP multiplayer shared-spawn difficulty: **closed PASS**, ten checks with two simultaneous, independent TCP clients. Both `ServerPlayer` connections remained open through assertions and the report was written successfully; see section 2 above. Natural AI/chunk ticking remains not covered (`aiStep=0`).
 - Natural AI/chunk ticking of the distant test mobs: **not covered** (`aiStep=0`); do not infer it from the attribute snapshot test.
-- Local gates in this continuation: `compileJava` PASS (`exitCode=0`), `compileTestJava` PASS (`exitCode=0`), and strict `lint` PASS (`exitCode=0`). A local rerun of `policyTest` reached its first nine passing classes but hit AegisDesk's 90-second synchronous command limit before the remaining classes; that partial run is **not** reported as a full PASS. The preceding base commit `9fe055b1` had CI #32 SUCCESS with the full build; the CI for the new commit is the authoritative full-suite check for these added harnesses.
+- The connected-player bed and TCP acceptance scenarios compiled and ran through the client/server runtime. Local gates in this continuation: `compileJava` PASS (`exitCode=0`), `compileTestJava` PASS (`exitCode=0`), and strict `lint` PASS (`exitCode=0`). A local rerun of `policyTest` reached its first nine passing classes but hit AegisDesk's 90-second synchronous command limit before the remaining classes; that partial run is **not** reported as a full PASS. CI #33 on `90bcd3d4` then completed the full Gradle build and strict lint successfully. The preceding base commit `9fe055b1` had CI #32 SUCCESS. CI #33 for commit `90bcd3d4` has now completed SUCCESS: strict Checkstyle lint, `Build with Gradle (show deprecations)`, and report upload all finished successfully.

@@ -9,7 +9,6 @@ import com.chipoodle.devilrpg.init.ModEntities;
 import com.chipoodle.devilrpg.spawnprofile.AggressiveZombieSpawnProfile;
 import com.chipoodle.devilrpg.spawnprofile.SharedSpawnReferencePolicy;
 import com.chipoodle.devilrpg.spawnprofile.SpawnScaleProfile;
-import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -29,7 +28,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Two-client TCP multiplayer difficulty acceptance probe.
