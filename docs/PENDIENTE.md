@@ -1,6 +1,6 @@
 # PENDIENTES CONFIRMADOS — DevilRPG
 
-**Actualizado:** 27-dic-2026 (hora local; CI #33 ejecutado 27-dic UTC)  
+**Actualizado:** 27-dic-2026 (hora local; CI #34 ejecutado 27-dic UTC)  
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime:** [aceptación 27-dic-2026](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md), [pruebas unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md) y [addendum histórico del 22-dic](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
@@ -23,9 +23,9 @@ La identidad Java `AggressiveVexEntity` ya está implementada. El registry ID pe
 
 ## Pendientes administrativos del repositorio
 
-El sueño de la cama y la aceptación TCP simultánea están cerrados en runtime (`SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`; `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`). Los reportes están en `build/visual-tests/.../shelter-bed-sleep-report.txt` y `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt`. CI #33 para `90bcd3d4` terminó SUCCESS: Checkstyle estricto, build Gradle con `--warning-mode all` y subida de reportes completados. La aceptación runtime de la cama y dos clientes TCP está cerrada PASS. El único límite de evidencia de esos mobs de prueba es el ticking natural de IA/chunks lejanos (`aiStep=0`), que no formó parte de la aceptación.
+El sueño de la cama y la aceptación TCP simultánea están cerrados en runtime (`SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`; `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`). Los reportes están en `build/visual-tests/.../shelter-bed-sleep-report.txt` y `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt`; esta evidencia corresponde al commit `90bcd3d4`. La validación más reciente es CI #34 para `2e8b06c02f3979de9243bfe2fc1fa0bd21beb1c3`: Checkstyle estricto PASS y build Gradle con Java 21/`--warning-mode all` PASS (`BUILD SUCCESSFUL in 1m 53s`), incluyendo `policyTest`, SpawnScaleProfile (14 checks), navegación (37 assertions), POI (15 casos/0 fallos), Skills (459 assertions) y persistencia (648 assertions). Se publicó [checkstyle-reports-34](https://github.com/chipoodle/DevilRpg/actions/runs/52084322183/artifacts/17965449158). CI #34 no ejecutó Minecraft; por tanto no sustituye ni amplía la aceptación runtime anterior. El único límite de evidencia de esos mobs de prueba sigue siendo el ticking natural de IA/chunks lejanos (`aiStep=0`), que no formó parte de la aceptación.
 
-- **GitHub Actions:** CI #27, #28 y #29 finalizaron PASS; CI #29 terminó `BUILD SUCCESSFUL in 2m 27s` con `--warning-mode all`.
+- **Historial GitHub Actions:** CI #27, #28 y #29 también finalizaron PASS; CI #29 terminó `BUILD SUCCESSFUL in 2m 27s` con `--warning-mode all`. La validación más reciente, CI #34, está resumida arriba.
 - **Gradle 9:** las dos advertencias del worker JUnit vacío desaparecieron. Se conserva el task `test` como agregador desactivando solamente su ejecución vacía; sus dependencias reales se ejecutan y pasan.
 - **Stashes:** `git stash list` vacío tras restaurar y retirar el stash temporal de protección.
 - **Ramas:** se conserva la única rama `feature/autonomous-village`; no se crearon ramas ni worktrees.

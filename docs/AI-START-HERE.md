@@ -4,8 +4,8 @@
 **Repositorio:** `chipoodle/DevilRpg`  
 **Rama canónica:** `feature/autonomous-village`  
 **Workspace de AegisDesk observado:** `/workspace`  
-**Base Git auditada al iniciar la aceptación del 27-dic:** HEAD `90bcd3d4` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. CI #33 para este commit terminó SUCCESS. Cada sesión debe repetir fetch/status/compare antes de editar.  
-**Último CI de implementación/harness:** #33, SHA `90bcd3d4d70ef5e375474e251eecbc3455b07d46`, SUCCESS. Completó Checkstyle estricto, `Build with Gradle (show deprecations)` y publicación de reportes.
+**Base Git verificada el 27-dic-2026:** HEAD `2e8b06c02f3979de9243bfe2fc1fa0bd21beb1c3` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. CI #34 para este SHA terminó SUCCESS. Cada sesión debe repetir fetch/status/compare antes de editar.  
+**Último CI:** #34, SHA `2e8b06c02f3979de9243bfe2fc1fa0bd21beb1c3`, SUCCESS (27-dic-2026 UTC). Checkstyle estricto, build Gradle con `--warning-mode all` y publicación de reportes completados. El commit `90bcd3d4` conserva la aceptación runtime PASS de cama y dos clientes TCP; CI #34 validó el commit documental/harness posterior, no volvió a ejecutar Minecraft.
 
 Este archivo es el punto de entrada de continuidad. No depende de memoria de chat. Lee los documentos enlazados antes de editar.
 
@@ -75,7 +75,7 @@ No implementes esos temas por iniciativa propia. Mantén la diferencia entre: **
 - Mod ID: `devilrpg`.
 - Clase principal: `com.chipoodle.devilrpg.DevilRpg`.
 
-CI #32 para la base `9fe055b1` terminó SUCCESS. CI #29 para el commit de código `e9884b74` completó anteriormente:
+**Validaciones históricas:** CI #32 para la base `9fe055b1` y CI #29 para el commit de código `e9884b74` terminaron SUCCESS. Los siguientes resultados corresponden a CI #29 y se conservan como historial:
 - Checkstyle estricto: PASS.
 - Compilación y `build --warning-mode all`: PASS.
 - `policyTest`, `foodTestSuite`, `navScenarioContractTest`, `poiPersistenceSelftest`, `skillCapabilityTest`, `villagePersistenceTest`: ejecutados.
@@ -84,6 +84,8 @@ CI #32 para la base `9fe055b1` terminó SUCCESS. CI #29 para el commit de códig
 - POI: 15 casos, 0 fallos.
 - `BUILD SUCCESSFUL in 2m 27s`.
 - Sin los dos avisos Gradle 9 del worker JUnit vacío y sin aviso de runtime Node 20.
+
+**Validación más reciente — CI #34:** Checkstyle estricto terminó `BUILD SUCCESSFUL in 42s`; `Build with Gradle (show deprecations)` terminó `BUILD SUCCESSFUL in 1m 53s` (22 tareas, 20 ejecutadas y 2 up-to-date). `policyTest` y las suites custom finalizaron correctamente; `SPAWN_SCALE_PROFILE_TEST` pasó 14 checks, `NAV_TERRAIN_MATRIX_TEST` 37 assertions, POI 15 casos/0 fallos, Skills 459 assertions y persistencia 648 assertions. El artefacto [checkstyle-reports-34](https://github.com/chipoodle/DevilRpg/actions/runs/52084322183/artifacts/17965449158) fue publicado.
 
 El task Gradle estándar `test` aparece `SKIPPED` intencionalmente: `src/test` usa programas `main` y tareas `JavaExec`, no descubrimiento JUnit; `test` se mantiene como agregador desactivado y sus dependencias sí se ejecutan. No interpretes ese `SKIPPED` como que la suite completa fue omitida. Detalle en [STATIC-ANALYSIS.md](STATIC-ANALYSIS.md).
 
