@@ -23,7 +23,7 @@ jobs:
         distribution: 'temurin'
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
-    - name: Run Checkstyle (informational baseline)
+    - name: Run strict Checkstyle lint
       run: ./gradlew lint
     - name: Build with Gradle
       run: ./gradlew build
