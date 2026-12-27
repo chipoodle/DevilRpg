@@ -2,6 +2,8 @@
 
 **Scope:** runtime evidence gathered after the per-profile difficulty migration. All runs used a disposable GameDir under `/workspace/build`; no personal Minecraft world was opened or modified.
 
+> **Current acceptance addendum:** the original 26-dic FakePlayer/day-state limitations documented below were closed by the real-client acceptance on 27-dic. See [RUNTIME-ACCEPTANCE-2026-12-27.md](RUNTIME-ACCEPTANCE-2026-12-27.md) for the authoritative PASS evidence: temporary bed sleep with a connected `ServerPlayer` (8 checks) and two real TCP-connected clients for shared-world difficulty (10 checks). The historical observations below remain valid only for those initial probes.
+
 ## 1. Build and static gates
 
 **PASS.** Java 21 / Gradle Wrapper 8.8:
@@ -35,7 +37,7 @@ Process 1 created the shelter through the existing SoulShieldVine activation pat
 
 Evidence in this workspace (build outputs; not source-controlled): `build/skill-harness-bed-diagnostic/soulshieldvine-shelter-report.txt` and `shelter-persistence-seed.txt`.
 
-## 3. Bed-sleep interaction — not yet verified
+## 3. Initial bed-sleep probe — superseded by 27-dic acceptance
 
 **UNVERIFIED; not a confirmed product defect.**
 
@@ -43,7 +45,7 @@ The headless dedicated-server probe placed the two bed halves and invoked the ac
 
 Do not weaken the production bed checks or force the expected result in the test. A valid follow-up should advance server ticks until vanilla's sky/day state reflects night (or use a valid thunderstorm), then repeat the interaction with a real connected `ServerPlayer` or a correctly initialized server test player. Until then, keep bed sleeping as an evidence gap.
 
-## 4. Shared-world difficulty in a multiplayer server fixture
+## 4. Initial FakePlayer shared-world difficulty fixture — superseded by TCP acceptance
 
 **PASS — `MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`.**
 
@@ -77,5 +79,6 @@ The current local helper is `build/soulshieldvine-jna-fix.init.gradle`. It is ge
 - Build, policy tests and strict lint: closed PASS for this migration.
 - Dedicated-server shelter persistence after a real JVM shutdown/reopen: closed PASS.
 - Server-side shared-spawn / per-profile attribute snapshot with two independent player fixtures: PASS, with the evidence boundary above.
-- Bed sleep interaction: still unverified because the headless test world did not reach vanilla's night/thunderstorm state; not a confirmed defect.
-- True two-client TCP multiplayer and natural AI/chunk ticking: not covered by this fixture.
+- The initial FakePlayer bed-sleep probe did not reach vanilla night; superseded by `SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8` with a connected ServerPlayer (see 27-dic addendum).
+- The initial FakePlayer multiplayer fixture did not use TCP clients; superseded by `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10` with two simultaneous TCP clients (see 27-dic addendum).
+- Natural AI/chunk ticking for distant mobs remains outside both attribute-snapshot fixtures (`aiStep=0`); do not imply it was validated.

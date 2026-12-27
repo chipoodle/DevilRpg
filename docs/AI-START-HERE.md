@@ -1,11 +1,11 @@
 # DEVILRPG — punto de entrada para una IA nueva
 
-**Actualizado:** 26-dic-2026 (hora local; algunas ejecuciones CI registran 27-dic en UTC).  
+**Actualizado:** 27-dic-2026 (hora local).  
 **Repositorio:** `chipoodle/DevilRpg`  
 **Rama canónica:** `feature/autonomous-village`  
 **Workspace de AegisDesk observado:** `/workspace`  
-**Base Git auditada para esta actualización:** HEAD `d6e5eb35` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. El CI #29 valida el último cambio de código (`e9884b74`); `d6e5eb35` es un commit posterior de documentación. Cada sesión debe repetir fetch/status/compare antes de editar.  
-**Último CI de código:** #29, SHA `e9884b743143fa8633d6ab2f4c65107766c86065`, SUCCESS.
+**Base Git auditada al iniciar la aceptación del 27-dic:** HEAD `9fe055b1` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. CI #32 para esa base terminó SUCCESS. Cada sesión debe repetir fetch/status/compare antes de editar.  
+**Último CI antes de la aceptación runtime del 27-dic:** #32, SHA `9fe055b178442cdb314fab55c19de680893cad57`, SUCCESS. Verifica el CI del commit actual después de publicarlo.
 
 Este archivo es el punto de entrada de continuidad. No depende de memoria de chat. Lee los documentos enlazados antes de editar.
 
@@ -21,7 +21,7 @@ Este archivo es el punto de entrada de continuidad. No depende de memoria de cha
    - [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
    - Contratos Worker Wisp y plantas, enlazados desde el [índice documental](autonomous-village/ARCHIVE-AND-REFERENCE-INDEX.md).
    - [Política de pruebas runtime unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
-   - [Resultados de servidor dedicado del 26-dic](autonomous-village/DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md).
+   - [Resultados de servidor dedicado del 26-dic](autonomous-village/DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md) y [aceptación runtime 27-dic](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md).
    - [Plan implementado de refugio y escudo](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
 
 No empieces leyendo checkpoints antiguos de `docs/autonomous-village/`. Son principalmente evidencia histórica. Consulta [ARCHIVE-AND-REFERENCE-INDEX.md](autonomous-village/ARCHIVE-AND-REFERENCE-INDEX.md) para entender qué sigue vigente.
@@ -58,8 +58,8 @@ El índice vigente [PENDIENTE.md](PENDIENTE.md) no confirma defectos funcionales
 |---|---|---|
 | Skills, minions, guardias existentes, ritual, spawns globales, plantas y refugio/mesa | Implementados según los contratos y evidencias vigentes | No requieren reimplementación; reabrir solo por regresión o nueva petición |
 | Obtener/reclutar guardias nuevos dentro del juego | No hay menú, comando, coste ni interacción de reclutamiento. Existe `GuardService.recruit(Villager, role)` como API desacoplada. Se retiró su único caller productivo al retirar VillageGenerator | **No. Decisión de producto pendiente**, únicamente si el usuario desea esa mecánica |
-| Dificultad por criatura | `SpawnScaleProfile` posee tanto `threatFullHours` como `maxThreatExtraDifficulty`; el multiplicador global fue eliminado. Zombie/Vex conservan +80%. La sonda dedicada server-side de dos FakePlayers y dos Aggressive Zombies pasó 10 checks; no es una sesión TCP | Migración implementada y validada; no volver a plantearla como pendiente |
-| Sueño real en cama temporal | Persistencia de mesa/cama/muebles/luces pasó tras guardar, apagar y reabrir en otra JVM (11 checks). El FakePlayer headless no logró dormir porque el servidor seguía reportando `isDay=true`/`NOT_POSSIBLE_NOW` | **Brecha de evidencia**, no defecto confirmado; consultar el informe runtime dedicado |
+| Dificultad por criatura | `SpawnScaleProfile` posee `threatFullHours` y `maxThreatExtraDifficulty`; la opción global `threatMaxExtraDifficulty` y su getter fueron retirados. Zombie/Vex conservan +80%. Además de la sonda server-side FakePlayer, una aceptación dedicada con dos `ServerPlayer` TCP simultáneos y dos Aggressive Zombies pasó 10 checks. El ajuste de atributos se ejecutó mediante el método productivo one-shot; `aiStep=0`, por lo que no demuestra ticking natural de IA/chunks distantes. | Migración per-profile y cobertura TCP implementadas/validadas; solo queda fuera de alcance el ticking natural de esos mobs distantes |
+| Sueño real en cama temporal | La persistencia mesa/cama/muebles/luces pasó en dos JVM (11 checks). Después, un cliente real con `ServerPlayer` conectado probó la interacción vanilla de noche: `SUCCESS`, `sleeping=true`, ambas mitades ocupadas (`SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`). | **CERRADO PASS**; el rechazo previo del FakePlayer ocurría antes de que el estado vanilla reflejara noche |
 | Notas del compilador sobre APIs Java deprecated/unchecked | CI #29 pasó; son notas del compilador, distintas de las deprecaciones Gradle 9 ya corregidas | Limpieza técnica opcional, no bloquea build |
 
 No implementes esos temas por iniciativa propia. Mantén la diferencia entre: **defecto reproducible**, **requisito confirmado**, **decisión de producto no tomada** y **escenario no verificado**. La prioridad de backlog solo cambia con una petición del usuario o una regresión demostrada.
@@ -75,7 +75,7 @@ No implementes esos temas por iniciativa propia. Mantén la diferencia entre: **
 - Mod ID: `devilrpg`.
 - Clase principal: `com.chipoodle.devilrpg.DevilRpg`.
 
-CI #29 en el commit de código `e9884b74` completó:
+CI #32 para la base `9fe055b1` terminó SUCCESS. CI #29 para el commit de código `e9884b74` completó anteriormente:
 - Checkstyle estricto: PASS.
 - Compilación y `build --warning-mode all`: PASS.
 - `policyTest`, `foodTestSuite`, `navScenarioContractTest`, `poiPersistenceSelftest`, `skillCapabilityTest`, `villagePersistenceTest`: ejecutados.
@@ -117,3 +117,4 @@ Clasifica cada prueba como `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Adjunta SHA pr
 - [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
 - [Diseño e implementación open-world](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md) y [evidencia de implementación](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md).
 - [Auditoría/diseño SpawnProfile](autonomous-village/WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md), ya corregida para reflejar el estado posterior del código.
+   - [Aceptación runtime del 27-dic](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md): cama con ServerPlayer real y dificultad con dos clientes TCP.

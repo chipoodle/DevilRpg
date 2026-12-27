@@ -1,6 +1,8 @@
 # A2 Difficulty Scaling Forensics
 
-Status: audit only. No combat/attribute behavior changed. A2 remains FAIL.
+**Historical forensic snapshot (pre per-profile migration and pre shared-spawn correction).** The values/formulas below are evidence from that A2 investigation only; they are superseded by `SpawnScaleProfile.maxThreatExtraDifficulty` and the current `ServerLevel.getSharedSpawnPos()` implementation. Do not use this file as the current runtime/design specification.
+
+Status at the time of that audit: audit only. No combat/attribute behavior changed. A2 remained FAIL.
 
 ## Facts demonstrated by source
 

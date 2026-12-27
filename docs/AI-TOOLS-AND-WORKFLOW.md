@@ -204,13 +204,15 @@ La regla completa está en [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TE
 
 La captura de pantalla no reemplaza un probe ni una aserción. Cliente real es necesario para validar GUI/render/sonido/entrada del cliente; servidor dedicado no demuestra eso.
 
-### 5.1 Escenarios de servidor dedicado
+### 5.1 Escenarios runtime de servidor y cliente
 
 Los probes que usan `runServer` también deben usar un GameDir desechable. Los escenarios server-side disponibles incluyen:
 
 - `soulshieldvine-shelter-persist-seed`: ejecutar la habilidad/refugio y guardar mundo/BlockEntities antes de detener el servidor.
 - `soulshieldvine-shelter-persist-verify`: reabrir el mismo GameDir en otra JVM y comprobar UUID/metadata, mesa, cama, luces y expiración.
-- `multiplayer-difficulty`: dos FakePlayers y dos zombies reales dentro del mismo servidor; evidencia server-side, no sesión TCP de varios clientes.
+- `multiplayer-difficulty`: fixture histórico con dos FakePlayers y dos zombies; evidencia server-side, no sesión TCP.
+- `tcp-multiplayer-difficulty`: dos clientes Minecraft TCP independientes y simultáneos (`ServerPlayer` con conexiones Netty abiertas) más dos zombies; `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`. El método productivo one-shot de atributos se invoca para el snapshot; no cubre ticking natural de IA/chunks lejanos (`aiStep=0`).
+- `shelter-bed-sleep` (runClient con `-Dskills.scenario=shelter-bed-sleep`): cliente integrado, `ServerPlayer` real, espera noche vanilla e interacción real de cama; `SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`.
 
 Ejemplo de argumentos Gradle (cada token va como argumento separado en AegisDesk):
 
@@ -224,7 +226,9 @@ runServer
 --console=plain
 ```
 
-En algunos contenedores `/tmp` tiene montaje `noexec`, y JNA no puede extraer/cargar su biblioteca nativa. En ese entorno se puede configurar `-Djna.tmpdir` hacia `build/jna-tmp` mediante un init script de Gradle. El helper actual está en `build/soulshieldvine-jna-fix.init.gradle`, dentro del directorio ignorado `build/`; no asumir que existe en otro workspace ni añadirlo al repositorio sin convertirlo primero en una herramienta reproducible y revisada. Revisa el límite de evidencia de cada harness: una prueba con FakePlayer no es una prueba TCP; una interacción de cama rechazada porque `isDay=true` no es PASS ni prueba un defecto.
+Para la aceptación TCP, ejecuta primero el servidor dedicado con `-PskillScenario=tcp-multiplayer-difficulty`, `-PskillGameDirectory=<GameDir limpio>` y `-PskillHarnessOutput=<salida>`; después inicia dos clientes `runClient` independientes, cada uno con GameDir propio y `--quickPlayMultiplayer 127.0.0.1:<puerto>`. La aceptación del 27-dic usó el puerto loopback `25566`, clientes `TcpClientB`/`TcpClientA` y un mundo nuevo. Para sueño de cama, usa `runClient -PskillHarness=true` con JVM args `-Dskills.scenario=shelter-bed-sleep` y `-Dskills.out=<salida>`; el mundo debe ser una copia desechable. Nunca reutilices el GameDir ni el mundo del jugador.
+
+En algunos contenedores `/tmp` tiene montaje `noexec`, y JNA no puede extraer/cargar su biblioteca nativa. En ese entorno se puede configurar `-Djna.tmpdir` hacia `build/jna-tmp` mediante un init script de Gradle. El helper actual está en `build/soulshieldvine-jna-fix.init.gradle`, dentro del directorio ignorado `build/`; no asumir que existe en otro workspace ni añadirlo al repositorio sin convertirlo primero en una herramienta reproducible y revisada. Revisa el límite de evidencia de cada harness: una prueba con FakePlayer no es una prueba TCP; la aceptación actual de TCP usa dos clientes reales. El sueño se prueba con un `ServerPlayer` conectado y noche vanilla; el rechazo histórico del FakePlayer con `isDay=true` fue supersedido. Ninguno de estos probes acredita ticking natural de IA/chunks distantes si `aiStep=0`.
 
 ## 6. Política de Git
 

@@ -1692,7 +1692,7 @@ reglas (máxima distancia desde el centro, tiempo en el mundo, etc.). La progres
 rápida"*.
 
 **El tope no se escribe a mano: se calcula del perfil del zombie** (`AggressiveZombieSpawnProfile`), con la misma
-cuenta que usa su escalado: `baseHealth * (1 + maxScaleMultiplier) * (1 + ThreatLevel.maxExtraDifficulty())`. Con
+cuenta que usa su perfil: `baseHealth * AggressiveZombieSpawnProfile.INSTANCE.maximumScaleFactor()` (equivalente a `baseHealth * (1 + maxScaleMultiplier) * (1 + maxThreatExtraDifficulty)`). Con
 los valores de hoy (10 de vida, 0,7 de daño, +300 % de escala y +80 % de amenaza) sale **72 de vida y 5,04 de daño**
 —por eso, si un día se toca el perfil, el tope de la milicia se mueve con él—.
 

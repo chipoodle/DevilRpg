@@ -145,7 +145,7 @@ Ejecuciones del 03-dic-2026 con esta configuración entraron directo al servidor
 primera versión del probe del incidente falló exactamente por no tener `options.txt`, no tener `LevelName`
 coincidente y no cerrar el menú. Esa es la regresión que esta política evita.
 
-## 9. Validación con servidor dedicado (26-dic local / 27-dic UTC)
+## 9. Validación runtime dedicada y cliente integrado (26-27-dic-2026)
 
 Los escenarios de servidor dedicado usan un GameDir absoluto y desechable, `-PskillHarness=true`,
 `-PskillScenario=<scenario>`, `-PskillGameDirectory=<GameDir>` y `-PskillHarnessOutput=<output>`.
@@ -155,15 +155,40 @@ No usan cliente GUI ni sustituyen las pruebas cliente reales de esta política.
 
 - **PASS — dos JVM separadas:** `soulshieldvine-shelter-persist-seed` creó el refugio mediante la habilidad existente y guardó mundo/bloques/BlockEntities. Después se cerró el proceso.
 - **PASS — reapertura:** `soulshieldvine-shelter-persist-verify` abrió el mismo GameDir en otro proceso y pasó 11 checks: mesa, las dos mitades de cama, mobiliario, luces, BlockEntities, UUID y metadata idénticos al seed, expiración y ausencia de drops tras recarga.
-- **No verificado — sueño:** la interacción real devolvió `SUCCESS`, pero el FakePlayer fue rechazado por `NOT_POSSIBLE_NOW`; el servidor headless todavía reportaba `isDay=true` con `dayTime=18000` y no mantenía tormenta. Esto no demuestra un bug del bloque ni demuestra que dormir funcione. Repetir solo con la hora/sky state vanilla actualizado o un ServerPlayer conectado.
+- **PASS — sueño con cliente real (27-dic):** clase `ShelterBedSleepHarness` (`tools/skills/com/chipoodle/devilrpg/skillharness/ShelterBedSleepHarness.java`), despachada por `SkillsServerHarness`, ejecutada con `runClient` y JVM args `-Dskills.scenario=shelter-bed-sleep` / `-Dskills.out=...`: `SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`. La habilidad de producción colocó ambas mitades con sus BlockEntities; un `ServerPlayer` conectado interactuó de noche (`dayTime=18001`, `isDay=false`), obtuvo `InteractionResult.SUCCESS`, quedó durmiendo y ambas mitades quedaron ocupadas. Reporte: `build/visual-tests/game/00674499-a77b-4497-aef2-4b4a4e1270e2/build/shelter-bed-sleep-client3/shelter-bed-sleep-report.txt`. El probe FakePlayer inicial falló solo porque el mundo aún informaba día; queda supersedido.
 
 ### Dificultad con dos actores en un servidor
 
 - **PASS — 10 checks:** `multiplayer-difficulty` creó dos FakePlayers, dos AggressiveZombieEntity, diferentes anclas personales y distancias 1,000/2,000 desde el mismo spawn compartido.
 - Los atributos finales fueron vida máxima `19.7309126` y `29.8666415`, exactamente iguales a los valores calculados con `SpawnScaleProfile.combinedScaleFactor(distance, threat)`.
-- **Límite:** son dos entidades FakePlayer dentro de un servidor dedicado, no dos clientes TCP. Como no se produjeron AI ticks naturales en el fixture headless (`aiStep=0`), el harness invocó la misma rutina one-shot de producción `adjustAttributesBasedOnSpawnDistance()` para verificar el snapshot de atributos.
+- **Fixture histórico FakePlayer:** los dos jugadores falsos siguen siendo una comprobación server-side útil, pero no equivalen a dos clientes TCP.
 
-Detalle, comandos y evidencia local: [DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md](DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md).
+### Dos clientes TCP reales — cierre 27-dic-2026
+
+- **PASS — `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`:** clase `TcpMultiplayerDifficultyHarness` (`tools/skills/com/chipoodle/devilrpg/skillharness/TcpMultiplayerDifficultyHarness.java`), despachada por `SkillsServerHarness`; servidor dedicado nuevo en `build/tcp-multiplayer/server-clean` y dos procesos independientes `runClient` (`TcpClientB` y `TcpClientA`) en GameDirs separados; ambos iniciaron sesión simultáneamente y el servidor verificó que sus conexiones Netty seguían abiertas durante las aserciones.
+- Ambos `ServerPlayer` tuvieron posiciones y anchors personales deliberadamente distintos. Dos zombies reales, a 1,000 y 2,000 bloques del mismo `ServerLevel.getSharedSpawnPos()`, recibieron las vidas máximas esperadas del perfil: `20.6404194` y `31.2322097`.
+- La sonda comprobó que el escalado ignora las posiciones/anchors personales y usa el spawn compartido y `SpawnScaleProfile.combinedScaleFactor`.
+- **Límite:** se invocó el método productivo one-shot `adjustAttributesBasedOnSpawnDistance()` para hacer determinista el snapshot. Ambos mobs distantes reportaron `aiStep=0`; por tanto no se cubrió ticking natural de IA ni de chunks distantes.
+- Reporte: `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt`; log: `build/tcp-multiplayer/server-clean/logs/latest.log`.
+
+### Comandos de la aceptación TCP
+
+Servidor dedicado (GameDir nuevo y desechable):
+
+```text
+gradle runServer
+-PskillHarness=true
+-PskillScenario=tcp-multiplayer-difficulty
+-PskillGameDirectory=/workspace/build/tcp-multiplayer/server-clean
+-PskillHarnessOutput=/workspace/build/tcp-multiplayer/reports-clean
+--init-script /workspace/build/soulshieldvine-jna-fix.init.gradle
+--console=plain
+--warning-mode all
+```
+
+Los dos clientes se lanzaron en procesos independientes con `runClient --quickPlayMultiplayer 127.0.0.1:25566`, cada uno con su propio GameDir y display virtual. `TcpClientPairLauncher.java` y los init scripts utilizados son helpers temporales bajo `build/`, deliberadamente no versionados.
+
+Detalle, comandos y evidencia: [validación dedicada base](DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md) y [aceptación runtime 27-dic](RUNTIME-ACCEPTANCE-2026-12-27.md).
 
 ### JNA en contenedores con /tmp no ejecutable
 

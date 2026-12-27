@@ -2,7 +2,7 @@
 
 **Documento de auditoría/diseño histórica; no autoriza cambios por sí solo.** Los apartados de auditoría originales reflejan el estado de noviembre de 2026 y algunos quedaron supersedidos por cambios posteriores. El estado actual comprobado del código se resume inmediatamente debajo; ante cualquier contradicción, prevalecen el código actual, `docs/ESTADO-ACTUAL.md` y `docs/PENDIENTE.md`.
 
-## Estado actual verificado — 26-dic-2026 (prevalece sobre el snapshot histórico inferior)
+## Estado actual verificado — 27-dic-2026 (prevalece sobre el snapshot histórico inferior)
 
 - **Referencia geográfica de escalado de atributos:** implementada. `AggressiveZombieEntity.setPos` y `AggressiveVexEntity.setPos` leen directamente `ServerLevel.getSharedSpawnPos()` y usan `SharedSpawnReferencePolicy`; no consultan al jugador más cercano ni hacen fallback a una cama/spawn personal. Para el Vex, el veto también usa la posición candidata y la referencia compartida.
 - **Probabilidad de intento de spawn:** `AggressiveZombieSpawnRule.getSpawnChance` mide la posición actual del jugador contra `PlayerAuxiliaryCapability.anchorPoint`, que se inicializa al entrar desde `ServerLevel.getSharedSpawnPos()`. Si falta, todavía cae al `cap.getSpawnPoint()` personal. Este fallback afecta la probabilidad del intento, no la distancia ni los atributos capturados por la entidad; no se ha reproducido como fallo. `AggressiveVexSpawnRule` usa el spawn compartido para probabilidad y protección.
@@ -11,7 +11,7 @@
 - **Multiplicador máximo temporal:** migrado al campo `SpawnScaleProfile.maxThreatExtraDifficulty`; `ThreatLevel.maxExtraDifficulty()`, su accessor y el parámetro `threatMaxExtraDifficulty` de `[threat]` fueron eliminados. Zombie y Vex conservan `0.8` (+80%) para mantener el balance anterior. Sculk Cultivator reutiliza el perfil Zombie y las guardias toman el máximo de ese mismo perfil. La fórmula unificada es `profile.combinedScaleFactor(distance, threat)`.
 - **Snapshot:** `spawnThreat` y `spawnDistance` se capturan al colocar la criatura; los atributos existentes no se vuelven a escalar conforme avanza el reloj.
 - **Vex:** la clase Java ya se llama `AggressiveVexEntity`. El ID de registro guardado sigue siendo `frost_vex`; se conserva deliberadamente para compatibilidad de mundos e inventarios.
-- **Evidencia runtime server-side — 26/27-dic-2026:** `MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`. Dos FakePlayers con posiciones/spawn/anchors distintos y dos `AggressiveZombieEntity` confirmaron que ambas distancias se capturan desde el spawn compartido, y sus atributos coinciden con el perfil. La prueba no utiliza dos clientes TCP y ejecuta explícitamente la rutina de ajuste de atributos, porque los mobs no recibían AI ticks naturales en el servidor headless.
+- **Evidencia TCP multiplayer — 27-dic-2026:** `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`. Dos clientes Minecraft reales (`TcpClientB` y `TcpClientA`) estuvieron conectados por TCP simultáneamente al mismo servidor dedicado; el servidor confirmó dos `ServerPlayer` distintos con conexiones Netty abiertas. Dos `AggressiveZombieEntity` a 1,000/2,000 bloques del spawn compartido tuvieron vida máxima 20.6404194/31.2322097, coincidente con `SpawnScaleProfile.combinedScaleFactor`. Se invocó el snapshot productivo one-shot para hacer la aserción determinista; los mobs distantes no tuvieron AI steps naturales (`aiStep=0`), así que no se afirma ticking natural de IA/chunks.
 - **Estado del cambio solicitado:** la migración del máximo global a `SpawnScaleProfile` está implementada en el código vigente y se valida en esta tarea. No renombrar IDs de registro ni reintroducir campañas A2/C4.
 
 Los apartados históricos siguientes describen el razonamiento y el diseño original. En particular, cualquier texto anterior que sugiera fallback a spawn personal, ausencia de `threatFullHours` por perfil, renombrado Java de Vex o implementación no autorizada debe leerse como snapshot anterior y no como estado del código.
@@ -120,7 +120,7 @@ That global term was removed on 26-Dec-2026. Current code uses `profile.combined
 | Nearest player changes while creature alive | no re-scaling; value already captured | MATCH |
 | Spawn-attempt context changes because another player is nearer | Entity attribute snapshot still uses shared world spawn; the attempt rule's per-player context is separate | Source-level behavior; multiplayer runtime NOT VERIFIED |
 
-Runtime multiplayer verification: **NOT RUNTIME VERIFIED**. This table is design reasoning, not multiplayer test evidence.
+Historical runtime classification at the time this design matrix was written: **NOT RUNTIME VERIFIED**. This table is design reasoning, not the current multiplayer test evidence; the 27-dic-2026 TCP acceptance is recorded in the current-state section at the top and in `RUNTIME-ACCEPTANCE-2026-12-27.md`.
 
 ## 6. Historical SpawnProfile snapshot — superseded by the current-state section above
 

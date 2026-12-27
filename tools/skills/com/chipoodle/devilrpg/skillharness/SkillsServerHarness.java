@@ -50,6 +50,14 @@ public final class SkillsServerHarness {
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
+        if ("shelter-bed-sleep".equals(System.getProperty("skills.scenario", ""))) {
+            // ShelterBedSleepHarness owns this client-backed scenario and shuts down after its report.
+            return;
+        }
+        if ("tcp-multiplayer-difficulty".equals(System.getProperty("skills.scenario", ""))) {
+            TcpMultiplayerDifficultyHarness.begin(server, OUT);
+            return;
+        }
         if (System.getProperty("skills.scenario", "").startsWith("soul-lichen-")) {
             try {
                 SoulLichenPersistenceHarness.run(server, OUT);
