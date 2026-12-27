@@ -78,7 +78,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -295,7 +294,7 @@ public final class VillagePersistenceIntegrationTest {
         check(ALICE.equals(d.getJobSiteOwner(JOB_POI_A)), phase + ": puesto A de ALICE");
         check(BOB.equals(d.getJobSiteOwner(JOB_POI_B)), phase + ": puesto B de BOB");
         check(d.getJobSiteOwner(JOB_POI_A).equals(ALICE), phase + ": liberar con otro duenio no borra el puesto");
-        check(d.claimJobSite(JOB_POI_A, BOB) == false, phase + ": no se puede robar el puesto A");
+        check(!d.claimJobSite(JOB_POI_A, BOB), phase + ": no se puede robar el puesto A");
         check(d.claimJobSite(JOB_POI_B, BOB), phase + ": claim idempotente del mismo duenio");
 
         check(d.getHealth(5) == 7, phase + ": salud 5");

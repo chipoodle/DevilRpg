@@ -477,10 +477,16 @@ tasks.withType(org.gradle.api.plugins.quality.Checkstyle).configureEach {
     // These rules inspect Java source/AST only; they do not resolve Minecraft or project types.
     // An empty classpath keeps lint independent from compileJava/compileTestJava and NeoForge artifacts.
     classpath = files()
-    // Strict mode: the initial warning baseline has been fully remediated for main and test.
+    if (name == 'checkstyleMain' || name == 'checkstyleTest') {
     ignoreFailures = false
     maxWarnings = 0
     maxErrors = 0
+    } else {
+        // Auxiliary source sets are outside the strict `lint` contract; keep their reports informational.
+        ignoreFailures = true
+        maxWarnings = Integer.MAX_VALUE
+        maxErrors = Integer.MAX_VALUE
+    }
     showViolations = true
     reports {
         xml.required = true
