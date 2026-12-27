@@ -1,9 +1,22 @@
 # World-Global Difficulty and SpawnProfile Design
 
-Audit/design only. **No gameplay code changed, no difficulty values changed, no entity renamed,
-no registry IDs changed, no A2/C4 thresholds changed.**
+**Documento de auditoría/diseño histórica; no autoriza cambios por sí solo.** Los apartados de auditoría originales reflejan el estado de noviembre de 2026 y algunos quedaron supersedidos por cambios posteriores. El estado actual comprobado del código se resume inmediatamente debajo; ante cualquier contradicción, prevalecen el código actual, `docs/ESTADO-ACTUAL.md` y `docs/PENDIENTE.md`.
 
-## 1. Owner-confirmed design
+## Estado actual verificado — 26-dic-2026 (prevalece sobre el snapshot histórico inferior)
+
+- **Referencia geográfica de escalado de atributos:** implementada. `AggressiveZombieEntity.setPos` y `AggressiveVexEntity.setPos` leen directamente `ServerLevel.getSharedSpawnPos()` y usan `SharedSpawnReferencePolicy`; no consultan al jugador más cercano ni hacen fallback a una cama/spawn personal. Para el Vex, el veto también usa la posición candidata y la referencia compartida.
+- **Probabilidad de intento de spawn:** `AggressiveZombieSpawnRule.getSpawnChance` mide la posición actual del jugador contra `PlayerAuxiliaryCapability.anchorPoint`, que se inicializa al entrar desde `ServerLevel.getSharedSpawnPos()`. Si falta, todavía cae al `cap.getSpawnPoint()` personal. Este fallback afecta la probabilidad del intento, no la distancia ni los atributos capturados por la entidad; no se ha reproducido como fallo. `AggressiveVexSpawnRule` usa el spawn compartido para probabilidad y protección.
+- **Candidatos de aparición:** el custom spawner coloca mobs cerca del jugador; no confundir esa distancia local con el origen usado para escalar atributos.
+- **Amenaza temporal:** `SpawnScaleProfile` tiene `threatFullHours` y `threat(Level)`; cada perfil puede definir sus horas hasta amenaza 1. Zombie y Vex usan actualmente 3 horas.
+- **Multiplicador máximo:** `ThreatLevel.maxExtraDifficulty()` sigue siendo global/configurable y las dos entidades lo combinan con su `scaleFactor`. Un máximo temporal distinto por especie no está implementado ni aprobado.
+- **Snapshot:** `spawnThreat` y `spawnDistance` se capturan al colocar la criatura; los atributos existentes no se vuelven a escalar conforme avanza el reloj.
+- **Vex:** la clase Java ya se llama `AggressiveVexEntity`. El ID de registro guardado sigue siendo `frost_vex`; se conserva deliberadamente para compatibilidad de mundos e inventarios.
+- **Limitación de evidencia:** no hay una prueba runtime multiplayer dedicada en la evidencia vigente; la política/unidad y la lectura directa del spawn compartido sí están implementadas.
+- **No es backlog:** migrar el máximo global a cada especie, renombrar IDs de registro o ejecutar una campaña A2/C4 son decisiones separadas, no tareas autorizadas por este documento.
+
+Los apartados históricos siguientes describen el razonamiento y el diseño original. En particular, cualquier texto anterior que sugiera fallback a spawn personal, ausencia de `threatFullHours` por perfil, renombrado Java de Vex o implementación no autorizada debe leerse como snapshot anterior y no como estado del código.
+
+## 1. Historical owner-confirmed design scope (the siege portion is retired)
 
 - One shared world spawnpoint for all players.
 - Geographic difficulty = distance from a creature's spawn location to that shared world
@@ -15,7 +28,7 @@ no registry IDs changed, no A2/C4 thresholds changed.**
 - New entities receive the temporal difficulty at spawn; existing entities retain their
   spawn-time attributes. Time/threat is shared globally.
 
-## 2. Current implementation — exact reference
+## 2. Historical implementation snapshot — superseded by the current-state section above
 
 `CommonForgeInteractionEventSubscriber.onEntitySpawn(EntityJoinLevelEvent)`:
 
@@ -55,7 +68,7 @@ after normal player join, but it is not a proof of shared spawn. A future correc
 the anchor the only reference and resolve shared spawn on demand instead of falling back to a
 player-specific value.
 
-## 3. Spawn paths
+## 3. Historical spawn paths — siege portions are retired
 
 ### A. Custom AggressiveZombie
 
@@ -79,7 +92,7 @@ This is harness instrumentation, not production behavior.
 `ThreatLevel.current`, then `adjustAttributesBasedOnSpawnDistance()` uses `AggressiveVexSpawnProfile`.
 Same global inputs as the zombie, in the normal path.
 
-## 4. Temporal difficulty
+## 4. Temporal difficulty — formula retained in current code
 
 - `spawnThreat = ThreatLevel.current(level())` at spawn only.
 - Existing entities do not re-evaluate as world time advances.
@@ -96,7 +109,7 @@ scale = profile.scaleFactor(distance, threat)
 `ThreatLevel.maxExtraDifficulty` is global config, not per creature. This is the main thing to
 move into each profile.
 
-## 5. Multiplayer consistency
+## 5. Multiplayer consistency — design matrix; runtime not verified
 
 | Scenario | Current behavior | Design |
 |---|---|---|
@@ -105,11 +118,11 @@ move into each profile.
 | Both far at different distances | spawn distance from shared spawn, not players | MATCH |
 | Player joins after creature spawned | existing `spawnDistance`/attributes retained | MATCH |
 | Nearest player changes while creature alive | no re-scaling; value already captured | MATCH |
-| Siege triggered by player A, player B closer | production anchor shared; A2 harness fake anchor exception | MATCH production / harness-specific |
+| Spawn-attempt context changes because another player is nearer | Entity attribute snapshot still uses shared world spawn; the attempt rule's per-player context is separate | Source-level behavior; multiplayer runtime NOT VERIFIED |
 
-Runtime multiplayer verification: **NOT RUNTIME VERIFIED**. This audit is static.
+Runtime multiplayer verification: **NOT RUNTIME VERIFIED**. This table is design reasoning, not multiplayer test evidence.
 
-## 6. Existing SpawnProfile structure
+## 6. Historical SpawnProfile snapshot — superseded by the current-state section above
 
 `SpawnScaleProfile` is an immutable record:
 
@@ -126,7 +139,7 @@ Profiles are static singletons:
 Distance configuration lives in the profile. Temporal response lives outside it, in
 `ThreatLevel.maxExtraDifficulty()` and the shared formula.
 
-## 7. Proposed per-creature temporal architecture (design only)
+## 7. Optional per-creature maximum multiplier extension (design only; not authorized)
 
 Add an immutable `TemporalDifficultyProfile` referenced by `SpawnScaleProfile`:
 
@@ -169,7 +182,7 @@ damage, speed) remain profile-specific.
 
 This refactor is **design only**; no class or profile was modified.
 
-## 8. AggressiveVex rename inventory
+## 8. Historical AggressiveVex rename inventory — source rename already implemented
 
 | Current identifier/name | File | Category | Proposed AggressiveVex name | Compatibility risk |
 |---|---|---|---|---|
@@ -194,7 +207,7 @@ Recommended sequence: rename Java types/classes and display strings first while 
 IDs `frost_vex` and `frost_vex_spawn_egg`** for save compatibility; then optionally introduce
 `aggressive_vex` with a data migration/alias in a separate task.
 
-## 9. Save/registry compatibility
+## 9. Save/registry compatibility — invariant still current
 
 - Registry IDs are persisted in saved entities. Renaming `frost_vex` → `aggressive_vex` without a
   migration makes existing Aggressive Vex entities unreadable/removed.
@@ -204,7 +217,7 @@ IDs `frost_vex` and `frost_vex_spawn_egg`** for save compatibility; then optiona
 - Recommended: class/display rename now; registry ID migration later with explicit aliases and
   tests loading a world containing `frost_vex`.
 
-## 10. Recommended implementation sequence
+## 10. Historical recommended implementation sequence — superseded
 
 1. Production-only hardening: require the shared anchor and remove the player-spawn fallback for
    difficulty, with tests (separate task).
@@ -213,15 +226,16 @@ IDs `frost_vex` and `frost_vex_spawn_egg`** for save compatibility; then optiona
 4. Optional registry migration `frost_vex` → `aggressive_vex` with save compatibility tests.
 5. Multiplayer/runtime verification.
 
-## 11. Uncertainties / limitations
+## 11. Limitations and evidence — current classification
 
-- Runtime multiplayer and real attribute values were not measured.
-- A2 harness's fake anchor override is test instrumentation and can diverge from production.
-- The anchor fallback to player spawn point is a real mismatch risk if initialization fails.
-- `SpawnScaleProfile` is immutable; adding a temporal record is the least invasive design.
-- No build/test was run because this is read-only documentation; lint/diff-check only.
+- Runtime multiplayer behavior and measured attribute values across multiple simultaneous players are **NOT RUNTIME VERIFIED** in the evidence reviewed. The production attribute reference is direct: `ServerLevel.getSharedSpawnPos()`.
+- The Zombie spawn-chance rule retains a fallback to the player's personal spawn if the player anchor has not been initialized. The normal join event initializes that anchor from the shared world spawn; the fallback path has not been reproduced. It affects attempt probability only, not entity attribute scaling.
+- A2 harnesses historically overrode a per-player anchor for their synthetic scenario; that override is inert for the current entity difficulty calculation, which reads the world spawn directly. The old A2 acceptance result is not current game backlog.
+- Each profile already owns `threatFullHours`; `ThreatLevel.maxExtraDifficulty()` remains one shared configurable maximum. A per-species maximum is only an optional extension, not approved work.
+- The Java class is already `AggressiveVexEntity`. The registry ID `frost_vex` is deliberately retained for saved entity compatibility.
+- The remaining verification gap is multiplayer runtime, not missing shared-spawn source code.
 
-## 2026-11-14 12:05 — Shared world spawn invariant implemented
+## Historical implementation note — 2026-11-14 (preserved evidence; current state is above)
 
 - AggressiveZombieEntity.setPos now reads ServerLevel.getSharedSpawnPos() directly when spawnDistance == 0; it no longer looks up the nearest player or falls back to getSpawnPoint().
 - AggressiveVexEntity.setPos uses the same direct shared spawn and policy.

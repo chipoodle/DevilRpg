@@ -1,0 +1,260 @@
+# DevilRPG — arquitectura, componentes e inventario de implementación
+
+**Actualizado:** 26-dic-2026.  
+**Base técnica observada:** Minecraft 1.21.1, NeoForge 21.1.249, Java 21, Gradle 8.8, ModDevGradle 2.0.146.  
+**Mod ID:** `devilrpg`.
+
+Este documento sirve como mapa para extender el código sin duplicar sistemas ni reactivar mecánicas retiradas. Confirma siempre el código fuente actual antes de modificar una clase descrita aquí: los registros y clases legacy se conservan por compatibilidad aunque no tengan runtime activo.
+
+## 1. Entrada del mod y registros
+
+Clase principal: `src/main/java/com/chipoodle/devilrpg/DevilRpg.java`.
+
+El constructor `@Mod("devilrpg")` registra los Deferred Registers y listeners principales. Los registros están divididos por responsabilidad:
+
+| Registro | Archivo | Contenido |
+|---|---|---|
+| Bloques | `init/ModBlocks.java` | Bloques mágicos, plantas, Lore Stone, refugio y bloques legacy |
+| Block entities | `init/ModEntityBlocks.java` | Persistencia/tick de plantas, SoulShieldVine, refugio y núcleo legacy |
+| Ítems | `init/ModItems.java` | Mana Berry, Arcane Seed, eggs, items y comida |
+| Entidades | `init/ModEntities.java` | Wolf/Bear/Wisps, amenazas custom, proyectiles y tipos legacy |
+| Menús | `init/ModContainers.java` | Shelter crafting y Mountable Pet |
+| Data attachments | `init/ModCapabilities.java` | Datos persistentes de jugador/minion y marca sync de guardia |
+| Network | `init/ModNetwork.java` | Registro de payloads NeoForge |
+| Creative tab | `init/ModCreativeTabs.java` | Elementos visibles; algunos registros legacy/internos se excluyen deliberadamente |
+| Sounds / effects | `init/ModSounds.java`, `init/ModEffects.java` | Sonidos y efectos del mod |
+| Config | `config/ConfigHolder.java`, `DevilRpgConfig.java` y asociados | Configuración cliente/servidor |
+
+No crees un registro paralelo. Añade el nuevo DeferredHolder en el registro correcto y verifica su listener, propiedades, assets, traducción, creative tab y compatibilidad de IDs.
+
+## 2. Estado de jugador y minion: NeoForge Data Attachments
+
+El proyecto utiliza **NeoForge Data Attachments**, no debe suponerse que usa el antiguo sistema de Forge Capabilities. Los tipos se registran en `ModCapabilities.ATTACHMENT_TYPES`.
+
+| Attachment / interfaz | Carpeta | Responsabilidad general |
+|---|---|---|
+| Player auxiliary | `capability/auxiliar` | Estado auxiliar, incluyendo expiración persistente del cooldown de refugio |
+| Player experience | `capability/experience` | Experiencia y nivel/progresión |
+| Player mana | `capability/mana` | Maná |
+| Player minion | `capability/player_minion` | Listas UUID, minions almacenados/restaurados e inventario del Bear |
+| Player skill | `capability/skill` | Árbol, puntos, niveles, loadout y NBT de skills |
+| Player stamina | `capability/stamina` | Stamina |
+| Tamable minion | `capability/tamable_minion` | Estado serializable por minion domesticable |
+| Villager guard | `VILLAGER_GUARD` en `ModCapabilities` | Entero sync al cliente: 0 no guardia, 1 espadachín, 2 arquero |
+
+Cada dominio de jugador suele tener interfaz, implementación y AttachmentType. Para ampliar persistencia, inspecciona cómo serializa `CompoundTag`, cómo se clona/adjunta al jugador, cómo se sincroniza y qué pruebas NBT la cubren. No cambies claves NBT ni UUID sin plan de compatibilidad.
+
+### Minions — invariante importante
+
+La pertenencia autoritativa es el UUID de las listas de `PlayerMinionCapability`; no la distancia al jugador ni `getOwner()!=null`. El dueño devuelto por una entidad es local a su nivel y puede quedar obsoleto tras cambiar dimensión. Antes de cambios en pertenencia, adopción, viaje o muerte/limpieza, lee [MINION-BEHAVIOR-CONTRACT.md](autonomous-village/MINION-BEHAVIOR-CONTRACT.md). No crees ramas por especie en el flujo común de viaje.
+
+## 3. Skills: árbol declarativo + ejecutores Java + autoridad servidor
+
+### 3.1 Fuente de definiciones
+
+Árbol: `src/main/resources/assets/devilrpg/skills/root_complete.json`.
+
+El JSON actual declara **38 nodos** en tres raíces:
+- `summoning:root`
+- `shapeshifting:root`
+- `nature:root`
+
+Los nodos contienen IDs estables, display/icon/title/image/frame, parent, capability, coste de recurso y nivel máximo. El campo `capability` se resuelve a `SkillEnum`; el árbol no es solo decoración de la pantalla: también alimenta las políticas server-side de acciones directas.
+
+No cambies `id`, `capability`, `parent`, nivel máximo o costes sin revisar persistencia de `SkillEnum`, `SkillEnumLegacyMigration`, estados guardados, factory, payloads, UI y pruebas.
+
+### Inventario exacto del árbol actual (38 nodos)
+
+| Familia / raíz | IDs declarados en `root_complete.json` |
+|---|---|
+| Raíces (3) | `summoning:root`, `shapeshifting:root`, `nature:root` |
+| Nature (13) | `nature:arcane_seed`, `nature:soulvine`, `nature:manaberry`, `nature:soulminervine`, `nature:soulshieldvine`, `nature:soulshieldvine_radius`, `nature:soulshieldvine_shelter`, `nature:blooming_sanctuary`, `nature:floras_vigor`, `nature:soullichen`, `nature:vinefleshpuppet`, `nature:mana_pool`, `nature:mana_regeneration` |
+| Shapeshifting (7) | `shapeshifting:werewolf`, `shapeshifting:skin_armor`, `shapeshifting:werewolf_vitality`, `shapeshifting:werewolfhit`, `shapeshifting:charge`, `shapeshifting:block`, `shapeshifting:knockback_resistance` |
+| Summoning (15) | `summoning:wolf`, `summoning:wolffrostbite`, `summoning:wolficearmor`, `summoning:bear`, `summoning:mountbear`, `summoning:warbear`, `summoning:minionvitality`, `summoning:wisparmy`, `summoning:wisphealth`, `summoning:wispregeneration`, `summoning:wisparcher`, `summoning:wispworker`, `summoning:wispcollector`, `summoning:wispstiletto`, `summoning:wispicespear` |
+
+Caso de alias que requiere cuidado: el nodo `nature:vinefleshpuppet` enlaza a capability `vinefleshball`; el nombre visible/ID de árbol y la identidad de capability no son intercambiables. Las mejoras de refugio se encadenan `nature:soulshieldvine` → `nature:soulshieldvine_radius` → `nature:soulshieldvine_shelter`. Los nodos pasivos de radio/refugio tienen coste de maná cero y nivel máximo uno en el JSON actual.
+
+### 3.2 Motor de ejecución
+
+Piezas centrales:
+- `util/SkillEnum.java`: identidad interna/compatibilidad.
+- `skillsystem/AbstractSkillExecutor.java`: contrato común de ejecución y precondiciones.
+- `skillsystem/SingletonSkillExecutorFactory.java`: mapa enum → ejecutor concreto.
+- `skillsystem/AbstractSkillSeedsInInventoryExecutor.java`: reglas compartidas para habilidades vegetales que consumen semilla.
+- `skillsystem/SkillCastPolicy.java`, `DirectSkillExecutionPolicy.java`, `SkillTreeSpendPolicy.java`, `PlantSeedConsumptionPolicy.java`: políticas puras.
+- `skillsystem/server/SkillServerPolicy.java`: interpreta reglas directas declaradas en el JSON desde el lado servidor.
+- `skillsystem/skillinstance/`: skills activos y ejecutores pasivos concretos.
+
+Familias actuales:
+- **Nature:** Arcane Seed, Soulvine, Mana Berry, Soul Miner Vine, Soul Shield Vine, su pasivo de radio y el pasivo de refugio, Blooming Sanctuary, Flora's Vigor, Soul Lichen, Vine Flesh Puppet, Mana Pool y Mana Regeneration.
+- **Shapeshifting:** transformación Werewolf, Skin Armor, Werewolf Vitality, Werewolf Hit, Charge, Block y Knockback Resistance.
+- **Summoning:** Soul Wolf, Soul Bear, Wisp Health, Wisp Archer y Worker Wisp, además de pasivos y mejoras de sus minions.
+
+No inventes una nueva skill editando solo el JSON o solo el Java. Un skill funcional exige coherencia entre JSON, `SkillEnum`, factory, ejecutor, coste/recurso, handler de servidor, payload, datos persistidos, icono/traducción y pruebas.
+
+### 3.3 Seguridad y red
+
+`init/ModNetwork.java` registra payloads:
+- Serverbound: `KeyboardSkillPayload`, `WerewolfAttackPayload`, `DirectSkillExecutionPayload`, `SkillPointSpendPayload`, `SkillLoadoutPayload`, `SkillSetRotatePayload`.
+- Clientbound: `PlayerManaPayload`, `PlayerSkillTreePayload`, `PlayerExperiencePayload`, `PlayerAuxiliarPayload`, `PlayerMinionPayload`, `PlayerStaminaPayload`, `PotionPayload`.
+
+El cliente solicita; el servidor valida y modifica el estado autoritativo. Para nuevos payloads define type/codec/handler y registra el sentido correcto en `ModNetwork`. No aceptes del cliente valores autoritativos de puntos, costes, nivel o estado del jugador.
+
+## 4. Cliente: pantalla, HUD y render
+
+- `client/gui/scrollableskillscreen/SkillScreen.java` y sus `SkillElement`, `SkillWidget`, `SkillTab`, `SkillProgress`, `SkillBackgroundManager`, `model/`: pantalla de árbol de skills.
+- `client/gui/screen/MountablePetScreen.java`: pantalla de inventario/menú de minion montable.
+- `client/gui/hud/ManaBarHudOverlay.java`: maná.
+- `client/gui/hud/StaminaBarHudOverlay.java`: stamina.
+- `client/gui/hud/MinionPortraitHudOverlay.java`: retratos de minions.
+- `client/gui/hud/SkillsIconHudOverlay.java`: iconos/cooldowns de skills.
+- `client/gui/hud/HealthBarRenderer.java`: renderer asociado a salud.
+- `client/render/entity/`, `client/render/blockentity/`: modelos, capas y renderers.
+
+`VillageHudOverlay.java` sigue presente como clase antigua, pero el overlay `devilrpg:aldea` está retirado/no registrado en la experiencia activa. No uses la presencia del archivo como autorización para restaurarlo. Los overlays activos fueron verificados en cliente real en el cierre open-world (mana, stamina, minion portrait y skill icons; sin overlay de aldea).
+
+## 5. Entidades y combate
+
+Tipos activos principales:
+- Minions: `SoulWolf`, `SoulBear`, `SoulWispHealth`, `SoulWispArcher`, `SoulWispWorker`.
+- Enemigos dinámicos: `AggressiveZombieEntity` y `AggressiveVexEntity` (su registry ID Vex sigue siendo `frost_vex` por compatibilidad).
+- Proyectiles/efectos: Ice Spear y proyectiles de hielo/semillas/plantas existentes.
+
+### Guardias
+
+Carpeta `guard/`:
+- `GuardIdentity`: marca NBT y sincroniza el tipo visible en cliente.
+- `GuardLoadout`: conserva equipo existente y repone kit base si falta.
+- `GuardProgression` + `GuardProgressionPolicy`: nivel por bajas/entrenamiento persistido y atributos.
+- `GuardNavigation`: integración de navegación del aldeano con su combate.
+- `GuardCombatGoal`: espadachín cuerpo a cuerpo con espada/escudo o arquero con arco/flechas.
+- `GuardRuntimeEvents`: instala el comportamiento al cargar y vuelve a verificarlo cada 40 ticks en radio próximo a jugadores.
+- `GuardService`: API de reclutamiento desacoplada y de instalación de runtime.
+
+El combate no depende de `VillageManager`, `VillageGenerator`, almacenes, barracas ni `LairManager`. Las guardias preexistentes con NBT válido se restauran. **No existe una interfaz de juego para reclutar nuevas guardias**: `GuardService.recruit` es solo una API preparada. El diseño del 15-dic decidió expresamente no inventar menú, comando, órdenes o coste.
+
+### Minions y Worker Wisp
+
+La pertenencia/almacenamiento común vive en `PlayerMinionCapabilityImplementation`. El Worker Wisp incorpora tareas y contratos en `agent/`, `entity/goal/` y `SoulWispWorker`. Sus tareas abarcan tala, recolección, cultivo y minería según contratos. Reutiliza planificación y navegación existente; no añadas un segundo planificador ni un segundo dueño de movimiento. Lee contratos Worker antes de tocar tareas, inventario o recursos.
+
+**Composición concreta del Worker Wisp:** `SoulWispWorker` determina su profesión desde la herramienta de la mano principal (`WispWorkerProfession`); `SoulWispWorkerGoal` coordina en un único goal las acciones del oficio para evitar que goals de fases se pisen. El inventario interno tiene nueve slots y se serializa en NBT junto con cuotas de plantones y sus timestamps; la mano secundaria solo refleja visualmente la primera pila no vacía. El pasivo Wisp Stiletto habilita espada/TNT; Wisp Collector influye en la entrega del excedente. No dupliques inventario, cuotas, controlador ni autoridad de movimiento. Para cambios de trabajo, recolección, entrega o persistencia, consulta `WORKER-WISP-CONTRACT.md`, `WISP-WORKER-LUMBERJACK-COLLECTOR.md`, `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md` y `WISP-STILETTO-PASSIVE.md` desde el índice documental.
+
+### Navegación dirigida del Aggressive Zombie
+
+`AggressiveZombieEntity` crea y actualiza un `entity/nav/NavExecutor`. Para esta entidad, `NavExecutor` es la única autoridad de movimiento dirigido: mantiene estado/rutas, aplica límites de planificación, decide transiciones de terreno y emite los comandos a `Mob.getNavigation()` (PathNavigation vanilla actúa como actuador físico). Los goals de combate/persecución/retirada deben presentar o limpiar objetivos tácticos mediante la API de `NavExecutor`; no deben iniciar una ruta paralela ni llamar directamente a `getNavigation().moveTo(...)` desde esos goals. La lógica de movimiento está acompañada por políticas pequeñas (`NavPlanner`, `NavGraphSearch`, `NavRoute`, `NavRecoveryController`, `NavPlanningTickBudget`, políticas de escalera/caída/BREAK/BUILD/invalidación/recuperación) y pruebas puras bajo `src/test/java`.
+
+Este contrato es específico de la navegación dirigida de `AggressiveZombieEntity`; **no es una regla global para todas las entidades**. Soul Wisps y otros mobs conservan goals de seguimiento/trabajo con su propio `PathNavigation` vanilla. `ForestryNavigationGateway` es una puerta optativa para comandos seleccionados del subsistema Forestry; `OFF` es su modo predeterminado, no planifica rutas ni sustituye la navegación vanilla. Antes de tocar estas áreas, inspecciona call sites reales y los contratos específicos.
+
+La presencia de clases y pruebas de `A2`/`C4` en `entity/nav`, `src/test` o `tools/` no reactiva el asedio ni su aceptación histórica: el sistema de aldeas/asedios está retirado del juego activo. `NavExecutor` permanece como componente de navegación dirigida del Aggressive Zombie; no revivas objetivos, oleadas o criterios antiguos solo para satisfacer una matriz archivada.
+
+## 6. Spawns y dificultad abierta
+
+- Tick: `eventsubscriber/common/CustomSpawnerTickHandler.java`, `ServerTickEvent.Post`.
+- Motor por nivel: `spawner/CustomSpawner.java`.
+- Reglas registradas actualmente en el Overworld: `AggressiveZombieSpawnRule`, `AggressiveVexSpawnRule`.
+- Contrato extensible: `CustomSpawnRule` define entidad, intervalo, probabilidad, posición candidata, límites vivos y configuración.
+- Perfiles: `spawnprofile/SpawnScaleProfile.java`, `AggressiveZombieSpawnProfile`, `AggressiveVexSpawnProfile`, `SpawnProtectionPolicy`, `SharedSpawnReferencePolicy`.
+- Amenaza temporal: `survival/ThreatLevel.java`.
+
+La posición geográfica usada para escalar atributos de ambas entidades se captura desde `ServerLevel.getSharedSpawnPos()` al posicionarlas; no depende del jugador más cercano ni de su cama. El tiempo hasta amenaza máxima puede configurarse por perfil mediante `threatFullHours`. El multiplicador máximo extra de amenaza sigue siendo global mediante `ThreatLevel.maxExtraDifficulty()`. El Vex añade veto de zona protegida duro en su posición real de aparición. El detalle y las limitaciones están en [WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md](autonomous-village/WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md).
+
+**Distinción de referencias en el código actual:**
+- `AggressiveZombieSpawnRule.getSpawnChance` evalúa el intento por jugador usando la distancia de la posición actual del jugador a `PlayerAuxiliaryCapability.anchorPoint`. El evento `CommonForgeInteractionEventSubscriber.onEntitySpawn(Player)` inicializa ese anchor con `ServerLevel.getSharedSpawnPos()`. Si falta el anchor, la regla conserva un fallback a `cap.getSpawnPoint()` (spawn personal); ese fallback es solo para la probabilidad de intento, no para el escalado de atributos de la entidad, que usa directamente el spawn compartido. La ruta normal establece el anchor al entrar el jugador; la contingencia de fallback no se ha reproducido como defecto.
+- `AggressiveVexSpawnRule` calcula la probabilidad y el veto de posición con distancia horizontal al spawn compartido, y la entidad repite la puerta final en `finalizeSpawn`.
+- `AggressiveZombieSpawnRule.findSpawnPosition` todavía llama `VillageManager.estaProtegida`, pero esa función retorna `false` salvo que se active explícitamente `-Ddevilrpg.legacyVillageRuntime=true`; en el runtime normal no conserva un sello/protección de aldeas. Esto no reactiva las aldeas retiradas.
+
+No fusiones probabilidad, elección de posición, veto final y escalado de atributos en una sola semántica sin analizar la regla concreta. Si se propone eliminar el fallback de probabilidad del zombi, primero demuestra una ruta real donde no se inicializa `anchorPoint`; hoy es una hardening opcional, no un defecto confirmado.
+
+## 7. Plantas mágicas y políticas compartidas
+
+Bloques y BlockEntities principales:
+- Arcane Seed Plant y `ArcaneSeedPlantBlockEntity`.
+- Mana Berry Bush y `ManaBerryBlockEntity`.
+- Blooming Sanctuary y `BloomingSanctuaryBlockEntity`.
+- Soul Vine, Soul Miner Vine, Soul Shield Vine, Soul Lichen.
+- Enredaderas decorativas del refugio temporal.
+
+Políticas relevantes en `block/` y `blockentity/`:
+- `PlantSoilPolicy`: suelos permitidos.
+- `PlantPlacementPolicy`: posición de colocación, incluida parcela/farmland.
+- `FarmlandFertilityPolicy`: comportamiento de fertilidad compartido.
+- `PlantLifetimePolicy`: vida útil con tiempo del mundo y reloj real.
+- `SoulLichenOwnerPolicy`: reglas de propiedad para lichen.
+- `PlantSeedConsumptionPolicy`: precedencia de Arcane Seed y fallback a semillas vanilla.
+
+Blooming Sanctuary fertiliza/favorece crecimiento en cinco capas verticales Y±2 bajo su contrato validado. Flora's Vigor complementa la interacción con plantas según su contrato. No reabras el aura como pendiente: tiene evidencia runtime PASS del 22-dic-2026.
+
+## 8. Refugio temporal y escudo
+
+El refugio amplía `SkillSoulShieldVine`; no es una segunda habilidad ni un sistema global de refugios.
+- La capacidad de refugio se desbloquea con el nodo `nature:soulshieldvine_shelter`.
+- `SoulShieldVineShelterPolicy` concentra las políticas y duración.
+- La expiración del cooldown de 12,000 ticks se serializa en `PlayerAuxiliaryCapability`; el gate ocurre antes del consumo de recursos.
+- `TemporaryShelterBlockEntity` guarda UUID de invocación, tiempo de creación de mundo/real y duración; retira los bloques temporales al expirar.
+- `ShelterCraftingTableBlock` extiende `CraftingTableBlock`.
+- `ShelterCraftingMenu` extiende `CraftingMenu`, usa `ContainerLevelAccess` y valida el bloque temporal; hereda slots, recetas, resultado y QUICK_MOVE vanilla. En cliente se usa `CraftingScreen` vanilla.
+- `ShelterBedBlock` conserva interacción de `BedBlock` donde las camas funcionan y bloquea la explosión en dimensiones donde no funcionan.
+- `ShelterGlowVineBlock` ilumina a nivel 14.
+- Los bloques temporales no tienen drops de aprovechamiento; sus entidades comparten la política de expiración.
+
+Evidencia real unattended: la mesa abre, la pantalla vanilla conserva 46 slots durante 40 ticks, una receta `OAK_LOG → 4 OAK_PLANKS` produce resultado, QUICK_MOVE mueve la salida y consume el ingrediente, y cierre normal iniciado por cliente. **No extrapoles esa prueba a una comprobación de dormir en la cama ni a save/unload/reload real de cada bloque temporal**: esos escenarios no aparecen en la matriz registrada. Consulta [el plan de correcciones](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
+
+## 9. Ritual y Lore Stone
+
+- `RitualCircleGenerator`/políticas de layout construyen el círculo de inicio.
+- `LoreStoneBlock` conserva la activación narrativa/recompensa por jugador y la compatibilidad de estructuras antiguas.
+- `RitualStoneInteractionSubscriber` permite activar el centro tocando cualquier celda de amatista/calcita del obelisco y redirige a la Lore Stone central.
+- La parte ornamental utiliza bloques vanilla, con amatista y calcita; ya no se colocan los huesos del diseño anterior.
+- La reconciliación de mundos antiguos debe ser idempotente y preservar bloques/objetos ajenos.
+
+## 10. Persistencia, compatibilidad y legado
+
+No borres registros ni IDs antiguos sin plan de migración. Hay clases como `VillageManager`, `LairManager`, `VillageCoreBlock`, `LairCoreBlock`, `SculkSealBlock`, `VillageHudOverlay` y componentes de aldeas/guaridas aún presentes o registradas. Parte de esos tipos se mantiene para poder cargar mundos y bloques viejos, pero no se ejecuta su ciclo de juego activo. `ModCreativeTabs` excluye intencionalmente elementos estructurales/legacy.
+
+Antes de remover una clase:
+1. busca call sites y referencias de registro;
+2. revisa NBT/registry IDs/assets/recetas y partidas antiguas;
+3. determina si su runtime está desactivado o si aún presta una función común;
+4. escribe migración si corresponde;
+5. ejecuta pruebas de carga/persistencia en copia desechable;
+6. solo entonces plantea retirar el registro/clase.
+
+## 11. Extender el proyecto sin duplicar arquitectura
+
+### Nuevo skill
+1. Diseña nodo y prerequisitos en `root_complete.json`.
+2. Revisa enum/alias y migración en `SkillEnum`/legacy migration.
+3. Añade ejecutor o pasivo y regístralo en `SingletonSkillExecutorFactory`.
+4. Implementa política pura cuando tenga reglas de coste/recursos/estado.
+5. Mantén el servidor como autoridad; payload y `ModNetwork` solo si el flujo lo requiere.
+6. Actualiza UI/display, iconos, traducciones y recursos.
+7. Añade pruebas de política, integración de capability/NBT y, si afecta UI, validación cliente real.
+
+### Nuevo enemigo custom
+1. Añade entidad y registry holder en `ModEntities`.
+2. Registra atributos/spawn placements en eventos de inicialización.
+3. Añade `CustomSpawnRule` e inscripción en `CustomSpawnerTickHandler` solo si la criatura debe aparecer automáticamente.
+4. Añade perfil, protección y escalado; no dupliques fórmulas en entidad y regla.
+5. Añade traducciones, modelo/texturas, egg/creative tab si corresponde.
+6. Mantén IDs persistidos; añade pruebas de política, NBT y runtime.
+
+### Nuevo bloque / BlockEntity
+1. Añade `ModBlocks` y, si corresponde, `ModEntityBlocks`.
+2. Implementa BlockEntity NBT/tick con servidor como autoridad.
+3. Añade block item si el diseño lo requiere, traducciones, blockstate, modelo, textura, sonido y creative tab.
+4. Añade renderer solo si el bloque necesita animación/render de entidad.
+5. Añade pruebas de política y persistencia; runtime con copia desechable si la interacción lo exige.
+
+### Cambio en minions
+No extiendas estas recetas genéricas sin leer primero `MINION-BEHAVIOR-CONTRACT.md` y los contratos Worker. La compatibilidad de UUID, propietario, inventario, serialización y cambio de dimensión es prioritaria.
+
+## 12. Layout de pruebas
+
+- `src/test/java`: pruebas de políticas/clases Java con entrypoints `main`.
+- `src/foodTest/java`: pruebas de Food Economy/NBT.
+- `src/villageTest/java`: integración de persistencia NBT/SavedData con clases reales de Minecraft; sus nombres históricos no significan que se active el sistema de aldeas.
+- `src/skillTest/java`: árbol, ejecutores, capability y NBT de skills.
+- `tools/poi/PoiPersistenceReport.java`: pruebas autónomas de lógica POI.
+- `build.gradle`: define los source sets y tareas JavaExec; no asumas JUnit.
+
+Los gates y evidencias actuales están en [PENDIENTE.md](PENDIENTE.md), [STATIC-ANALYSIS.md](STATIC-ANALYSIS.md) y [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).

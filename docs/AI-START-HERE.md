@@ -1,0 +1,118 @@
+# DEVILRPG — punto de entrada para una IA nueva
+
+**Actualizado:** 26-dic-2026 (hora local; algunas ejecuciones CI registran 27-dic en UTC).  
+**Repositorio:** `chipoodle/DevilRpg`  
+**Rama canónica:** `feature/autonomous-village`  
+**Workspace de AegisDesk observado:** `/workspace`  
+**Base Git auditada para esta actualización:** HEAD `d6e5eb35` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. El CI #29 valida el último cambio de código (`e9884b74`); `d6e5eb35` es un commit posterior de documentación. Cada sesión debe repetir fetch/status/compare antes de editar.  
+**Último CI de código:** #29, SHA `e9884b743143fa8633d6ab2f4c65107766c86065`, SUCCESS.
+
+Este archivo es el punto de entrada de continuidad. No depende de memoria de chat. Lee los documentos enlazados antes de editar.
+
+## 1. Lectura obligatoria al comenzar
+
+1. [`/AGENTS.md`](../AGENTS.md): autorización, rama, identidad Git, preservación de datos y reglas runtime. Es el contrato de mayor prioridad para esta copia del repositorio.
+2. [Herramientas y forma de trabajo](AI-TOOLS-AND-WORKFLOW.md): cómo acceder a AegisDesk, inspeccionar, ejecutar builds/pruebas, probar Minecraft, revisar Git y publicar cambios.
+3. [Estado actual](ESTADO-ACTUAL.md): diseño vigente, componentes conservados/retirados y estado técnico.
+4. [Pendientes confirmados](PENDIENTE.md): distingue tareas aprobadas, decisiones futuras y límites de evidencia.
+5. [Arquitectura y componentes](ARCHITECTURE-AND-COMPONENTS.md): mapa de paquetes, registros, capacidades, skills, red, entidades, plantas, UI y pruebas.
+6. [Continuidad](CONTINUAR.md): detalles y resultados recientes.
+7. Lee los contratos específicos antes de modificar el dominio afectado:
+   - [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
+   - Contratos Worker Wisp y plantas, enlazados desde el [índice documental](autonomous-village/ARCHIVE-AND-REFERENCE-INDEX.md).
+   - [Política de pruebas runtime unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
+   - [Plan implementado de refugio y escudo](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md).
+
+No empieces leyendo checkpoints antiguos de `docs/autonomous-village/`. Son principalmente evidencia histórica. Consulta [ARCHIVE-AND-REFERENCE-INDEX.md](autonomous-village/ARCHIVE-AND-REFERENCE-INDEX.md) para entender qué sigue vigente.
+
+## 2. Diseño actual del juego
+
+DevilRPG es un RPG de supervivencia y exploración de mundo abierto. El jugador puede explorar, luchar, progresar mediante skills, invocar y mantener minions, cultivar magia y encontrarse amenazas cuyo nivel depende de la distancia al spawn mundial y del tiempo de mundo.
+
+### Sistemas activos que se conservan
+
+- Árbol de habilidades, ejecutores activos/pasivos, progresión, puntos, maná y stamina.
+- Minions: Soul Wolf, Soul Bear, Wisp Health, Wisp Archer y Worker Wisp; pertenencia, inventario, persistencia, viaje entre dimensiones y restauración.
+- Guardias aldeanos espadachines y arqueros: identidad persistente, equipo, combate y progresión por bajas.
+- Ritual inicial, círculo de invocación y Lore Stone; composición visible de amatista/calcita.
+- Spawns personalizados del Aggressive Zombie y del Aggressive Vex en el Overworld.
+- Dificultad por perfil de criatura y amenaza temporal.
+- Navegación dirigida del Aggressive Zombie mediante `NavExecutor` como única autoridad de planificación/ejecución de movimiento y acciones de terreno; los goals envían objetivos tácticos. No extrapolar este contrato a todas las entidades.
+- Plantas mágicas, Mana Berry, Arcane Seed, Blooming Sanctuary, Flora's Vigor y las enredaderas.
+- Refugio temporal como extensión del skill existente SoulShieldVine.
+
+### Sistemas retirados del juego activo
+
+No reintroducir generación/administración de aldeas autónomas del mod, su economía/trabajos/población/estructuras/defensas, guaridas, núcleos/sellos/oleadas/guardianes de guarida, asedios A2/C4, cadenas de objetivos, HUD/Diario de aldea ni progresión obligatoria por asentamientos.
+
+Las aldeas vanilla de Minecraft no se eliminan ni se alteran por esta decisión.
+
+**Importante:** que una clase o registro antiguo siga en `src/main/java`, en el registry o en un mundo guardado no demuestra que su sistema siga activo. El runtime actual no llama a los ticks/generadores de aldeas/guaridas; esos registros se conservan por compatibilidad. Sigue el call graph y los eventos registrados, no el nombre de una clase.
+
+## 3. ¿Hay algo pendiente de implementar?
+
+El índice vigente [PENDIENTE.md](PENDIENTE.md) no confirma defectos funcionales abiertos en los sistemas cerrados. La auditoría de esta actualización separa tres categorías para no transformar decisiones no aprobadas en trabajo obligatorio:
+
+| Tema | Estado | ¿Es una tarea aprobada? |
+|---|---|---|
+| Skills, minions, guardias existentes, ritual, spawns globales, plantas y refugio/mesa | Implementados según los contratos y evidencias vigentes | No requieren reimplementación; reabrir solo por regresión o nueva petición |
+| Obtener/reclutar guardias nuevos dentro del juego | No hay menú, comando, coste ni interacción de reclutamiento. Existe `GuardService.recruit(Villager, role)` como API desacoplada. Se retiró su único caller productivo al retirar VillageGenerator | **No. Decisión de producto pendiente**, únicamente si el usuario desea esa mecánica |
+| Dificultad por criatura | La referencia geográfica usa directamente el spawn compartido; el tiempo hasta amenaza máxima ya puede ser propio del `SpawnScaleProfile`. El multiplicador máximo de amenaza continúa siendo global | **No. Extensión de arquitectura opcional**, no autorizada como cambio de balance |
+| Sueño real en cama temporal y save/unload/reload real de todos los bloques del refugio | El código de cama y la serialización de BlockEntity existen; la matriz runtime de cliente probó la mesa/crafting, no esos escenarios | **Brecha de evidencia**, no defecto funcional confirmado |
+| Notas del compilador sobre APIs Java deprecated/unchecked | CI #29 pasó; son notas del compilador, distintas de las deprecaciones Gradle 9 ya corregidas | Limpieza técnica opcional, no bloquea build |
+
+No implementes esos temas por iniciativa propia. Mantén la diferencia entre: **defecto reproducible**, **requisito confirmado**, **decisión de producto no tomada** y **escenario no verificado**. La prioridad de backlog solo cambia con una petición del usuario o una regresión demostrada.
+
+## 4. Toolchain y validación conocida
+
+- Minecraft: **1.21.1**.
+- NeoForge: **21.1.249**.
+- Java toolchain: **21**.
+- Gradle Wrapper: **8.8**.
+- ModDevGradle: **2.0.146**.
+- Checkstyle: **14.5.0**.
+- Mod ID: `devilrpg`.
+- Clase principal: `com.chipoodle.devilrpg.DevilRpg`.
+
+CI #29 en el commit de código `e9884b74` completó:
+- Checkstyle estricto: PASS.
+- Compilación y `build --warning-mode all`: PASS.
+- `policyTest`, `foodTestSuite`, `navScenarioContractTest`, `poiPersistenceSelftest`, `skillCapabilityTest`, `villagePersistenceTest`: ejecutados.
+- `SKILL_CAPABILITY_INTEGRATION_TEST`: 459 assertions.
+- `VILLAGE_PERSISTENCE_INTEGRATION_TEST`: 648 assertions.
+- POI: 15 casos, 0 fallos.
+- `BUILD SUCCESSFUL in 2m 27s`.
+- Sin los dos avisos Gradle 9 del worker JUnit vacío y sin aviso de runtime Node 20.
+
+El task Gradle estándar `test` aparece `SKIPPED` intencionalmente: `src/test` usa programas `main` y tareas `JavaExec`, no descubrimiento JUnit; `test` se mantiene como agregador desactivado y sus dependencias sí se ejecutan. No interpretes ese `SKIPPED` como que la suite completa fue omitida. Detalle en [STATIC-ANALYSIS.md](STATIC-ANALYSIS.md).
+
+## 5. Reglas que no se negocian
+
+- Trabaja en `feature/autonomous-village`; no crees ramas ni worktrees salvo que el usuario lo solicite expresamente.
+- Antes de editar: verifica branch, HEAD, working tree, fetch y divergencia local/remota.
+- No sobrescribas cambios ajenos. Preserva y no stages datos locales ajenos al proyecto, como `AppData/`, `Python/`, JARs del cliente/NeoForge, fuentes extraídas (`mcsrc/`, `nfsrc-extract/`) y texturas de inspección. La lista exacta puede cambiar: vuelve a revisar `git status` y el listado de raíz en cada sesión. Nunca uses `git add .`.
+- No uses `git reset`, `git clean`, force-push ni `gradlew clean` de rutina. No borres en bloque `build/`, `run/` ni `logs/`.
+- Stagea rutas exactas; revisa diff staged y status antes del commit.
+- Identidad Git del autor: `Chipoodle <ccsh23@gmail.com>`.
+- La autorización permanente del usuario cubre acciones dentro del alcance explícito de una tarea DevilRPG; no autoriza inventar alcance nuevo, modificar mundos personales ni reintroducir sistemas retirados.
+- Nunca borres IDs, entidades registradas, NBT, assets o bloques legacy sin auditar compatibilidad de partidas guardadas.
+- No uses Qwen como dependencia ni detengas el trabajo esperando un modelo auxiliar.
+- Para cambios de minions, lee primero el contrato y ejecuta su matriz específica completa.
+- Para cualquier cliente Minecraft, utiliza GameDir desechable, quickPlay unattended y la política de pruebas; nunca el mundo personal del usuario.
+
+## 6. Criterio de evidencia
+
+Clasifica cada prueba como `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Adjunta SHA probado, comando/tarea, Java/Gradle, entorno, duración/exit code y evidencia. Una prueba de política no demuestra runtime Minecraft; un servidor headless no demuestra pantalla/render/audio/entrada del cliente. Los resultados históricos se conservan, no se reescriben para que parezcan aprobados.
+
+## 7. Documentos de referencia
+
+- [Herramientas y flujo de trabajo](AI-TOOLS-AND-WORKFLOW.md).
+- [Arquitectura y componentes](ARCHITECTURE-AND-COMPONENTS.md).
+- [Estado actual](ESTADO-ACTUAL.md).
+- [Pendientes confirmados y decisiones diferidas](PENDIENTE.md).
+- [Continuidad](CONTINUAR.md).
+- [Inventario de análisis estático](STATIC-ANALYSIS.md).
+- [Política runtime Minecraft unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
+- [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
+- [Diseño e implementación open-world](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md) y [evidencia de implementación](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md).
+- [Auditoría/diseño SpawnProfile](autonomous-village/WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md), ya corregida para reflejar el estado posterior del código.

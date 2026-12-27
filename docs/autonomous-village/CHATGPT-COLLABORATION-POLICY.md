@@ -1,10 +1,11 @@
 # Política operativa vigente — DevilRPG
 
-**Actualizada:** 21-dic-2026  
+**Actualizada:** 26-dic-2026  
 **Fuente de estado/diseño:** ../ESTADO-ACTUAL.md  
 **Repositorio:** chipoodle/DevilRpg  
 **Rama única:** feature/autonomous-village  
 **Proyecto:** Minecraft 1.21.1 / NeoForge 21.1.249 / Java 21 o versión exigida por el build.
+**Guías actuales para agentes:** [AI-START-HERE](../AI-START-HERE.md), [AI-TOOLS-AND-WORKFLOW](../AI-TOOLS-AND-WORKFLOW.md) y [ARCHITECTURE-AND-COMPONENTS](../ARCHITECTURE-AND-COMPONENTS.md).
 
 ## 1. Responsabilidad
 
@@ -35,6 +36,7 @@ Las campañas A2/C4 y las pruebas de aldeas/zombies contra núcleos son historia
 - No usar reset, clean, force-push ni descartar archivos no rastreados.
 - No ejecutar gradlew clean sin justificación explícita; preservar mundos, GameDirs, logs y laboratorios.
 - Publicar cambios solo después de validar y revisar el diff.
+- La autorización permanente de `AGENTS.md` permite commit/push no-forzado dentro del alcance explícito de cada tarea solicitada; no pedir repetidamente aprobación para el mismo alcance. No inventar trabajo futuro ni acciones destructivas.
 
 ## 4. Invariantes de seguridad y compatibilidad
 

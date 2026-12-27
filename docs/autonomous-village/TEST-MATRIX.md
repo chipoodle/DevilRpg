@@ -1,6 +1,8 @@
 # MATRIZ DE PRUEBAS — AUTONOMOUS VILLAGE (actualizada 2026-12-10)
 
-## 0. Gates A2/C4 vigentes — 10-dic-2026
+> **ARCHIVO HISTÓRICO / SUPERSEDED.** Esta matriz conserva resultados y criterios de la etapa de aldeas/asedios de noviembre–10-dic-2026. No representa el backlog ni los gates funcionales actuales. A2/C4, aldeas autónomas, oleadas y sus campañas ya no forman parte del juego activo. Consulta `../PENDIENTE.md`, `../ESTADO-ACTUAL.md`, `../AI-START-HERE.md` y `../AI-TOOLS-AND-WORKFLOW.md` para el estado y pruebas actuales. No reabras tareas históricas basándote únicamente en filas FAIL/OPEN de este archivo; preserva su evidencia.
+
+## 0. Gates A2/C4 históricos — 10-dic-2026
 
 - `NavPlanningTickBudgetTest`: 19 assertions; cuota por propietario y presupuesto global.
 - `NavStairRetryPolicyTest`: 10 assertions; backoff de 20 ticks tras `NO_PROGRESS`, con invalidación por cambio de posición/objetivo.

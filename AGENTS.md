@@ -1,5 +1,9 @@
 # AGENTS.md — reglas permanentes para este repositorio
 
+## Entrada de continuidad para agentes IA
+
+Antes de trabajar, leer [docs/AI-START-HERE.md](docs/AI-START-HERE.md), [docs/AI-TOOLS-AND-WORKFLOW.md](docs/AI-TOOLS-AND-WORKFLOW.md) y [docs/ARCHITECTURE-AND-COMPONENTS.md](docs/ARCHITECTURE-AND-COMPONENTS.md). La jerarquía de estado vigente es `docs/ESTADO-ACTUAL.md` + `docs/PENDIENTE.md`; no usar los checkpoints históricos como backlog. El README de raíz también enlaza esta guía.
+
 ## Autorización operativa permanente del usuario — 21-dic-2026
 
 El usuario autoriza, dentro del alcance explícito de cada tarea DevilRPG, inspeccionar, corregir defectos confirmados, ejecutar compilaciones/pruebas seguras, actualizar documentación, crear commits y publicar en GitHub sin pedir aprobación repetida.

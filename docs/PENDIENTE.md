@@ -1,12 +1,25 @@
 # PENDIENTES CONFIRMADOS — DevilRPG
 
-**Actualizado:** 27-dic-2026 (CI #29: Checkstyle/build PASS, Gradle 9 deprecations closed)  
+**Actualizado:** 26-dic-2026 (hora local; CI #29 ejecutado 27-dic UTC)  
 **Fuente operativa:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
 **Evidencia runtime:** [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md)
 
-## Pendientes funcionales confirmados
+## Estado del backlog funcional
 
-No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcciones acotadas de refugio/mesa y escudo ya están implementadas; compilación y pruebas focalizadas PASS. La matriz runtime unattended de la mesa también PASS: apertura, `CraftingScreen` estable, receta vanilla representativa, resultado, shift-click, consumo del ingrediente y cierre iniciado desde cliente. No quedan pendientes funcionales de esta tarea. No convertir limitaciones de instrumentación ajenas a esta tarea en backlog ni repetir validaciones funcionales que el usuario ya confirmó.
+No hay defectos funcionales reproducibles ni tareas de implementación aprobadas abiertas en los sistemas cerrados. Las correcciones acotadas de refugio/mesa y escudo están implementadas; compilación y pruebas focalizadas PASS. La matriz runtime unattended de la mesa también PASS: apertura, `CraftingScreen` estable, receta vanilla representativa, resultado, shift-click, consumo del ingrediente y cierre iniciado desde cliente. No convertir limitaciones de instrumentación en defectos ni repetir validaciones funcionales que el usuario ya confirmó.
+
+## Decisiones diferidas — no son backlog aprobado
+
+Estos son huecos deliberados o extensiones posibles. No deben implementarse sin que el usuario elija expresamente el alcance:
+
+| Tema | Lo que existe hoy | Decisión/acción futura posible | Estado |
+|---|---|---|---|
+| Reclutamiento de nuevas guardias | `GuardService.recruit(Villager, role)` prepara NBT, equipo y runtime; no hay menú, comando, coste ni interacción de juego para obtener nuevas guardias. Guardias antiguas válidas siguen funcionando; la API desacoplada no constituye por sí sola un flujo de reclutamiento jugable. | Decidir si el jugador necesita una forma de reclutar/crear guardias y diseñar adquisición, costes, límites y UI antes de implementarla. | Diferido por decisión de diseño; no autorizado |
+| Dificultad y probabilidad de spawn | El escalado de atributos de Zombie/Vex usa `ServerLevel.getSharedSpawnPos()` directamente. Cada perfil ya define `threatFullHours`; el máximo extra (`ThreatLevel.maxExtraDifficulty`) sigue siendo global. La probabilidad del Zombie mide la distancia del jugador al anchor (normalmente inicializado desde el spawn compartido) y conserva fallback al spawn personal si falta el anchor. | Si se requiere, demostrar primero un caso real sin anchor y endurecer esa contingencia; si se busca balance por especie, diseñar el máximo dentro del perfil preservando los valores actuales. | Riesgo no reproducido y extensión de balance opcional; no aprobados |
+| Multiplayer real de dificultad compartida | El código usa directamente `ServerLevel.getSharedSpawnPos()` para la distancia de escalado; la comprobación documentada es estática/política. | Una prueba runtime multiplayer aislada podría confirmar que el orden/posición de los jugadores no altera la escala. | Límite de evidencia; no defecto confirmado |
+| Cama del refugio y persistencia de decoración | `ShelterBedBlock` y la serialización de `TemporaryShelterBlockEntity` existen. El runtime real reciente cubrió la mesa, no dormir en cama ni save/unload/reload de todos los bloques temporales. | Añadir escenarios unattended de cama/sueño y guardar–cerrar–reabrir o unload/reload de chunks solo si se requiere ampliar la aceptación. | Límite de evidencia; no defecto confirmado |
+
+La identidad Java `AggressiveVexEntity` ya está implementada. El registry ID persistido `frost_vex` se conserva por compatibilidad; no hacer rename/migración de ID por limpieza cosmética. La probabilidad de intento de spawn del Zombie usa el anchor por jugador (normalmente igual al spawn mundial, inicializado al entrar), con fallback personal si está ausente; la escala de atributos de la entidad no utiliza ese fallback. No se ha reproducido una falla de inicialización. La referencia geográfica compartida también está implementada. Consulta [AI-START-HERE.md](AI-START-HERE.md), [ARCHITECTURE-AND-COMPONENTS.md](ARCHITECTURE-AND-COMPONENTS.md) y [WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md](autonomous-village/WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md).
 
 ## Pendientes administrativos del repositorio
 
@@ -16,7 +29,7 @@ No quedan pendientes administrativos ni de validación de esta corrección. CI #
 - **Gradle 9:** las dos advertencias del worker JUnit vacío desaparecieron. Se conserva el task `test` como agregador desactivando solamente su ejecución vacía; sus dependencias reales se ejecutan y pasan.
 - **Stashes:** `git stash list` vacío tras restaurar y retirar el stash temporal de protección.
 - **Ramas:** se conserva la única rama `feature/autonomous-village`; no se crearon ramas ni worktrees.
-- **Entorno local:** los 11 elementos no rastreados (AppData/Python, JAR, fuentes extraídas y texturas) siguen preservados y fuera de Git.
+- **Entorno local:** los elementos no rastreados de entorno (AppData, Python, JARs, fuentes extraídas y texturas) se preservan fuera de Git. No fijar un número histórico; volver a inspeccionar `git status` en cada sesión.
 
 El task `test SKIPPED` es intencional, no indica que las suites se hayan saltado: `policyTest`, `foodTestSuite`, `villagePersistenceTest`, `skillCapabilityTest`, `poiPersistenceSelftest` y `navScenarioContractTest` aparecen en los logs ejecutados y terminaron correctamente.
 
@@ -66,4 +79,4 @@ Las referencias en pruebas, logs e informes antiguos son evidencia histórica y 
 - No borrar clases/registros/NBT/assets legacy sin auditoría de compatibilidad.
 - Proteger mundos originales y conservar laboratorios/evidencias.
 - No ejecutar `gradlew clean` sin necesidad justificada.
-- No utilizar Qwen en esta continuación; el usuario lo pidió explícitamente.
+- No depender de Qwen ni de otro modelo local: son auxiliares optativos, nunca autoridad ni bloqueo del trabajo. Respetar siempre si el usuario descarta su uso.

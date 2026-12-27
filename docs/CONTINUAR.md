@@ -1,14 +1,16 @@
 # CONTINUIDAD OPERATIVA — DevilRPG
 
-**Estado:** 27-dic-2026  
-**Fuente única de verdad:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)  
+> Punto de entrada obligatorio para agentes nuevos: [AI-START-HERE.md](AI-START-HERE.md). No iniciar desde checkpoints históricos de `docs/autonomous-village/`.
+
+**Estado:** 26-dic-2026 (hora local; CI #29 en UTC 27-dic)  
+**Fuentes operativas de verdad:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) (diseño y componentes implementados) + [PENDIENTE.md](PENDIENTE.md) (backlog confirmado, decisiones diferidas y límites de evidencia). Para agentes nuevos, comenzar por [AI-START-HERE.md](AI-START-HERE.md).  
 **Evidencia runtime reciente:** [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md) y [PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md)
 
 DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas autónomas, guaridas, asedios, campañas A2/C4 y objetivos/HUD/Diario asociados están retirados del juego activo.
 
 Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Git verificado al cierre del 26-dic:** rama predeterminada `feature/autonomous-village`; HEAD local y `origin/feature/autonomous-village` idénticos después del push documental final (0/0 divergencia). El commit de código/workflow `bcb15133` obtuvo CI PASS en la ejecución #20; el commit posterior solo actualizó documentación. Única rama local y remota. Se preservaron y restauraron los 143 elementos locales no rastreados; stashes vacíos. Las referencias de `feature/soulshieldvine-temporary-shelter` fueron eliminadas tras comprobar su integración. El workflow GitHub Actions está corregido y CI PASS. Auditoría: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
+**Git verificado al comenzar esta actualización (26-dic hora local):** rama `feature/autonomous-village`, sincronizada con `origin` (0/0 divergencia). Al iniciar cualquier sesión futura, volver a hacer `fetch`, `status` y `compare` antes de editar. CI #29 para el código `e9884b74` pasó Checkstyle estricto y `build --warning-mode all` el 27-dic UTC; los cambios de esta actualización son documentales. Se preservan los archivos/directorios locales untracked de entorno (AppData, Python, JARs, fuentes extraídas y texturas); `git stash list` vacío. No asumir un número fijo de archivos: verificar el estado actual. No crear ramas/worktrees. La guía operativa de continuación está en [AI-START-HERE.md](AI-START-HERE.md), [AI-TOOLS-AND-WORKFLOW.md](AI-TOOLS-AND-WORKFLOW.md) y [ARCHITECTURE-AND-COMPONENTS.md](ARCHITECTURE-AND-COMPONENTS.md). Los informes anteriores de limpieza están en [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
 ## Cierre runtime 22-dic-2026
 

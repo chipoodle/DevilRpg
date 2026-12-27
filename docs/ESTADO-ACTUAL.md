@@ -1,9 +1,9 @@
 # DevilRPG — Estado actual y continuidad
 
-**Actualizado:** 27-dic-2026 (CI #29: build PASS y deprecaciones Gradle 9 corregidas)  
+**Actualizado:** 26-dic-2026 (hora local; CI #29 ejecutado 27-dic UTC)  
 **Repositorio:** chipoodle/DevilRpg  
 **Rama observada al documentar:** feature/autonomous-village  
-**Sincronización al cierre del 27-dic-2026:** HEAD local y `origin/feature/autonomous-village` idénticos (0 commits locales/remotos de divergencia). El commit `e9884b74` pasó CI #29 con Java 21, Checkstyle estricto y `./gradlew build --warning-mode all`; terminó `BUILD SUCCESSFUL in 2m 27s`, sin las dos deprecaciones Gradle 9 del worker JUnit vacío. El workflow usa checkout v7, setup-java v6 y upload-artifact v7. La auditoría Git actualizada está en [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).  
+**Base Git revisada el 26-dic-2026 (hora local):** HEAD `d6e5eb35` en `feature/autonomous-village`; tras `git fetch origin`, la comparación con `origin/feature/autonomous-village` dio `relation=identical`, `localOnly=0`, `remoteOnly=0`. El commit `d6e5eb35` es documental; el último cambio de código validado es `e9884b74`, que pasó CI #29 con Java 21, Checkstyle estricto y `./gradlew build --warning-mode all`: `BUILD SUCCESSFUL in 2m 27s`, sin las dos deprecaciones Gradle 9 del worker JUnit vacío. El workflow usa checkout v7, setup-java v6 y upload-artifact v7. Cualquier sesión posterior debe repetir fetch/status/compare. Auditoría Git: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).  
 **Estado de implementación y validación:** refugio/mesa y escudo incorporados; compilación y 27 comprobaciones focalizadas PASS. El 26-dic-2026 una prueba real unattended confirmó `ShelterCraftingMenu`, `CraftingScreen` vanilla estable durante 40 ticks (46 slots), receta `OAK_LOG` → `4 OAK_PLANKS`, resultado, `QUICK_MOVE`, consumo del ingrediente y cierre normal iniciado por el cliente. Resultado server/client: `verdict=PASS`; cliente y servidor terminaron con `exitCode=0`. Evidencia en `build/visual-tests/shelter-menu-full-probe/server-result.txt` y `client-result.txt`, y en [TESTING-UNATTENDED-RUNTIME.md](autonomous-village/TESTING-UNATTENDED-RUNTIME.md). Los archivos locales no rastreados se preservan sin incorporarlos al commit.
 
 > Fuente operativa de diseño y estado. La auditoría técnica base está en [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md) y la evidencia nueva de runtime en [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md). Los informes antiguos de aldeas/asedios/A2/C4 son historia, no backlog.
@@ -67,6 +67,15 @@ La ausencia de caller de gameplay de `GuardProgression.addTraining` es una condi
 
 No se confirmó ningún defecto de producción que justifique cambiar código o balance. No reabrir sistemas retirados ni validaciones funcionales cerradas.
 
+### Decisiones futuras y límites conocidos (no backlog aprobado)
+
+- **Reclutamiento de guardias nuevas:** solo existe la API desacoplada `GuardService.recruit`; no se implementó UI/comando/coste porque el diseño del 15-dic lo dejó fuera de alcance. Decidirlo únicamente si se desea una mecánica de adquisición de guardias.
+- **Dificultad:** la distancia de escalado de Aggressive Zombie/Vex usa directamente `ServerLevel.getSharedSpawnPos`; `SpawnScaleProfile` ya define `threatFullHours` por criatura. El máximo extra de amenaza sigue siendo global (`ThreatLevel.maxExtraDifficulty`). Un multiplicador distinto por especie sería una extensión de balance no autorizada.
+- **Evidencia multiplayer:** la referencia compartida está confirmada estáticamente y por política; la matriz consultada no aporta una corrida runtime multiplayer dedicada.
+- **Refugio:** la mesa temporal tiene matriz real unattended PASS. La interacción de sueño de `ShelterBedBlock` y un ciclo real de guardado/cierre/reapertura o descarga/recarga de los muebles no están demostrados por esa matriz; son escenarios de validación opcionales, no defectos confirmados.
+
+El Vex ya usa la clase Java `AggressiveVexEntity`; su ID de registro persistido `frost_vex` se mantiene deliberadamente por compatibilidad. No migrar IDs guardados sin plan explícito.
+
 ## Análisis estático Java (27-dic-2026)
 
 Se añadió Checkstyle 14.5.0 con el plugin integrado de Gradle. La tarea `./gradlew lint` analiza `src/main/java` y `src/test/java` con configuración estricta explícita: `ignoreFailures = false`, `maxWarnings = 0` y `maxErrors = 0`. El baseline inicial produjo 242 advertencias en `main` y 19 en `test` (261 en total), que fueron remediadas; posteriormente se retiraron seis imports sin uso que aparecieron durante la reparación de compilación. `gradle lint --dry-run` confirma que la tarea solo invoca Checkstyle y no activa la compilación de Minecraft. Las tareas usan un classpath vacío porque las reglas activas inspeccionan código fuente/AST y no necesitan resolver tipos de Minecraft. Los source sets auxiliares (`foodTest`, `villageTest`, `skillTest`, `poiTest`) mantienen Checkstyle informativo y no bloquean `build`, pues no forman parte del alcance estricto. Se generan reportes HTML/XML en `build/reports/checkstyle/`. GitHub Actions ejecuta `lint`, luego `build`, y conserva los reportes como artefacto. Checkstyle es una herramienta de desarrollo: no está en `implementation`/`runtimeOnly` ni se empaqueta en el JAR.
@@ -86,9 +95,12 @@ Se añadió Checkstyle 14.5.0 con el plugin integrado de Gradle. La tarea `./gra
 
 ## 5. Jerarquía documental
 
-- Fuente operativa: este archivo.
+- **Entrada para cualquier agente nuevo:** [AI-START-HERE.md](AI-START-HERE.md).
+- **Herramientas y flujo operativo:** [AI-TOOLS-AND-WORKFLOW.md](AI-TOOLS-AND-WORKFLOW.md).
+- **Arquitectura y componentes:** [ARCHITECTURE-AND-COMPONENTS.md](ARCHITECTURE-AND-COMPONENTS.md).
+- Fuente operativa de estado y diseño: este archivo.
 - Auditoría base: [TECHNICAL-AUDIT-2026-12-21.md](autonomous-village/TECHNICAL-AUDIT-2026-12-21.md).
 - Evidencia runtime nueva: [TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md](autonomous-village/TECHNICAL-AUDIT-2026-12-22-ADDENDUM.md).
-- Continuidad: [CONTINUAR.md](CONTINUAR.md) y [NEXT-SESSION.md](autonomous-village/NEXT-SESSION.md).
+- Continuidad actual: [CONTINUAR.md](CONTINUAR.md). `autonomous-village/CONTINUAR.md` y `autonomous-village/NEXT-SESSION.md` son checkpoints históricos supersedidos; consultar solo para recuperar evidencia antigua.
 - Índice de pendientes: [PENDIENTE.md](PENDIENTE.md).
 - Diseño histórico: roadmap e informes fechados; no gobiernan el backlog vigente.

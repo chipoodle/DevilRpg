@@ -2,17 +2,14 @@
 
 Format: decision, rationale, status.
 
-## D-001 — Local worktree is authoritative
-GitHub may lag or contain stale docs. Decisions and acceptance use the local
-worktree. Status: accepted.
+## D-001 — Reconcile local worktree with origin before editing
+The local worktree is the edit/inspection context, not an unconditional authority over origin. Fetch first, inspect status/HEAD and compare the canonical branch; reconcile remote changes before editing or publishing. Preserve untracked local files and stop on unexplained divergence. Status: accepted; detailed current procedure is in `../../AGENTS.md` and `../AI-TOOLS-AND-WORKFLOW.md`.
 
-## D-002 — No automatic commit/push
-Historical docs that instruct auto-commit are obsolete. Commit/push require
-explicit owner authorization for that task. Status: accepted.
+## D-002 — Scoped owner authorization for commit/push
+The permanent owner authorization in `../../AGENTS.md` permits inspection, confirmed fixes, safe builds/tests, documentation, commit and non-force push **within the explicitly requested DevilRPG task scope**, without asking for the same confirmation repeatedly. It does not authorize invented product scope, destructive Git operations, protected-world edits or new branches. Outside the current explicit task, obtain owner direction. Always validate, stage exact paths, review diff/status, use author `Chipoodle <ccsh23@gmail.com>` and push without force. Status: accepted; this supersedes older blanket no-auto-publish wording.
 
-## D-003 — Harness CLI is the preferred integration surface
-The installed app exposes `dsh` with `headless`, `--json`, and `--session-id`.
-Prefer a local process invocation over desktop UI automation. Status: accepted.
+## D-003 — Harness is optional, AegisDesk is the current workspace bridge
+The historical `dsh`/DeepSeek Harness workflow is not a required participant and must not block implementation. Use the currently connected AegisDesk tools for `/workspace`; discover their names/schemas in the active session. Use GitHub connector for CI/logs/artifacts when available. The mod itself has no dependency on either tool. Status: current operating policy is in `../AI-TOOLS-AND-WORKFLOW.md`; the old Harness protocol is historical.
 
 ## D-004 — File inbox/outbox is the fallback adapter
 If a future Harness build lacks a suitable CLI/API, use atomic JSON files in
@@ -85,15 +82,15 @@ proven defect. OFF remains default; AUDIT diagnostic-only; no authority transfer
 
 **Decision (owner-confirmed design):** geographic difficulty is measured from the single shared world spawnpoint, common to all players. Both custom-spawned `AggressiveZombie` and its siege-attacker spawn path use that world-global reference. Temporal difficulty is based on shared world play time; current intended semantics snapshot threat at spawn, so newly spawned creatures scale while existing entities retain their spawn-time attributes. Multiplayer behavior must not depend on nearest-player selection, player-specific bed/spawn anchors, current player position, or the player that triggered spawning.
 
-**Required verification before implementation:** the existing forensic audit reports a nearest player's anchor/spawn as the reference. This is not equivalent by definition to the shared world spawnpoint. Trace the exact production source/API and verify both spawn paths plus multiplayer independence before changing code.
+**Historical note from the original audit (superseded by the 14-Nov-2026 implementation and the current-state note below):** the initial inspection reported a nearest-player anchor/spawn. The later implementation changed entity scaling to read the shared world spawn directly.
 
-**Future architecture:** temporal progression parameters belong to each creature's `SpawnProfile`; shared world time/threat remains a global input. Current custom creatures are `AggressiveZombie` and custom Vex, which should be consistently named `AggressiveVex`. Plan the rename across source names, registries/resource IDs, serialized identity/save compatibility, configs, translation keys, diagnostics/log strings, tests and docs. Preserve existing worlds; do not blindly change persisted registry identifiers.
+**Optional architecture idea (not an authorized task):** a future balance design could move the maximum temporal multiplier into each creature profile. The current `threatFullHours` is already per-profile; the maximum extra multiplier remains global. The Java class is already named `AggressiveVexEntity`; retain persisted registry ID `frost_vex` unless a migration is explicitly designed and approved.
 
-**Status:** design accepted; implementation NOT AUTHORIZED by this decision. First verify the current global spawn reference, then design the profile contract and rename migration separately. No balance changes or A2/C4 acceptance changes.
+**Estado reconciliado (26-dic-2026):** el escalado de atributos se calcula con `ServerLevel.getSharedSpawnPos()` en `AggressiveZombieEntity.setPos` y `AggressiveVexEntity.setPos`, vía `SharedSpawnReferencePolicy`; no consulta al jugador más cercano ni usa su spawn personal. `SpawnScaleProfile` ya incluye `threatFullHours` por perfil y captura amenaza al aparecer. El máximo extra continúa global en `ThreatLevel.maxExtraDifficulty()`. Matiz: la probabilidad de intento de `AggressiveZombieSpawnRule` usa el anchor del jugador, inicializado en el evento de entrada desde el spawn compartido, con fallback a su spawn personal si el anchor falta; esto no interviene en el escalado de atributos y no se ha reproducido una falla de inicialización. `AggressiveVexSpawnRule` usa el spawn compartido para probabilidad y veto. La clase Java es `AggressiveVexEntity`, el ID persistido `frost_vex` se conserva por compatibilidad. No queda pendiente aprobado; endurecer el fallback o migrar el máximo por especie requiere una solicitud/decisión de alcance. Multiplayer runtime sigue siendo una limitación de evidencia. Ver `WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md` y `../ARCHITECTURE-AND-COMPONENTS.md`.
 
 ## D-014 — Retirar aldeas/guaridas y conservar guardias, skills y ritual inicial
 
-**Decisión confirmada por el usuario (15-dic-2026):** retirar del juego activo el sistema propietario de aldeas autónomas, guaridas y progresión/objetivos encadenados. Conservar las guardias (aldeanos espadachines y arqueros), su combate, identidad y progresión de nivel; extraer su lógica de VillageManager/VillageGenerator y de almacenes, barracas, muros y guaridas. Conservar el sistema actual de skills del jugador íntegro, sin modificar definiciones, comportamiento, balance, persistencia, UI, red, maná/stamina, XP ni minions. Los nuevos skills se desarrollarán después en una rama independiente y se integrarán con la rama de esta refactorización.
+**Decisión confirmada por el usuario (15-dic-2026):** retirar del juego activo el sistema propietario de aldeas autónomas, guaridas y progresión/objetivos encadenados. Conservar las guardias (aldeanos espadachines y arqueros), su combate, identidad y progresión de nivel; extraer su lógica de VillageManager/VillageGenerator y de almacenes, barracas, muros y guaridas. Conservar el sistema actual de skills del jugador íntegro, sin modificar definiciones, comportamiento, balance, persistencia, UI, red, maná/stamina, XP ni minions. Los nuevos skills se desarrollarán después solo bajo alcance solicitado por el usuario; por defecto se trabaja directamente en `feature/autonomous-village` y no se crean ramas nuevas.
 
 **También se conserva:** el ritual inicial, RitualCircleGenerator, el círculo de invocación y LoreStoneBlock. El círculo exterior permanece; se eliminan los BONE_BLOCK decorativos que el generador coloca en el ritual. La composición central incorpora amatista siguiendo el lenguaje visual del obelisco de aldea (VillageObeliskLayout: cuerpo AMETHYST_BLOCK y remate CALCITE), solo como decoración vanilla. No se reutiliza VillageCoreBlock ni su mecánica funcional. LoreStoneBlock conserva lore, sonido y recompensa única existente; se retiran sus dependencias de destinos/aldeas y del diario que cataloga aldeas.
 
@@ -101,4 +98,4 @@ proven defect. OFF remains default; AUDIT diagnostic-only; no authority transfer
 
 **Límite de esta decisión:** no inventar un nuevo menú, órdenes tácticas o costes de reclutamiento de guardias. Inspeccionar el mecanismo de alta existente; si dependía exclusivamente de aldeas autónomas, documentar el hueco y dejar la API desacoplada para una decisión posterior.
 
-**Estado:** alcance aceptado y documentado; la implementación queda delegada a DeepSeek Harness en la rama temática refactor/open-world-guards. La rama deberá partir de la rama predeterminada identificada dinámicamente por origin/HEAD. La especificación integral está en 2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md y el handoff ejecutable en 2026-12-15-DEEPSEEK-HARNESS-OPEN-WORLD-REDESIGN-PROMPT.md.
+**Estado actualizado:** implementación integrada y cerrada en `feature/autonomous-village`; no depende de DeepSeek Harness ni de una rama temática. La evidencia, matriz de aceptación y límites están en `2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md` y la fuente operativa es `../ESTADO-ACTUAL.md`.

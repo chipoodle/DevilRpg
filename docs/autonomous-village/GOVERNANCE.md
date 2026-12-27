@@ -1,7 +1,6 @@
 # Governance — Autonomous Village Development
 
-Status: **active and mandatory**. This document is subordinate to the permanent role contract in
-`CHATGPT-COLLABORATION-POLICY.md` and `CHATGPT-HARNESS-WORKFLOW.md`.
+Status: **ARCHIVED / SUPERSEDED for current operations** (26-Dec-2026). This file preserves the historical Autonomous Village / DeepSeek Harness governance model. It is not an active mandatory workflow. For current tasks follow `/AGENTS.md`, `docs/AI-START-HERE.md`, `docs/AI-TOOLS-AND-WORKFLOW.md`, and `docs/autonomous-village/CHATGPT-COLLABORATION-POLICY.md`. Harness is optional; AegisDesk is the current workspace bridge. Old branch, owner approval, agent-role, stash, or Harness requirements below must not override the current contracts.
 
 ## 1. Shared repository and source of truth
 
