@@ -478,9 +478,9 @@ tasks.withType(org.gradle.api.plugins.quality.Checkstyle).configureEach {
     // An empty classpath keeps lint independent from compileJava/compileTestJava and NeoForge artifacts.
     classpath = files()
     if (name == 'checkstyleMain' || name == 'checkstyleTest') {
-    ignoreFailures = false
-    maxWarnings = 0
-    maxErrors = 0
+        ignoreFailures = false
+        maxWarnings = 0
+        maxErrors = 0
     } else {
         // Auxiliary source sets are outside the strict `lint` contract; keep their reports informational.
         ignoreFailures = true
@@ -794,6 +794,9 @@ tasks.register('a2nFocusedPolicyTest') {
 }
 
 tasks.named('test') {
+    // src/test contains executable main-based probes, not JUnit test classes. Keep this task as
+    // an aggregator for the JavaExec suites, but skip Gradle's empty Test worker entirely.
+    enabled = false
     dependsOn tasks.named('policyTest')
     // Incremento 3 · B: el gate `test` incluye la serializacion/restauracion NBT real de la aldea.
     dependsOn tasks.named('villagePersistenceTest')

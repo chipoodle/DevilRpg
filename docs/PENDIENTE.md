@@ -10,15 +10,15 @@ No hay defectos adicionales confirmados en los sistemas ya cerrados. Las correcc
 
 ## Pendientes administrativos del repositorio
 
-No quedan pendientes administrativos confirmados de la sincronización/limpieza del 26-dic-2026:
+La limpieza de stashes y ramas temporales continúa cerrada. La única tarea administrativa/técnica pendiente ahora es validar la eliminación de dos advertencias de Gradle 9 detectadas en CI #28:
 
-- **GitHub Actions:** filtros cambiados a `feature/autonomous-village`; ejecución #20 en `bcb15133` con Java 21 y `./gradlew build`: PASS.
-- **Stashes:** ambos históricos fueron auditados y eliminados al confirmar que sus cambios están integrados o reemplazados. `git stash list` vacío.
-- **Rama temporal:** `feature/soulshieldvine-temporary-shelter` (`b81c074b`) estaba integrada; referencias local y remota eliminadas. Solo queda `feature/autonomous-village`.
-- **Sincronización:** HEAD local y origin coinciden después del push documental final; 0/0 divergencia, sin cambios rastreados pendientes. El build CI PASS del código/workflow se ejecutó sobre `bcb15133`.
-- **Entorno local:** se preservaron y restauraron los 143 archivos/rutas no rastreados (AppData/Python, JAR, fuentes extraídas y texturas). Siguen sin incluirse en Git.
+- **GitHub Actions:** CI #27 para `10f5c155` y CI #28 para `16c77177` terminaron PASS. El workflow usa `actions/checkout@v7`, `actions/setup-java@v6` y `actions/upload-artifact@v7`; CI #28 no reportó avisos Node 20.
+- **Gradle 9:** CI #28 con `--warning-mode all` mostró dos avisos del `Test` estándar vacío (framework cargado automáticamente y cero pruebas JUnit descubiertas). Se deshabilitó el worker `Test` de ese agregador, manteniendo todas las dependencias `JavaExec`; `test --dry-run` confirmó el grafo. Falta CI #29 para comprobar ejecución real sin los avisos.
+- **Stashes:** `git stash list` vacío tras restaurar y retirar el stash temporal de protección.
+- **Ramas:** se conserva la única rama `feature/autonomous-village`; no se crean ramas ni worktrees.
+- **Entorno local:** siguen preservados los 11 elementos no rastreados (AppData/Python, JAR, fuentes extraídas y texturas). No se incluyen en Git.
 
-La repetición local adicional de `gradle build` se detuvo después de que la misma tarea terminara PASS en GitHub Actions; se clasifica como CANCELADA/REDUNDANTE, no como fallo. Las pruebas focalizadas locales anteriores (compilación y 27 checks del refugio/escudo) habían pasado.
+La corrección del worker vacío no altera el código del mod; solo evita ejecutar un motor JUnit sin tests descubiertos. Las suites `policyTest`, `foodTestSuite`, `villagePersistenceTest`, `skillCapabilityTest`, `poiPersistenceSelftest` y `navScenarioContractTest` permanecen como dependencias del agregador `test`.
 
 Detalle y evidencia: [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
 
