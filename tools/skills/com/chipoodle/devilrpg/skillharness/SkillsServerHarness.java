@@ -58,6 +58,10 @@ public final class SkillsServerHarness {
             TcpMultiplayerDifficultyHarness.begin(server, OUT);
             return;
         }
+        if ("distant-natural-ai".equals(System.getProperty("skills.scenario", ""))) {
+            DistantNaturalAiHarness.begin(server, OUT);
+            return;
+        }
         if (System.getProperty("skills.scenario", "").startsWith("soul-lichen-")) {
             try {
                 SoulLichenPersistenceHarness.run(server, OUT);

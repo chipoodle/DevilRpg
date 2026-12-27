@@ -54,15 +54,19 @@ Reglas mínimas:
 ## Pruebas de Minecraft
 
 - La interfaz de Minecraft **puede mostrarse**; lo que no se permite es que una prueba necesite intervención humana.
-- Toda ejecución de cliente debe entrar por `--quickPlaySingleplayer` a un GameDir aislado, nunca al mundo del usuario.
+- Las pruebas de cliente individual deben entrar por `--quickPlaySingleplayer` a un GameDir aislado, nunca al mundo del usuario.
+- Excepción limitada: escenarios cuyo objetivo explícito sea probar multiplayer TCP real contra servidor dedicado
+  (actualmente `tcp-multiplayer-difficulty` y `distant-natural-ai`) deben usar `--quickPlayMultiplayer`
+  hacia un servidor loopback desechable, con dos GameDirs y displays independientes. No ampliar esta excepción
+  a pruebas ordinarias ni conectarse a servidores/mundos personales.
 - `options.txt` obligatorio: `onboardAccessibility:false`, `narrator:0`, `skipMultiplayerWarning:true`,
   `tutorialStep:none`, `pauseOnLostFocus:false`, `fullscreen:false`.
 - La carpeta `saves/<Level>` debe coincidir con `Data.LevelName`; si no, quickPlay puede caer al menú principal.
-- El probe debe resolver solo `DeathScreen` (respawn), cerrar `TitleScreen`/onboarding y cerrar el cliente al terminar
+- El probe debe resolver solo `DeathScreen` (respawn), cerrar `TitleScreen`/onboarding y cerrar los clientes al terminar
   con watchdog.
 - Prohibido `SendKeys`, clics, `ESC`, `SetForegroundWindow` o dejar una ventana esperando un botón.
-- Al terminar: matar únicamente el árbol del run y verificar que no queda ningún `java` con
-  `quickPlaySingleplayer <Level>`.
+- Al terminar: matar únicamente el árbol de procesos del run y verificar que no queda ningún cliente asociado
+  al GameDir desechable ni procesos de la prueba.
 
 Procedimiento completo y checklist:
 [`docs/autonomous-village/TESTING-UNATTENDED-RUNTIME.md`](docs/autonomous-village/TESTING-UNATTENDED-RUNTIME.md).

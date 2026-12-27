@@ -1,7 +1,7 @@
 # POLÍTICA PERMANENTE — PRUEBAS RUNTIME SIN INTERVENCIÓN
 
 **Vigente desde:** 03-dic-2026
-**Ámbito:** cualquier prueba que arranque un cliente Minecraft NeoForge 1.21.1 de este proyecto.
+**Ámbito:** pruebas de cliente, servidor integrado y servidor dedicado de Minecraft NeoForge 1.21.1. Los escenarios TCP multi-cliente tienen una excepción específica descrita abajo.
 
 Esta política manda sobre secciones históricas que describan otra cosa. Si una nota antigua contradice este
 documento, se actualiza la nota o se ignora para el cliente actual.
@@ -53,7 +53,7 @@ cliente, se anota como BLOCKED/FIXTURE y se corrige la configuración; nunca se 
 
 ## 3. Arranque obligatorio
 
-El `init.gradle` de laboratorio debe fijar:
+Para escenarios con **un cliente y servidor integrado**, el `init.gradle` de laboratorio debe fijar:
 
 ```groovy
 project.tasks.named('runClient').configure { task ->
@@ -70,9 +70,11 @@ Reglas:
 - El probe debe registrarse antes de que cargue el mundo.
 - Se permite que la ventana sea visible; no se permite depender de ella.
 
+**Excepción multiplayer TCP, solo para pruebas que necesiten jugadores reales conectados a un servidor dedicado** (actualmente `tcp-multiplayer-difficulty` y `distant-natural-ai`): usar un `runServer` con GameDir/mundo desechable y bind loopback, después dos `runClient --quickPlayMultiplayer 127.0.0.1:<port>` con GameDirs y displays separados. Los clientes deben entrar y salir automáticamente, sin clics/teclado/foco, y el proceso launcher debe limpiar únicamente sus árboles. No conectar nunca esta excepción a servidores públicos ni mundos personales.
+
 ## 4. Probe cliente obligatorio
 
-Todo probe de cliente debe incluir, como mínimo:
+Todo probe de cliente de **servidor integrado/quickPlaySingleplayer** debe incluir, como mínimo. Los clientes ligeros de la excepción TCP no necesitan duplicar el probe server-side; deben conectarse automáticamente y ser cerrados por el launcher/harness al terminar:
 
 1. **Muerte:** en `ClientTickEvent.Post`, si `DeathScreen` o `player.isDeadOrDying()`:
    - enviar `ServerboundClientCommandPacket.Action.PERFORM_RESPAWN`;
@@ -88,16 +90,7 @@ Todo probe de cliente debe incluir, como mínimo:
 
 ## 5. Verificación de que fue unattended
 
-Se considera que el arranque fue correcto solo si:
-
-- el log contiene `Starting integrated minecraft server`;
-- el probe escribió su CSV/resultado;
-- el proceso terminó sin intervención;
-- no queda ningún `java` con `quickPlaySingleplayer <Level>` al finalizar;
-- no se usaron SendKeys/clics/foco.
-
-Si el log no muestra servidor integrado y la ventana quedó en menú, el resultado es **INVALID FIXTURE / BLOCKED**,
-no PASS.
+Para **quickPlaySingleplayer**, se requiere `Starting integrated minecraft server`, resultado del probe, cierre sin intervención y ausencia de procesos residuales. Para **TCP multiplayer**, se requiere `Done`/servidor listo, dos `ServerPlayer` distintos con conexiones abiertas, aserciones server-side y reporte PASS; un solo login, un menú o un cliente que no entró es BLOCKED/INVALID FIXTURE. En ambos casos se prohíben SendKeys, clics, teclado sintético y manipulación del foco.
 
 ## 6. Cierre y limpieza
 
@@ -120,8 +113,8 @@ Get-CimInstance Win32_Process -Filter "Name like 'java%'" |
 - [ ] Mundo copiado en `saves/<Level>`.
 - [ ] `LevelName` coincide con `<Level>`.
 - [ ] `options.txt` con las 7 claves.
-- [ ] `--quickPlaySingleplayer <Level>`.
-- [ ] Probe cliente con respawn + cierre de TitleScreen/onboarding + cierre final/watchdog.
+- [ ] `--quickPlaySingleplayer <Level>` para el camino integrado; o, si es un escenario TCP permitido, dos `--quickPlayMultiplayer` contra servidor loopback desechable.
+- [ ] Probe cliente con respawn + cierre de TitleScreen/onboarding + cierre final/watchdog para el camino integrado; en TCP, launcher automático y cierre limpio de ambos clientes.
 - [ ] Probe servidor con halt.
 - [ ] Timeout acotado y cleanup por árbol de procesos.
 - [ ] Evidencia: log de servidor integrado + CSV/resultado + ausencia de procesos residuales.
@@ -149,7 +142,7 @@ coincidente y no cerrar el menú. Esa es la regresión que esta política evita.
 
 Los escenarios de servidor dedicado usan un GameDir absoluto y desechable, `-PskillHarness=true`,
 `-PskillScenario=<scenario>`, `-PskillGameDirectory=<GameDir>` y `-PskillHarnessOutput=<output>`.
-No usan cliente GUI ni sustituyen las pruebas cliente reales de esta política.
+Los escenarios puramente server-side no usan cliente GUI; las excepciones TCP (por ejemplo, `distant-natural-ai`) sí arrancan dos clientes reales en displays aislados y no sustituyen validaciones de render/UI.
 
 ### Persistencia del refugio
 
@@ -188,6 +181,34 @@ gradle runServer
 Los dos clientes se lanzaron en procesos independientes con `runClient --quickPlayMultiplayer 127.0.0.1:25566`, cada uno con su propio GameDir y display virtual. `TcpClientPairLauncher.java` y los init scripts utilizados son helpers temporales bajo `build/`, deliberadamente no versionados.
 
 Detalle, comandos y evidencia: [validación dedicada base](DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md) y [aceptación runtime 27-dic](RUNTIME-ACCEPTANCE-2026-12-27.md).
+
+### Ticking natural de IA en regiones distantes — PASS (27-dic-2026)
+
+**`DISTANT_NATURAL_AI_RUNTIME PASS checks=22`.** Este escenario usa la excepción TCP descrita en las secciones 1 y 3: dos clientes reales conectados a un servidor dedicado local, cada uno con su GameDir y display. El servidor del harness es la autoridad de la prueba; los clientes no reciben entrada sintética ni necesitan intervención humana.
+
+- Harness versionado: `tools/skills/com/chipoodle/devilrpg/skillharness/DistantNaturalAiHarness.java`; selector añadido en `SkillsServerHarness` mediante `-PskillScenario=distant-natural-ai`.
+- Primero espera dos `ServerPlayer` TCP distintos con conexiones Netty abiertas. Genera cada chunk de destino antes de consultar su heightmap y valida altura de superficie; después coloca a los jugadores en regiones opuestas a más de 3,000 bloques del spawn compartido.
+- Espera a que los chunks de cada jugador sean `entity-ticking` por su presencia normal. Añade un Aggressive Zombie y un Aggressive Vex junto a cada jugador. No usa `setChunkForced`, tickets de chunk forzados ni invocación manual de `aiStep()` o del snapshot de atributos.
+- Observa 120 ticks reales de servidor y verifica: ambos zombis incrementan su contador `aiStep` en 120; ambos Vex decrementan su cooldown en 120; los cuatro mobs sobreviven y sus chunks reportan `entity-ticking=true` al cierre; los zombis adquieren naturalmente a su jugador; los Vex conservan el target asignado por su setup productivo; y los cuatro atributos coinciden con su `SpawnScaleProfile`.
+- Resultado: `DISTANT_NATURAL_AI_RUNTIME PASS checks=22`. Jugadores en `(3080,73,8)` y `(-3064,83,8)`, a 3,080.69 y 3,063.60 bloques del spawn; las cuatro entidades registraron 120 ticks naturales. El tiempo de mundo avanzó de 7679 a 7799.
+- Un primer intento quedó invalidado por una fixture que pidió altura a chunks aún no generados y colocó un jugador en `minBuildHeight`. Se conservó como `attempt-1-invalid-height.txt`; la corrección genera primero chunks y exige altura segura. No fue un fallo del mod.
+- GameDir del servidor desechable: `build/distant-natural-ai-run-2/server`. Reporte: `build/distant-natural-ai-run-2/reports/distant-natural-ai-report.txt`. El servidor y el launcher de dos clientes terminaron con exit code 0; ambos displays se detuvieron y no quedaron clientes/servidores Java del escenario.
+- El launcher secuencial usado para la corrida fue temporal (`build/DistantNaturalAiClientPairLauncher.java`), no versionado. Para repetir, deja terminar cualquier otro Gradle; inicia `runServer` con `-PskillScenario=distant-natural-ai`, GameDir y salida nuevos; espera `Done` y puerto loopback; inicia dos clientes independientes con `--quickPlayMultiplayer 127.0.0.1:<port>`, esperando que el primero se una antes de iniciar el segundo. Usa ruta y puerto nuevos para cada ejecución.
+
+Comando del servidor usado en esta corrida (cada argumento por separado):
+
+```text
+gradle
+--init-script /workspace/build/soulshieldvine-jna-fix.init.gradle
+runServer
+-PskillHarness=true
+-PskillScenario=distant-natural-ai
+-PskillGameDirectory=/workspace/build/distant-natural-ai-run-2/server
+-PskillHarnessOutput=/workspace/build/distant-natural-ai-run-2/reports
+-x createMinecraftArtifacts
+--console=plain
+--warning-mode all
+```
 
 ### JNA en contenedores con /tmp no ejecutable
 
