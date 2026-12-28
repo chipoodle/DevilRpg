@@ -102,6 +102,6 @@ No registrar un bloque como COMPLETE hasta que se hayan cumplido todos los crite
 - **Código/recursos de gameplay modificados:** ninguno. No se añadieron tests todavía.
 - **Riesgos detectados:** autoridad MOVE/LOOK compartida por GuardCombatGoal; GuardService.recruit carece de ownership/provenance/eligibility; GuardLoadout.ensureBaseline puede reemplazar el equipo/foco del companion; progresión histórica depende del máximo de AggressiveZombieSpawnProfile; no hay record de owner ni UI/red; no hay worldgen de asentamientos.
 - **Pendiente siguiente:** obtener autorización para ejecutar exactamente `gradle --no-daemon compileJava compileTestJava policyTest`, Java 21, directorio `/workspace`; registrar resultado y decidir qué nuevas pruebas de caracterización C0-01..C0-07 hacen falta antes de cerrar Fase 0.
-- **Commit / publicación:** pendiente de commit documental de este bloque.
+- **Commit / publicación:** `98a43607fee106ee93d1c11cd1ce173b599aabef` (`docs: audit guard companion phase zero`); push sin force completado y verificación posterior `relation=identical`, cero divergencia.
 
 
