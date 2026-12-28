@@ -2,7 +2,7 @@
 
 **Fecha de trabajo:** 28-dic-2026  
 **Rama:** `feature/autonomous-village`  
-**Estado:** FASE 1 IN_PROGRESS — prototipo y colocación manual PASS; contratos estáticos PASS; prueba del algoritmo `random_spread` PASS (7 semillas / 11,767 candidatos); `LocateCommand` encontró worldgen natural en 3 semillas (`123456789`, `987654321`, `20261228`). Revisión visual, terreno, distancias de estructuras aceptadas y exclusiones globales siguen pendientes.  
+**Estado:** FASE 1 IN_PROGRESS — prototipo y colocación manual PASS; contratos estáticos PASS; `random_spread` PASS (8 semillas / 13,448 candidatos / 40,386 assertions); 17 `StructureStart` observados en tres muestras; gap local mínimo observado 1,088 bloques; materialización física de `core_spruce` y `core_dark_oak` PASS en copias desechables. Revisión visual detallada, terreno/biomas y exclusiones globales siguen pendientes.  
 **Alcance de este documento:** registra el primer registro de estructura, el placement, el pool de plantillas, las dos plantillas NBT y la cobertura automatizada. No declara cerrada la Fase 1.
 
 ## 1. Resultado implementado
@@ -189,7 +189,7 @@ Hasta completar los puntos pendientes, el estado correcto es **COLOCACIÓN MANUA
 1. Leer este documento, el diseño maestro y la bitácora.
 2. Comprobar la rama canónica `feature/autonomous-village`, HEAD y `git status`; no crear ramas.
 3. Ejecutar `policyTest` con Java 21 y Gradle 8.8 usando el directorio temporal de recursos en AegisDesk.
-4. Ampliar la prueba de `LocateCommand` a más semillas y medir distancias entre ubicaciones realmente encontradas, biomas y chunks nuevos.
+4. Ampliar la prueba de `LocateCommand` con una cuadrícula de regiones vecinas y medir la separación entre `StructureStart` realmente serializados, no solo candidatos ni distancia al spawn.
 5. Comprobar exclusiones respecto de estructuras vanilla además de aldeas y validar relieve, accesibilidad, colisiones y orientación.
 6. Preparar carga normal/reapertura de mundo desechable para confirmar identidad, equipo y goal de los tres guardias de cada asentamiento; comparar renderer vanilla/guardia en condiciones controladas.
 7. Inspeccionar ambas variantes con luz diurna y actualizar este documento, bitácora, estado y pendientes con evidencias PASS/FAIL/NOT_RUN.
@@ -202,11 +202,11 @@ No reclutar guardias ni implementar seguimiento/compañero en esta fase. Eso per
 
 ### 11.1 Contrato real de `random_spread`
 
-Se ejecutó `gradle --no-daemon militarySettlementPlacementDistributionTest` con Java 21 y Gradle Wrapper 8.8. Resultado: **PASS**, `BUILD SUCCESSFUL in 1m 23s`.
+Se reejecutó `gradle --no-daemon militarySettlementPlacementDistributionTest` con Java 21 y Gradle Wrapper 8.8. Resultado más reciente: **PASS**, `BUILD SUCCESSFUL in 1m 14s` (el resultado anterior había sido 2m 52s).
 
-- 35,338 assertions.
-- Siete semillas: 1, 2, 3, 42, 123456789, 8726948112533154197 y 20261228.
-- 11,767 candidatos calculados por la implementación real de Minecraft (1,681 regiones por semilla).
+- 40,386 assertions.
+- Ocho semillas: 1, 2, 3, 42, 123456789, 8726948112533154197, 20261228 y 20261229.
+- 13,448 candidatos calculados por la implementación real de Minecraft (1,681 regiones por semilla).
 - Determinismo por semilla/región, variación entre semillas, cobertura de los cuatro cuadrantes y límites de cada región: PASS.
 - Separación mínima observada entre candidatos de regiones adyacentes: 41 chunks.
 
@@ -214,24 +214,118 @@ Se ejecutó `gradle --no-daemon militarySettlementPlacementDistributionTest` con
 
 ### 11.2 Localización natural en mundos desechables
 
-Se revisaron los logs y el `level.dat` de tres GameDirs aislados (todos con la dimensión Overworld y el datapack de sonda habilitado):
+Se inspeccionaron `level.dat`, logs y archivos Anvil `.mca` de cinco GameDirs aislados con la dimensión Overworld. No se considera PASS únicamente la salida de `/locate`: cada caso de la tabla tiene un `StructureStart` serializado en región con id `devilrpg:military_settlement` y una pieza `minecraft:jigsaw` que referencia una de las plantillas reales.
 
-| Semilla | Evidencia | Resultado |
-|---:|---|---|
-| `987654321` | `LocateCommand` encontró `devilrpg:military_settlement`; datapack informó `locate_success=1`. | **PASS** — búsqueda natural encontró al menos un asentamiento. |
-| `20261228` | `LocateCommand` informó `locate_distance_chunks=497` desde el spawn. | **PASS** — encontró una ubicación natural; distancia reportada 497 chunks (7,952 bloques). |
-| `123456789` | En la copia aislada `settlement-natural-seed-1-reprobe`, se añadió la función/tag de carga que faltaban y se corrigió el `tick` para no reprogramar continuamente la tarea; el log confirmó `LocateCommand: Locating element devilrpg:military_settlement took 1054 ms` y `[NATURAL WORLDGEN] locate_success=1`. `level.dat` confirmó `SEED=123456789`. | **PASS** — la búsqueda natural encontró al menos un asentamiento. La reparación fue exclusiva del datapack de sonda en la copia desechable, no de recursos ni código del mod. |
+| Semilla | Start chunk | Plantilla / rotación | Posición de pieza (x,y,z) | Bounding box (x min..max, y min..max, z min..max) | Distancia desde spawn |
+|---:|---:|---|---|---|---:|
+| `123456789` | `(-46,-73)` | `core_dark_oak` / NONE | `(-736,86,-1168)` | `[-736,86,-1168, -712,97,-1144]` | 1,381 bloques |
+| `987654321` | `(-152,-157)` | `core_spruce` / CLOCKWISE_90 | `(-2432,62,-2512)` | `[-2456,62,-2512, -2432,73,-2488]` | 3,496 bloques |
+| `20261228` | `(17,26)` | `core_spruce` / NONE | `(272,68,416)` | `[272,68,416, 296,79,440]` | 497 bloques |
+| `42` | `(-74,82)` | `core_spruce` / CLOCKWISE_180 | `(-1184,62,1312)` | `[-1208,62,1288, -1184,73,1312]` | 1,767 bloques |
+| `20261229` | `(24,10)` | `core_spruce` / NONE | `(384,75,160)` | `[384,75,160, 408,86,184]` | 416 bloques |
 
-Evidencia conservada:
-- Semilla `987654321`: `build/visual-tests/logs/settlement-natural-seed-2/minecraft.log`; captura `build/visual-tests/captures/settlement-natural-seed-2/natural-seed-2-inspected-20261228-073538-816-cb990b70.png`.
-- Semilla `20261228`: `build/visual-tests/logs/settlement-natural-seed-3/minecraft.log`; GameDir `build/visual-tests/game/settlement-natural-seed-3`. La sesión llegó a `worldReady=true`, `integratedServerStarted=true` y `playerJoinedGame=true`; se dejó su proceso controlado por la sesión previa.
-- Semilla `123456789`: log final `build/visual-tests/logs/settlement-natural-seed-1-reprobe/minecraft.log`; copia del GameDir `build/visual-tests/game/settlement-natural-seed-1-reprobe`; captura `build/visual-tests/captures/settlement-natural-seed-1-reprobe/seed1-reprobe-scheduled-20261228-081926-347-ed015c7c.png`. El `level.dat` de esta copia conserva `SEED=123456789`. El pack original y el mundo original no se modificaron.
+Las cinco piezas tienen bounding box de 25×12×25 bloques. Las distancias se calcularon desde el spawn horizontal `(0,0)` hasta el origen de la pieza serializada; coinciden con el resultado entero de la sonda `/locate structure` en los casos numéricos. El valor de esa orden está en **bloques**; el nombre histórico `locate_distance_chunks` era incorrecto.
 
-La localización natural en tres semillas aporta evidencia de que el juego reconoce y encuentra inicios generados por el StructureSet, a diferencia de `/place structure`. **No cierra** la inspección de terreno, la ausencia de solapamientos con mansiones/puestos/monumentos/trial chambers, la orientación/altura de la estructura, su aspecto completo ni la persistencia de guardias tras guardar y volver a cargar el mundo.
+Evidencia de logs/GameDirs:
+- `123456789`: `build/visual-tests/logs/settlement-natural-seed-1-reprobe/minecraft.log`; GameDir `build/visual-tests/game/settlement-natural-seed-1-reprobe`; copia aislada del mundo original con la función/tag de carga y tick reparados solo en el datapack de prueba. `level.dat` confirma la semilla. Original intacto.
+- `987654321`: `build/visual-tests/logs/settlement-natural-seed-2/minecraft.log`; GameDir `build/visual-tests/game/settlement-natural-seed-2`; captura `build/visual-tests/captures/settlement-natural-seed-2/natural-seed-2-inspected-20261228-073538-816-cb990b70.png`.
+- `20261228`: `build/visual-tests/logs/settlement-natural-seed-3/minecraft.log`; GameDir `build/visual-tests/game/settlement-natural-seed-3`.
+- `42`: `build/visual-tests/logs/settlement-natural-seed-4/minecraft-retry.log`; GameDir `build/visual-tests/game/settlement-natural-seed-4`.
+- `20261229`: `build/visual-tests/logs/settlement-natural-seed-5/minecraft.log`; GameDir `build/visual-tests/game/settlement-natural-seed-5`; captura `build/visual-tests/captures/settlement-natural-seed-5/seed5-after-locate-window-20261228-084742-580-20ac98ce.png`.
+
+### 11.2.1 Cinco `StructureStart` en una sola partida
+
+Una sesión multipunto ya existente, `settlement-natural-seed-4-multiprobe` (semilla `42`, sesión AegisDesk `9d694741-26e9-41fa-9400-4d58fc358432`), ejecutó cinco búsquedas desde spawn y posiciones cardinales separadas 16,000 bloques. El log registró distancias de `/locate` de `1767`, `1865`, `3391`, `1499` y `1732` bloques. La inspección de `region/*.mca` confirmó cinco `StructureStart` de `devilrpg:military_settlement` en la misma dimensión y mundo:
+
+| Start chunk | Posición de pieza (x,y,z) | Plantilla / rotación |
+|---:|---:|---|
+| `(-74,82)` | `(-1184,62,1312)` | `core_spruce` / CLOCKWISE_180 |
+| `(-927,199)` | `(-14832,63,3184)` | `core_spruce` / COUNTERCLOCKWISE_90 |
+| `(-72,1060)` | `(-1152,69,16960)` | `core_dark_oak` / CLOCKWISE_90 |
+| `(39,-1101)` | `(624,71,-17616)` | `core_spruce` / NONE |
+| `(892,-44)` | `(14272,79,-704)` | `core_spruce` / COUNTERCLOCKWISE_90 |
+
+La menor separación por origen de chunk entre esos cinco starts es aproximadamente **861 chunks / 13,776 bloques**. Es una medición observada en esta muestra de cinco sondas remotas; no constituye el mínimo global ni prueba el caso de regiones vecinas. Sí demuestra que la colocación natural puede producir múltiples `StructureStart` guardados en una misma partida y que ambas plantillas aparecen con distintas rotaciones.
+
+La evidencia natural en cinco semillas y diecisiete `StructureStart` serializados en las tres muestras confirma que el generador crea starts reales, no solo candidatos ni `/place structure`. La separación local observada en la cuadrícula de semilla 42 es 1,088 bloques entre bounding boxes de dos starts en regiones adyacentes. **No cierra** relieve y adaptación al terreno en una muestra amplia, separación mínima global, solapamiento con mansiones/puestos/monumentos/trial chambers, inspección visual completa ni persistencia de guardias tras guardar y recargar el mundo.
+
+### 11.2.2 Cuadrícula 5×5 de regiones vecinas (semilla 42)
+
+Se creó un mundo desechable independiente `settlement-natural-seed-4-local-grid`, con `level.dat` verificado como `SEED=42`. El datapack temporal ejecutó 25 consultas `/locate structure devilrpg:military_settlement` desde centros de región separados 1,280 bloques (80 chunks), en una cuadrícula 5×5. Los valores son distancia horizontal devuelta por `/locate`, en **bloques**:
+
+| z \ x | -1,920 | -640 | 640 | 1,920 | 3,200 |
+|---:|---:|---:|---:|---:|---:|
+| -1,920 | 4,602 | 3,795 | 3,172 | 2,034 | 1,799 |
+| -640 | 3,621 | 2,551 | 3,528 | 3,666 | 1,591 |
+| 640 | 754 | 1,797 | 1,943 | 3,175 | 1,261 |
+| 1,920 | 754 | 815 | 1,922 | 3,162 | 1,981 |
+| 3,200 | 1,961 | 2,551 | 2,625 | 3,633 | 2,966 |
+
+Después de guardar y detener normalmente el cliente, se inspeccionaron los archivos `region/*.mca`: **855 chunks leídos, 7 `StructureStart` militares y 0 starts vanilla** dentro de los chunks de región leídos por esta sonda. La semilla y las piezas serializadas fueron comprobadas en NBT:
+
+| Start chunk | Región 80×80 | Plantilla / rotación | Bounding box horizontal (x min..max, z min..max) |
+|---:|---:|---|---|
+| `(-74,82)` | `(-1,1)` | `core_spruce` / CLOCKWISE_180 | x `[-1208,-1184]`, z `[1288,1312]` |
+| `(-145,80)` | `(-2,1)` | `core_spruce` / NONE | x `[-2320,-2296]`, z `[1280,1304]` |
+| `(-283,117)` | `(-4,1)` | `core_spruce` / CLOCKWISE_180 | x `[-4552,-4528]`, z `[1848,1872]` |
+| `(91,350)` | `(1,4)` | `core_spruce` / CLOCKWISE_180 | x `[1432,1456]`, z `[5576,5600]` |
+| `(106,-307)` | `(1,-4)` | `core_spruce` / CLOCKWISE_180 | x `[1672,1696]`, z `[-4936,-4912]` |
+| `(182,-231)` | `(2,-3)` | `core_dark_oak` / NONE | x `[2912,2936]`, z `[-3696,-3672]` |
+| `(277,23)` | `(3,0)` | `core_spruce` / NONE | x `[4432,4456]`, z `[368,392]` |
+
+La pareja más cercana es `(-74,82)` ↔ `(-145,80)`: sus regiones `(-1,1)` y `(-2,1)` son adyacentes, la distancia entre orígenes de chunk es **71.03 chunks**, y el espacio horizontal entre sus bounding boxes es **1,088 bloques** (68 chunks). No hay intersección de las huellas. La siguiente pareja más cercana tiene una separación horizontal de aproximadamente 1,720 bloques.
+
+**Interpretación:** esta cuadrícula sí aporta una medición de starts aceptados en regiones vecinas, no solo de candidatos del algoritmo. El mínimo de 1,088 bloques es el menor gap observado entre estas siete piezas; no constituye un mínimo garantizado para todas las semillas, biomas, relieves ni configuraciones futuras. La ausencia de starts vanilla en los 855 chunks inspeccionados tampoco prueba por sí sola la exclusión global respecto de todas las estructuras vanilla.
+
+Evidencia conservada bajo `build/visual-tests/game/settlement-natural-seed-4-local-grid`, `build/visual-tests/logs/settlement-natural-seed-4-local-grid/minecraft.log` y `build/visual-tests/game/settlement-natural-seed-4-local-grid/saves/VisualWorld/region`. El cliente se detuvo después de terminar las 25 consultas; no se modificó ningún mundo original.
+
+
+### 11.2.3 Estructuras vanilla cercanas y estado de generación de chunks
+
+En el mundo desechable de semilla `20261228`, la inspección de `region/*.mca` encontró, además del `StructureStart` militar, un `pillager_outpost`, una `trial_chambers` y una `village_taiga`. Se compararon las bounding boxes de las piezas Jigsaw serializadas:
+
+| Estructura vanilla | Bounding box X/Z | Gap horizontal a la pieza militar |
+|---|---|---:|
+| Aldea taiga | x [16,37], z [192,209] | 313 bloques |
+| Trial chambers | x [96,114], z [62,80] | 371 bloques |
+| Pillager outpost | x [-207,-192], z [145,160] | 530 bloques |
+
+La pieza militar tiene bbox x [272,296], z [416,440]. En esta semilla no hay solapamiento de huellas ni proximidad extrema en la muestra observada. Son separaciones de bounding boxes de una muestra, no una garantía de exclusión global.
+
+**Importante sobre el estado de chunks:** los starts de las sondas previas se guardaron inicialmente con `Status=minecraft:structure_starts`, sin `Heightmaps`; eso no demostraba por sí solo la materialización de las piezas. Para cerrar la duda se creó la copia desechable `settlement-natural-seed-4-materialize` desde la cuadrícula de semilla 42, se forzó la carga del rectángulo de la pieza `core_spruce` en `(-1208..-1184, 1288..1312)` y se volvió a leer el NBT tras guardar normalmente el mundo. Resultado: los **9/9 chunks** de la huella pasaron a `Status=minecraft:full`; hay `Heightmaps` en todos ellos. Dentro de la caja de 25×12×25 se leyeron **7,500 posiciones**, de las cuales **2,100 eran no-aire**. La categoría filtrada de bloques de abeto/accesorios (`spruce_*`, barriles y faroles) sumó **883 bloques**; además se identificaron puertas, vallas, losas, escaleras, vidrio, barriles y faroles en las secciones de los chunks. Las 625 muestras de `MOTION_BLOCKING` de la huella dieron superficie entre **Y=63 y Y=78**, media **Y=66.81**. Esto confirma colocación física de la plantilla en chunks completamente generados en esta copia. La variante `core_dark_oak` cuenta con la prueba independiente de la sección 11.2.5; ambas pruebas siguen limitadas a una semilla y no prueban adaptación global a muchos biomas ni relieves. Evidencia: GameDir `build/visual-tests/game/settlement-natural-seed-4-materialize`, log `build/visual-tests/logs/settlement-natural-seed-4-materialize/minecraft.log`; el mundo original local-grid permaneció intacto.
+
+### 11.2.4 Materialización física de la pieza `core_spruce` (semilla 42)
+
+Se confirmó en una copia del mundo local-grid que el `StructureStart` se materializa cuando los chunks de su huella terminan generación: 9/9 chunks `minecraft:full`, Heightmaps presentes, 2,100 bloques no-aire de 7,500 posiciones en el volumen de 25×12×25, y 883 bloques en la categoría filtrada de abeto/accesorios. Los bloques identificados incluyen tablones, troncos, losas, escaleras, puertas, vallas, barriles y faroles. La altura de superficie `MOTION_BLOCKING` en 625 columnas varió de Y=63 a Y=78 (media Y=66.81). El cliente de materialización se detuvo normalmente y su mundo persistió en `build/visual-tests/game/settlement-natural-seed-4-materialize`. Una copia de inspección visual se cargó con el jugador a 58 bloques de la pieza; la captura muestra el perímetro de madera y los volúmenes principales en un entorno costero con bosque. La cámara está elevada; no constituye aún una revisión detallada de interiores ni de renderer de guardias.
+
+### 11.2.5 Materialización física de `core_dark_oak` y captura visual
+
+Se realizó una segunda prueba independiente en una copia del mismo mundo local-grid (semilla 42), GameDir `settlement-natural-seed-4-darkoak-materialize`. La sonda movió al jugador cerca de la pieza `core_dark_oak` ubicada en x `[2912,2936]`, z `[-3696,-3672]` y ejecutó `forceload add` sobre su huella. Después del cierre normal, se leyeron los cuatro chunks Anvil que cubren el bbox:
+
+- **4/4 chunks `minecraft:full`**, con Heightmaps presentes.
+- **7,500 posiciones** leídas en el volumen de 25×12×25; **2,262 bloques no-aire**.
+- **729 bloques** en la categoría filtrada de roble oscuro/accesorios (`dark_oak_*`, barriles y faroles).
+- Bloques distintivos confirmados: `dark_oak_log=456`, `dark_oak_planks=238`, `dark_oak_stairs=20`, `dark_oak_fence_gate=2`, además de barriles, faroles, vidrio, puertas y vallas.
+- 625 muestras `MOTION_BLOCKING`: superficie entre **Y=72 y Y=87**, media **Y=76.67**.
+
+Evidencia: GameDir `build/visual-tests/game/settlement-natural-seed-4-darkoak-materialize`, log `build/visual-tests/logs/settlement-natural-seed-4-darkoak-materialize/minecraft.log`. La copia se hizo desde el mundo local-grid y no alteró el original. Con ello ambas plantillas (`core_spruce` y `core_dark_oak`) tienen al menos una prueba de materialización física en chunks completos; falta repetir en más biomas y relieves para evaluar adaptación al terreno.
+
+### 11.2.6 Inspección visual diurna preliminar
+
+La captura `build/visual-tests/captures/settlement-natural-seed-4-materialized-view/settlement-materialized-facing-view-20261228-094236-517-a52a1614.png` muestra `core_spruce` en el borde de un bosque costero: se distinguen el perímetro de madera, elementos verticales y el volumen del edificio tras cargar los chunks completos. La cámara se situó a unos 58 bloques y en altura; es evidencia de presencia y forma general, no una aceptación visual final. Sigue pendiente una pasada cercana a nivel de suelo por las cuatro caras, interiores, colocación de guardias y comparación controlada del renderer guardia/aldeano vanilla.
+
+### 11.2.7 Sondas adicionales de entidades: resultado no concluyente
+
+Se hicieron dos comprobaciones en copias independientes del mundo local-grid de semilla 42 para separar la colocación de bloques de la inserción/persistencia de entidades:
+
+- **`/place template` con chunks previamente forzados:** la pieza `core_dark_oak` sí dejó bloques en la copia `settlement-darkoak-load-place-forced`. Tras el cierre, los cuatro chunks de la huella estaban completos; la caja de 25×12×25 contenía 1,074 bloques no-aire y 722 bloques de la categoría de roble oscuro/accesorios. El conteo incluye dos bloques marcadores de diagnóstico (redstone y esmeralda). `entities/` no contenía aldeanos guardia tras el cierre. Este comando directo no sustituye la aceptación Jigsaw y no demuestra persistencia de guardias.
+- **`/place structure` desde el registro Jigsaw:** en `settlement-darkoak-place-structure` la función temporal registró inicio y fin, pero la función auxiliar `natural_probe_save` falló al cargarse. Los tres volúmenes objetivo no presentaron bloques de las estructuras y el almacenamiento `entities/` no registró aldeanos. La sonda no conservó una salida válida de los valores de retorno; por ello se clasifica como **NO CONCLUYENTE**, no como fallo de worldgen ni como PASS.
+
+La prueba de cliente Jigsaw anterior (`template=1 structure=1 villagers=8`) sigue siendo evidencia de colocación manual e instanciación en vivo. No acredita guardado/reapertura. La aceptación de persistencia sigue abierta: se necesita una pasada que guarde el mundo normalmente, lo vuelva a abrir y compruebe UUID, rol, puesto, equipo y goal de cada uno de los tres guardias. No inferir que la ausencia en esta sonda auxiliar invalida el resultado de la prueba Jigsaw anterior.
 
 ### 11.3 Matriz de políticas y límites del gate
 
-Se intentó `gradle --no-daemon policyTest` con Java 21 y timeout de 900 segundos. El job terminó `TIMED_OUT` / exit code 137 a los 900,069 ms; por eso el comando agregado **no** se registra como `BUILD SUCCESSFUL`. Antes del timeout pasaron las dependencias nuevas: `GUARD_RUNTIME_INTEGRATION_TEST: OK (102 assertions)`, `MILITARY_SETTLEMENT_PLACEMENT_DISTRIBUTION_TEST: OK (35,338 assertions)` y `MILITARY_SETTLEMENT_WORLDGEN_TEST: OK (124 assertions)`, junto con la primera parte de la lista histórica.
+Se intentó `gradle --no-daemon policyTest` con Java 21 y timeout de 900 segundos. El job terminó `TIMED_OUT` / exit code 137 a los 900,069 ms; por eso el comando agregado **no** se registra como `BUILD SUCCESSFUL`. Antes del timeout pasaron las dependencias nuevas: `GUARD_RUNTIME_INTEGRATION_TEST: OK (102 assertions)`, `MILITARY_SETTLEMENT_PLACEMENT_DISTRIBUTION_TEST: OK (40,386 assertions)` y `MILITARY_SETTLEMENT_WORLDGEN_TEST: OK (124 assertions)`, junto con la primera parte de la lista histórica.
 
 Para no repetir suites ya ejecutadas ni confundir timeout con fallo, se ejecutaron por separado las 42 clases restantes de `policyTest` mediante la tarea temporal `policyTestRemainder` (init script solo en `build/tmp`, no versionado). Resultado: **PASS**, `BUILD SUCCESSFUL in 2m 23s`; incluye `GuardContractPolicyTest` (36 assertions), progresión, navegación, combate, generación, ritual y kiosco. En conjunto, todas las clases enumeradas en `policyTest` quedaron ejecutadas y sin fallos, repartidas entre el primer intento (antes del timeout) y el lote de continuación; no se debe afirmar que una sola invocación de `policyTest` terminó correctamente.
 
@@ -243,5 +337,5 @@ Para no repetir suites ya ejecutadas ni confundir timeout con fallo, se ejecutar
 
 ### 11.5 Criterios aún abiertos
 
-La Fase 1 permanece **IN_PROGRESS**. Ya hay tres semillas con `LocateCommand` PASS; ampliar la muestra natural y medir posiciones/distancias de estructuras aceptadas (no solo candidatos), revisar varios biomas y relieve, comprobar exclusiones con las demás estructuras vanilla, observar las dos variantes completas de día, comparar renderer vanilla/guardia y validar guardias con cierre normal/reapertura y recarga real de chunks. No iniciar reclutamiento/compañero (Fases 2/3) ni resurrección en este bloque.
+La Fase 1 permanece **IN_PROGRESS**. Hay 17 `StructureStart` en las tres muestras; el menor gap local observado entre bounding boxes de starts en regiones adyacentes fue 1,088 bloques. Ambas plantillas ya tienen una prueba de materialización física en chunks completos, y `core_spruce` cuenta con una captura visual preliminar. Falta ampliar biomas/relieve, medir solapamientos con estructuras vanilla en más muestras, revisar a nivel de suelo las cuatro caras e interiores, comparar renderer vanilla/guardia y validar guardias tras cierre y recarga real de chunks. No iniciar reclutamiento/compañero (Fases 2/3) ni resurrección en este bloque.
 

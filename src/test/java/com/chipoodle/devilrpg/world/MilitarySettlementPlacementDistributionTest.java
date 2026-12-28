@@ -21,7 +21,7 @@ public final class MilitarySettlementPlacementDistributionTest {
     private static final int SALT = 14272635;
     private static final int REGION_RADIUS = 20;
     private static final long[] SEEDS = {
-            1L, 2L, 3L, 42L, 123456789L, 8726948112533154197L, 20261228L
+            1L, 2L, 3L, 42L, 123456789L, 8726948112533154197L, 20261228L, 20261229L
     };
 
     private static int assertions;
