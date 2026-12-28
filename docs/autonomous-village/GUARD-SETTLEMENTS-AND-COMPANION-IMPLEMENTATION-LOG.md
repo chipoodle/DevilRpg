@@ -1,7 +1,7 @@
 # Bitácora de implementación — Asentamientos militares y guardia compañero
 
 **Documento de diseño:** [GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md](GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md)  
-**Estado inicial:** DISEÑO APROBADO; IMPLEMENTACIÓN NO INICIADA  
+**Estado actual:** FASE 0 EN CURSO — auditoría estática documentada; baseline Gradle y caracterización runtime pendientes  
 **Rama canónica:** `feature/autonomous-village`  
 **Formato:** registro cronológico. Añadir entradas; no reescribir resultados anteriores.
 
@@ -31,7 +31,7 @@ No sustituye:
 
 | Fase | Alcance | Estado | Criterio mínimo de salida |
 |---|---|---|---|
-| 0 | Auditoría, contratos, baseline y pruebas de caracterización | NOT_STARTED | Contrato técnico y pruebas base revisadas |
+| 0 | Auditoría, contratos, baseline y pruebas de caracterización | **IN_PROGRESS** | Auditoría estática registrada; falta ejecutar baseline Gradle y cerrar caracterización/pruebas requeridas |
 | 1 | Worldgen de asentamientos militares | NOT_STARTED | Estructuras visibles, variadas, separadas y sin alterar aldeas vanilla |
 | 2 | Guarnición estacionada y reclutamiento | NOT_STARTED | Guardias defienden puestos; reclutamiento real y límite por jugador |
 | 3 | Compañero: seguimiento, combate, persistencia y dimensiones | NOT_STARTED | Seguimiento fiable sin duplicados, pérdida o chunks forzados |
@@ -86,4 +86,22 @@ No registrar un bloque como COMPLETE hasta que se hayan cumplido todos los crite
 
 ## 5. Registro cronológico de implementación
 
-_Aún no hay entradas de implementación. El único registro hasta la fecha es el diseño documentado en la sección 3._
+### 2026-12-27 — Fase 0: auditoría estática inicial
+
+- **Estado:** IN_PROGRESS (auditoría estática PASS; fase global aún no cerrada).
+- **SHA inicial / SHA auditado:** `7da691f3f500bd57db77bc0202b3cc2d36e2e758`.
+- **Rama / sincronización:** `feature/autonomous-village`; fetch/status/compare previos confirmaron `relation=identical`, cero divergencia.
+- **Objetivo y alcance:** caracterizar el sistema de guardias actual antes de crear estructuras y modo compañero. Revisados identidad/NBT, sincronización, alta, restauración, goals, navegación, equipo, progresión, kill attribution, registros, GUI/red, recursos worldgen y tests.
+- **Archivos de producción inspeccionados:** paquete `src/main/java/com/chipoodle/devilrpg/guard/` completo; `ModEntities`, `ModCapabilities`, `ModContainers`, `ModNetwork`; `CommonForgeInteractionEventSubscriber`, `GuardTradeDisplayMixin`, `GuardVillagerRenderer`, `VillagerSwingAnimSubscriber`, `GuardArcherRangePolicy`, `VillagerGuardGoal` (solo para identificar el goal legacy).
+- **Recursos / registros / NBT afectados:** inspeccionados sin cambios. No hay `data/devilrpg/worldgen`; no hay nuevos StructureSet/structures/templates ni UI/payload/owner record de compañero.
+- **Pruebas revisadas:** `GuardProgressionPolicyTest` (35 checks, incluye las ocho claves NBT históricas, progresión y atributos); `GuardArcherRangePolicyTest` (9 assertions); wiring de `policyTest`; políticas históricas `GuardMarchPolicyTest`/`GuardWarehouseTripPolicyTest` y `VillageGuardLoadoutPolicyTest`/`VillageGuardCombatStatsPolicyTest`. `VillagePersistenceIntegrationTest` prueba VillageSavedData, no el NBT de una entidad compañero.
+- **Harnesses:** el `tools/arnes/GuardHarness.java` versionado pertenece al sistema viejo: importa VillageManager/VillageGenerator/VillagerGuardGoal y FakePlayer. No se considera harness válido del paquete productivo actual. No se encontró un harness vigente dedicado a GuardService/GuardCombatGoal + owner/companion.
+- **Resultados:** auditoría estática PASS; inventario de tests PASS; Gradle `compileJava compileTestJava policyTest` NOT_RUN; nuevas caracterizaciones NOT_RUN; runtime dedicado/cliente NOT_RUN.
+- **Runtime:** no se arrancó Minecraft, servidor ni cliente; no se abrió ni modificó ningún mundo.
+- **Evidencia:** [informe de Fase 0](GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md).
+- **Código/recursos de gameplay modificados:** ninguno. No se añadieron tests todavía.
+- **Riesgos detectados:** autoridad MOVE/LOOK compartida por GuardCombatGoal; GuardService.recruit carece de ownership/provenance/eligibility; GuardLoadout.ensureBaseline puede reemplazar el equipo/foco del companion; progresión histórica depende del máximo de AggressiveZombieSpawnProfile; no hay record de owner ni UI/red; no hay worldgen de asentamientos.
+- **Pendiente siguiente:** obtener autorización para ejecutar exactamente `gradle --no-daemon compileJava compileTestJava policyTest`, Java 21, directorio `/workspace`; registrar resultado y decidir qué nuevas pruebas de caracterización C0-01..C0-07 hacen falta antes de cerrar Fase 0.
+- **Commit / publicación:** pendiente de commit documental de este bloque.
+
+

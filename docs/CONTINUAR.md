@@ -10,13 +10,16 @@ DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas 
 
 Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Base al iniciar la documentación del nuevo diseño (27-dic-2026):** rama `feature/autonomous-village`, HEAD `580aca6e996743c657fdd9ff41ec58ec5eece6ab`, sincronizada con `origin` después de `fetch/status/compare` (0 commits de divergencia). Esta tarea actualizó documentación exclusivamente; no ejecutó build ni modificó código/recursos. La aceptación runtime de ticking natural anterior se documenta en [RUNTIME-ACCEPTANCE-2026-12-27.md](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md). Al iniciar cualquier sesión futura, vuelve a hacer `fetch`, `status` y `compare` antes de editar. Se preservan los archivos/directorios locales untracked de entorno; verificar siempre su estado. No crear ramas/worktrees. La guía operativa está en [AI-START-HERE.md](AI-START-HERE.md), [AI-TOOLS-AND-WORKFLOW.md](AI-TOOLS-AND-WORKFLOW.md) y [ARCHITECTURE-AND-COMPONENTS.md](ARCHITECTURE-AND-COMPONENTS.md).
+**Fase 0 de asentamientos (27-dic-2026):** rama `feature/autonomous-village`, HEAD auditado `7da691f3f500bd57db77bc0202b3cc2d36e2e758`; fetch/status/compare confirmaron 0 commits de divergencia. Auditoría estática documentada; no se ejecutó build/test/runtime y no se modificó gameplay. La continuación debe leer el informe `autonomous-village/GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md`, autorizar el comando Gradle exacto, completar baseline/caracterización y actualizar esta bitácora. Preservar los archivos no rastreados y repetir fetch/status/compare antes de cada edición. No crear ramas/worktrees.
 
 ## Próxima tarea de producto: asentamientos militares y guardia compañero (diseño aprobado 27-dic-2026)
 
 - Leer primero `autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md` y la bitácora `autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md`.
 - El diseño general está confirmado, pero **no existe implementación todavía**. La documentación de esta tarea no modificó Java, recursos, registros ni worldgen.
-- La continuación de implementación debe comenzar por la Fase 0 (auditoría, contratos y baseline), luego avanzar por fases con pruebas. Mantener una sola rama `feature/autonomous-village`; no crear ramas o worktrees.
+- **Fase 0 en curso:** la auditoría estática está documentada en `autonomous-village/GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md`; se identificaron invariantes de NBT, goal/movimiento, equipo y progresión. No se modificó gameplay.
+- Las pruebas de política relacionadas ya existentes incluyen `GuardProgressionPolicyTest` (35 checks) y `GuardArcherRangePolicyTest` (9 assertions); aún no se ejecutaron sobre este SHA. Falta ejecutar `gradle --no-daemon compileJava compileTestJava policyTest` con Java 21 en `/workspace` (NOT_RUN; requiere autorización del comando exacto) y cerrar caracterización C0-01..C0-07 antes de marcar Fase 0 COMPLETE.
+- **No reutilizar** `tools/arnes/GuardHarness.java`: depende de VillageManager/VillageGenerator/goal legacy y del sistema retirado. Crear un arnés actual solo cuando se defina su fixture sin reactivar aldeas antiguas.
+- Mantener una sola rama `feature/autonomous-village`; no crear ramas o worktrees.
 - No implementar resurrección hasta que el usuario cierre esa decisión. No fijar costes, cantidad de guardias ni parámetros de generación a partir de ejemplos sin medirlos/confirmarlos.
 - No reactivar la simulación antigua de aldeas ni alterar aldeas vanilla.
 
