@@ -174,3 +174,12 @@ No registrar un bloque como COMPLETE hasta que se hayan cumplido todos los crite
 - Se reejecutó la prueba permanente `gradle --no-daemon militarySettlementPlacementDistributionTest` con Java 21: **PASS**, `BUILD SUCCESSFUL in 1m 14s`, 40,386 assertions, 13,448 candidatos reales, ocho semillas y mínimo observado de 41 chunks entre candidatos vecinos.
 - GameDirs/sondas desechables: `build/visual-tests/game/settlement-darkoak-load-place-forced` y `build/visual-tests/game/settlement-darkoak-place-structure`; logs bajo `build/visual-tests/logs/`. No se modificó ninguna plantilla o recurso del mod durante estas sondas.
 
+### 2026-12-28 — Fase 1: ampliación del round-trip NBT de guardias (PASS headless)
+
+- Se amplió `GuardRuntimeIntegrationTest` para que las seis entidades de los NBT reales de `core_spruce` y `core_dark_oak` pasen por restauración de runtime, serialización NBT y recreación de `Villager` con `EntityType.create`.
+- La prueba verifica identidad/rol/puesto, persistencia requerida, armadura, arma de su rol, UUID estable, `GuardCombatGoal` único pese a instalaciones repetidas y marcador de dotación/flechas finitas del arquero.
+- Comando: `gradle --no-daemon guardRuntimeTest`, Java 21 / Gradle Wrapper 8.8. Resultado final: **PASS**, `GUARD_RUNTIME_INTEGRATION_TEST: OK (214 assertions)`, `BUILD SUCCESSFUL in 1m 35s`, exit 0. `compileVillageTestJava` también finalizó correctamente. `gradle --no-daemon checkstyleVillageTest` pasó; su XML enumera ambos archivos del source set sin violaciones.
+- Una primera pasada falló por el propio harness al consultar una attachment Deferred no enlazada en `StubLevel`; se corrigió la prueba para leer el rol NBT y usar el seam `ensureBaselineForRole`, sin alterar producción. La segunda ejecución pasó completa.
+- **No equivale** a guardado/reapertura de mundo ni a una carga de chunk de `ServerLevel`; la restauración vía `EntityJoinLevelEvent`, persistencia de entidad en `.mca` y comparación visual siguen pendientes. No iniciar Fase 2/compañero ni resurrección por este resultado.
+
+

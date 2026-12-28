@@ -207,10 +207,81 @@ public final class GuardRuntimeIntegrationTest {
                     check(villager.getPersistentData().getInt(GuardTags.POST)
                                     == entityNbt.getCompound("NeoForgeData").getInt(GuardTags.POST),
                             template + " entity " + i + " restores its assigned post");
+                    restoreTemplateGuardRuntime(villager, template, i);
                 }
                 check(swordsmen == 2 && archers == 1,
                         template + " restores two swordsmen and one archer from the actual structure NBT");
             }
+        }
+    }
+
+    /**
+     * A structure template stores entity NBT, not the runtime GoalSelector. Exercise the same
+     * restoration pieces used after an entity reload: rebuild its baseline kit and combat goal,
+     * save that real Villager again, recreate it with Minecraft's EntityType loader, and repeat.
+     * This remains a headless entity test; it does not claim a ServerLevel/world save-reopen test.
+     */
+    private static void restoreTemplateGuardRuntime(Villager guard, String template, int index) {
+        String context = template + " entity " + index;
+        int role = guard.getPersistentData().getInt(GuardTags.TYPE);
+        int post = guard.getPersistentData().getInt(GuardTags.POST);
+        UUID originalUuid = guard.getUUID();
+
+        GuardLoadout.ensureBaselineForRole(guard, role);
+        GuardProgression.apply(guard);
+        GuardNavigation.calm(guard);
+        GuardService.ensureCombatGoal(guard);
+        GuardService.ensureCombatGoal(guard);
+        assertRestoredGuardRuntime(guard, role, post, context + " after first runtime restore");
+
+        CompoundTag saved = guard.saveWithoutId(new CompoundTag());
+        saved.putString("id", "minecraft:villager");
+        Optional<Entity> recreated = EntityType.create(saved, level);
+        check(recreated.isPresent() && recreated.get() instanceof Villager,
+                context + " survives a second Minecraft entity save/load after runtime restoration");
+        if (recreated.isEmpty() || !(recreated.get() instanceof Villager loadedAgain)) {
+            return;
+        }
+
+        check(originalUuid.equals(loadedAgain.getUUID()),
+                context + " preserves its UUID through the runtime-restored save/load");
+        GuardLoadout.ensureBaselineForRole(loadedAgain, role);
+        GuardProgression.apply(loadedAgain);
+        GuardNavigation.calm(loadedAgain);
+        GuardService.ensureCombatGoal(loadedAgain);
+        GuardService.ensureCombatGoal(loadedAgain);
+        assertRestoredGuardRuntime(loadedAgain, role, post, context + " after second runtime restore");
+    }
+
+    private static void assertRestoredGuardRuntime(Villager guard, int role, int post, String context) {
+        check(GuardIdentity.esGuardia(guard), context + " retains the persisted guard identity");
+        check(guard.getPersistentData().getInt(GuardTags.TYPE) == role,
+                context + " retains its legacy combat role");
+        check(guard.getPersistentData().getInt(GuardTags.POST) == post,
+                context + " retains its assigned post");
+        check(guard.isPersistenceRequired(), context + " remains persistent");
+        long combatGoals = guard.goalSelector.getAvailableGoals().stream()
+                .filter(wrapped -> wrapped.getGoal() instanceof GuardCombatGoal)
+                .count();
+        check(combatGoals == 1L, context + " has exactly one restored GuardCombatGoal");
+
+        check(!guard.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+                        && !guard.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                        && !guard.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+                        && !guard.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
+                context + " retains a complete baseline armor set");
+        if (role == GuardIdentity.ARQUERO) {
+            check(guard.getMainHandItem().is(Items.BOW),
+                    context + " restores the archer bow");
+            check(GuardLoadout.countArrows(guard) > 0,
+                    context + " preserves finite arrows after runtime restoration");
+            check(guard.getPersistentData().getBoolean(GuardTags.LOADOUT_GRANTED),
+                    context + " preserves the one-time archer loadout marker");
+        } else {
+            check(guard.getMainHandItem().is(Items.WOODEN_SWORD),
+                    context + " restores the swordsman's baseline sword");
+            check(guard.getOffhandItem().is(Items.SHIELD),
+                    context + " restores the swordsman's shield");
         }
     }
 

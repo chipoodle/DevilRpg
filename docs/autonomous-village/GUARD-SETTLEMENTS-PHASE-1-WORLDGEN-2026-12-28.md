@@ -339,3 +339,16 @@ Para no repetir suites ya ejecutadas ni confundir timeout con fallo, se ejecutar
 
 La Fase 1 permanece **IN_PROGRESS**. Hay 17 `StructureStart` en las tres muestras; el menor gap local observado entre bounding boxes de starts en regiones adyacentes fue 1,088 bloques. Ambas plantillas ya tienen una prueba de materialización física en chunks completos, y `core_spruce` cuenta con una captura visual preliminar. Falta ampliar biomas/relieve, medir solapamientos con estructuras vanilla en más muestras, revisar a nivel de suelo las cuatro caras e interiores, comparar renderer vanilla/guardia y validar guardias tras cierre y recarga real de chunks. No iniciar reclutamiento/compañero (Fases 2/3) ni resurrección en este bloque.
 
+### 11.6 Restauración headless de las seis entidades tras round-trip NBT (28-dic-2026)
+
+Se amplió `src/villageTest/java/com/chipoodle/devilrpg/world/GuardRuntimeIntegrationTest.java` para recorrer las tres entidades de `core_spruce` y las tres de `core_dark_oak` cargadas directamente desde los NBT empaquetados con `NbtIo.readCompressed` y `EntityType.create`.
+
+- Comando: `gradle --no-daemon guardRuntimeTest` (Gradle Wrapper 8.8, Java 21).
+- Resultado final: **PASS**, `GUARD_RUNTIME_INTEGRATION_TEST: OK (214 assertions)`, `BUILD SUCCESSFUL in 1m 35s`, exit 0.
+- `gradle --no-daemon checkstyleVillageTest`: **PASS**; `build/reports/checkstyle/villageTest.xml` contiene los dos archivos del source set sin violaciones.
+- Para cada uno de los seis aldeanos reales se revalidan identidad, rol y puesto persistidos, `PersistenceRequired`, armadura de base, arma por rol y un solo `GuardCombatGoal` después de instalaciones repetidas. Se ejecutan las rutinas de restauración de equipo, progresión, limpieza de memorias y goal; después se guarda cada entidad con `saveWithoutId`, se reconstruye con `EntityType.create` y se comprueba UUID, equipo y goal tras una segunda restauración.
+- La prueba no modifica código productivo; amplía el harness headless. Se usa el rol del NBT y `ensureBaselineForRole` porque el `StubLevel` de esta prueba no inicializa el registro Deferred de la attachment `devilrpg:villager_guard`.
+- **Alcance estricto:** es una prueba de round-trip NBT de entidades reales en un `Level` headless. No crea un `ServerLevel`, no guarda/reabre un mundo, no recarga chunks Anvil y no dispara `EntityJoinLevelEvent`. Por tanto, no cierra la persistencia runtime en un mundo real ni la inspección visual. Esa validación sigue pendiente.
+
+
+
