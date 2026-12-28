@@ -4,7 +4,7 @@
 **Repositorio:** `chipoodle/DevilRpg`  
 **Rama canónica:** `feature/autonomous-village`  
 **Workspace de AegisDesk observado:** `/workspace`  
-**Fase 0 de asentamientos (27-dic-2026):** HEAD auditado `7da691f3f500bd57db77bc0202b3cc2d36e2e758` en `feature/autonomous-village`; fetch/status/compare confirmaron sincronización (`relation=identical`, 0/0). Auditoría estática PASS y documentada; no se ejecutó Gradle ni Minecraft en esta pasada. Ver `autonomous-village/GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md`. Cada sesión debe repetir fetch/status/compare antes de editar.  
+**Fase 0 de asentamientos (27-dic-2026):** HEAD de fuentes auditado `7da691f3f500bd57db77bc0202b3cc2d36e2e758` en `feature/autonomous-village`; fetch/status/compare confirmaron sincronización (`relation=identical`, 0/0). Auditoría estática PASS y documentada. El gate Gradle autorizado se intentó con Java 21/Wrapper 8.8, pero agotó 600 s en `:createMinecraftArtifacts`/Vineflower antes de compile/test; no se ejecutó Minecraft para este sistema. Fase 0 BLOCKED por Neoform. Ver `autonomous-village/GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md` y bitácora. Cada sesión debe repetir fetch/status/compare antes de editar.  
 **CI previo a esta continuación:** #35, SHA `5ae22191d0d3fea25c094775b1020e9683a455d9`, SUCCESS (27-dic-2026 UTC). Checkstyle estricto, build Gradle con `--warning-mode all` y publicación de reportes completados. Esta CI no ejecutó Minecraft; la validación runtime de esta continuación se documenta por separado y se conserva como evidencia local.
 
 Este archivo es el punto de entrada de continuidad. No depende de memoria de chat. Lee los documentos enlazados antes de editar.

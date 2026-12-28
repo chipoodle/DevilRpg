@@ -1,7 +1,7 @@
 # Fase 0 — auditoría técnica, contratos y baseline de guardias
 
 **Fecha:** 27-dic-2026 (hora local)  
-**Estado:** IN_PROGRESS — auditoría estática terminada; baseline Gradle y pruebas dinámicas pendientes de autorización explícita del comando  
+**Estado:** BLOCKED — auditoría estática terminada; baseline Gradle autorizado pero detenido en `createMinecraftArtifacts`/Vineflower; compilación y pruebas aún no alcanzadas  
 **Diseño rector:** [GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md](GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md)  
 **Bitácora:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)  
 **Rama:** `feature/autonomous-village`  
@@ -28,10 +28,10 @@ La auditoría identificó invariantes que deben mantenerse, límites de la imple
 | Equipo y progresión existentes caracterizados | PASS |
 | Worldgen, UI, red y ownership actuales comprobados | PASS |
 | Pruebas actuales e historial de evidencias inventariados | PASS |
-| `compileJava compileTestJava policyTest` sobre este HEAD | NOT_RUN |
+| `compileJava compileTestJava policyTest` sobre este HEAD | BLOCKED — timeout en `createMinecraftArtifacts`/`decompile` (600 s) |
 | Pruebas nuevas de caracterización añadidas/ejecutadas | NOT_RUN |
 | Runtime actual en servidor/cliente para la guardia | NOT_RUN |
-| **Fase 0 global** | **IN_PROGRESS** |
+| **Fase 0 global** | **BLOCKED** |
 
 No se debe marcar Fase 0 como COMPLETE hasta ejecutar y registrar el gate base, cerrar la matriz de caracterización que requiera código de prueba y decidir qué pruebas runtime son necesarias antes de la Fase 1/2.
 
@@ -46,7 +46,7 @@ No se debe marcar Fase 0 como COMPLETE hasta ejecutar y registrar el gate base, 
 - Archivos locales no rastreados que se conservaron sin stagear: `AppData/`, `Python/`, `mc_client_1211.jar`, `mcsrc/`, `nf-src.jar` y texturas `texview_*.png`.
 - Toolchain documentado: Minecraft 1.21.1, NeoForge 21.1.249, Java 21 y Gradle Wrapper 8.8.
 
-**Límites de esta pasada:** se usaron lectura de fuente, inventario de directorios, búsqueda de referencias y lectura de la configuración Gradle. No se ejecutó Gradle, Minecraft, un servidor, un cliente ni un harness runtime. No se tocó un mundo de usuario.
+**Límites y validación de esta pasada:** se inspeccionaron fuentes, recursos, referencias y configuración Gradle. Además, se intentó el gate `gradle --no-daemon compileJava compileTestJava policyTest` mediante el Gradle Wrapper 8.8, Java 21, desde `/workspace`, con límite de 600 segundos. Gradle alcanzó `:createMinecraftArtifacts`, cargó 131 artefactos y completó descargas/mapeos; permaneció ejecutando `org.vineflower:vineflower:1.10.1` en `decompile` hasta el timeout. Salida: `exitCode=137`, `timedOut=true`; no se alcanzaron `compileJava`, `compileTestJava` ni `policyTest`. El reporte de Neoform `nfrt-problem-report.json` quedó en `[]`. Dos intentos previos con el límite de 90 segundos terminaron en el mismo paso. No se arrancó Minecraft, servidor, cliente ni harness runtime, ni se tocó un mundo de usuario.
 
 ## 3. Inventario real de código actual
 
@@ -300,13 +300,14 @@ Las propuestas en la especificación siguen siendo propuestas. Esta Fase 0 no fi
 - **Auditoría estática:** PASS.
 - **Inventario de clases y recursos:** PASS.
 - **Límites/invariantes de compatibilidad documentados:** PASS.
-- **Gate Gradle:** NOT_RUN — falta aprobación del comando exacto.
-- **Nuevas pruebas de caracterización:** NOT_RUN — se definirán/añadirán después de tener baseline y ejecutar el gate.
+- **Gate Gradle:** BLOCKED — se ejecutó con autorización; timeout de 600 s en `:createMinecraftArtifacts`/`decompile` (Vineflower). No se alcanzó ninguna tarea de compilación ni de pruebas.
+- **Nuevas pruebas de caracterización:** NOT_RUN — el baseline no pudo compilar; no se añadieron pruebas que no pudieran validarse.
 - **Runtime guardia en esta base:** NOT_RUN — no se utilizó mundo personal ni se reactivó el harness de aldeas antiguo.
 - **Código/recursos de gameplay modificados:** ninguno.
 
-**Siguiente acción requerida para cerrar la parte de baseline:** autorizar exactamente `gradle --no-daemon compileJava compileTestJava policyTest`, con Java 21 y `/workspace` como directorio. Después se registrará su salida y se decidirá la lista final de pruebas de caracterización C0-01..C0-07. La auditoría aquí no certifica compile/test/runtime PASS.
+**Siguiente acción para desbloquear Fase 0:** diagnosticar el coste/avance del paso `decompile` en el entorno Linux de AegisDesk y su interacción con el volumen de `/workspace`/caché Neoform. Contrastar el proceso con el estado de artefactos de una build ya preparada sin asumir que los logs históricos Windows prueban este SHA. Repetir después el gate completo; solo entonces añadir/ejecutar las caracterizaciones C0-01..C0-07. No se debe saltar `createMinecraftArtifacts`, reutilizar clases compiladas antiguas ni modificar gameplay para evitar este bloqueo. La auditoría no certifica compile/test/runtime PASS.
 
 ## 12. Historial
 
 - **27-dic-2026 — Fase 0, revisión estática inicial:** fuente y recursos inspeccionados en HEAD `7da691f3f500bd57db77bc0202b3cc2d36e2e758`. Sin cambios de código, recursos, registros ni mundos. Resultado parcial; Fase 0 permanece IN_PROGRESS.
+- **27-dic-2026 — Fase 0, baseline Gradle bloqueado:** en SHA documental `98a43607fee106ee93d1c11cd1ce173b599aabef` se ejecutó el gate autorizado con Java 21 y Gradle Wrapper 8.8. Dos intentos de 90 s y uno de 600 s terminaron en timeout durante `:createMinecraftArtifacts` → `decompile` → Vineflower 1.10.1 (`exitCode=137`, `timedOut=true`). No se alcanzaron `compileJava`, `compileTestJava` ni `policyTest`; `nfrt-problem-report.json` quedó vacío (`[]`). Sin cambios de gameplay/recursos ni runtime. Fase 0 pasa a BLOCKED hasta diagnosticar este paso.

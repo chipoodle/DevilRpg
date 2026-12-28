@@ -1,7 +1,7 @@
 # Bitácora de implementación — Asentamientos militares y guardia compañero
 
 **Documento de diseño:** [GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md](GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md)  
-**Estado actual:** FASE 0 EN CURSO — auditoría estática documentada; baseline Gradle y caracterización runtime pendientes  
+**Estado actual:** FASE 0 BLOQUEADA — auditoría estática PASS; baseline Gradle autorizado detenido por timeout en Neoform/Vineflower antes de compilar; caracterización y runtime pendientes  
 **Rama canónica:** `feature/autonomous-village`  
 **Formato:** registro cronológico. Añadir entradas; no reescribir resultados anteriores.
 
@@ -103,5 +103,18 @@ No registrar un bloque como COMPLETE hasta que se hayan cumplido todos los crite
 - **Riesgos detectados:** autoridad MOVE/LOOK compartida por GuardCombatGoal; GuardService.recruit carece de ownership/provenance/eligibility; GuardLoadout.ensureBaseline puede reemplazar el equipo/foco del companion; progresión histórica depende del máximo de AggressiveZombieSpawnProfile; no hay record de owner ni UI/red; no hay worldgen de asentamientos.
 - **Pendiente siguiente:** obtener autorización para ejecutar exactamente `gradle --no-daemon compileJava compileTestJava policyTest`, Java 21, directorio `/workspace`; registrar resultado y decidir qué nuevas pruebas de caracterización C0-01..C0-07 hacen falta antes de cerrar Fase 0.
 - **Commit / publicación:** `98a43607fee106ee93d1c11cd1ce173b599aabef` (`docs: audit guard companion phase zero`); push sin force completado y verificación posterior `relation=identical`, cero divergencia.
+
+### 2026-12-27 — Fase 0: intento de baseline y bloqueo de Neoform
+
+- **Estado:** BLOCKED. La auditoría estática permanece PASS; no se puede declarar el baseline compilado ni completar las caracterizaciones.
+- **SHA probado:** `98a43607fee106ee93d1c11cd1ce173b599aabef` en `feature/autonomous-village` (el cambio respecto al SHA de inspección `7da691f3f500bd57db77bc0202b3cc2d36e2e758` fue documental).
+- **Comando ejecutado:** `gradle --no-daemon compileJava compileTestJava policyTest`, Gradle Wrapper 8.8, Java 21, `/workspace`. Dos intentos con timeout 90 s y un intento autorizado con timeout 600 s.
+- **Resultado:** los tres intentos finalizaron por timeout en `:createMinecraftArtifacts`, durante `decompile` ejecutado por `org.vineflower:vineflower:1.10.1`. La ejecución de 600 s corresponde al job `adc3514b-9d00-44b5-90b7-43b177c977ba`; resultado `exitCode=137`, `timedOut=true`, duración 600271 ms. No se alcanzaron `compileJava`, `compileTestJava` ni `policyTest`.
+- **Diagnóstico observable:** Neoform cargó su manifest de 131 artefactos; descargas de JSON, client, server y mappings finalizaron y las tareas `mergeMappings`, `stripClient`, `extractServer`, `stripServer`, `merge` y `rename` usaron caché. El último paso anunciado fue `decompile`/Vineflower. `build/tmp/createMinecraftArtifacts/nfrt-problem-report.json` contiene `[]`, por lo que no hay un error Neoform reportado; el timeout no demuestra por sí solo OOM ni un defecto de fuente. `gradle.properties` fija `org.gradle.jvmargs=-Xmx3G`.
+- **Dependencias del gate:** `policyTest` depende de `testClasses`; la compilación de tests depende de la salida principal y de los artefactos Minecraft. No es válido declarar que las pruebas puras pasaron ni reutilizar clases antiguas para saltar la preparación faltante.
+- **Evidencia histórica separada:** los logs locales `build/final-compile.log` y `build/chatgpt-arcane-final-compile.log` reflejan ejecuciones Windows con `createMinecraftArtifacts UP-TO-DATE`; no validan esta ejecución Linux ni el SHA probado.
+- **Cambios y runtime:** ningún archivo de gameplay, recurso, registro o mundo fue modificado. No hubo compilación, prueba de política ni arranque Minecraft atribuible a este intento.
+- **Siguiente acción:** diagnosticar rendimiento/avance de Neoform `decompile` en AegisDesk Linux, considerando el volumen montado `/workspace` y la caché de artefactos; volver a ejecutar el gate completo cuando el problema esté resuelto. No cambiar código de gameplay ni desactivar el paso de artefactos como workaround.
+- **Evidencia principal:** [informe de auditoría Fase 0](GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md).
 
 
