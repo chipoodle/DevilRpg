@@ -2,7 +2,7 @@
 
 **Fecha de trabajo:** 28-dic-2026  
 **Rama:** `feature/autonomous-village`  
-**Estado:** FASE 1 IN_PROGRESS — prototipo y colocación manual PASS; contratos estáticos PASS; `random_spread` PASS (8 semillas / 13,448 candidatos / 40,386 assertions); 17 `StructureStart` observados en tres muestras; gap local mínimo observado 1,088 bloques; materialización física de `core_spruce` y `core_dark_oak` PASS en copias desechables. Revisión visual detallada, terreno/biomas y exclusiones globales siguen pendientes.  
+**Estado:** FASE 1 IN_PROGRESS — prototipo y colocación manual PASS; contratos estáticos PASS; `random_spread` PASS (8 semillas / 13,448 candidatos / 40,386 assertions); 17 `StructureStart` observados en tres muestras; gap local mínimo observado 1,088 bloques; materialización física de `core_spruce` y `core_dark_oak` PASS; worldgen natural fresco 3/3 guardias PASS; serialización de los tres guardias a `entities/r.5.-8.mca` tras descargar chunks PASS; reapertura y round-trip natural de los mismos 3 UUID PASS; round-trip manual PASS; validación NBT de celdas de colisión PASS. Revisión visual detallada, terreno/biomas y exclusiones globales siguen pendientes.  
 **Alcance de este documento:** registra el primer registro de estructura, el placement, el pool de plantillas, las dos plantillas NBT y la cobertura automatizada. No declara cerrada la Fase 1.
 
 ## 1. Resultado implementado
@@ -173,10 +173,10 @@ Esto prueba registro y colocación manual Jigsaw en el mundo de laboratorio, as�
 No cerrar la Fase 1 por el simple hecho de que la estructura ya pueda colocarse. Faltan:
 
 1. Comprobar de forma independiente el renderer vanilla de un aldeano no guardia junto al renderer del guardia; el harness confirmó presencia, pero la captura no es aún una comparativa visual controlada.
-2. Confirmar que los guardias permanecen persistentes tras un apagado normal y reapertura del mundo (la sesión automatizada terminó al detener el proceso de cliente).
-3. Verificar que los tres guardias de cada asentamiento conservan identidad, equipo y goal únicos después de una carga real del chunk; la prueba headless cubre el NBT y el GoalSelector, pero la combinación de aparición + persistencia en mundo requiere una pasada adicional.
+2. La persistencia de los tres guardias naturales está confirmada para la semilla 42 y la variante `core_dark_oak` (sección 11.9): la misma partida se guardó y reabrió y devolvió los mismos UUID y equipo. Falta repetir el round-trip en más semillas/biomas y en la variante `core_spruce`.
+3. Verificar directamente en un mundo vivo que `EntityJoinLevelEvent` instala un único `GuardCombatGoal` a los tres guardias naturales después de recargar el chunk. La persistencia de UUID/equipo ya es PASS (sección 11.9) y `guardRuntimeTest` cubre por separado la restauración del GoalSelector, pero falta observar ese evento y el GoalSelector en la reapertura natural.
 4. Inspeccionar la apariencia completa con luz diurna y revisar empalizada, puerta, altura/paso de torres, distribución, colisiones, accesibilidad, relieve y orientación.
-5. Probar generación natural en mundos nuevos y chunks nuevos; `/place structure` por sí solo no valida la selección natural de posiciones.
+5. Ampliar la generación natural a más semillas/biomas y a la variante `core_spruce`; la prueba fresca de semilla 42 para `core_dark_oak` ya es PASS (sección 11.8). `/place structure` por sí solo no valida la selección natural de posiciones.
 6. Medir distribución y distancias en varias semillas y un área amplia. Comprobar si `random_spread` deja una pauta visible.
 7. Revisar solapamiento con estructuras vanilla distintas de aldeas y con terreno no apto.
 8. Confirmar determinismo al regenerar la misma semilla y variación en distintas semillas.
@@ -321,7 +321,7 @@ Se hicieron dos comprobaciones en copias independientes del mundo local-grid de 
 - **`/place template` con chunks previamente forzados:** la pieza `core_dark_oak` sí dejó bloques en la copia `settlement-darkoak-load-place-forced`. Tras el cierre, los cuatro chunks de la huella estaban completos; la caja de 25×12×25 contenía 1,074 bloques no-aire y 722 bloques de la categoría de roble oscuro/accesorios. El conteo incluye dos bloques marcadores de diagnóstico (redstone y esmeralda). `entities/` no contenía aldeanos guardia tras el cierre. Este comando directo no sustituye la aceptación Jigsaw y no demuestra persistencia de guardias.
 - **`/place structure` desde el registro Jigsaw:** en `settlement-darkoak-place-structure` la función temporal registró inicio y fin, pero la función auxiliar `natural_probe_save` falló al cargarse. Los tres volúmenes objetivo no presentaron bloques de las estructuras y el almacenamiento `entities/` no registró aldeanos. La sonda no conservó una salida válida de los valores de retorno; por ello se clasifica como **NO CONCLUYENTE**, no como fallo de worldgen ni como PASS.
 
-La prueba de cliente Jigsaw anterior (`template=1 structure=1 villagers=8`) sigue siendo evidencia de colocación manual e instanciación en vivo. No acredita guardado/reapertura. La aceptación de persistencia sigue abierta: se necesita una pasada que guarde el mundo normalmente, lo vuelva a abrir y compruebe UUID, rol, puesto, equipo y goal de cada uno de los tres guardias. No inferir que la ausencia en esta sonda auxiliar invalida el resultado de la prueba Jigsaw anterior.
+La prueba de cliente Jigsaw anterior (`template=1 structure=1 villagers=8`) sigue siendo evidencia de colocación manual e instanciación en vivo. La aceptación de persistencia para ese camino quedó cerrada por la prueba real de cliente/servidor de la sección 11.7: se guardó y reabrió el mismo mundo y reaparecieron los mismos tres UUID, roles, puestos y equipos. Esa evidencia no acredita todavía que la generación natural aleatoria inserte sus tres entidades; los conteos amplios de 512 bloques mezclan el control manual con el área del asentamiento natural, por lo que no deben usarse para atribuir guardias al worldgen. No inferir que la ausencia en esta sonda auxiliar invalida el resultado de la prueba Jigsaw anterior.
 
 ### 11.3 Matriz de políticas y límites del gate
 
@@ -337,7 +337,7 @@ Para no repetir suites ya ejecutadas ni confundir timeout con fallo, se ejecutar
 
 ### 11.5 Criterios aún abiertos
 
-La Fase 1 permanece **IN_PROGRESS**. Hay 17 `StructureStart` en las tres muestras; el menor gap local observado entre bounding boxes de starts en regiones adyacentes fue 1,088 bloques. Ambas plantillas ya tienen una prueba de materialización física en chunks completos, y `core_spruce` cuenta con una captura visual preliminar. Falta ampliar biomas/relieve, medir solapamientos con estructuras vanilla en más muestras, revisar a nivel de suelo las cuatro caras e interiores, comparar renderer vanilla/guardia y validar guardias tras cierre y recarga real de chunks. No iniciar reclutamiento/compañero (Fases 2/3) ni resurrección en este bloque.
+La Fase 1 permanece **IN_PROGRESS**. Hay 17 `StructureStart` en las tres muestras; el menor gap local observado entre bounding boxes de starts en regiones adyacentes fue 1,088 bloques. Ambas plantillas tienen pruebas de materialización física en chunks completos. La generación natural fresca 3/3 es PASS (sección 11.8), y los tres guardias se serializaron tras descargar chunks y reaparecieron con los mismos UUID/metadata/equipo después de reabrir el mismo mundo (sección 11.9). El control manual también tiene round-trip PASS (sección 11.7). Aún falta ampliar biomas/relieve, medir solapamientos con estructuras vanilla en más muestras, revisar a nivel de suelo las cuatro caras e interiores y comparar renderer vanilla/guardia. No iniciar reclutamiento/compañero (Fases 2/3) ni resurrección en este bloque.
 
 ### 11.6 Restauración headless de las seis entidades tras round-trip NBT (28-dic-2026)
 
@@ -348,7 +348,148 @@ Se amplió `src/villageTest/java/com/chipoodle/devilrpg/world/GuardRuntimeIntegr
 - `gradle --no-daemon checkstyleVillageTest`: **PASS**; `build/reports/checkstyle/villageTest.xml` contiene los dos archivos del source set sin violaciones.
 - Para cada uno de los seis aldeanos reales se revalidan identidad, rol y puesto persistidos, `PersistenceRequired`, armadura de base, arma por rol y un solo `GuardCombatGoal` después de instalaciones repetidas. Se ejecutan las rutinas de restauración de equipo, progresión, limpieza de memorias y goal; después se guarda cada entidad con `saveWithoutId`, se reconstruye con `EntityType.create` y se comprueba UUID, equipo y goal tras una segunda restauración.
 - La prueba no modifica código productivo; amplía el harness headless. Se usa el rol del NBT y `ensureBaselineForRole` porque el `StubLevel` de esta prueba no inicializa el registro Deferred de la attachment `devilrpg:villager_guard`.
-- **Alcance estricto:** es una prueba de round-trip NBT de entidades reales en un `Level` headless. No crea un `ServerLevel`, no guarda/reabre un mundo, no recarga chunks Anvil y no dispara `EntityJoinLevelEvent`. Por tanto, no cierra la persistencia runtime en un mundo real ni la inspección visual. Esa validación sigue pendiente.
+- **Alcance estricto:** es una prueba de round-trip NBT de entidades reales en un `Level` headless. No crea un `ServerLevel`, no guarda/reabre un mundo, no recarga chunks Anvil y no dispara `EntityJoinLevelEvent`. Su limitación de persistencia de mundo real quedó cubierta por una prueba separada de cliente/servidor en la sección 11.7; la cobertura headless mantiene el alcance descrito y no sustituye la validación de worldgen natural.
+ 
+### 11.7 Persistencia runtime en mundo real: UUIDs idénticos tras reabrir (28-dic-2026)
+
+**Resultado: PASS para la plantilla de control manual. Generación natural fresca, serialización Anvil y round-trip tras reapertura: PASS documentados en 11.8 y 11.9.**
+
+Se amplió la prueba cliente/servidor que utiliza el GameDir desechable:
+
+- GameDir: `build/visual-tests/game/settlement-guard-persistence-save-reopen`.
+- Mundo: `VisualWorld`; se reabrió el mismo guardado, sin copiarlo ni recrearlo entre la primera y la segunda lectura.
+- Control: `core_dark_oak` colocado con `place template` en torno a `(3300,80,-3684)`, después de forzar carga de los chunks.
+- Primera pasada con guardias presentes: sesión AegisDesk `e235ab10-adb2-4bbe-b94d-7d93c97bd3f5`, log `build/visual-tests/logs/settlement-guard-persistence-save-reopen/reopen-run-7.log`.
+- Reapertura de la misma partida: sesión AegisDesk `e044d7c3-a803-4b0f-97f0-1bf758c78805`, log `build/visual-tests/logs/settlement-guard-persistence-save-reopen/reopen-run-8.log`.
+- Captura después de reabrir: `build/visual-tests/captures/settlement-guard-persistence-save-reopen/guard-persistence-confirmed-reopen-20261228-193352-731-fe17988c.png`.
+
+En la primera pasada, la sonda detectó tres guardias con el marcador `DevilRpgGuardia:1b`, puestos 0, 1 y 2. Tras el escaneo se estableció el scoreboard persistente `#manual_saved_v4=1`. En la reapertura, el evento `NATURAL WORLDGEN` volvió a disparar pero no apareció `MANUAL TEMPLATE CONTROL` ni `MANUAL TEMPLATE EXECUTE`: la condición del datapack omitió la regeneración de la plantilla porque el marcador seguía en 1.
+
+El escaneo de la segunda pasada volvió a encontrar los mismos tres UUID y los mismos puestos, con `manual_villagers128=3`, `manual_guards128=3`, `manual_saved_v4=1` y `place_result_v4=1`. Identidad y equipo:
+
+| UUID persistido | Puesto / rol | Equipo e inventario tras reabrir |
+|---|---|---|
+| `[I;-853527362,-520205880,-1556441804,1220258033]` | 0 / espadachín | Armadura completa de cuero, espada de madera y escudo |
+| `[I;467264544,717967139,-2016692326,552149812]` | 1 / arquero | Armadura completa de cuero, arco y 16 flechas en inventario |
+| `[I;999676228,1740914910,-1163130038,-263576412]` | 2 / espadachín | Armadura completa de cuero, espada de madera y escudo |
+
+Los tres conservaron `PersistenceRequired:1b` y los datos `NeoForgeData.DevilRpgGuardia`, `DevilRpgGuardiaPuesto` y `DevilRpgGuardiaTipo`. Resultado: **3/3 UUID iguales después de reabrir**, sin una segunda colocación de la plantilla.
+
+#### Corrección de colisión validada
+
+Los NBT versionados de `core_spruce` y `core_dark_oak` se actualizaron para que cada entidad tenga sus dos celdas de ocupación (pies y cabeza) explícitamente en aire. `MilitarySettlementWorldgenContractTest` ahora calcula las posiciones de cada entidad y comprueba ambas celdas para los tres guardias de cada una de las dos plantillas (12 comprobaciones adicionales).
+
+También se colocó una segunda plantilla de control en otra ubicación de la misma copia, después de limpiar seis celdas de colisión. El chat informó `AIR TEMPLATE RESULT place=1 cells_cleared=6 villagers=3 guards=3 loaded=1`. Es un control adicional de inserción con el espacio libre; no se usa como evidencia de round-trip de esos otros tres UUID.
+
+#### Validación ejecutada
+
+| Comando | Resultado |
+|---|---|
+| `gradle --no-daemon militarySettlementWorldgenContractTest` | **PASS**, `MILITARY_SETTLEMENT_WORLDGEN_TEST: OK (136 assertions)`, `BUILD SUCCESSFUL in 35s` |
+| `gradle --no-daemon guardRuntimeTest` | **PASS**, `GUARD_RUNTIME_INTEGRATION_TEST: OK (214 assertions)`, `BUILD SUCCESSFUL in 1m 41s` |
+| `gradle --no-daemon checkstyleTest` | **PASS**, `BUILD SUCCESSFUL in 3m 32s` |
+
+#### Límite importante: no atribuir el control manual al worldgen natural
+
+La sonda de esta pasada informó `natural_villagers512=7 natural_guards512=3`; ese radio de 512 bloques incluye el control manual a x≈3310, por lo que ese conteo **no** atribuye guardias al asentamiento natural. La atribución quedó resuelta con una prueba independiente en una copia de semilla 42 que eliminó la región Anvil que contenía el `StructureStart`, no incluyó ningún comando de colocación artificial y regeneró la zona mediante worldgen; ver sección 11.8.
+
+La persistencia natural se cerró mediante la prueba de ciclo de vida de la sección 11.9: el archivo de entidades se escribió al descargar la región y la reapertura devolvió los mismos tres UUID, metadatos y equipo. La Fase 1 permanece **IN_PROGRESS** por los criterios restantes de revisión visual, terreno/biomas, solapamientos y exclusiones globales.
+
+
+
+
+### 11.8 Guardias insertados por worldgen natural en región fresca (semilla 42) — PASS
+
+**Resultado: PASS (3/3 guardias naturales generados). La serialización a Anvil y el round-trip de los UUID tras reabrir están confirmados en 11.9.**
+
+Se creó una copia desechable del mundo `settlement-natural-seed-4-local-grid`, conservando `level.dat` y la semilla 42. Se eliminó únicamente la región Anvil que contenía el `StructureStart` natural conocido:
+- Inicio serializado: chunk `(182,-231)`, región `r.5.-8.mca`.
+- Pieza: `core_dark_oak`, bbox X `[2912,2936]`, Z `[-3696,-3672]`.
+- En el clon se retiraron `region/r.5.-8.mca`, `entities/r.5.-8.mca` y `poi/r.5.-8.mca` si existían; después de arrancar Minecraft, los tres archivos de región reaparecieron.
+- GameDir de la copia: `build/visual-tests/game/settlement-natural-seed-4-fresh-nbt`; mundo `VisualWorld`.
+- La sonda datapack solo forzó la carga de la zona natural y contó entidades alrededor de `(2924,80,-3684)`. No contiene `place template` ni `place structure` y no genera entidades artificialmente.
+
+Después de que Minecraft regeneró la región, la función `NATURAL FRESH SCAN` devolvió:
+
+```text
+[NATURAL FRESH RESULT] villagers96=3 guards96=3
+```
+
+Los tres aldeanos estaban dentro del radio de 96 bloques del `StructureStart` y los tres tenían `NeoForgeData.DevilRpgGuardia:1b`. El registro de cada entidad:
+
+| UUID natural | Puesto | Tipo | Posición | Dato adicional |
+|---|---:|---|---|---|
+| `[I;993069557,383600123,-1772774511,-1631635050]` | 0 | Espadachín | `(2922.5,72,-3683.5)` | `DevilRpgGuardia:1b` |
+| `[I;702177401,-1208005581,-1478239106,-1507385840]` | 1 | Arquero | `(2926.5,72,-3683.5)` | `DevilRpgGuardiaDotacion:1b` |
+| `[I;1337386922,-2033499121,-1696995875,375203789]` | 2 | Espadachín | `(2924.5,72,-3677.5)` | `DevilRpgGuardia:1b` |
+
+Evidencia:
+- Sesión AegisDesk: `55e27038-e711-404d-85ab-02da5d28ec09`.
+- Log de sesión: `build/visual-tests/logs/settlement-natural-seed-4-fresh-nbt/run-1.log`.
+- Log nativo: `build/visual-tests/game/settlement-natural-seed-4-fresh-nbt/logs/latest.log`.
+- Captura de juego: `build/visual-tests/captures/settlement-natural-seed-4-fresh-nbt/natural-worldgen-three-guards-seed42-20261228-195500-397-98d3d380.png`.
+- Tras el escaneo, el servidor guardó normalmente: `Stopping server`, `Saving players` y `Saving worlds` (log `latest.log`, cierre a las 19:55:56). Los archivos `region`, `entities` y `poi` para `r.5.-8.mca` están presentes en el guardado.
+
+**Interpretación:** esta prueba cierra la duda principal de inserción de guardias por worldgen natural en una región fresca con los NBT corregidos. Demuestra que el camino Jigsaw/worldgen puede generar 3/3 guardias y que sus datos de puesto/tipo están serializados en la entidad. La descarga a Anvil y el round-trip de los mismos tres UUID tras guardar y reabrir el mundo se documentan en 11.9. La repetición en más semillas/biomas y la inspección cercana de las cuatro caras de la estructura tampoco están cubiertas por esta única muestra.
+ 
+### 11.9 Persistencia natural tras descarga de chunk y reapertura de mundo (28-dic-2026) — PASS
+
+**Resultado: PASS completo para una estructura natural fresca de semilla 42.** Los tres guardias se escribieron al archivo de entidades al descargar su chunk y, tras abrir el mismo mundo, Minecraft los cargó de nuevo con `loadedFromDisk=true`. Se verificaron de nuevo sus UUID, puestos y equipo.
+
+#### Preparación y generación
+
+Se usó el GameDir desechable `build/visual-tests/game/settlement-natural-seed-4-guard-save-unload`, basado en la copia de semilla 42. Se retiró la región objetivo antes de la primera carga, para que `core_dark_oak` y sus entidades se generaran de forma natural. No se ejecutó ningún comando `place template` ni `place structure`.
+
+- Mundo: `VisualWorld`.
+- Chunk de inicio del `StructureStart`: `(182,-231)`, región `r.5.-8.mca`.
+- Pieza natural inspeccionada: `core_dark_oak`, bbox X `[2912,2936]`, Z `[-3696,-3672]`.
+- Primera sesión AegisDesk: `eed93e54-d552-4079-be18-fcd00f654af7`.
+- Log de sesión: `build/visual-tests/logs/settlement-natural-seed-4-guard-save-unload/run-1.log`.
+- La sonda contó `villagers96=3 guards96=3` y registró los tres guardias con `loadedFromDisk=false` (inserción de worldgen), `canceled=false`, `removed=false`, `shouldBeSaved=true`, `alive=true`, `passenger=false`, `vehicle=false` y `PersistenceRequired=true`.
+
+#### Descarga real y serialización a Anvil
+
+Después del escaneo se hizo teletransporte del jugador a `(0,180,0)` y se quitó el `forceload` del asentamiento. El log confirmó:
+```text
+[GUARD LIFECYCLE] moving player away before unloading guard chunk
+[GUARD LIFECYCLE] chunk unload requested
+```
+
+Tras el auto-cierre del runner se inspeccionó directamente `saves/VisualWorld/entities/r.5.-8.mca` con el parser MCA/NBT. El resultado fue:
+```text
+chunks=20 rootEntityListEntries=47 villagers=3 bytes=86990
+```
+
+Los tres aldeanos presentes en el archivo fueron:
+
+| UUID serializado en MCA | Puesto / rol | Posición | Estado guardado |
+|---|---|---|---|
+| `[I;-1623930841,131547308,-1850194918,-1628210408]` | 0 / espadachín | `(2922.5,72,-3683.5)` | Armadura de cuero completa, espada de madera, escudo y `PersistenceRequired=1` |
+| `[I;-70103982,-603960076,-1655926975,-830500613]` | 1 / arquero | `(2926.5,72,-3683.5)` | Armadura de cuero completa, arco, 16 flechas, `DevilRpgGuardiaDotacion=1` y `PersistenceRequired=1` |
+| `[I;379583011,-632797533,-1456571839,1294634369]` | 2 / espadachín | `(2924.5,72,-3677.5)` | Armadura de cuero completa, espada de madera, escudo y `PersistenceRequired=1` |
+
+Los tres guardan `NeoForgeData.DevilRpgGuardia=1`, el tipo y el puesto asignado. El guardado también conserva las 16 flechas del arquero dentro de `Inventory`.
+
+#### Reapertura del mismo mundo — round-trip PASS
+
+Se volvió a abrir **el mismo GameDir y el mismo mundo `VisualWorld`**, sin eliminar ni regenerar los archivos `region/r.5.-8.mca`, `entities/r.5.-8.mca` o `poi/r.5.-8.mca`. El datapack no contenía comandos para volver a colocar la plantilla. Para aislar la serialización y evitar que el combate o los enemigos de la prueba alteraran las entidades entre el escaneo y la descarga, aplicó temporalmente en ese GameDir desechable `NoAI:1b`, `Invulnerable:1b` y `PersistenceRequired:1b` a los tres guardias antes del unload. **Estas dos primeras banderas son instrumentación exclusiva del mundo de prueba; no se añadieron a los NBT productivos ni al código del mod.** Por tanto, este resultado demuestra persistencia de identidad/datos/equipo a través de descarga y reapertura, pero no valida el comportamiento de combate durante ese intervalo.
+
+- Sesión AegisDesk de reapertura: `6dac7507-3c67-458a-b4b5-e6ccb8cdf98a`.
+- Log de sesión: `build/visual-tests/logs/settlement-natural-seed-4-guard-save-unload/reopen-run-2.log`.
+- Log nativo del mundo: `build/visual-tests/game/settlement-natural-seed-4-guard-save-unload/logs/latest.log`.
+
+El listener temporal de diagnóstico, agregado solo durante la prueba y retirado después del código productivo, registró las tres entidades con `loadedFromDisk=true`:
+```text
+uuid=9f34c827-07d7-40ac-91b8-441a9ef37b18 loadedFromDisk=true canceled=false removed=false alive=true shouldBeSaved=true passenger=false vehicle=false persistence=true
+uuid=fbd24c52-dc00-4cf4-9d4c-8f41ce7f90fb loadedFromDisk=true canceled=false removed=false alive=true shouldBeSaved=true passenger=false vehicle=false persistence=true
+uuid=169ffa23-da48-46a3-a92e-7a414d2a8d81 loadedFromDisk=true canceled=false removed=false alive=true shouldBeSaved=true passenger=false vehicle=false persistence=true
+```
+
+Esos UUID estándar corresponden exactamente a los tres arreglos NBT de la tabla anterior. El escaneo tras reabrir devolvió otra vez `villagers96=3 guards96=3`; los tres conservaron puesto, tipo, armadura, arma e inventario, incluido el arco y las 16 flechas.
+
+**Conclusión:** 3/3 guardias de worldgen natural fueron serializados a `entities/r.5.-8.mca` tras descargar el chunk y los mismos 3/3 UUID fueron cargados desde disco al reabrir el mismo mundo. No hubo regeneración de la estructura ni colocación manual. Esto cierra la aceptación de persistencia natural para semilla 42 y `core_dark_oak`.
+
+**Límite de la evidencia:** el runner finalizó por `AUTO_STOPPED` (exit 143); el log registra `Stopping server`, `Saving players` y `Saving worlds`, pero no se observó el mensaje final `All chunks are saved`. La evidencia del round-trip no depende de asumir ese mensaje: el archivo MCA fue inspeccionado después del cierre y la sesión posterior registró explícitamente `loadedFromDisk=true` para los mismos UUID. La repetición en más semillas/biomas y la inspección visual de las cuatro caras siguen pendientes para cerrar Fase 1.
 
 
 

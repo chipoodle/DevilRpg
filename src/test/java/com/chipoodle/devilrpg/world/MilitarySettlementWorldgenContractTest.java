@@ -151,6 +151,28 @@ public final class MilitarySettlementWorldgenContractTest {
         List<?> palette = list(root.get("palette"));
         List<?> blocks = list(root.get("blocks"));
         List<?> entities = list(root.get("entities"));
+        Map<String, String> blocksAt = new LinkedHashMap<>();
+        for (Object rawBlock : blocks) {
+            Map<String, Object> block = castMap(rawBlock);
+            List<?> blockPos = list(block.get("pos"));
+            int stateIndex = number(block.get("state"));
+            String blockName = castMap(palette.get(stateIndex)).get("Name").toString();
+            blocksAt.put(number(blockPos.get(0)) + "," + number(blockPos.get(1)) + ","
+                    + number(blockPos.get(2)), blockName);
+        }
+        for (Object rawEntity : entities) {
+            Map<String, Object> descriptor = castMap(rawEntity);
+            List<?> precise = list(descriptor.get("pos"));
+            int x = (int) Math.floor(((Number) precise.get(0)).doubleValue());
+            int y = (int) Math.floor(((Number) precise.get(1)).doubleValue());
+            int z = (int) Math.floor(((Number) precise.get(2)).doubleValue());
+            String feet = blocksAt.get(x + "," + y + "," + z);
+            String head = blocksAt.get(x + "," + (y + 1) + "," + z);
+            check("minecraft:air".equals(feet),
+                    name + " guard " + precise + " explicitly clears the feet collision cell");
+            check("minecraft:air".equals(head),
+                    name + " guard " + precise + " explicitly clears the head collision cell");
+        }
         check(palette.size() >= 15, name + " contains a meaningful block palette");
         check(blocks.size() > 900, name + " contains the palisade, towers, buildings and courtyard");
         check(entities.size() == 3, name + " contains exactly three guard entities");
