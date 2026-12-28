@@ -1,8 +1,9 @@
 # Índice documental — referencias históricas y fuentes vigentes
 
-**Actualizado:** 26-dic-2026.
+**Actualizado:** 27-dic-2026.
 
 ## Fuentes vigentes
+La nueva especificación de asentamientos militares y guardia compañero está aprobada como diseño, aún no implementada; su bitácora es la fuente cronológica de ejecución.
 La fuente operativa del proyecto está en los documentos del directorio `docs/`. Toda IA que retome el proyecto debe comenzar por estos tres manuales:
 - [AI — inicio y contexto](../AI-START-HERE.md): resumen del diseño, estado, pendientes y jerarquía documental.
 - [AI — herramientas y flujo](../AI-TOOLS-AND-WORKFLOW.md): AegisDesk, comandos, pruebas, Git y publicación.
@@ -13,6 +14,7 @@ La fuente operativa del proyecto está en los documentos del directorio `docs/`.
 - [Continuidad](../CONTINUAR.md): instrucciones para la siguiente sesión.
 - [Plan aprobado de refugio y escudo (24-dic)](../PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md): implementación y criterios de aceptación cerrados.
 - [Propuesta histórica de refugio](../PROPUESTA-REFUGIO-TEMPORAL-DOMO-SOULSHIELDVINE.md) conserva el diseño inicial; no prevalece sobre el plan de correcciones ni sobre `../PENDIENTE.md`.
+- [Diseño aprobado de asentamientos militares y guardia compañero](GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md) y [bitácora de implementación](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md): leer antes de modificar guardias/reclutamiento; estos archivos son especificación y seguimiento, no evidencia de implementación.
 - [Contrato de minions](MINION-BEHAVIOR-CONTRACT.md) y contratos específicos de Worker Wisp/plantas: consultar cuando la tarea actual los afecte.
 
 ## Archivo histórico

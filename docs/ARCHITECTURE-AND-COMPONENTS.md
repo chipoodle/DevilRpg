@@ -131,7 +131,9 @@ Carpeta `guard/`:
 - `GuardRuntimeEvents`: instala el comportamiento al cargar y vuelve a verificarlo cada 40 ticks en radio próximo a jugadores.
 - `GuardService`: API de reclutamiento desacoplada y de instalación de runtime.
 
-El combate no depende de `VillageManager`, `VillageGenerator`, almacenes, barracas ni `LairManager`. Las guardias preexistentes con NBT válido se restauran. **No existe una interfaz de juego para reclutar nuevas guardias**: `GuardService.recruit` es solo una API preparada. El diseño del 15-dic decidió expresamente no inventar menú, comando, órdenes o coste.
+El combate actual no depende de `VillageManager`, `VillageGenerator`, almacenes, barracas ni `LairManager`. Las guardias preexistentes con NBT válido se restauran. **El runtime actual sigue sin una interfaz de reclutamiento**: `GuardService.recruit` es solo una API preparada. El usuario aprobó posteriormente un diseño nuevo de asentamientos militares y guardia compañero (27-dic-2026); aún no está implementado y no reactiva el simulador de aldeas retirado. Antes de modificar este dominio, leer [diseño de asentamientos/compañero](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md) y [bitácora](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md). El documento D-014 conserva el contexto histórico; D-015 registra la nueva decisión.
+
+**Límite de lo que existe en código:** no hay package/registro de settlement, structure_set/template, componente de owner/companion, modo de seguimiento, menú de equipamiento ni árbol de compañero en esta base. Las secciones de arquitectura sugeridas en el diseño son destino futuro, no inventario actual.
 
 ### Minions y Worker Wisp
 

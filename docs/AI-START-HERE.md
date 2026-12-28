@@ -4,7 +4,7 @@
 **Repositorio:** `chipoodle/DevilRpg`  
 **Rama canónica:** `feature/autonomous-village`  
 **Workspace de AegisDesk observado:** `/workspace`  
-**Base Git al iniciar esta continuación (27-dic-2026):** HEAD `5ae22191d0d3fea25c094775b1020e9683a455d9` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. CI #35 para ese SHA terminó SUCCESS. Cada sesión debe repetir fetch/status/compare antes de editar.  
+**Base Git al iniciar la documentación de asentamientos (27-dic-2026):** HEAD `580aca6e996743c657fdd9ff41ec58ec5eece6ab` en `feature/autonomous-village`; después de `git fetch origin`, `git_compare` indicó `relation=identical`, `localOnly=0`, `remoteOnly=0`. Esta tarea añadió solo documentación; no se ejecutó build ni se atribuye un resultado de CI nuevo. Cada sesión debe repetir fetch/status/compare antes de editar.  
 **CI previo a esta continuación:** #35, SHA `5ae22191d0d3fea25c094775b1020e9683a455d9`, SUCCESS (27-dic-2026 UTC). Checkstyle estricto, build Gradle con `--warning-mode all` y publicación de reportes completados. Esta CI no ejecutó Minecraft; la validación runtime de esta continuación se documenta por separado y se conserva como evidencia local.
 
 Este archivo es el punto de entrada de continuidad. No depende de memoria de chat. Lee los documentos enlazados antes de editar.
@@ -18,6 +18,7 @@ Este archivo es el punto de entrada de continuidad. No depende de memoria de cha
 5. [Arquitectura y componentes](ARCHITECTURE-AND-COMPONENTS.md): mapa de paquetes, registros, capacidades, skills, red, entidades, plantas, UI y pruebas.
 6. [Continuidad](CONTINUAR.md): detalles y resultados recientes.
 7. Lee los contratos específicos antes de modificar el dominio afectado:
+   - [Diseño de asentamientos militares y guardia compañero](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md) y [bitácora de implementación](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md) antes de tocar guardias, reclutamiento, worldgen de asentamientos, clases, equipo, atributos, habilidades o resurrección.
    - [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
    - Contratos Worker Wisp y plantas, enlazados desde el [índice documental](autonomous-village/ARCHIVE-AND-REFERENCE-INDEX.md).
    - [Política de pruebas runtime unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
@@ -52,17 +53,17 @@ Las aldeas vanilla de Minecraft no se eliminan ni se alteran por esta decisión.
 
 ## 3. ¿Hay algo pendiente de implementar?
 
-El índice vigente [PENDIENTE.md](PENDIENTE.md) no confirma defectos funcionales abiertos en los sistemas cerrados. La auditoría de esta actualización separa tres categorías para no transformar decisiones no aprobadas en trabajo obligatorio:
+El índice vigente [PENDIENTE.md](PENDIENTE.md) distingue los defectos confirmados, las tareas de producto aprobadas que aún no se implementan y las decisiones que siguen abiertas. Los sistemas ya cerrados no tienen defectos funcionales reproducibles confirmados. La tabla resume el estado para evitar confundir diseño con implementación:
 
 | Tema | Estado | ¿Es una tarea aprobada? |
 |---|---|---|
 | Skills, minions, guardias existentes, ritual, spawns globales, plantas y refugio/mesa | Implementados según los contratos y evidencias vigentes | No requieren reimplementación; reabrir solo por regresión o nueva petición |
-| Obtener/reclutar guardias nuevos dentro del juego | No hay menú, comando, coste ni interacción de reclutamiento. Existe `GuardService.recruit(Villager, role)` como API desacoplada. Se retiró su único caller productivo al retirar VillageGenerator | **No. Decisión de producto pendiente**, únicamente si el usuario desea esa mecánica |
+| Asentamientos militares y guardia compañero | La API `GuardService.recruit(Villager, role)` existe, pero no hay asentamientos nuevos, UI, ownership, seguimiento, equipo ni árboles de clase. El usuario aprobó el diseño el 27-dic-2026; solo se creó documentación y no se modificó código. | **Diseño aprobado; implementación no iniciada.** Leer `autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md` y su bitácora antes de cualquier cambio |
 | Dificultad por criatura | `SpawnScaleProfile` posee `threatFullHours` y `maxThreatExtraDifficulty`; la opción global `threatMaxExtraDifficulty` y su getter fueron retirados. Zombie/Vex conservan +80%. La aceptación TCP de dificultad pasó 10 checks, pero usa un snapshot one-shot (los mobs de ese escenario reportaron `aiStep=0`). Un harness runtime separado ya cerró esa brecha: dos clientes TCP en regiones a más de 3,000 bloques, Zombie y Vex por región, 120 ticks naturales por entidad, objetivos y escalado por perfil (`DISTANT_NATURAL_AI_RUNTIME PASS checks=22`). | Migración per-profile, TCP y ticking natural distante **PASS**; detalles en la aceptación runtime 27-dic |
 | Sueño real en cama temporal | La persistencia mesa/cama/muebles/luces pasó en dos JVM (11 checks). Después, un cliente real con `ServerPlayer` conectado probó la interacción vanilla de noche: `SUCCESS`, `sleeping=true`, ambas mitades ocupadas (`SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`). | **CERRADO PASS**; el rechazo previo del FakePlayer ocurría antes de que el estado vanilla reflejara noche |
 | Notas del compilador sobre APIs Java deprecated/unchecked | CI #29 pasó; son notas del compilador, distintas de las deprecaciones Gradle 9 ya corregidas | Limpieza técnica opcional, no bloquea build |
 
-No implementes esos temas por iniciativa propia. Mantén la diferencia entre: **defecto reproducible**, **requisito confirmado**, **decisión de producto no tomada** y **escenario no verificado**. La prioridad de backlog solo cambia con una petición del usuario o una regresión demostrada.
+No implementes decisiones diferidas ni conviertas ejemplos de diseño en valores definitivos. El diseño de asentamientos militares y guardia compañero sí quedó aprobado por el usuario, pero la continuación que lo documentó no autorizó cambios de código: antes de implementarlo debe existir una petición explícita de continuar con la implementación. Lee la especificación y la bitácora; mantén la diferencia entre **requisito confirmado**, **propuesta de implementación**, **decisión pendiente**, **defecto reproducible** y **escenario no verificado**.
 
 ## 4. Toolchain y validación conocida
 
@@ -117,6 +118,7 @@ Clasifica cada prueba como `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Adjunta SHA pr
 - [Inventario de análisis estático](STATIC-ANALYSIS.md).
 - [Política runtime Minecraft unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
 - [Contrato de minions](autonomous-village/MINION-BEHAVIOR-CONTRACT.md).
-- [Diseño e implementación open-world](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md) y [evidencia de implementación](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md).
+- [Diseño e implementación open-world anterior](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-SKILLS-REDESIGN.md) y [evidencia de implementación](autonomous-village/2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md): contexto histórico del retiro de aldeas y desacoplamiento de guardias.
+- [Nuevo diseño de asentamientos militares y guardia compañero](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md) y [bitácora de implementación](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md): diseño aprobado el 27-dic-2026, aún no implementado.
 - [Auditoría/diseño SpawnProfile](autonomous-village/WORLD-GLOBAL-DIFFICULTY-AND-SPAWNPROFILE-DESIGN.md), ya corregida para reflejar el estado posterior del código.
 - [Aceptación runtime del 27-dic](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md): cama real PASS, dificultad TCP PASS (10 checks) y ticking natural de Zombie/Vex en dos regiones distantes PASS (22 checks).

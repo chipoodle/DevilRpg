@@ -96,6 +96,18 @@ proven defect. OFF remains default; AUDIT diagnostic-only; no authority transfer
 
 **Compatibilidad:** no eliminar estructuras antiguas de mundos ni registros persistidos sin migración. Los asentamientos/guaridas existentes pueden permanecer como estructuras inertes. Mantener aldeas vanilla de Minecraft, dificultad global por spawn compartido/tiempo, enemigos globales y minions del jugador.
 
-**Límite de esta decisión:** no inventar un nuevo menú, órdenes tácticas o costes de reclutamiento de guardias. Inspeccionar el mecanismo de alta existente; si dependía exclusivamente de aldeas autónomas, documentar el hueco y dejar la API desacoplada para una decisión posterior.
+**Límite de esta decisión al 15-dic-2026:** no inventar entonces un nuevo menú, órdenes tácticas o costes de reclutamiento de guardias. Inspeccionar el mecanismo de alta existente; si dependía exclusivamente de aldeas autónomas, documentar el hueco y dejar la API desacoplada para una decisión posterior.
+
+**Actualización posterior (27-dic-2026):** el usuario aprobó un diseño nuevo de asentamientos exclusivamente militares y guardias compañeros. La antigua restricción de no diseñar una interfaz de reclutamiento queda supersedida en el alcance expresado por D-015; se conserva la prohibición de reactivar el simulador anterior de aldeas. La aprobación fue de diseño y documentación, no de implementación en esta tarea.
 
 **Estado actualizado:** implementación integrada y cerrada en `feature/autonomous-village`; no depende de DeepSeek Harness ni de una rama temática. La evidencia, matriz de aceptación y límites están en `2026-12-15-OPEN-WORLD-GUARDS-IMPLEMENTATION.md` y la fuente operativa es `../ESTADO-ACTUAL.md`.
+
+## D-015 — Asentamientos militares y guardia compañero
+
+**Decisión confirmada por el usuario (27-dic-2026):** crear pequeños asentamientos propios de DevilRPG, exclusivamente militares, visualmente naturales como aldeas vanilla pero protegidos por empalizadas irregulares de troncos con estética de campamento fronterizo tipo Diablo II. Sus ubicaciones deben ser aleatorias y estar muy separadas; no debe percibirse un patrón visible repetitivo. Los guardias permanecen defendiendo sus puestos mientras están en guarnición. Un jugador puede acercarse y reclutar uno; después lo seguirá como compañero. Cada jugador puede tener un solo compañero a la vez. El jugador podrá equiparlo con armaduras, armas, arcos y flechas. El compañero tendrá las especializaciones Guerrero, Arquero y Mago, un árbol pequeño pero significativo, atributos Fuerza/Destreza/Inteligencia mejorables por nivel y una variación inicial pequeña aleatoria entre soldados.
+
+**Límites:** este diseño no reactiva aldeas autónomas, economía, civiles, trabajos, guaridas, asedios, campañas A2/C4, HUD o Diario. Las aldeas vanilla deben permanecer intactas. Los valores de generación, tamaños, costes, cantidades, hitos, fórmulas y habilidades detallados como propuestas en la especificación deben probarse/confirmarse; no son automáticamente valores finales.
+
+**Resurrección:** el usuario pidió evaluarla como opción exclusiva de asentamientos mediante ritual. Sigue EN EVALUACIÓN; no es requisito final ni se implementará hasta confirmar reglas y costes.
+
+**Estado a la fecha de decisión:** únicamente se creó la especificación `GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md` y la bitácora `GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md`. No se han añadido estructuras, entities, UI, capabilities, NBT ni código. La implementación deberá seguir las fases y aceptación de la especificación. Status: diseño aprobado; implementación no iniciada.

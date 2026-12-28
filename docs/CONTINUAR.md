@@ -3,14 +3,22 @@
 > Punto de entrada obligatorio para agentes nuevos: [AI-START-HERE.md](AI-START-HERE.md). No iniciar desde checkpoints históricos de `docs/autonomous-village/`.
 
 **Estado:** 27-dic-2026 (hora local; CI #35 SUCCESS en UTC 27-dic; runtime distante validado en esta continuación)  
-**Fuentes operativas de verdad:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) (diseño y componentes implementados) + [PENDIENTE.md](PENDIENTE.md) (backlog confirmado, decisiones diferidas y límites de evidencia). Para agentes nuevos, comenzar por [AI-START-HERE.md](AI-START-HERE.md).  
+**Fuentes operativas de verdad:** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) (diseño y componentes implementados) + [PENDIENTE.md](PENDIENTE.md) (backlog/decisiones y límites de evidencia). Para el nuevo sistema de guardias, leer además el [diseño aprobado](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md) y su [bitácora](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md). Para agentes nuevos, comenzar por [AI-START-HERE.md](AI-START-HERE.md).  
 **Evidencia runtime reciente:** [pruebas unattended](autonomous-village/TESTING-UNATTENDED-RUNTIME.md), [aceptación runtime 27-dic](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md), [validación dedicada base 26-dic](autonomous-village/DEDICATED-SERVER-RUNTIME-VALIDATION-2026-12-26.md) y [plan de correcciones refugio/escudo](PLAN-CORRECCIONES-REFUGIO-Y-ESCUDO-2026-12-24.md)
 
 DevilRPG es un RPG de supervivencia y exploración de mundo abierto. Las aldeas autónomas, guaridas, asedios, campañas A2/C4 y objetivos/HUD/Diario asociados están retirados del juego activo.
 
 Se conservan guardias independientes, skills, minions, ritual inicial/lore, amenazas globales, plantas y Worker Wisps.
 
-**Base al iniciar esta continuación (27-dic-2026):** rama `feature/autonomous-village`, HEAD `5ae22191d0d3fea25c094775b1020e9683a455d9`, sincronizada con `origin` después de `fetch/status/compare` (0 commits de divergencia). CI #35 para ese SHA terminó SUCCESS: Checkstyle estricto, build Gradle con `--warning-mode all` y publicación de reportes. En esta continuación se añadió y ejecutó una prueba runtime nueva de ticking natural distante; su evidencia PASS se documenta en [RUNTIME-ACCEPTANCE-2026-12-27.md](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md). CI #35 no ejecutó Minecraft. Al iniciar cualquier sesión futura, vuelve a hacer `fetch`, `status` y `compare` antes de editar. Se preservan los archivos/directorios locales untracked de entorno (AppData, Python, JARs, fuentes extraídas y texturas). No asumir un número fijo de archivos: verificar el estado actual. No crear ramas/worktrees. La guía operativa de continuación está en [AI-START-HERE.md](AI-START-HERE.md), [AI-TOOLS-AND-WORKFLOW.md](AI-TOOLS-AND-WORKFLOW.md) y [ARCHITECTURE-AND-COMPONENTS.md](ARCHITECTURE-AND-COMPONENTS.md). Los informes anteriores de limpieza están en [GIT-SYNC-MERGE-REPORT-2026-12-26.md](autonomous-village/GIT-SYNC-MERGE-REPORT-2026-12-26.md).
+**Base al iniciar la documentación del nuevo diseño (27-dic-2026):** rama `feature/autonomous-village`, HEAD `580aca6e996743c657fdd9ff41ec58ec5eece6ab`, sincronizada con `origin` después de `fetch/status/compare` (0 commits de divergencia). Esta tarea actualizó documentación exclusivamente; no ejecutó build ni modificó código/recursos. La aceptación runtime de ticking natural anterior se documenta en [RUNTIME-ACCEPTANCE-2026-12-27.md](autonomous-village/RUNTIME-ACCEPTANCE-2026-12-27.md). Al iniciar cualquier sesión futura, vuelve a hacer `fetch`, `status` y `compare` antes de editar. Se preservan los archivos/directorios locales untracked de entorno; verificar siempre su estado. No crear ramas/worktrees. La guía operativa está en [AI-START-HERE.md](AI-START-HERE.md), [AI-TOOLS-AND-WORKFLOW.md](AI-TOOLS-AND-WORKFLOW.md) y [ARCHITECTURE-AND-COMPONENTS.md](ARCHITECTURE-AND-COMPONENTS.md).
+
+## Próxima tarea de producto: asentamientos militares y guardia compañero (diseño aprobado 27-dic-2026)
+
+- Leer primero `autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md` y la bitácora `autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md`.
+- El diseño general está confirmado, pero **no existe implementación todavía**. La documentación de esta tarea no modificó Java, recursos, registros ni worldgen.
+- La continuación de implementación debe comenzar por la Fase 0 (auditoría, contratos y baseline), luego avanzar por fases con pruebas. Mantener una sola rama `feature/autonomous-village`; no crear ramas o worktrees.
+- No implementar resurrección hasta que el usuario cierre esa decisión. No fijar costes, cantidad de guardias ni parámetros de generación a partir de ejemplos sin medirlos/confirmarlos.
+- No reactivar la simulación antigua de aldeas ni alterar aldeas vanilla.
 
 ## Cierre runtime 22-dic-2026
 

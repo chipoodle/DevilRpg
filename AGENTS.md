@@ -72,3 +72,7 @@ Procedimiento completo y checklist:
 [`docs/autonomous-village/TESTING-UNATTENDED-RUNTIME.md`](docs/autonomous-village/TESTING-UNATTENDED-RUNTIME.md).
 
 Esta regla prevalece sobre notas históricas que describan lo contrario.
+
+## Guardias y nuevos asentamientos — contrato de diseño
+
+Antes de modificar guardias, reclutamiento, worldgen de asentamientos, seguimiento, equipo, atributos, árboles o resurrección, leer íntegramente `docs/autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md` y su bitácora `docs/autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md`. El diseño está aprobado pero la implementación no ha comenzado; no asumir que los componentes descritos ya existen. Respetar los puntos CONFIRMADOS, mantener como POR DEFINIR las decisiones abiertas y no implementar resurrección hasta que el usuario la confirme. No reactivar la simulación antigua de aldeas.
