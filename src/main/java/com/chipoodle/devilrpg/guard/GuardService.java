@@ -39,7 +39,7 @@ public final class GuardService {
         return true;
     }
 
-    private static void ensureCombatGoal(Villager villager) {
+    static void ensureCombatGoal(Villager villager) {
         List<WrappedGoal> goals = List.copyOf(villager.goalSelector.getAvailableGoals());
         for (WrappedGoal wrapped : goals) {
             if (wrapped.getGoal() instanceof GuardCombatGoal) {

@@ -26,9 +26,20 @@ public final class GuardLoadout {
         if (!GuardIdentity.esGuardia(villager)) {
             return false;
         }
+        return ensureBaselineForRole(villager, GuardIdentity.tipoDe(villager));
+    }
+
+    /**
+     * Applies the existing baseline for a known role. Package scope keeps this as an internal seam
+     * for headless entity tests; production entry points still resolve the role through GuardIdentity.
+     */
+    static boolean ensureBaselineForRole(Villager villager, int role) {
+        if (!GuardIdentity.esGuardia(villager)) {
+            return false;
+        }
         boolean changed = false;
         changed |= ensureArmor(villager);
-        if (GuardIdentity.tipoDe(villager) == GuardIdentity.ARQUERO) {
+        if (role == GuardIdentity.ARQUERO) {
             if (!(villager.getMainHandItem().getItem() instanceof BowItem)) {
                 villager.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
                 changed = true;
@@ -55,7 +66,6 @@ public final class GuardLoadout {
         }
         return changed;
     }
-
     /** New recruits get the initial warehouse kit: leather armour, role weapon and 64 arrows. */
     public static void provisionRecruit(Villager villager) {
         ensureBaseline(villager);

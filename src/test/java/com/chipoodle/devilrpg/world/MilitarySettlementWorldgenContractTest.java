@@ -1,0 +1,272 @@
+package com.chipoodle.devilrpg.world;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * Data-pack contract for the first military-settlement worldgen prototype.
+ * Reads the exact JSON/NBT files that Minecraft will load; it does not simulate chunk placement.
+ */
+public final class MilitarySettlementWorldgenContractTest {
+    private static final Path DATA = Path.of("src/main/resources/data/devilrpg");
+    private static final int TAG_COMPOUND = 10;
+    private static int assertions;
+
+    public static void main(String[] args) throws Exception {
+        structureRegistryContract();
+        structureSetPlacementContract();
+        biomeTagContract();
+        templatePoolContract();
+        checkTemplate("core_spruce", "minecraft:spruce_fence_gate", "minecraft:spruce_log");
+        checkTemplate("core_dark_oak", "minecraft:dark_oak_fence_gate", "minecraft:dark_oak_log");
+        System.out.println("MILITARY_SETTLEMENT_WORLDGEN_TEST: OK (" + assertions + " assertions)");
+    }
+
+    private static void structureRegistryContract() throws Exception {
+        JsonObject structure = json(DATA.resolve("worldgen/structure/military_settlement.json"));
+        check("minecraft:jigsaw".equals(structure.get("type").getAsString()),
+                "settlement is a vanilla jigsaw structure");
+        check("#devilrpg:has_structure/military_settlement".equals(structure.get("biomes").getAsString()),
+                "structure uses its mod-owned biome tag");
+        check("WORLD_SURFACE_WG".equals(structure.get("project_start_to_heightmap").getAsString()),
+                "structure projects to world-surface worldgen heightmap");
+        check("surface_structures".equals(structure.get("step").getAsString()),
+                "structure is placed in the surface_structures step");
+        check("devilrpg:military_settlement/main".equals(structure.get("start_pool").getAsString()),
+                "structure start pool stays inside the DevilRPG namespace");
+        check(structure.get("size").getAsInt() == 1,
+                "single-root prototype uses a bounded jigsaw expansion size");
+        check(!structure.get("use_expansion_hack").getAsBoolean(),
+                "prototype does not enable the legacy village expansion hack");
+        check(structure.get("max_distance_from_center").getAsInt() == 64,
+                "template extent is bounded around the placement center");
+    }
+
+    private static void structureSetPlacementContract() throws Exception {
+        JsonObject set = json(DATA.resolve("worldgen/structure_set/military_settlements.json"));
+        JsonObject placement = set.getAsJsonObject("placement");
+        check("minecraft:random_spread".equals(placement.get("type").getAsString()),
+                "settlements use deterministic random_spread placement");
+        check("linear".equals(placement.get("spread_type").getAsString()),
+                "random_spread uses linear region distribution");
+        check(placement.get("spacing").getAsInt() == 80,
+                "initial spacing proposal remains 80 chunks");
+        check(placement.get("separation").getAsInt() == 40,
+                "initial separation proposal remains 40 chunks");
+        check(placement.get("salt").getAsInt() == 14272635,
+                "structure placement salt remains stable");
+        JsonObject exclusion = placement.getAsJsonObject("exclusion_zone");
+        check("minecraft:villages".equals(exclusion.get("other_set").getAsString()),
+                "vanilla villages remain an explicit exclusion set");
+        check(exclusion.get("chunk_count").getAsInt() == 10,
+                "settlement attempts respect the initial vanilla-village exclusion radius");
+        JsonArray structures = set.getAsJsonArray("structures");
+        check(structures.size() == 1
+                        && "devilrpg:military_settlement".equals(
+                        structures.get(0).getAsJsonObject().get("structure").getAsString()),
+                "only the DevilRPG settlement is registered in this structure set");
+    }
+
+    private static void biomeTagContract() throws Exception {
+        JsonObject tag = json(DATA.resolve("tags/worldgen/biome/has_structure/military_settlement.json"));
+        check(!tag.get("replace").getAsBoolean(), "biome tag composes with other data packs");
+        JsonArray values = tag.getAsJsonArray("values");
+        Set<String> biomes = new HashSet<>();
+        values.forEach(value -> biomes.add(value.getAsString()));
+        for (String allowed : List.of(
+                "minecraft:plains",
+                "minecraft:sunflower_plains",
+                "minecraft:forest",
+                "minecraft:flower_forest",
+                "minecraft:birch_forest",
+                "minecraft:old_growth_birch_forest",
+                "minecraft:taiga",
+                "minecraft:old_growth_pine_taiga",
+                "minecraft:old_growth_spruce_taiga")) {
+            check(biomes.contains(allowed), "allowed settlement biome present: " + allowed);
+        }
+        for (String excluded : List.of(
+                "minecraft:ocean",
+                "minecraft:deep_ocean",
+                "minecraft:river",
+                "minecraft:swamp",
+                "minecraft:mangrove_swamp",
+                "minecraft:deep_frozen_ocean")) {
+            check(!biomes.contains(excluded), "unsuitable biome is not explicitly allowed: " + excluded);
+        }
+    }
+
+    private static void templatePoolContract() throws Exception {
+        JsonObject pool = json(DATA.resolve("worldgen/template_pool/military_settlement/main.json"));
+        check("minecraft:empty".equals(pool.get("fallback").getAsString()),
+                "pool fallback is the empty vanilla pool");
+        JsonArray elements = pool.getAsJsonArray("elements");
+        check(elements.size() == 2, "prototype has two authored layout/palette variants");
+        Set<String> locations = new HashSet<>();
+        for (int i = 0; i < elements.size(); i++) {
+            JsonObject element = elements.get(i).getAsJsonObject().getAsJsonObject("element");
+            check("minecraft:single_pool_element".equals(element.get("element_type").getAsString()),
+                    "variant " + i + " is a single structure template");
+            check("minecraft:empty".equals(element.get("processors").getAsString()),
+                    "variant " + i + " does not mutate block palettes through an unreviewed processor");
+            check("rigid".equals(element.get("projection").getAsString()),
+                    "variant " + i + " preserves the authored palisade/building height");
+            locations.add(element.get("location").getAsString());
+        }
+        check(locations.contains("devilrpg:military_settlement/core_spruce"),
+                "spruce template is in the pool");
+        check(locations.contains("devilrpg:military_settlement/core_dark_oak"),
+                "dark-oak template is in the pool");
+    }
+
+    private static void checkTemplate(String name, String gateBlock, String logBlock) throws Exception {
+        Path path = DATA.resolve("structure/military_settlement/" + name + ".nbt");
+        Map<String, Object> root;
+        try (DataInputStream input = new DataInputStream(new GZIPInputStream(Files.newInputStream(path)))) {
+            int type = input.readUnsignedByte();
+            check(type == TAG_COMPOUND, name + " has a compound NBT root");
+            input.readUTF();
+            root = castMap(readPayload(input, type));
+        }
+
+        check(number(root.get("DataVersion")) == 3955,
+                name + " NBT uses Minecraft 1.21.1 data version 3955");
+        List<?> size = list(root.get("size"));
+        check(size.size() == 3 && number(size.get(0)) == 25
+                        && number(size.get(1)) == 12 && number(size.get(2)) == 25,
+                name + " template dimensions are 25x12x25");
+        List<?> palette = list(root.get("palette"));
+        List<?> blocks = list(root.get("blocks"));
+        List<?> entities = list(root.get("entities"));
+        check(palette.size() >= 15, name + " contains a meaningful block palette");
+        check(blocks.size() > 900, name + " contains the palisade, towers, buildings and courtyard");
+        check(entities.size() == 3, name + " contains exactly three guard entities");
+
+        Set<String> blockNames = new HashSet<>();
+        for (Object entry : palette) blockNames.add(castMap(entry).get("Name").toString());
+        check(blockNames.contains(logBlock), name + " uses its expected timber palette");
+        check(blockNames.contains(gateBlock), name + " contains a two-block palisade gate");
+        check(blockNames.contains("minecraft:cobblestone"), name + " has a stone palisade foundation");
+        check(blockNames.contains("minecraft:campfire"), name + " has a central courtyard campfire");
+        check(blockNames.contains("minecraft:lantern"), name + " has fixed lighting");
+        check(blockNames.contains("minecraft:barrel"), name + " has supply storage decoration");
+
+        Set<Integer> posts = new HashSet<>();
+        int swordsmen = 0;
+        int archers = 0;
+        for (Object rawEntity : entities) {
+            Map<String, Object> descriptor = castMap(rawEntity);
+            Map<String, Object> entity = castMap(descriptor.get("nbt"));
+            check("minecraft:villager".equals(entity.get("id")),
+                    name + " guard is stored as a vanilla Villager entity");
+            check(number(entity.get("PersistenceRequired")) == 1,
+                    name + " guard is persistent");
+            Map<String, Object> villagerData = castMap(entity.get("VillagerData"));
+            check("minecraft:plains".equals(villagerData.get("type")),
+                    name + " guard uses a stable vanilla villager type");
+            check("minecraft:none".equals(villagerData.get("profession")),
+                    name + " guard is not given an economic profession");
+            Map<String, Object> persistentData = castMap(entity.get("NeoForgeData"));
+            check(number(persistentData.get("DevilRpgGuardia")) == 1,
+                    name + " guard marker is serialized at NeoForgeData");
+            int role = number(persistentData.get("DevilRpgGuardiaTipo"));
+            int post = number(persistentData.get("DevilRpgGuardiaPuesto"));
+            check(role == 0 || role == 1, name + " guard role uses a legacy supported role");
+            check(posts.add(post), name + " guard post ids are unique");
+            if (role == 0) swordsmen++; else archers++;
+            check(list(descriptor.get("blockPos")).size() == 3,
+                    name + " entity has a structure-relative block position");
+            check(list(descriptor.get("pos")).size() == 3,
+                    name + " entity has a precise structure-relative position");
+        }
+        check(posts.equals(Set.of(0, 1, 2)), name + " guard posts are numbered 0, 1 and 2");
+        check(swordsmen == 2 && archers == 1,
+                name + " starts with two swordsmen and one archer");
+    }
+
+    private static JsonObject json(Path path) throws IOException {
+        return JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+    }
+
+    private static Object readPayload(DataInputStream in, int type) throws IOException {
+        return switch (type) {
+            case 1 -> in.readByte();
+            case 2 -> in.readShort();
+            case 3 -> in.readInt();
+            case 4 -> in.readLong();
+            case 5 -> in.readFloat();
+            case 6 -> in.readDouble();
+            case 7 -> {
+                int length = in.readInt();
+                byte[] value = new byte[length];
+                in.readFully(value);
+                yield value;
+            }
+            case 8 -> in.readUTF();
+            case 9 -> {
+                int elementType = in.readUnsignedByte();
+                int length = in.readInt();
+                List<Object> values = new ArrayList<>(length);
+                for (int i = 0; i < length; i++) values.add(readPayload(in, elementType));
+                yield values;
+            }
+            case 10 -> {
+                Map<String, Object> values = new LinkedHashMap<>();
+                while (true) {
+                    int childType = in.readUnsignedByte();
+                    if (childType == 0) break;
+                    String childName = in.readUTF();
+                    values.put(childName, readPayload(in, childType));
+                }
+                yield values;
+            }
+            case 11 -> {
+                int length = in.readInt();
+                int[] values = new int[length];
+                for (int i = 0; i < length; i++) values[i] = in.readInt();
+                yield values;
+            }
+            case 12 -> {
+                int length = in.readInt();
+                long[] values = new long[length];
+                for (int i = 0; i < length; i++) values[i] = in.readLong();
+                yield values;
+            }
+            default -> throw new IOException("Unsupported NBT tag type " + type);
+        };
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castMap(Object value) {
+        return (Map<String, Object>) value;
+    }
+
+    private static List<?> list(Object value) {
+        return (List<?>) value;
+    }
+
+    private static int number(Object value) {
+        return ((Number) value).intValue();
+    }
+
+    private static void check(boolean condition, String description) {
+        assertions++;
+        if (!condition) throw new AssertionError(description);
+    }
+
+    private MilitarySettlementWorldgenContractTest() {
+    }
+}

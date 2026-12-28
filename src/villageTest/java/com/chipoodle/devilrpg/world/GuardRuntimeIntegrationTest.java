@@ -1,0 +1,317 @@
+package com.chipoodle.devilrpg.guard;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.Level;
+import net.minecraft.core.RegistryAccess;
+import net.neoforged.fml.loading.LoadingModList;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import com.chipoodle.devilrpg.eventsubscriber.common.CommonForgeInteractionEventSubscriber;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Real headless entity tests for legacy guards. Reuses the repository's proven StubLevel and registry
+ * bootstrap from VillagePersistenceIntegrationTest; no fake Villager, client, or personal world is used.
+ */
+public final class GuardRuntimeIntegrationTest {
+    private static int assertions;
+    private static Level level;
+
+    public static void main(String[] args) throws Exception {
+        LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        level = createExistingHeadlessLevel();
+
+        goalInstallationIsIdempotent();
+        guardPersistentDataRoundTrips();
+        structureTemplateEntitiesLoadAsRealGuards();
+        loadoutAndFiniteArrows();
+        meleeAndProjectileKillsAreAttributed();
+
+        System.out.println("GUARD_RUNTIME_INTEGRATION_TEST: OK (" + assertions + " assertions)");
+    }
+
+    private static Level createExistingHeadlessLevel() throws Exception {
+        Class<?> fixture = Class.forName(
+                "com.chipoodle.devilrpg.world.VillagePersistenceIntegrationTest");
+        Method buildRegistries = fixture.getDeclaredMethod("buildRegistries");
+        buildRegistries.setAccessible(true);
+        RegistryAccess.Frozen registries = (RegistryAccess.Frozen) buildRegistries.invoke(null);
+
+        Class<?> stubType = Class.forName(
+                "com.chipoodle.devilrpg.world.VillagePersistenceIntegrationTest$StubLevel");
+        Constructor<?> constructor = stubType.getDeclaredConstructor(RegistryAccess.class);
+        constructor.setAccessible(true);
+        return (Level) constructor.newInstance(registries);
+    }
+
+    private static Villager newVillager() {
+        Villager villager = EntityType.VILLAGER.create(level);
+        check(villager != null, "Minecraft creates a real Villager in the headless Level");
+        if (villager == null) {
+            throw new IllegalStateException("EntityType.VILLAGER.create returned null");
+        }
+        return villager;
+    }
+
+    private static void markGuard(Villager villager, int role) {
+        villager.getPersistentData().putBoolean(GuardTags.GUARD, true);
+        villager.getPersistentData().putInt(GuardTags.TYPE, role);
+    }
+
+    private static void goalInstallationIsIdempotent() {
+        Villager villager = newVillager();
+        markGuard(villager, GuardIdentity.ESPADACHIN);
+
+        GuardService.ensureCombatGoal(villager);
+        GuardService.ensureCombatGoal(villager);
+        GuardService.ensureCombatGoal(villager);
+
+        List<WrappedGoal> goals = villager.goalSelector.getAvailableGoals().stream()
+                .filter(wrapped -> wrapped.getGoal() instanceof GuardCombatGoal)
+                .toList();
+        check(goals.size() == 1, "three runtime installations leave exactly one GuardCombatGoal");
+        if (goals.size() == 1) {
+            WrappedGoal wrapped = goals.getFirst();
+            check(wrapped.getPriority() == 3, "GuardCombatGoal retains security priority 3");
+            check(wrapped.getGoal().getFlags().contains(Goal.Flag.MOVE),
+                    "GuardCombatGoal owns MOVE");
+            check(wrapped.getGoal().getFlags().contains(Goal.Flag.LOOK),
+                    "GuardCombatGoal owns LOOK");
+        }
+    }
+
+    private static void guardPersistentDataRoundTrips() {
+        Villager guard = newVillager();
+        UUID id = UUID.fromString("7f614da8-9a31-4e5c-9c8d-98fe8a4c6a01");
+        guard.setUUID(id);
+        markGuard(guard, GuardIdentity.ARQUERO);
+        var data = guard.getPersistentData();
+        data.putInt(GuardTags.POST, 2);
+        data.putBoolean(GuardTags.RETURNING, true);
+        data.putBoolean(GuardTags.FOUNDING, true);
+        data.putInt(GuardTags.FOUNDING_VILLAGE, 37);
+        data.putInt(GuardTags.KILLS, 19);
+        data.putInt(GuardTags.TRAINING, 12000);
+        data.putBoolean(GuardTags.LOADOUT_GRANTED, true);
+        guard.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+        guard.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        guard.getInventory().setItem(0, new ItemStack(Items.ARROW, 13));
+
+        CompoundTag saved = guard.saveWithoutId(new CompoundTag());
+        saved.putString("id", "minecraft:villager");
+        CompoundTag neoForgeData = saved.getCompound("NeoForgeData");
+        check(neoForgeData.getBoolean(GuardTags.GUARD),
+                "persistent guard marker is serialized into NeoForgeData");
+        check(neoForgeData.getInt(GuardTags.TYPE) == GuardIdentity.ARQUERO,
+                "legacy role is serialized inside NeoForgeData with its original key/value");
+        Optional<Entity> restored = EntityType.create(saved, level);
+        check(restored.isPresent() && restored.get() instanceof Villager,
+                "Minecraft restores the saved guard as a real Villager");
+        if (restored.isEmpty() || !(restored.get() instanceof Villager loaded)) {
+            return;
+        }
+
+        check(id.equals(loaded.getUUID()), "guard UUID survives entity NBT restoration");
+        var persisted = loaded.getPersistentData();
+        check(persisted.getBoolean(GuardTags.GUARD), "guard identity marker survives save/load");
+        check(persisted.getInt(GuardTags.TYPE) == GuardIdentity.ARQUERO,
+                "legacy archer role survives save/load");
+        check(persisted.getInt(GuardTags.POST) == 2, "guard post survives save/load");
+        check(persisted.getBoolean(GuardTags.RETURNING), "returning flag survives save/load");
+        check(persisted.getBoolean(GuardTags.FOUNDING), "founding flag survives save/load");
+        check(persisted.getInt(GuardTags.FOUNDING_VILLAGE) == 37,
+                "founding settlement id survives save/load");
+        check(persisted.getInt(GuardTags.KILLS) == 19, "kill progression survives save/load");
+        check(persisted.getInt(GuardTags.TRAINING) == 12000, "training progression survives save/load");
+        check(persisted.getBoolean(GuardTags.LOADOUT_GRANTED), "finite-arrow marker survives save/load");
+        check(loaded.getMainHandItem().is(Items.BOW), "main-hand equipment survives save/load");
+        check(loaded.getOffhandItem().is(Items.SHIELD), "offhand equipment survives save/load");
+        check(GuardLoadout.countArrows(loaded) == 13, "finite arrow inventory survives save/load");
+
+        CompoundTag second = loaded.saveWithoutId(new CompoundTag());
+        second.putString("id", "minecraft:villager");
+        Optional<Entity> restoredAgain = EntityType.create(second, level);
+        check(restoredAgain.isPresent() && restoredAgain.get() instanceof Villager,
+                "second Minecraft save/load cycle restores the guard");
+        if (restoredAgain.isPresent() && restoredAgain.get() instanceof Villager twice) {
+            check(id.equals(twice.getUUID()), "UUID remains stable after two entity persistence cycles");
+            check(twice.getPersistentData().getInt(GuardTags.KILLS) == 19,
+                    "kill count does not reset or duplicate after two persistence cycles");
+            check(twice.getPersistentData().getInt(GuardTags.TRAINING) == 12000,
+                    "training does not reset or duplicate after two persistence cycles");
+            check(GuardLoadout.countArrows(twice) == 13,
+                    "arrow count remains stable after two persistence cycles");
+        }
+    }
+
+    private static void structureTemplateEntitiesLoadAsRealGuards() throws Exception {
+        for (String template : List.of("core_spruce", "core_dark_oak")) {
+            String resource = "/data/devilrpg/structure/military_settlement/" + template + ".nbt";
+            try (var input = GuardRuntimeIntegrationTest.class.getResourceAsStream(resource)) {
+                check(input != null, template + " settlement NBT is packaged on the runtime classpath");
+                if (input == null) {
+                    continue;
+                }
+                CompoundTag structure = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());
+                ListTag entities = structure.getList("entities", 10);
+                check(entities.size() == 3, template + " template stores three entity descriptors");
+
+                int swordsmen = 0;
+                int archers = 0;
+                for (int i = 0; i < entities.size(); i++) {
+                    CompoundTag descriptor = entities.getCompound(i);
+                    CompoundTag entityNbt = descriptor.getCompound("nbt");
+                    Optional<Entity> loaded = EntityType.create(entityNbt, level);
+                    check(loaded.isPresent() && loaded.get() instanceof Villager,
+                            template + " entity " + i + " is accepted by Minecraft's EntityType NBT loader");
+                    if (loaded.isEmpty() || !(loaded.get() instanceof Villager villager)) {
+                        continue;
+                    }
+                    check(GuardIdentity.esGuardia(villager),
+                            template + " entity " + i + " restores as a DevilRPG guard");
+                    int role = villager.getPersistentData().getInt(GuardTags.TYPE);
+                    check(role == GuardIdentity.ESPADACHIN || role == GuardIdentity.ARQUERO,
+                            template + " entity " + i + " uses a supported legacy role");
+                    if (role == GuardIdentity.ESPADACHIN) {
+                        swordsmen++;
+                    } else {
+                        archers++;
+                    }
+                    check(villager.getPersistentData().getInt(GuardTags.POST)
+                                    == entityNbt.getCompound("NeoForgeData").getInt(GuardTags.POST),
+                            template + " entity " + i + " restores its assigned post");
+                }
+                check(swordsmen == 2 && archers == 1,
+                        template + " restores two swordsmen and one archer from the actual structure NBT");
+            }
+        }
+    }
+
+    private static void loadoutAndFiniteArrows() {
+        Villager archer = newVillager();
+        markGuard(archer, GuardIdentity.ARQUERO);
+        check(GuardLoadout.ensureBaselineForRole(archer, GuardIdentity.ARQUERO),
+                "archer baseline provisions equipment on first installation");
+        check(archer.getMainHandItem().is(Items.BOW), "archer baseline equips a bow");
+        check(archer.getItemBySlot(EquipmentSlot.HEAD).is(Items.LEATHER_HELMET),
+                "archer baseline equips leather helmet");
+        check(archer.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE),
+                "archer baseline equips leather chestplate");
+        check(archer.getItemBySlot(EquipmentSlot.LEGS).is(Items.LEATHER_LEGGINGS),
+                "archer baseline equips leather leggings");
+        check(archer.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS),
+                "archer baseline equips leather boots");
+        check(GuardLoadout.countArrows(archer) == 16,
+                "existing garrison baseline grants exactly 16 finite arrows");
+        check(archer.getPersistentData().getBoolean(GuardTags.LOADOUT_GRANTED),
+                "grant marker is persisted on initial arrow provisioning");
+
+        for (int i = 0; i < 16; i++) {
+            check(GuardLoadout.consumeArrow(archer), "arrow " + (i + 1) + " is consumable");
+        }
+        check(!GuardLoadout.consumeArrow(archer), "consuming beyond the finite stack fails safely");
+        check(GuardLoadout.countArrows(archer) == 0, "arrow inventory reaches zero after 16 shots");
+        GuardLoadout.ensureBaselineForRole(archer, GuardIdentity.ARQUERO);
+        check(GuardLoadout.countArrows(archer) == 0,
+                "re-entering baseline does not refill arrows after LOADOUT_GRANTED");
+        check(archer.getPersistentData().getBoolean(GuardTags.LOADOUT_GRANTED),
+                "re-entry preserves the one-time loadout marker");
+
+        Villager swordsman = newVillager();
+        markGuard(swordsman, GuardIdentity.ESPADACHIN);
+        GuardLoadout.ensureBaselineForRole(swordsman, GuardIdentity.ESPADACHIN);
+        check(swordsman.getMainHandItem().is(Items.WOODEN_SWORD),
+                "swordsman baseline equips the legacy wooden sword");
+        check(swordsman.getOffhandItem().is(Items.SHIELD),
+                "swordsman baseline equips the legacy shield");
+        check(swordsman.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE),
+                "swordsman baseline equips the legacy leather armor");
+
+        swordsman.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        swordsman.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        GuardLoadout.ensureBaselineForRole(swordsman, GuardIdentity.ESPADACHIN);
+        check(swordsman.getMainHandItem().is(Items.IRON_SWORD),
+                "re-entering baseline does not downgrade a better sword");
+        check(swordsman.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET),
+                "re-entering baseline does not downgrade existing armor");
+    }
+
+    private static void meleeAndProjectileKillsAreAttributed() {
+        Villager guard = newVillager();
+        markGuard(guard, GuardIdentity.ESPADACHIN);
+        Monster meleeVictim = EntityType.ZOMBIE.create(level);
+        check(meleeVictim != null, "Minecraft creates a real Monster for melee attribution");
+        if (meleeVictim == null) {
+            return;
+        }
+        DamageSource melee = level.damageSources().mobAttack(guard);
+        CommonForgeInteractionEventSubscriber.onGuardiaMata(new LivingDeathEvent(meleeVictim, melee));
+        check(GuardProgression.kills(guard) == 1, "one melee death credits exactly one guard kill");
+
+        Arrow projectile = new Arrow(level, guard, new ItemStack(Items.ARROW), null);
+        check(projectile.getOwner() == guard, "test projectile retains its Villager owner");
+        Holder<DamageType> arrowType = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(DamageTypes.ARROW);
+        Monster unrelatedCause = EntityType.ZOMBIE.create(level);
+        check(unrelatedCause != null, "Minecraft creates a non-guard causing entity for projectile fallback");
+        if (unrelatedCause == null) {
+            return;
+        }
+        DamageSource projectileSource = new DamageSource(arrowType, projectile, unrelatedCause);
+        check(projectileSource.getEntity() == unrelatedCause
+                        && projectileSource.getDirectEntity() == projectile,
+                "projectile source exposes a non-villager cause and the guard-owned direct projectile");
+
+        Monster projectileVictim = EntityType.ZOMBIE.create(level);
+        check(projectileVictim != null, "Minecraft creates a real Monster for projectile attribution");
+        if (projectileVictim != null) {
+            CommonForgeInteractionEventSubscriber.onGuardiaMata(
+                    new LivingDeathEvent(projectileVictim, projectileSource));
+            check(GuardProgression.kills(guard) == 2,
+                    "one projectile death credits its owner exactly once");
+        }
+
+        Villager nonMonsterVictim = newVillager();
+        CommonForgeInteractionEventSubscriber.onGuardiaMata(
+                new LivingDeathEvent(nonMonsterVictim, melee));
+        check(GuardProgression.kills(guard) == 2,
+                "a non-Monster death does not grant guard progression");
+    }
+
+    private static void check(boolean condition, String description) {
+        assertions++;
+        if (!condition) {
+            throw new AssertionError(description);
+        }
+    }
+
+    private GuardRuntimeIntegrationTest() {
+    }
+}

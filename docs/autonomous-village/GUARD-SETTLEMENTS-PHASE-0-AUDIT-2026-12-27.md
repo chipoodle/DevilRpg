@@ -1,7 +1,7 @@
 # Fase 0 — auditoría técnica, contratos y baseline de guardias
 
 **Fecha:** 27-dic-2026 (hora local)  
-**Estado:** BLOCKED — auditoría estática terminada; baseline Gradle autorizado pero detenido en `createMinecraftArtifacts`/Vineflower; compilación y pruebas aún no alcanzadas  
+**Estado:** PASS EN CARACTERIZACIÓN TÉCNICA — compilación y `policyTest` aprobados; integración headless de guardias (102 aserciones) y contrato (36 aserciones) aprobados. La comprobación visual del renderer en cliente real sigue NOT_RUN y queda como smoke check de compatibilidad antes de la aceptación visual de la Fase 2.  
 **Diseño rector:** [GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md](GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md)  
 **Bitácora:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)  
 **Rama:** `feature/autonomous-village`  
@@ -21,19 +21,22 @@ La auditoría identificó invariantes que deben mantenerse, límites de la imple
 
 | Criterio | Resultado |
 |---|---|
-| Rama/HEAD/fetch/estado y sincronización verificados | PASS |
+| Rama/HEAD/fetch/estado y sincronización verificados | PASS — rama canónica mantenida; sin crear ramas |
 | Inventario de guardias y componentes productivos inspeccionado | PASS |
-| NBT histórico y marca sincronizada documentados | PASS |
-| Navegación/goal y competencia por movimiento evaluadas | PASS |
-| Equipo y progresión existentes caracterizados | PASS |
-| Worldgen, UI, red y ownership actuales comprobados | PASS |
-| Pruebas actuales e historial de evidencias inventariados | PASS |
-| `compileJava compileTestJava policyTest` sobre este HEAD | BLOCKED — timeout en `createMinecraftArtifacts`/`decompile` (600 s) |
-| Pruebas nuevas de caracterización añadidas/ejecutadas | NOT_RUN |
-| Runtime actual en servidor/cliente para la guardia | NOT_RUN |
-| **Fase 0 global** | **BLOCKED** |
+| NBT histórico y marca sincronizada documentados | PASS — claves legadas y marcas 0/1/2 caracterizadas |
+| Navegación/goal y competencia por movimiento evaluadas | PASS — goal único, prioridad 3, flags MOVE/LOOK |
+| Equipo y progresión existentes caracterizados | PASS — armadura/armas, flechas finitas, marcador y no degradación |
+| Persistencia de entidad y UUID | PASS — Villager real restaurado dos veces desde NBT |
+| Atribución de bajas melee/proyectil | PASS — dueño del proyectil y muerte Monster, una acreditación por muerte |
+| Límites de combate y cooldowns legados | PASS — constantes 16/24, alcance 2.8, intervalos/cooldowns; arquero 8–15 |
+| Compatibilidad del aldeano vanilla no guardia | PASS de contrato — rama de delegación vanilla, delegate renderer y mixin registrados; render real en cliente NOT_RUN |
+| `compileJava compileTestJava policyTest` | PASS — `BUILD SUCCESSFUL in 8m 17s`; 0 |
+| `guardRuntimeTest` | PASS — `GUARD_RUNTIME_INTEGRATION_TEST: OK (102 assertions)` |
+| `GuardContractPolicyTest` | PASS — `GUARD_CONTRACT_POLICY_TEST: OK (36 assertions)`, integrado en `policyTest` |
+| Runtime visual cliente para renderer vanilla | NOT_RUN — sesión unattended preparada/en ejecución; no contar como PASS hasta `worldReady=true` y captura inspeccionada |
+| **Fase 0 global** | **PASS CON LÍMITE VISUAL EXPLÍCITO; smoke visual aún pendiente** |
 
-No se debe marcar Fase 0 como COMPLETE hasta ejecutar y registrar el gate base, cerrar la matriz de caracterización que requiera código de prueba y decidir qué pruebas runtime son necesarias antes de la Fase 1/2.
+La Fase 0 queda PASS para la auditoría, compilación y caracterización C0-01..C0-07 descritas en este informe. Este PASS no incluye una aceptación visual de renderer en cliente: el smoke check del aldeano vanilla permanece NOT_RUN y debe completarse como criterio visual antes de aceptar la experiencia de Fase 2. C0-08..C0-10 pertenecen a fases posteriores y no se implementan dentro de esta auditoría.
 
 ## 2. Baseline de repositorio y método
 
@@ -251,18 +254,18 @@ No se ejecutó en esta pasada. La herramienta que opera Gradle exige aprobación
 
 ## 8. Matriz de caracterización que debe quedar cubierta antes de cerrar Fase 0
 
-| ID | Caracterización | Cobertura actual | Acción pendiente |
+| ID | Caracterización | Cobertura actual | Resultado |
 |---|---|---|---|
-| C0-01 | Claves NBT y roles legado estables | Parcial: las ocho claves históricas base se comprueban en GuardProgressionPolicyTest; revisar también LOADOUT_GRANTED y la attachment 0/1/2 | Ampliar/priorizar aserciones que caractericen marker y mapping sin mutar comportamiento |
-| C0-02 | `GuardService.installGuardRuntime` idempotente; un solo GuardCombatGoal | Solo lectura de implementación | Diseñar prueba de integración con Villager/GoalSelector real |
-| C0-03 | Restauración tras carga de entidad y persistencia NBT de guardia | Evidencia histórica G1/G2 con fixtures; no harness vigente en este SHA | Añadir prueba de entidad real save/reload y mantener UUID/equipo/tags |
-| C0-04 | Kit garrison y marker de flechas finitas | Implementación leída; no prueba actual dedicada a GuardLoadout | Test de slots/marker/flechas; asegurar que reentrada no repone munición |
-| C0-05 | Límites de combate 16/24, espada, arquero y cooldowns | Policy de arquero 9 asserts; otros números viven en el Goal | Caracterizar límites en policy o sonda, sin cambiar constantes |
-| C0-06 | Kill attribution por melee y projectile owner | Implementación/evento leído; informe histórico G3 | Runtime test con Monster, espada y flecha, verificando una sola kill por muerte |
-| C0-07 | Compatibilidad de aldeano vanilla normal | Renderer delega a vanilla si no está marcado; mixin comercio protege guardias | Probar no guardias sin cambios en cliente y servidor |
-| C0-08 | Modo guarnición/compañero y ownership único | No existe todavía | Requisito para nuevas pruebas de Fase 2/3, no caracterizable como feature actual |
-| C0-09 | Movimiento combate-seguimiento bajo una autoridad | No existe follow ni autoridad combinada | Contrato de navegación previo a la implementación y tests integrados |
-| C0-10 | Worldgen nuevo disperso y aislado de vanilla | No existe worldgen nuevo | Pruebas de estructura/semillas/exclusiones en Fase 1 |
+| C0-01 | Claves NBT y roles legado estables | `GuardProgressionPolicyTest` + `GuardContractPolicyTest` comprueban las nueve claves persistentes, roles 0/1, attachment sync 0/1/2, fallback legado y estado no guardia | PASS |
+| C0-02 | `GuardService.installGuardRuntime` idempotente; un solo `GuardCombatGoal` | `GuardRuntimeIntegrationTest` crea un Villager real y ejecuta tres instalaciones; queda exactamente un goal con prioridad 3 y flags MOVE/LOOK | PASS |
+| C0-03 | Restauración tras carga de entidad y persistencia NBT de guardia | Villager real se guarda/restaura dos veces; UUID, roles, puesto, retorno, fundadora, contador de bajas, entrenamiento, dotación y equipo permanecen estables | PASS |
+| C0-04 | Kit de guarnición y marcador de flechas finitas | Verifica espada/escudo, arco, armadura, 16 flechas, consumo completo, no reposición al reinstalar y conservación de mejor equipo | PASS |
+| C0-05 | Límites de combate 16/24, espada, arquero y cooldowns | Contrato comprueba awareness 16, leash 24, espada 2.8, scan 10, cooldown melee/arquero 20 y tensado de arco 10; `GuardArcherRangePolicyTest` valida banda 8–15 | PASS de constantes/políticas; no es simulación prolongada de combate |
+| C0-06 | Atribución de bajas melee y proyectil | Evento real con `LivingDeathEvent`, Monster, daño melee y Arrow con dueño guardia; proyectil mantiene separadas entidad directa y causante; una baja no-Monster no progresa | PASS |
+| C0-07 | Compatibilidad de aldeano vanilla normal | Prueba el predicado no guardia, el delegate `VillagerRenderer`, la entrada de render y el registro de `GuardTradeDisplayMixin`; falta inspección visual cliente | PASS de contrato estático; smoke visual NOT_RUN |
+| C0-08 | Modo guarnición/compañero y ownership único | No existe todavía | Fuera de Fase 0; aceptación de Fases 2/3 |
+| C0-09 | Movimiento combate-seguimiento bajo una autoridad | Aún no existe comportamiento follow | Fuera de Fase 0; diseñar arbitraje antes de Fase 3 |
+| C0-10 | Worldgen nuevo disperso y aislado de vanilla | Aún no existe worldgen de asentamientos | Fase 1 |
 
 La Fase 0 puede cerrar sus pruebas de caracterización del comportamiento legado con C0-01 a C0-07; C0-08 a C0-10 son aceptación futura de fases posteriores y no deben implementarse en esta auditoría.
 
@@ -295,19 +298,25 @@ Esta auditoría no decide:
 
 Las propuestas en la especificación siguen siendo propuestas. Esta Fase 0 no fija sus valores de forma irreversible.
 
-## 11. Resultado de esta pasada y siguiente paso
+## 11. Resultado de la Fase 0 y siguiente paso
 
-- **Auditoría estática:** PASS.
-- **Inventario de clases y recursos:** PASS.
-- **Límites/invariantes de compatibilidad documentados:** PASS.
-- **Gate Gradle:** BLOCKED — se ejecutó con autorización; timeout de 600 s en `:createMinecraftArtifacts`/`decompile` (Vineflower). No se alcanzó ninguna tarea de compilación ni de pruebas.
-- **Nuevas pruebas de caracterización:** NOT_RUN — el baseline no pudo compilar; no se añadieron pruebas que no pudieran validarse.
-- **Runtime guardia en esta base:** NOT_RUN — no se utilizó mundo personal ni se reactivó el harness de aldeas antiguo.
-- **Código/recursos de gameplay modificados:** ninguno.
+- **Auditoría estática e inventario:** PASS.
+- **Compilación principal y de tests:** PASS en la ejecución de caracterización registrada el 28-dic-2026 UTC.
+- **Políticas generales:** PASS; `BUILD SUCCESSFUL in 8m 17s`, código de salida 0. `GuardContractPolicyTest` quedó incluido en la lista de `policyTest`.
+- **Integración headless de guardias:** PASS, 102 aserciones, ejecución independiente `guardRuntimeTest`. Además de goal/NBT/equipo/bajas, carga los seis registros de entidad NBT de las dos plantillas reales mediante `EntityType.create` y verifica marca, rol y puesto.
+- **Contrato de identidad/render/combat envelope:** PASS, 36 aserciones.
+- **Compatibilidad visual de aldeano vanilla en cliente:** NOT_RUN en esta actualización. La prueba automatizada confirma que el renderer mantiene un `VillagerRenderer` delegado y llama a esa rama para un aldeano no marcado; eso no demuestra por sí solo una captura/render cliente real.
+- **Código productivo tocado:** únicamente helpers puros/test seams en `GuardIdentity`, `GuardLoadout` y `GuardService`; no se añadieron mecánicas nuevas, no se alteraron los valores de balance, NBT ni recursos.
+- **Mundos personales:** no utilizados; la validación cliente en curso usa una copia de `VisualWorld` dentro de `build/visual-tests`.
 
-**Siguiente acción para desbloquear Fase 0:** diagnosticar el coste/avance del paso `decompile` en el entorno Linux de AegisDesk y su interacción con el volumen de `/workspace`/caché Neoform. Contrastar el proceso con el estado de artefactos de una build ya preparada sin asumir que los logs históricos Windows prueban este SHA. Repetir después el gate completo; solo entonces añadir/ejecutar las caracterizaciones C0-01..C0-07. No se debe saltar `createMinecraftArtifacts`, reutilizar clases compiladas antiguas ni modificar gameplay para evitar este bloqueo. La auditoría no certifica compile/test/runtime PASS.
+La tarea `guardRuntimeTest` se conectó como dependencia de `policyTest` para que el gate futuro ejecute también la integración con entidad real. Una siguiente ejecución del gate completo, sin excluir `:createMinecraftArtifacts`, verificará que Neoform quede `UP-TO-DATE` o termine correctamente desde cero.
+
+**Salida de Fase 0:** contratos legados caracterizados y gate de compilación/pruebas en verde. La Fase 1 puede comenzar sin implementar seguimiento/ownership ni tocar la simulación antigua. El smoke visual de renderer debe completarse en cliente real y conservarse como límite explícito antes de la aceptación visual de Fase 2.
 
 ## 12. Historial
 
 - **27-dic-2026 — Fase 0, revisión estática inicial:** fuente y recursos inspeccionados en HEAD `7da691f3f500bd57db77bc0202b3cc2d36e2e758`. Sin cambios de código, recursos, registros ni mundos. Resultado parcial; Fase 0 permanece IN_PROGRESS.
 - **27-dic-2026 — Fase 0, baseline Gradle bloqueado:** en SHA documental `98a43607fee106ee93d1c11cd1ce173b599aabef` se ejecutó el gate autorizado con Java 21 y Gradle Wrapper 8.8. Dos intentos de 90 s y uno de 600 s terminaron en timeout durante `:createMinecraftArtifacts` → `decompile` → Vineflower 1.10.1 (`exitCode=137`, `timedOut=true`). No se alcanzaron `compileJava`, `compileTestJava` ni `policyTest`; `nfrt-problem-report.json` quedó vacío (`[]`). Sin cambios de gameplay/recursos ni runtime. Fase 0 pasa a BLOCKED hasta diagnosticar este paso.
+- **27-dic-2026 local / 28-dic-2026 UTC — Fase 0, caracterización y compilación:** la repetición sobre la rama canónica superó compilación y `policyTest` (`BUILD SUCCESSFUL in 8m 17s`, exit 0). `GuardRuntimeIntegrationTest` pasó 70 assertions con Villager/Monster/Arrow reales y NBT serializado; `GuardContractPolicyTest` pasó 36 assertions e incluye claves NBT, mapping sync 0/1/2, envelope de combate y contrato estático del renderer vanilla. La integración de entidad se conectó después como dependencia de `policyTest`; una ejecución posterior debe verificar ese wiring. La salida antigua BLOCKED queda supersedida por esta entrada.
+- **28-dic-2026 — Revalidación de serialización NeoForge:** se añadieron dos aserciones que comprueban que las claves de guardia/rol quedan bajo `NeoForgeData`, la envoltura usada realmente por NeoForge 21.1.249. `guardRuntimeTest` volvió a pasar: `GUARD_RUNTIME_INTEGRATION_TEST: OK (72 assertions)`, `BUILD SUCCESSFUL in 1m 32s`. Una ampliación posterior que carga las entidades guardia de ambos NBT pasó `GUARD_RUNTIME_INTEGRATION_TEST: OK (102 assertions)`, `BUILD SUCCESSFUL in 1m 42s`. La prueba de worldgen reutiliza esa misma clave persistente en las tres entidades de cada plantilla.
+- **Smoke visual pendiente:** se verificó Xvfb/Mesa llvmpipe OpenGL 4.6 y se inició un cliente unattended aislado con copia de `VisualWorld`; todavía no se observó `worldReady=true` ni se inspeccionó captura. No contar la sesión como PASS hasta completar esas dos condiciones.

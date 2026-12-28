@@ -13,9 +13,16 @@ plugins {
  * Mantener los metadatos Linux de AegisDesk separados evita contaminar build/moddev, que usa Windows.
  */
 def gradleHomeForRunMetadata = gradle.gradleUserHomeDir.absolutePath.replace('\\', '/')
-if (gradleHomeForRunMetadata.startsWith('/tmp/aegisdesk-home/')) {
-    // Apply after ModDevGradle has configured its tasks; its defaults must not overwrite these paths.
+if (gradleHomeForRunMetadata.startsWith('/tmp/aegisdesk-home/') ||
+        gradleHomeForRunMetadata.contains('/build/visual-tests/gradle-user-home')) {
+    // The Windows-backed /workspace mount cannot reliably set POSIX directory modes when resources are copied.
+    // Keep AegisDesk's processed resources in Linux tmp storage; source resources stay in the repository.
     gradle.projectsEvaluated {
+        def aegisDeskResources = new File('/tmp/aegisdesk-build-output/devilrpg/resources/main')
+        sourceSets.main.output.setResourcesDir(aegisDeskResources)
+        tasks.findByName('processResources')?.destinationDir = aegisDeskResources
+
+        // Apply after ModDevGradle has configured its tasks; its defaults must not overwrite these paths.
         def aegisDeskModdevDir = layout.buildDirectory.dir('aegisdesk/moddev')
         [
                 client: 'Client',
@@ -561,7 +568,42 @@ tasks.register('villagePersistenceTest', JavaExec) {
     mainClass = 'com.chipoodle.devilrpg.world.VillagePersistenceIntegrationTest'
 }
 
+// Guard runtime characterization: real Villager, GoalSelector and entity NBT on the established headless Level.
+tasks.register('guardRuntimeTest', JavaExec) {
+    group = 'verification'
+    description = 'Characterizes retained guard goal, NBT persistence, loadout and kill attribution without a client/server world.'
+    dependsOn tasks.named('villageTestClasses')
+    classpath = sourceSets.villageTest.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.guard.GuardRuntimeIntegrationTest'
+}
+
 // Skills · arbol JSON <-> SkillEnum <-> ejecutores <-> NBT de la capability, sin cliente ni servidor.
+
+// Focused compatibility check for the historical guard identity/render/combat envelope.
+tasks.register('guardContractTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks legacy guard NBT keys, synchronized role marks and vanilla-villager presentation contract.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.guard.GuardContractPolicyTest'
+}
+
+// Initial military settlement worldgen: datagen JSON + 1.21.1 structure NBT contract.
+tasks.register('militarySettlementWorldgenContractTest', JavaExec) {
+    group = 'verification'
+    description = 'Validates settlement placement, vanilla-village exclusion, biome tag and guard entities in templates.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.world.MilitarySettlementWorldgenContractTest'
+}
+tasks.register('militarySettlementPlacementDistributionTest', JavaExec) {
+    group = 'verification'
+    description = 'Samples Minecraft random_spread placement across fixed seeds and region maps.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.world.MilitarySettlementPlacementDistributionTest'
+}
+
 tasks.register('skillCapabilityTest', JavaExec) {
     group = 'verification'
     description = 'Valida el arbol de skills y la persistencia de la capability (Bootstrap headless).'
@@ -611,8 +653,11 @@ tasks.register('navScenarioContractTest', JavaExec) {
 
 tasks.register('policyTest') {
     group = 'verification'
-    description = 'Ejecuta las pruebas puras de política de navegación, asedio y generación.'
+    description = 'Ejecuta contratos de navegación, guardias, combate, generación y compatibilidad.'
     dependsOn tasks.named('testClasses')
+    dependsOn tasks.named('guardRuntimeTest')
+    dependsOn tasks.named('militarySettlementWorldgenContractTest')
+    dependsOn tasks.named('militarySettlementPlacementDistributionTest')
     doLast {
         [
                 'com.chipoodle.devilrpg.agent.ForestryTreeClaimsTest',
@@ -726,6 +771,7 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.world.VillageGuardLoadoutPolicyTest',
                 'com.chipoodle.devilrpg.world.VillageGuardCombatStatsPolicyTest',
                 'com.chipoodle.devilrpg.guard.GuardProgressionPolicyTest',
+                'com.chipoodle.devilrpg.guard.GuardContractPolicyTest',
                 'com.chipoodle.devilrpg.world.RitualLayoutPolicyTest',
                 'com.chipoodle.devilrpg.world.VillageFishSpawnPolicyTest',
                 'com.chipoodle.devilrpg.entity.goal.GuardArcherRangePolicyTest',

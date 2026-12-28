@@ -1,6 +1,6 @@
 # DevilRPG — arquitectura, componentes e inventario de implementación
 
-**Actualizado:** 26-dic-2026.  
+**Actualizado:** 28-dic-2026.  
 **Base técnica observada:** Minecraft 1.21.1, NeoForge 21.1.249, Java 21, Gradle 8.8, ModDevGradle 2.0.146.  
 **Mod ID:** `devilrpg`.
 
@@ -131,9 +131,21 @@ Carpeta `guard/`:
 - `GuardRuntimeEvents`: instala el comportamiento al cargar y vuelve a verificarlo cada 40 ticks en radio próximo a jugadores.
 - `GuardService`: API de reclutamiento desacoplada y de instalación de runtime.
 
-El combate actual no depende de `VillageManager`, `VillageGenerator`, almacenes, barracas ni `LairManager`. Las guardias preexistentes con NBT válido se restauran. **El runtime actual sigue sin una interfaz de reclutamiento**: `GuardService.recruit` es solo una API preparada; no comprueba procedencia, coste, dueño ni límite por jugador. El usuario aprobó un diseño nuevo de asentamientos militares y guardia compañero (27-dic-2026); aún no está implementado y no reactiva el simulador de aldeas retirado. La auditoría de Fase 0 está en [GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md](autonomous-village/GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md). Antes de modificar este dominio, leer [diseño](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md) y [bitácora](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md). El documento D-014 conserva el contexto histórico; D-015 registra la nueva decisión.
+El combate actual no depende de `VillageManager`, `VillageGenerator`, almacenes, barracas ni `LairManager`. Las guardias preexistentes con NBT válido se restauran. **El runtime actual sigue sin una interfaz de reclutamiento**: `GuardService.recruit` es solo una API preparada; no comprueba procedencia, coste, dueño ni límite por jugador. El usuario aprobó un diseño nuevo de asentamientos militares y guardia compañero (27-dic-2026); el prototipo de worldgen ya existe, pero no reactiva el simulador de aldeas retirado. La Fase 0 cuenta con `GuardRuntimeIntegrationTest` (Villager/GoalSelector/NBT/equipo/bajas reales y seis entidades de plantilla recreadas; 102 assertions) y `GuardContractPolicyTest` (claves, sync, renderer vanilla delegado, mixin y constantes de combate; 36 assertions). La Fase 1 cuenta con `MilitarySettlementWorldgenContractTest` (124 assertions), prueba real de `random_spread` (35,338 assertions, siete semillas, 11,767 candidatos) y tres resultados de `LocateCommand` en mundos naturales (`987654321`, `20261228`, `123456789`). El job agregado `policyTest` agotó su timeout de 900 s, pero sus clases se ejecutaron sin fallos en dos segmentos. La generación natural sigue parcial; terreno, exclusiones de estructuras mayores, renderer visual comparado y persistencia tras recarga siguen pendientes. Informes: [Fase 0](autonomous-village/GUARD-SETTLEMENTS-PHASE-0-AUDIT-2026-12-27.md), [Fase 1](autonomous-village/GUARD-SETTLEMENTS-PHASE-1-WORLDGEN-2026-12-28.md). Antes de modificar este dominio, leer [diseño](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md) y [bitácora](autonomous-village/GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md). El documento D-014 conserva el contexto histórico; D-015 registra la nueva decisión.
 
 **Límite de lo que existe en código:** no hay package/registro de settlement, structure_set/template, componente de owner/companion, modo de seguimiento, menú de equipamiento ni árbol de compañero en esta base. `GuardCombatGoal` posee flags MOVE/LOOK y está activo mientras la entidad sea guardia; no se debe añadir un follow goal paralelo sin arbitraje. `GuardLoadout.ensureBaseline` se ejecuta durante el combate y puede reemplazar equipo que no sea del rol histórico; separar esa política antes de permitir inventario administrado. La progresión histórica de guardias obtiene su tope del `AggressiveZombieSpawnProfile`, por lo que no debe reutilizarse como progresión del compañero. Las secciones de arquitectura sugeridas en el diseño son destino futuro, no inventario actual.
+
+### Worldgen de asentamientos militares (Fase 1, prototipo)
+
+Los recursos iniciales de worldgen viven en el namespace DevilRPG y no alteran `minecraft:villages`:
+
+- `data/devilrpg/worldgen/structure/military_settlement.json`: Jigsaw raíz `devilrpg:military_settlement`.
+- `data/devilrpg/worldgen/structure_set/military_settlements.json`: `random_spread`, spacing 80 / separation 40, exclusión declarada de `minecraft:villages`.
+- `data/devilrpg/worldgen/template_pool/military_settlement/main.json`: pool de dos plantillas completas.
+- `data/devilrpg/tags/worldgen/biome/has_structure/military_settlement.json`: selección inicial de llanuras, bosques y taigas.
+- `data/devilrpg/structure/military_settlement/`: NBT de 25×12×25 con palizada, cuatro torres, dos edificios, patio y tres guardias persistentes.
+
+Las entidades guardia usan `NeoForgeData` con las claves históricas de `GuardTags`; la integración `GuardRuntimeEvents` debe reconocerlas al aparecer y reinstalar goal/equipo sin duplicación. Tests: `MilitarySettlementWorldgenContractTest` (124 assertions), `GuardRuntimeIntegrationTest` (102 assertions), `GuardContractPolicyTest` (36 assertions) y `MilitarySettlementPlacementDistributionTest` (35,338 assertions / siete semillas / 11,767 candidatos). Tres mundos naturales encontraron la estructura por `LocateCommand` (`987654321`, `20261228` y `123456789`); la muestra confirma presencia natural en tres semillas, pero aún no cierra distribución de estructuras aceptadas, terreno ni exclusiones. No son aceptación final: terreno, exclusiones adicionales, distancias entre estructuras aceptadas, revisión visual y persistencia de guardias en cierre/recarga siguen pendientes. Consultar [informe Fase 1](autonomous-village/GUARD-SETTLEMENTS-PHASE-1-WORLDGEN-2026-12-28.md).
 
 ### Minions y Worker Wisp
 
