@@ -213,3 +213,16 @@ runServer
 ### JNA en contenedores con /tmp no ejecutable
 
 Cuando la carga nativa JNA falla por un `/tmp` montado `noexec`, configurar `-Djna.tmpdir=<directorio-escribible-y-ejecutable>` dentro de un init script de Gradle y mantenerlo bajo `build/`. La sesión usó `build/soulshieldvine-jna-fix.init.gradle` y `build/jna-tmp`; son artefactos locales ignorados, no dependencias del mod. No copiar ni versionar GameDirs, init scripts temporales ni reportes generados.
+
+## 10. AegisDesk Linux/Xvfb — límites de concurrencia y diagnóstico
+
+Para pruebas gráficas ejecutadas con el runner visual de AegisDesk:
+
+1. Ejecutar **una única sesión Minecraft a la vez**. No lanzar `policyTest`, `checkstyleMain`, otra sesión `runClient` ni un segundo Xvfb mientras esa sesión arranca o está activa. El runner visual ya crea y posee su Xvfb; no duplicar el display.
+2. Usar GameDir desechable, Java 21 y `autoStopAfterSeconds` de hasta 300 s. Consultar la misma sesión hasta `worldReady=true` y `playerJoinedGame=true`; `integratedServerStarted=true` por sí solo no significa que la prueba pueda tomar capturas del mundo. Detenerla en cuanto termine la evidencia y verificar `orphanProcesses=[]` y `displayActive=false`.
+3. En este contenedor, el inicio de Minecraft recorrió repetidamente `/sys/devices/system/cpu/...` por OSHI antes de completar LWJGL. Bajo Mesa llvmpipe el cliente tardó alrededor de 3m19s en llegar a `worldReady`; se observaron retrasos de 48/82 ticks. Esto es una demora conocida del entorno y no prueba por sí sola que Docker/AegisDesk esté colgado. Inspeccionar `latest.log`/`debug.log` y el estado de la misma sesión; no iniciar otra sesión para “destrabarla”.
+4. La ausencia de `libflite.so` (narrador) y de dispositivo OpenAL genera errores de audio, pero en las sesiones observadas no impidió cargar el mundo ni entrar al servidor integrado. Clasificarlo como limitación de audio, salvo que aparezca una excepción fatal posterior.
+5. Si no se alcanza `worldReady` antes del auto-stop, detener solo esa sesión, conservar logs/capturas y clasificarla `BLOCKED` o `NOT_RUN`; nunca dejarla ejecutándose sin límite. Tras cualquier aborto, revisar procesos huérfanos y display antes de continuar.
+6. Una sesión sana de Minecraft puede producir `Can't keep up` bajo software rendering. Evitar multiplicar carga; no afirmar que el episodio anterior de Docker fue un OOM: esa causa requiere logs de kernel/cgroup que no están disponibles en la evidencia actual.
+
+La prueba de referencia 28-dic local / 29-dic UTC alcanzó `worldReady=true`, capturó fachada/vista elevada y acabó `STOPPED` con `orphanProcesses=[]`. Sus GameDirs y logs están bajo `build/visual-tests/game/phase1-natural-*` y `build/visual-tests/logs/phase1-natural-*`; los detalles de Fase 1 están en `GUARD-SETTLEMENTS-PHASE-1-WORLDGEN-2026-12-28.md`.
