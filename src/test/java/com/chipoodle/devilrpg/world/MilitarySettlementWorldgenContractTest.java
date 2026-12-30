@@ -29,6 +29,7 @@ public final class MilitarySettlementWorldgenContractTest {
         structureRegistryContract();
         structureSetPlacementContract();
         biomeTagContract();
+        structureTagContract();
         templatePoolContract();
         checkTemplate("core_spruce", "minecraft:spruce_fence_gate", "minecraft:spruce_log");
         checkTemplate("core_dark_oak", "minecraft:dark_oak_fence_gate", "minecraft:dark_oak_log");
@@ -140,6 +141,16 @@ public final class MilitarySettlementWorldgenContractTest {
                 "biome tag contains no accidental extra entries: " + biomes.size());
         check(biomes.equals(expected),
                 "biome tag is exactly the reviewed set of " + expected.size() + " biomes");
+    }
+
+    private static void structureTagContract() throws Exception {
+        JsonObject tag = json(DATA.resolve("tags/worldgen/structure/military_settlements.json"));
+        check(!tag.get("replace").getAsBoolean(),
+                "military structure tag composes with other data packs");
+        JsonArray values = tag.getAsJsonArray("values");
+        check(values.size() == 1
+                        && "devilrpg:military_settlement".equals(values.get(0).getAsString()),
+                "military structure tag contains only the DevilRPG settlement");
     }
 
     private static void templatePoolContract() throws Exception {

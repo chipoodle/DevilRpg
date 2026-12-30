@@ -1,7 +1,7 @@
 # Diseño funcional y técnico — Asentamientos militares y guardia compañero
 
 **Fecha de aprobación del diseño:** 27-dic-2026  
-**Estado:** DISEÑO GENERAL CONFIRMADO; FASE 1 (WORLDGEN) COMPLETA EN CRITERIOS MEDIBLES (TAG DE BIOMAS AMPLIADO A 17 Y VALIDADO); COMPAÑERO, EQUIPO Y ÁRBOLES NO IMPLEMENTADOS  
+**Estado:** DISEÑO GENERAL CONFIRMADO; FASE 1 (WORLDGEN) COMPLETA EN CRITERIOS MEDIBLES; EXTENSIÓN DE ASENTAMIENTO INICIAL GARANTIZADO Y MAPA DE INVOCACIÓN **IMPLEMENTADA Y VALIDADA**; COMPAÑERO, EQUIPO Y ÁRBOLES NO IMPLEMENTADOS  
 **Proyecto:** DevilRPG — Minecraft 1.21.1 / NeoForge 21.1.249  
 **Rama canónica:** `feature/autonomous-village`  
 **Documento de seguimiento:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)  
@@ -205,6 +205,14 @@ Cada asentamiento debería variar, como mínimo, en:
 - Pequeños detalles y puntos de iluminación.
 
 La variación debe proceder de la semilla del mundo/estructura, de modo que no cambie inesperadamente al recargar chunks. Evitar usar aleatoriedad no persistente cada vez que una pieza se actualiza.
+
+### 5.5 Asentamiento inicial garantizado y mapa de invocación (CONFIRMADO 30-dic-2026)
+
+En mundos nuevos con estructuras activas debe existir al menos un asentamiento militar inicial en el Overworld, con centro real entre **200 y 600 bloques** del punto de invocación, en dirección y distancia **aleatorias deterministas por semilla** (sin coordenada ni rumbo fijo). Se prefieren posiciones de tierra útil dentro del tag militar. Si no hay tierra preferida utilizable, **se acepta tierra seca fuera del tag o con relieve desigual como reserva antes que el agua**, sin terraformar. **Solo como último recurso**, si no hay tierra seca candidata y la única alternativa es agua, se adapta localmente el terreno bajo la huella del asentamiento para dejar una base/isla pequeña, sin drenar el océano ni invadir otras estructuras. El worldgen ordinario conserva su tag de 17 biomas y sus exclusiones. Si `generateStructures=false`, no se genera el inicial, se avisa al jugador y no se da mapa; el punto extra sigue.
+
+La **primera lectura de la piedra de invocación** concede el punto extra existente **y además** un `filled_map` vanilla zoom 4 centrado en el asentamiento militar más cercano del Overworld (marcador `TARGET_X`, seguimiento del jugador; si el jugador queda fuera del lienzo, se usa el indicador de borde). No se admite un fallo silencioso por radio: con estructuras activas el inicial garantizado asegura objetivo. El mapa es un objeto vanilla normal: al morir puede perderse y no se reentrega. No hay migración para jugadores que ya leyeron la piedra (`loreStoneRead=true`) en partidas existentes. Queda anotada como idea futura, **no implementada ahora**, la posibilidad de un diario de misiones persistente en UI estilo Diablo II.
+
+Diseño completo, arquitectura, criterios y checklist de avance: [STARTER-SETTLEMENT-AND-INVOCATION-MAP-DESIGN-2026-12-30.md](STARTER-SETTLEMENT-AND-INVOCATION-MAP-DESIGN-2026-12-30.md).
 
 ## 6. Estados de un guardia
 
@@ -781,6 +789,7 @@ Los resultados deben etiquetarse `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Una comp
 | Equipamiento extra | Definir pociones, tótems, comida y encantamientos después | POR DEFINIR |
 | Densidad de asentamientos | Probar spacing 80 / separation 40 | PROPUESTA BASE |
 | Cobertura de biomas | Tag ampliado a 17 biomas y validado en mundo real (40 starts, 14 en 6 biomas añadidos); `meadow` y `savanna_plateau` permitidos pero no observados en la muestra | CONFIRMADO 30-dic-2026; ampliación de cobertura adicional sujeta a nueva decisión |
+| Asentamiento inicial y mapa de invocación | Mundo nuevo con estructuras activas: inicial garantizado en Overworld a 200–600 bloques del ritual, dirección/distancia aleatorias por semilla; tierra del tag → tierra seca de reserva → fallback localizado de agua; mapa vanilla zoom 4 centrado en el más cercano, adicional al punto extra; muerte sin reentrega; aviso si estructuras desactivadas | **CONFIRMADO, IMPLEMENTADO Y VALIDADO 30-dic-2026** (ver [diseño y checklist](STARTER-SETTLEMENT-AND-INVOCATION-MAP-DESIGN-2026-12-30.md)) |
 | Dimensiones | Overworld primero | PROPUESTA BASE |
 | Resurrección | Cualquier asentamiento como lugar de ritual | PROPUESTA; REQUIERE CIERRE |
 | Coste/penalización de resurrección | No inventar hasta decidir | POR DEFINIR |

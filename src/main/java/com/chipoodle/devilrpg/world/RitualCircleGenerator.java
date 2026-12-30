@@ -33,10 +33,14 @@ public final class RitualCircleGenerator {
     private RitualCircleGenerator() {
     }
 
-    /** Genera el círculo en el spawn del mundo si aún no se generó (no toca rituales existentes). */
-    public static void generate(ServerLevel level, BlockPos spawn) {
+    /**
+     * Genera el círculo en el spawn del mundo si aún no se generó (no toca rituales existentes).
+     *
+     * @return {@code true} solo cuando este llamado creó el ritual; {@code false} si ya existía
+     */
+    public static boolean generate(ServerLevel level, BlockPos spawn) {
         if (findExistingCenter(level, spawn) != null) {
-            return;
+            return false;
         }
         int cx = spawn.getX();
         int cz = spawn.getZ();
@@ -47,6 +51,7 @@ public final class RitualCircleGenerator {
         placeAmethystObelisk(level, core, false);
         level.setBlock(core, ModBlocks.LORE_STONE_BLOCK.get().defaultBlockState(), 3);
         DevilRpg.LOGGER.info("[Ritual] generado centro={} baseY={}", core.toShortString(), baseY);
+        return true;
     }
 
     /**

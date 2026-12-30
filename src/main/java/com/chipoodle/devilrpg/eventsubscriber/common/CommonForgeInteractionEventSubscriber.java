@@ -28,6 +28,7 @@ import com.chipoodle.devilrpg.util.EventUtils;
 import com.chipoodle.devilrpg.util.WerewolfBlockInteractionPolicy;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import com.chipoodle.devilrpg.world.RitualCircleGenerator;
+import com.chipoodle.devilrpg.world.StarterSettlementManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -451,8 +452,9 @@ public class CommonForgeInteractionEventSubscriber {
                 if (playerCapability.getAnchorPoint() == null) {
                     playerCapability.setAnchorPoint(Vec3.atCenterOf(anchor), player);
                 }
-                RitualCircleGenerator.generate(serverLevel, anchor);
+                boolean newRitual = RitualCircleGenerator.generate(serverLevel, anchor);
                 RitualCircleGenerator.reconcile(serverLevel, anchor);
+                StarterSettlementManager.onRitualGenerated(serverLevel, anchor, newRitual);
             }
         }
         /*if (!event.getLevel().isClientSide() && event.getEntity() instanceof Zombie) {

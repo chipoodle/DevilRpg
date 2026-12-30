@@ -609,6 +609,20 @@ tasks.register('militarySettlementPlacementDistributionTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.chipoodle.devilrpg.world.MilitarySettlementPlacementDistributionTest'
 }
+tasks.register('starterSettlementPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks the deterministic 200-600 starter ring and land-before-water fallback policy.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.world.StarterSettlementPlacementPolicyTest'
+}
+tasks.register('starterSettlementSavedDataTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks NBT round-trip and idempotence of the starter settlement SavedData.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.world.StarterSettlementSavedDataTest'
+}
 
 tasks.register('skillCapabilityTest', JavaExec) {
     group = 'verification'
@@ -664,6 +678,8 @@ tasks.register('policyTest') {
     dependsOn tasks.named('guardRuntimeTest')
     dependsOn tasks.named('militarySettlementWorldgenContractTest')
     dependsOn tasks.named('militarySettlementPlacementDistributionTest')
+    dependsOn tasks.named('starterSettlementPolicyTest')
+    dependsOn tasks.named('starterSettlementSavedDataTest')
     doLast {
         [
                 'com.chipoodle.devilrpg.agent.ForestryTreeClaimsTest',

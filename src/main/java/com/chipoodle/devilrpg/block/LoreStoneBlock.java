@@ -6,8 +6,10 @@ import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapability;
 import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInterface;
 import com.chipoodle.devilrpg.capability.experience.PlayerExperienceCapability;
 import com.chipoodle.devilrpg.capability.experience.PlayerExperienceCapabilityInterface;
+import com.chipoodle.devilrpg.world.SettlementMapGrant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -55,7 +57,7 @@ public class LoreStoneBlock extends Block {
         if (!level.isClientSide) {
             player.displayClientMessage(LORE, false);
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0F, 1.0F);
-            grantFirstReadLevelUp(player);
+            grantFirstReadLevelUp(player, pos);
         }
     }
 
@@ -89,7 +91,7 @@ public class LoreStoneBlock extends Block {
      * cualquier motivo ese evento no concede el punto, la piedra lo concede directamente: la primera lectura
      * siempre entrega exactamente +1 punto de habilidad.
      */
-    private static void grantFirstReadLevelUp(Player player) {
+    private static void grantFirstReadLevelUp(Player player, BlockPos invocationOrigin) {
         PlayerAuxiliaryCapabilityInterface aux =
                 IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
         if (aux == null || aux.isLoreStoneRead()) {
@@ -114,5 +116,8 @@ public class LoreStoneBlock extends Block {
                 "La piedra te reconoce como druida: +1 punto de habilidad."), false);
         DevilRpg.LOGGER.info("[LoreStone] Primera lectura de {}: +{} XP (nivel {} -> {}), puntos {} -> {}",
                 player.getName().getString(), xp, levelBefore, player.experienceLevel, pointsBefore, pointsAfter);
+        if (player instanceof ServerPlayer serverPlayer) {
+            SettlementMapGrant.grantForFirstRead(serverPlayer, invocationOrigin);
+        }
     }
 }
