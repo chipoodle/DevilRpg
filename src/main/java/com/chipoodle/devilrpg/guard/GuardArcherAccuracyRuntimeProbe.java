@@ -53,7 +53,8 @@ import java.util.UUID;
 public final class GuardArcherAccuracyRuntimeProbe {
     private static final boolean ENABLED = Boolean.getBoolean("devilrpg.guardArcherAccuracyProbe");
     private static final int MAX_PLAYER_WAIT_TICKS = 1_200;
-    private static final int OBSERVATION_TICKS = 700;
+    private static final int OBSERVATION_TICKS = Integer.getInteger(
+            "devilrpg.guardArcherAccuracyProbe.observationTicks", 700);
     private static final int SETTLE_TICKS = 60;
     private static final int SNAPSHOT_INTERVAL = 100;
     private static final int ARENA_Y = 80;
@@ -63,9 +64,11 @@ public final class GuardArcherAccuracyRuntimeProbe {
     private static final int ROOM_MIN_Z = -4;
     private static final int ROOM_MAX_Z = 4;
     private static final int ROOM_HEIGHT = 6;
-    private static final double[] TEST_DISTANCES = {7.0D, 12.0D, 15.5D, 18.0D};
+    private static final double[] TEST_DISTANCES = parseDistances(
+            System.getProperty("devilrpg.guardArcherAccuracyProbe.distances", "7.0,12.0,15.5,18.0"));
     private static final int REPLICATES = 3;
-    private static final float TARGET_MAX_HEALTH = 1_000.0F;
+    private static final float TARGET_MAX_HEALTH = Float.parseFloat(
+            System.getProperty("devilrpg.guardArcherAccuracyProbe.targetHealth", "1000.0"));
     private static final Field COMBAT_ENEMY_FIELD = findCombatEnemyField();
 
     private enum Phase {
@@ -89,6 +92,8 @@ public final class GuardArcherAccuracyRuntimeProbe {
         private float attributedDamage;
         private int otherDamageEvents;
         private boolean deathEvent;
+        private int deathTick = -1;
+        private boolean deathByArcherArrow;
         private String targetRemovalReason = "NONE";
 
         private Trial(int distanceIndex, int replicate, double plannedDistance,
@@ -252,9 +257,18 @@ public final class GuardArcherAccuracyRuntimeProbe {
         Trial trial = trialsByTarget.get(event.getEntity().getUUID());
         if (trial != null) {
             trial.deathEvent = true;
-            trace("UNEXPECTED_TARGET_DEATH trial=" + trial.id()
-                    + " source=" + describe(event.getSource().getEntity())
-                    + " direct=" + describe(event.getSource().getDirectEntity()));
+            if (trial.deathTick < 0) {
+                trial.deathTick = observationTicks;
+            }
+            Entity causing = event.getSource().getEntity();
+            Entity direct = event.getSource().getDirectEntity();
+            trial.deathByArcherArrow = causing != null && causing.getUUID().equals(trial.guard.getUUID())
+                    && direct instanceof Arrow arrow && arrow.getOwner() != null
+                    && arrow.getOwner().getUUID().equals(trial.guard.getUUID());
+            trace("TARGET_DEATH trial=" + trial.id() + " tick=" + trial.deathTick
+                    + " byArcherArrow=" + trial.deathByArcherArrow
+                    + " source=" + describe(causing)
+                    + " direct=" + describe(direct));
         }
     }
 
@@ -492,10 +506,28 @@ public final class GuardArcherAccuracyRuntimeProbe {
                     .append(",targetRemoved=").append(trial.target.isRemoved())
                     .append(",targetRemovalReason=").append(trial.targetRemovalReason)
                     .append(",deathEvent=").append(trial.deathEvent)
+                    .append(",deathTick=").append(trial.deathTick)
+                    .append(",deathByArcherArrow=").append(trial.deathByArcherArrow)
+                    .append(",targetMaxHealth=").append(trial.target.getMaxHealth())
                     .append(",goalEnemyMatches=").append(combatGoalEnemy(trial.guard) == trial.target)
                     .append('\n');
         }
         return report.toString();
+    }
+
+    private static double[] parseDistances(String raw) {
+        String[] parts = raw.split(",");
+        double[] parsed = new double[parts.length];
+        int count = 0;
+        for (String part : parts) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                parsed[count++] = Double.parseDouble(trimmed);
+            }
+        }
+        double[] result = new double[count];
+        System.arraycopy(parsed, 0, result, 0, count);
+        return result.length == 0 ? new double[] {7.0D, 12.0D, 15.5D, 18.0D} : result;
     }
 
     private static Entity combatGoalEnemy(Villager guard) {

@@ -34,6 +34,17 @@ public final class GuardRuntimeEvents {
             return;
         }
         if (event.getEntity() instanceof Villager villager && GuardIdentity.esGuardia(villager)) {
+            if (Boolean.getBoolean("devilrpg.guardJoinProbe")) {
+                GuardService.installGuardRuntime(villager);
+                long combatGoals = villager.goalSelector.getAvailableGoals().stream()
+                        .filter(goal -> goal.getGoal() instanceof GuardCombatGoal).count();
+                DevilRpg.LOGGER.info("[GUARD JOIN] uuid={} loadedFromDisk={} role={} post={} pos={} "
+                                + "combatGoals={}",
+                        villager.getUUID(), event.loadedFromDisk(), GuardIdentity.tipoDe(villager),
+                        villager.getPersistentData().getInt(GuardTags.POST), villager.blockPosition(),
+                        combatGoals);
+                return;
+            }
             GuardService.installGuardRuntime(villager);
         }
     }
