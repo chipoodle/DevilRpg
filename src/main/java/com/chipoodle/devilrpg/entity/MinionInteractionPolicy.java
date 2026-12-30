@@ -12,8 +12,15 @@ public final class MinionInteractionPolicy {
     private MinionInteractionPolicy() {
     }
 
+    /**
+     * @param mountBearInteraction true only for the bear owner when the MountBear passive is
+     *                             unlocked; the bear's own mobInteract then handles mounting
+     *                             (right click) and its storage screen (secondary use). The stick
+     *                             rule still takes priority over this exception.
+     */
     public static Action decide(boolean isMinion, boolean isOwner, boolean stickInEitherHand,
-                                boolean isWorker, boolean workerHasAcceptedTool) {
+                                boolean isWorker, boolean workerHasAcceptedTool,
+                                boolean mountBearInteraction) {
         if (!isMinion) {
             return Action.PASS;
         }
@@ -22,6 +29,9 @@ public final class MinionInteractionPolicy {
         }
         if (isWorker && isOwner && workerHasAcceptedTool) {
             return Action.ALLOW_WORKER_TOOL;
+        }
+        if (isOwner && mountBearInteraction) {
+            return Action.PASS;
         }
         return Action.CONSUME_WITHOUT_ACTION;
     }

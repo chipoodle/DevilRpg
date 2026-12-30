@@ -197,7 +197,9 @@ public class CommonForgeInteractionEventSubscriber {
      * Right-click policy for every summoned minion:
      * - no stick: consume the interaction without doing anything;
      * - stick in either hand: the owner dismisses the minion;
-     * - Worker Wisp owner with a valid tool: let its mobInteract receive the tool.
+     * - Worker Wisp owner with a valid tool: let its mobInteract receive the tool;
+     * - owner's SoulBear with the MountBear passive unlocked: let its mobInteract mount the player
+     *   (right click) or open its storage screen (secondary use).
      *
      * Both interaction event variants are handled so interactAt cannot bypass the contract.
      */
@@ -234,8 +236,11 @@ public class CommonForgeInteractionEventSubscriber {
             }
         }
 
+        boolean mountBearInteraction = isOwner && target instanceof SoulBear bear
+                && bear.isMountInteractionEnabled();
+
         MinionInteractionPolicy.Action action = MinionInteractionPolicy.decide(
-                true, isOwner, stickInEitherHand, isWorker, workerHasAcceptedTool);
+                true, isOwner, stickInEitherHand, isWorker, workerHasAcceptedTool, mountBearInteraction);
 
         switch (action) {
             case PASS, ALLOW_WORKER_TOOL -> {

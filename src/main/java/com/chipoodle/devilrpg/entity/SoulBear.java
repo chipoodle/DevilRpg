@@ -782,8 +782,14 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand interactionHand) {
-        // Summoned minions have one right-click command: dismiss with a stick.
-        return InteractionResult.sidedSuccess(this.level().isClientSide);
+        // Only the passive unlocks the bear's own interaction. The right-click policy lets the
+        // owner through when MountBear is unlocked; the stick rule (dismissal) takes priority
+        // there. With the passive, super restores both the mount (right click) and the storage
+        // screen (secondary use), without any legacy despawn-by-empty-hand behaviour.
+        if (this.getMountBearLevel() <= 0) {
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+        return super.mobInteract(player, interactionHand);
     }
 
 
@@ -1006,6 +1012,14 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
     /** Contenedor real del oso para que el wisp trabajador entregue productos en sus alforjas. */
     public net.minecraft.world.SimpleContainer getWorkerStorage() {
         return this.inventory;
+    }
+
+    /**
+     * True when the owner has unlocked the MountBear passive. Used by the right-click policy to let
+     * the bear's own interaction (mount / storage screen) run instead of being consumed.
+     */
+    public boolean isMountInteractionEnabled() {
+        return this.getMountBearLevel() > 0;
     }
 
     private int getMountBearLevel() {

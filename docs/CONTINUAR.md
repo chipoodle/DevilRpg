@@ -12,6 +12,12 @@ Se conservan guardias independientes, skills, minions, ritual inicial/lore, amen
 
 **Nota histórica:** los datos de Fase 0 y el HEAD auditado del 27-dic que aparecen en checkpoints anteriores describen el estado de aquella sesión; no son el HEAD actual. La Fase 0 ya quedó cerrada según su informe. Antes de editar, repetir git status y compare de la rama canónica; preservar archivos locales/no rastreados y no crear ramas/worktrees.
 
+## Fix de regresión — montaje del SoulBear con MountBear (30-dic-2026, tarde)
+
+- **Causa:** `d10b9c41` vació `SoulBear.mobInteract` y generalizó `MinionInteractionPolicy` para consumir todo clic derecho sin palo sobre cualquier minion; se perdieron la montura (`super.mobInteract` → `doPlayerRide` → `startRiding`) y la apertura de `MountablePetContainerMenu` con shift. El handler previo (`onInteractWithStick`) solo cancelaba con palo.
+- **Fix:** `MinionInteractionPolicy.decide(..., mountBearInteraction)` deja pasar solo al dueño con el pasivo (`SoulBear.isMountInteractionEnabled()` = `getMountBearLevel() > 0`); `SoulBear.mobInteract` delega de nuevo en `super.mobInteract` con pasivo y consume sin acción sin pasivo; el palo sigue despachando (`DESPAWN`). Worker Wisp, lobo, wisps, viaje/persistencia y balance intactos.
+- **Evidencia:** `MinionInteractionPolicyTest` 15 checks PASS; `SoulBearMountRuntimeProbe` → `SOUL_BEAR_MOUNT_RUNTIME PASS` (`mountedWithPassive=true`, `sneakOpenedMenu=true` → `MountablePetContainerMenu`, `lockedDidNotMount=true`, `bearAliveAfterLocked=true`, `playerCreative=false`). Reporte `build/visual-tests/reports/bear-mount-probe-20261230/soul-bear-mount-report.txt`; detalle en `autonomous-village/SOULBEAR-MOUNT-REGRESSION-FIX-2026-12-30.md`.
+
 ## Cierre de criterios de Fase 1 — 30-dic-2026 (tarde local)
 
 - **Interior y circulación PASS:** capturas 1280×720 con `SettlementInteriorCaptureProbe` en copia desechable de la semilla 42 (10 estaciones, 9 aceptadas: patio, camino, fachadas, interiores de ambos edificios, portón; 1 `NOT_ACCEPTED` descartada). Auditoría `tools/worldgen/settlement_walkability_audit.py`: 391/414 columnas caminables alcanzadas desde el interior del portón con puertas/portones abribles, incluyendo patio norte/sur e interiores de ambos edificios. Observaciones: abedul natural en el patio (no corta la conectividad) y hierba del terreno dentro del edificio derecho. Informe: `autonomous-village/PHASE1-INTERIOR-ROUNDTRIP-AND-ARCHER-TTK-2026-12-30.md`.
