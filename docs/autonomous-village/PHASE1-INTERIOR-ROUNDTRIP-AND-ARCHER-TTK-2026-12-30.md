@@ -2,7 +2,7 @@
 
 **Rama:** `feature/autonomous-village`  
 **Entorno:** Windows local (`D:\Documents\DevilRpg-autonomous`), OpenJDK 21.0.7 (Microsoft), Gradle Wrapper 8.8, Minecraft 1.21.1, NeoForge 21.1.249. Clientes lanzados directamente con la línea preparada por ModDevGradle (`clientRunVmArgs.txt` / `clientRunProgramArgs.txt`) y GameDirs desechables bajo `build/visual-tests/game/`; servidor dedicado headless para la verificación de recarga. Sin AegisDesk, sin entrada sintética (`SendKeys`, clics, ESC, foco) y sin mundo personal.  
-**Alcance:** cierra los criterios pendientes de **interior visual a nivel de suelo/circulación**, **round-trip de `core_spruce` en semilla nueva** y **matriz de tiempo de baja del arquero contra salud completa**. La Fase 1 sigue IN_PROGRESS solo por la ampliación del tag de biomas (decisión de producto, no implementada) y la persecución se documenta aparte en `AGGRESSIVE-ZOMBIE-PURSUIT-RUNTIME-2026-12-30.md`.
+**Alcance:** cierra los criterios pendientes de **interior visual a nivel de suelo/circulación**, **round-trip de `core_spruce` en semilla nueva** y **matriz de tiempo de baja del arquero contra salud completa**. La ampliación del tag de biomas se aprobó, ejecutó y validó después (17 biomas; ver `BIOME-TAG-EXPANSION-2026-12-30.md`), con lo que la **Fase 1 queda COMPLETA en sus criterios de aceptación medibles**. La persecución se documenta aparte en `AGGRESSIVE-ZOMBIE-PURSUIT-RUNTIME-2026-12-30.md`.
 
 ## 1. Interior visual a nivel de suelo y circulación — PASS
 

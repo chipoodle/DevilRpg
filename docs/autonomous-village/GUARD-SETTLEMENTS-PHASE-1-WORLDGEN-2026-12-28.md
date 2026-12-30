@@ -2,7 +2,8 @@
 
 **Fecha de trabajo:** 28-dic-2026  
 **Rama:** `feature/autonomous-village`  
-**Estado:** FASE 1 IN_PROGRESS — prototipo y colocación manual PASS; contratos estáticos PASS; `random_spread` PASS (8 semillas / 13,448 candidatos / 40,386 assertions); 17 `StructureStart` observados en tres muestras; gap local mínimo observado 1,088 bloques; materialización física de `core_spruce` y `core_dark_oak` PASS; worldgen natural fresco 3/3 guardias PASS; persistencia natural 3/3 UUID PASS tras descargar/reabrir; `GoalSelector` tras carga natural PASS (3/3, exactamente un `GuardCombatGoal` por entidad; sección 11.15); combate runtime básico PASS para espadachín y arquero con daño, muerte atribuida y progresión verificados en fixture controlada (sección 11.16). La precisión/tiempo de baja del arquero contra enemigos con salud completa queda como evaluación de balance no aceptada; la prueba F usó objetivo de arquero con 5/20 HP para verificar atribución de muerte. Round-trip manual PASS y validación NBT de celdas de colisión PASS. Capturas visuales exteriores aceptadas parcialmente desde norte, sur, oeste, este y vista elevada (sesión 30-dic-2026, sección 11.14); la cámara interior sigue NOT_ACCEPTED por obstrucción inmediata de hojas. Renderer aldeano/guardia PASS en comparación estática básica (sección 11.13), sin validar animaciones de combate. Solo aldeas están excluidas de forma declarativa; faltan muestras ampliadas de solapamientos con otras estructuras vanilla y más biomas/relieves.  
+**Estado vigente (30-dic-2026, tarde):** **FASE 1 COMPLETA EN SUS CRITERIOS DE ACEPTACIÓN MEDIBLES**. El tag de biomas fue ampliado de 9 a **17** biomas (decisión de producto aprobada el 30-dic-2026) y validado en tres semillas frescas: 147 candidatos, **40 asentamientos aceptados**, **14 en 6 biomas añadidos**, 0 intersecciones 3D observadas. Contrato `MilitarySettlementWorldgenContractTest`: **166 aserciones PASS**. Detalle en [BIOME-TAG-EXPANSION-2026-12-30.md](BIOME-TAG-EXPANSION-2026-12-30.md) y sección 14 de este informe. Las Fases 2/3 (reclutamiento/compañero), 4/5 y la resurrección siguen sin iniciar.  
+**Estado histórico del cuerpo de este informe (previo a la ampliación del tag):** FASE 1 IN_PROGRESS — prototipo y colocación manual PASS; contratos estáticos PASS; `random_spread` PASS (8 semillas / 13,448 candidatos / 40,386 assertions); 17 `StructureStart` observados en tres muestras; gap local mínimo observado 1,088 bloques; materialización física de `core_spruce` y `core_dark_oak` PASS; worldgen natural fresco 3/3 guardias PASS; persistencia natural 3/3 UUID PASS tras descargar/reabrir; `GoalSelector` tras carga natural PASS (3/3, exactamente un `GuardCombatGoal` por entidad; sección 11.15); combate runtime básico PASS para espadachín y arquero con daño, muerte atribuida y progresión verificados en fixture controlada (sección 11.16). La precisión/tiempo de baja del arquero contra enemigos con salud completa queda como evaluación de balance no aceptada; la prueba F usó objetivo de arquero con 5/20 HP para verificar atribución de muerte. Round-trip manual PASS y validación NBT de celdas de colisión PASS. Capturas visuales exteriores aceptadas parcialmente desde norte, sur, oeste, este y vista elevada (sesión 30-dic-2026, sección 11.14); la cámara interior sigue NOT_ACCEPTED por obstrucción inmediata de hojas. Renderer aldeano/guardia PASS en comparación estática básica (sección 11.13), sin validar animaciones de combate. Solo aldeas están excluidas de forma declarativa; faltan muestras ampliadas de solapamientos con otras estructuras vanilla y más biomas/relieves.  
 **Alcance de este documento:** registra el primer registro de estructura, el placement, el pool de plantillas, las dos plantillas NBT y la cobertura automatizada. No declara cerrada la Fase 1.
 
 ## 1. Resultado implementado
@@ -59,19 +60,27 @@ La exclusión actual sólo declara `minecraft:villages`. No debe afirmarse que e
 
 ## 4. Biomas elegibles
 
-El tag se compone con `replace: false` y acepta inicialmente:
+El tag se compone con `replace: false`. Tuvo una lista inicial de nueve biomas y, tras la aprobación del usuario del 30-dic-2026, **la lista vigente es de 17 biomas**:
 
 - `minecraft:plains`
 - `minecraft:sunflower_plains`
+- `minecraft:snowy_plains` (añadido)
 - `minecraft:forest`
 - `minecraft:flower_forest`
 - `minecraft:birch_forest`
 - `minecraft:old_growth_birch_forest`
+- `minecraft:dark_forest` (añadido)
+- `minecraft:grove` (añadido)
 - `minecraft:taiga`
+- `minecraft:snowy_taiga` (añadido)
 - `minecraft:old_growth_pine_taiga`
 - `minecraft:old_growth_spruce_taiga`
+- `minecraft:savanna` (añadido)
+- `minecraft:savanna_plateau` (añadido)
+- `minecraft:meadow` (añadido)
+- `minecraft:cherry_grove` (añadido)
 
-Océanos, océanos profundos, ríos, pantanos y manglares no están incluidos. La lista es un primer filtro por bioma, no una garantía de que cada candidato tenga una parcela plana o transitable. La adecuación del relieve debe revisarse en mundo real antes de ampliar biomas.
+Quedan fuera océanos, ríos, pantanos y manglares, playas, desiertos, badlands, junglas, `mushroom_fields`, picos/laderas nevadas y biomas `windswept` extremos. La lista es un filtro de bioma, no una garantía de una parcela plana o transitable; la colocación real sigue decidiendo la altura y la aceptación final. La ampliación, el contrato exacto y el muestreo real están en [BIOME-TAG-EXPANSION-2026-12-30.md](BIOME-TAG-EXPANSION-2026-12-30.md) y en la sección 14.
 
 ## 5. Contenido de las plantillas
 
@@ -680,14 +689,21 @@ La aceptación básica de combate ya no es un pendiente abierto de Fase 1. Perma
 
 - **Interior visual a nivel de suelo y circulación — PASS:** 10 estaciones de cámara con `SettlementInteriorCaptureProbe` en copia desechable de la plantilla de la semilla 42; 9 capturas aceptadas (patio desde el muro norte, vistas oblicuas, camino, fachadas con puertas/ventanas, interiores de ambos edificios y portón) y 1 `NOT_ACCEPTED` descartada (`courtyard-east`, cámara dentro del muro). `tools/worldgen/settlement_walkability_audit.py`: 414 columnas caminables, 391 alcanzadas desde el interior del portón con puertas/portones abribles, incluyendo patio norte/sur e interiores de ambos edificios. Observaciones: abedul natural dentro del patio (~2925, 72–79, -3678) que no corta la conectividad, y hierba del terreno dentro del edificio derecho (cosmética). Detalle y hashes: [PHASE1-INTERIOR-ROUNDTRIP-AND-ARCHER-TTK-2026-12-30.md](PHASE1-INTERIOR-ROUNDTRIP-AND-ARCHER-TTK-2026-12-30.md) §1.
 - **Round-trip natural `core_spruce` — PASS:** semilla 1000003, chunk (114,98); visita con cliente real → 3 guardias frescos (2 espadachines + 1 arquero); recarga en servidor dedicado (otro JVM) → mismos 3 UUID, roles/puestos 0/0, 1/1, 0/2, equipo completo, `loadedFromDisk=true` y exactamente 1 `GuardCombatGoal` por guardia. Hallazgo: `forceload` sin jugador no persiste entidades de estructura. Detalle: mismo informe §2.
-- **Biomas y relieve — cubiertos:** los 15 starts de las 3 semillas nuevas (1000003, 424242, 20261231) se reparten en 5 biomas: forest 5, plains 4, birch_forest 2, sunflower_plains 2, old_growth_birch_forest 2. 9 `core_spruce` + 6 `core_dark_oak`, 4 rotaciones, base Y 62..112 (techo 73..123). El tag de biomas no se amplió (decisión de producto no aprobada, no criterio medible pendiente).
+- **Biomas y relieve — cubiertos:** los 15 starts de las 3 semillas nuevas (1000003, 424242, 20261231) se reparten en 5 biomas: forest 5, plains 4, birch_forest 2, sunflower_plains 2, old_growth_birch_forest 2. 9 `core_spruce` + 6 `core_dark_oak`, 4 rotaciones, base Y 62..112 (techo 73..123). El tag se mantuvo en 9 biomas durante esta medición; después fue ampliado a 17 y validado de nuevo (sección 14).
 - **Arquero — MEDIDO:** matriz nueva en supervivencia contra Zombie de 20 HP (7/12/15.5 bloques × 3 réplicas, 1400 ticks): 8/9 bajas, todas por flecha del arquero, `otherDamageEvents=0`; precisión agrupada 7.2 % / 15.0 % / 31.6 %; TTK mediano 61.5 s / 36.9 s / 14.8 s; un caso a 7 bloques sin baja en la ventana (13.112 HP restantes). Detalle: mismo informe §3.
 - **Persecución de `AggressiveZombie` — PASS en fixture con LOS:** zombie ordinario `worldSiegeIndex=-1` (misma ruta `EntityType.create` del `CustomSpawner`) a 28.35 bloques con LOS adquiere objetivo en tick 20 y cierra a 17.66 bloques antes de ser abatido por los guardias del asentamiento; los 2 spawns naturales de la fixture (38–55 bloques) no tenían LOS y no adquirieron objetivo. Informe: [AGGRESSIVE-ZOMBIE-PURSUIT-RUNTIME-2026-12-30.md](AGGRESSIVE-ZOMBIE-PURSUIT-RUNTIME-2026-12-30.md).
 - **Validación de este cierre:** `compileJava compileTestJava guardContractTest guardRuntimeTest militarySettlementWorldgenContractTest militarySettlementPlacementDistributionTest` → `BUILD SUCCESSFUL in 1m 13s` (GuardContract 36, GuardRuntimeIntegration 214, MilitarySettlementWorldgen 136, PlacementDistribution 40,386 assertions); `lint` estricto PASS (`BUILD SUCCESSFUL in 57s`; Checkstyle main 497 archivos / 0 errores, test 142 archivos / 0 errores; log `build/tmp/closure-lint-20261230.log`).
-- **Estado:** Fase 1 cerrada en sus criterios de aceptación medibles. Queda como decisión de producto no aprobada ampliar el tag de biomas; **Fases 2/3 (reclutamiento/compañero) y resurrección siguen sin iniciar**.
+- **Estado:** Fase 1 completa en sus criterios de aceptación medibles. La ampliación del tag de biomas quedó aprobada, ejecutada y validada (sección 14); **Fases 2/3 (reclutamiento/compañero), 4/5 y resurrección siguen sin iniciar**.
 
+## 14. Ampliación del tag de biomas — aprobada y validada (30-dic-2026, tarde)
 
-
+- **Cambio:** `military_settlement` pasa de 9 a **17 biomas**. Añadidos: `snowy_plains`, `dark_forest`, `grove`, `snowy_taiga`, `savanna`, `savanna_plateau`, `meadow` y `cherry_grove`. Se mantienen fuera océanos, ríos, pantanos/manglares, playas, desiertos, badlands, junglas, `mushroom_fields`, picos/laderas nevadas y biomas `windswept` extremos.
+- **Contrato:** `MilitarySettlementWorldgenContractTest` fija el conjunto exacto de 17 biomas, 26 descartes y prohíbe entradas extra. Resultado: `MILITARY_SETTLEMENT_WORLDGEN_TEST: OK (166 assertions)`.
+- **Worldgen real:** tres semillas frescas (`42`, `1000003`, `424242`), 49 candidatos `random_spread` por semilla, 147 candidatos en total. Resultado: **40 asentamientos aceptados**, **14 en 6 de los biomas añadidos** (`savanna` 6, `cherry_grove` 2, `dark_forest` 2, `grove` 2, `snowy_plains` 1, `snowy_taiga` 1); `meadow` y `savanna_plateau` quedaron permitidos por el contrato pero no aparecieron en la muestra. Los 40 starts incluyen ambas plantillas (23 `core_spruce`, 17 `core_dark_oak`), las cuatro rotaciones y base Y 62..134.
+- **Solapamientos observados en esos mundos:** 40 starts militares únicos frente a 986 starts vanilla con BB presentes en las regiones escaneadas; **0 intersecciones 3D**, con 2 pares subterráneos a <16 bloques (mineshafts a 14.0 y 15.0 bloques por debajo de la base, con solape de huella XZ). La exclusión declarativa no cambió y sigue siendo solo `minecraft:villages`; no se hizo una pasada global nueva de vecindad ±6 chunks ni una auditoría global de densidad.
+- **Límites:** la muestra cubre 6 de los 8 biomas añadidos y no juzga a pie accesibilidad/encaje visual en cada start; la ampliación puede aumentar posiciones aceptadas al eliminar el filtro de bioma, sin cambiar spacing/separation.
+- **Informe completo y evidencia:** [BIOME-TAG-EXPANSION-2026-12-30.md](BIOME-TAG-EXPANSION-2026-12-30.md).
+- **Estado:** Fase 1 completa; Fases 2/3, 4/5 y resurrección sin iniciar.
 
 
 

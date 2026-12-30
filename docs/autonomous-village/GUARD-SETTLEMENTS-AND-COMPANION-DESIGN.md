@@ -1,7 +1,7 @@
 # Diseño funcional y técnico — Asentamientos militares y guardia compañero
 
 **Fecha de aprobación del diseño:** 27-dic-2026  
-**Estado:** DISEÑO GENERAL CONFIRMADO; FASE 1 (WORLDGEN) EN CURSO; COMPAÑERO, EQUIPO Y ÁRBOLES NO IMPLEMENTADOS  
+**Estado:** DISEÑO GENERAL CONFIRMADO; FASE 1 (WORLDGEN) COMPLETA EN CRITERIOS MEDIBLES (TAG DE BIOMAS AMPLIADO A 17 Y VALIDADO); COMPAÑERO, EQUIPO Y ÁRBOLES NO IMPLEMENTADOS  
 **Proyecto:** DevilRPG — Minecraft 1.21.1 / NeoForge 21.1.249  
 **Rama canónica:** `feature/autonomous-village`  
 **Documento de seguimiento:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)  
@@ -188,6 +188,8 @@ Propuesta inicial:
 - Asegurar que el asentamiento tenga suelo utilizable y que la puerta conecte con terreno transitable.
 - Adaptar la base y la empalizada al relieve local; no aplanar una superficie gigantesca.
 - No destruir construcciones de jugador ni colocar una estructura si la adaptación exige reemplazar grandes volúmenes ajenos.
+
+**Cobertura de biomas confirmada (30-dic-2026):** el usuario aprobó ampliar el tag `#devilrpg:has_structure/military_settlement`. La lista vigente tiene **17 biomas**: `plains`, `sunflower_plains`, `snowy_plains`, `forest`, `flower_forest`, `birch_forest`, `old_growth_birch_forest`, `dark_forest`, `grove`, `taiga`, `snowy_taiga`, `old_growth_pine_taiga`, `old_growth_spruce_taiga`, `savanna`, `savanna_plateau`, `meadow` y `cherry_grove`. Quedan fuera océanos, ríos, pantanos/manglares, playas, desiertos, badlands, junglas, `mushroom_fields`, picos/laderas nevadas y biomas `windswept` extremos. Sigue siendo un filtro de bioma, no una garantía de terreno practicable. Evidencia: [BIOME-TAG-EXPANSION-2026-12-30.md](BIOME-TAG-EXPANSION-2026-12-30.md).
 
 La exclusión de aldeas vanilla es una recomendación para reducir confusión visual y solapamiento, no una autorización para cambiar su generación.
 
@@ -778,6 +780,7 @@ Los resultados deben etiquetarse `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Una comp
 | Árboles Guerrero/Arquero/Mago | Cuatro hitos (niveles 1/3/6/9), dos opciones excluyentes por hito; propuesta detallada en 9.2–9.5, números provisionales | PROPUESTA BASE DOCUMENTADA; requiere balance runtime |
 | Equipamiento extra | Definir pociones, tótems, comida y encantamientos después | POR DEFINIR |
 | Densidad de asentamientos | Probar spacing 80 / separation 40 | PROPUESTA BASE |
+| Cobertura de biomas | Tag ampliado a 17 biomas y validado en mundo real (40 starts, 14 en 6 biomas añadidos); `meadow` y `savanna_plateau` permitidos pero no observados en la muestra | CONFIRMADO 30-dic-2026; ampliación de cobertura adicional sujeta a nueva decisión |
 | Dimensiones | Overworld primero | PROPUESTA BASE |
 | Resurrección | Cualquier asentamiento como lugar de ritual | PROPUESTA; REQUIERE CIERRE |
 | Coste/penalización de resurrección | No inventar hasta decidir | POR DEFINIR |

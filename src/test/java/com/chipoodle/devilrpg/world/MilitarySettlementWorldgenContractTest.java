@@ -86,27 +86,60 @@ public final class MilitarySettlementWorldgenContractTest {
         JsonArray values = tag.getAsJsonArray("values");
         Set<String> biomes = new HashSet<>();
         values.forEach(value -> biomes.add(value.getAsString()));
-        for (String allowed : List.of(
+        Set<String> expected = Set.of(
                 "minecraft:plains",
                 "minecraft:sunflower_plains",
+                "minecraft:snowy_plains",
                 "minecraft:forest",
                 "minecraft:flower_forest",
                 "minecraft:birch_forest",
                 "minecraft:old_growth_birch_forest",
+                "minecraft:dark_forest",
+                "minecraft:grove",
                 "minecraft:taiga",
+                "minecraft:snowy_taiga",
                 "minecraft:old_growth_pine_taiga",
-                "minecraft:old_growth_spruce_taiga")) {
+                "minecraft:old_growth_spruce_taiga",
+                "minecraft:savanna",
+                "minecraft:savanna_plateau",
+                "minecraft:meadow",
+                "minecraft:cherry_grove");
+        for (String allowed : expected) {
             check(biomes.contains(allowed), "allowed settlement biome present: " + allowed);
         }
         for (String excluded : List.of(
                 "minecraft:ocean",
                 "minecraft:deep_ocean",
+                "minecraft:frozen_ocean",
                 "minecraft:river",
                 "minecraft:swamp",
                 "minecraft:mangrove_swamp",
-                "minecraft:deep_frozen_ocean")) {
+                "minecraft:deep_frozen_ocean",
+                "minecraft:beach",
+                "minecraft:snowy_beach",
+                "minecraft:desert",
+                "minecraft:badlands",
+                "minecraft:eroded_badlands",
+                "minecraft:wooded_badlands",
+                "minecraft:jungle",
+                "minecraft:sparse_jungle",
+                "minecraft:bamboo_jungle",
+                "minecraft:windswept_hills",
+                "minecraft:windswept_gravelly_hills",
+                "minecraft:windswept_forest",
+                "minecraft:windswept_savanna",
+                "minecraft:frozen_peaks",
+                "minecraft:jagged_peaks",
+                "minecraft:stony_peaks",
+                "minecraft:snowy_slopes",
+                "minecraft:ice_spikes",
+                "minecraft:mushroom_fields")) {
             check(!biomes.contains(excluded), "unsuitable biome is not explicitly allowed: " + excluded);
         }
+        check(biomes.size() == expected.size(),
+                "biome tag contains no accidental extra entries: " + biomes.size());
+        check(biomes.equals(expected),
+                "biome tag is exactly the reviewed set of " + expected.size() + " biomes");
     }
 
     private static void templatePoolContract() throws Exception {

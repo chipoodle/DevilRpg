@@ -5,6 +5,8 @@
 **Entorno:** Windows local (`D:\Documents\DevilRpg-autonomous`), OpenJDK 21.0.7 (Microsoft), Gradle Wrapper 8.8, Minecraft 1.21.1, NeoForge 21.1.249. Servidor dedicado headless con GameDirs desechables bajo `build/overlap-lab/`. No se usó AegisDesk, Xvfb, cliente gráfico ni mundo personal.  
 **Clasificación:** **MEDIDO — 0 intersecciones 3D en la muestra**; la Fase 1 sigue **IN_PROGRESS** (no se cierra por este bloque).
 
+> **Addendum posterior (30-dic-2026, tarde):** este informe mide la selección de **9 biomas** anterior a la ampliación aprobada. Después el tag pasó a **17 biomas**; la validación nueva en tres semillas frescas (40 asentamientos, 14 en biomas añadidos) observó **0 intersecciones 3D**, gap 3D mínimo **14.0 bloques** y 2 pares subterráneos con gap <16 (mineshafts a 14.0 y 15.0 bloques). Esos resultados y sus límites están en [BIOME-TAG-EXPANSION-2026-12-30.md](BIOME-TAG-EXPANSION-2026-12-30.md). Los recuentos de abajo se conservan como evidencia histórica de la selección de 9 biomas y no deben presentarse como medición de la selección ampliada. La exclusión declarativa sigue siendo solo `minecraft:villages`; la cobertura nueva no es una garantía global.
+
 ## 1. Qué se midió
 
 Se amplió el criterio pendiente «revisar solapamiento con estructuras vanilla distintas de aldeas» (informe de Fase 1, secciones 9 y 11.11) con dos fuentes:
