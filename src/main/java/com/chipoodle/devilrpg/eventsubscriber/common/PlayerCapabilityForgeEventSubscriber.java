@@ -421,6 +421,13 @@ public class PlayerCapabilityForgeEventSubscriber {
             return;
         }
 
+        // The respawned client player has a fresh unsynchronized auxiliary attachment.
+        PlayerAuxiliaryCapabilityInterface auxiliary =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
+        if (auxiliary != null) {
+            auxiliary.syncToClient(player);
+        }
+
         // Aviso de la experiencia que se perdió al morir (la calculó restoreNinetyPercentXp en el Clone).
         String deathXpMessage = PENDING_DEATH_XP_MESSAGE.remove(player.getUUID());
         if (deathXpMessage != null) {
@@ -431,6 +438,15 @@ public class PlayerCapabilityForgeEventSubscriber {
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         Player player = event.getEntity();
+        if (!player.level().isClientSide) {
+            // The client may recreate its LocalPlayer during a dimension transition.
+            // Re-send the persisted Dome of Vines timestamp so its HUD stays in sync.
+            PlayerAuxiliaryCapabilityInterface auxiliary =
+                    IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
+            if (auxiliary != null) {
+                auxiliary.syncToClient(player);
+            }
+        }
 
         // Los efectos pasivos se reaplican directamente en el servidor. No se envía un payload C2S:
         // la activación pasiva ya no tiene un canal de red independiente.
@@ -675,6 +691,14 @@ public class PlayerCapabilityForgeEventSubscriber {
         if (player.level().isClientSide || player instanceof FakePlayer) {
             return;
         }
+
+        // Restore the persisted Dome of Vines expiry on the client after reconnecting.
+        PlayerAuxiliaryCapabilityInterface auxiliary =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
+        if (auxiliary != null) {
+            auxiliary.syncToClient(player);
+        }
+
         MINION_TRANSFER_DUE.remove(player.getUUID());
         releaseMinionChunkTickets(player.getUUID());
         MINION_RESYNC_DUE.remove(player.getUUID());

@@ -54,46 +54,51 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
                 && player.level().getBlockState(newBlockpos).getBlock().equals(Blocks.AIR);*/
 
         boolean hasSeeds = super.arePreconditionsMetBeforeConsumingResource(player);
-        boolean shelterEnabled = parentCapability.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
-
-        return isCooldownReady(player) && (!shelterEnabled || isShelterCooldownReady(player)) && /*canPlace &&*/ hasSeeds;
+        return isCooldownReady(player) && /*canPlace &&*/ hasSeeds;
     }
 
     @Override
     public void execute(Level levelIn, Player player, HashMap<String, String> parameters) {
-        boolean shelterCooldownRequired = parentCapability.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
-        if (isCooldownReady(player) && (!shelterCooldownRequired || isShelterCooldownReady(player))) {
-            if (!levelIn.isClientSide) {
-                Random rand = new Random();
-                levelIn.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.CHICKEN_EGG, SoundSource.NEUTRAL, 0.5F,
-                        0.4F / (rand.nextFloat() * 0.4F + 0.8F));
-
-                PlayerSkillCapabilityInterface skillCap = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerSkillCapability.INSTANCE);
-                boolean shelterEnabled = skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
-                if (shelterEnabled) {
-                    long expiresAt = SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(System.currentTimeMillis());
-                    PlayerAuxiliaryCapabilityInterface auxiliary = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
-                    auxiliary.setSoulShieldVineShelterCooldownExpiresAt(expiresAt);
-                    player.setData(ModCapabilities.PLAYER_AUXILIARY, auxiliary);
-                }
-                //setVine(levelIn, player, skillCap);
-                createDome(levelIn, player, skillCap);
-                if (shelterEnabled) {
-                    player.getCooldowns().addCooldown(icon.getItem(), (int) SHELTER_DURATION_TICKS);
-                } else {
-                    applyCooldown(player, 20);
-                }
-            }
+        if (!isCooldownReady(player) || levelIn.isClientSide) {
+            return;
         }
+
+        PlayerSkillCapabilityInterface skillCap =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerSkillCapability.INSTANCE);
+        boolean shelterEnabled = skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0;
+        long domeLifetimeTicks = SoulShieldVineShelterPolicy.domeLifetimeTicks(
+                skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE), shelterEnabled);
+        long invocationGameTime = levelIn.getGameTime();
+        long invocationRealTime = System.currentTimeMillis();
+
+        Random rand = new Random();
+        levelIn.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.CHICKEN_EGG, SoundSource.NEUTRAL, 0.5F,
+                0.4F / (rand.nextFloat() * 0.4F + 0.8F));
+
+        long expiresAt = SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(
+                invocationRealTime, domeLifetimeTicks);
+        PlayerAuxiliaryCapabilityInterface auxiliary =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
+        auxiliary.setDomeOfVinesCooldownExpiresAt(expiresAt);
+        player.setData(ModCapabilities.PLAYER_AUXILIARY, auxiliary);
+        auxiliary.syncToClient(player);
+
+        // Dome of Vines is the sole plant skill that keeps its one-active-dome limit in creative too.
+        player.getCooldowns().addCooldown(cooldownItem(), (int) domeLifetimeTicks);
+        createDome(levelIn, player, skillCap, invocationGameTime, invocationRealTime);
     }
 
-    private boolean isShelterCooldownReady(Player player) {
-        PlayerAuxiliaryCapabilityInterface auxiliary = IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
-        return SoulShieldVineShelterPolicy.isCooldownReady(System.currentTimeMillis(), auxiliary.getSoulShieldVineShelterCooldownExpiresAt());
+    @Override
+    protected boolean isCooldownReady(Player player) {
+        PlayerAuxiliaryCapabilityInterface auxiliary =
+                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerAuxiliaryCapability.INSTANCE);
+        return SoulShieldVineShelterPolicy.isCooldownReady(
+                System.currentTimeMillis(), auxiliary.getDomeOfVinesCooldownExpiresAt());
     }
 
-    private void createDome(Level level, Player playerIn, PlayerSkillCapabilityInterface skillCap) {
+    private void createDome(Level level, Player playerIn, PlayerSkillCapabilityInterface skillCap,
+                             long invocationGameTime, long invocationRealTime) {
         BlockPos playerBlockPos = playerIn.blockPosition();
         SoulShieldVineBlock createdBlock = ModBlocks.SOUL_SHIELD_VINE_BLOCK.get();
         int radius = 2 + skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_RADIUS);
@@ -102,8 +107,6 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
         // El refugio necesita espacio para cama de dos bloques, mesa y circulación.
         if (shelterEnabled) radius = SoulShieldVineShelterPolicy.effectiveRadius(radius);
         UUID invocationId = shelterEnabled ? UUID.randomUUID() : null;
-        long invocationGameTime = level.getGameTime();
-        long invocationRealTime = System.currentTimeMillis();
 
 
         // Consumir una semilla del inventario
@@ -145,6 +148,8 @@ public class SkillSoulShieldVine extends AbstractSkillSeedsInInventoryExecutor {
                                 shieldBE.setSkillLevel(skillPoints);
                                 if (shelterEnabled) {
                                     shieldBE.setShelterLifetime(invocationId, invocationGameTime, invocationRealTime, SHELTER_DURATION_TICKS);
+                                } else {
+                                    shieldBE.setDomeLifetime(invocationGameTime, invocationRealTime);
                                 }
                             }
                         }

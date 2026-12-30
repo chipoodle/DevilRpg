@@ -7,11 +7,9 @@ import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapability;
 import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapabilityInterface;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
-import com.chipoodle.devilrpg.init.ModDamageTypes;
 import com.chipoodle.devilrpg.util.IRenderUtilities;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -649,20 +647,9 @@ public abstract class SoulWisp extends TamableAnimal implements ITamableEntity, 
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand hand) {
-        if (this.getOwner() != null && player == this.getOwner() && hand == InteractionHand.OFF_HAND) {
-            if (this.isOwnedBy(player) || this.isTame()) {
-                DamageSource damagesource = new DamageSource(
-                        this.level()
-                                .registryAccess()
-                                .registryOrThrow(Registries.DAMAGE_TYPE)
-                                .getHolderOrThrow(ModDamageTypes.MINION_DEATH));
-                this.die(damagesource);
-                return InteractionResult.SUCCESS;
-            }
-        }
-
-
-        return InteractionResult.PASS;
+        // Wisps never despawn through the vanilla offhand fallback. The stick-only server
+        // interaction handler owns dismissal for every minion type.
+        return InteractionResult.sidedSuccess(this.level().isClientSide);
     }
 
     static class WispLookControl extends LookControl {

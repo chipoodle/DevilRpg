@@ -782,28 +782,8 @@ public class SoulBear extends AbstractChestedHorse implements ITamableEntity, IS
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand interactionHand) {
-        // El detalle de la interacción, a DEBUG (antes salía en INFO cada vez que le dabas al oso).
-        DevilRpg.LOGGER.debug("----------------------->mobInteract mountBear:{}. this.isVehicle(): {}", getMountBearLevel(), this.isVehicle());
-        if (getMountBearLevel() <= 0) {
-            return InteractionResult.PASS;
-        }
-
-        boolean flag = !this.isBaby() && this.isTame() && player.isSecondaryUseActive();
-        if (!this.isVehicle() && !flag) {
-            ItemStack itemstack = player.getItemInHand(interactionHand);
-            if (!itemstack.isEmpty()) {
-                if (this.isFood(itemstack)) {
-                    return this.fedFood(player, itemstack);
-                }
-
-                if (!this.isTame()) {
-                    this.makeMad();
-                    return InteractionResult.sidedSuccess(this.level().isClientSide);
-                }
-            }
-
-        }
-        return super.mobInteract(player, interactionHand);
+        // Summoned minions have one right-click command: dismiss with a stick.
+        return InteractionResult.sidedSuccess(this.level().isClientSide);
     }
 
 

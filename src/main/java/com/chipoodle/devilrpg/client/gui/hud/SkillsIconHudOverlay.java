@@ -2,12 +2,16 @@ package com.chipoodle.devilrpg.client.gui.hud;
 
 import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.capability.IGenericCapability;
+import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapability;
+import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInterface;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapability;
 import com.chipoodle.devilrpg.capability.skill.PlayerSkillCapabilityInterface;
 import com.chipoodle.devilrpg.client.gui.scrollableskillscreen.SkillElement;
 import com.chipoodle.devilrpg.eventsubscriber.client.ClientModKeyInputEventSubscriber;
 import com.chipoodle.devilrpg.skillsystem.AbstractSkillExecutor;
 import com.chipoodle.devilrpg.skillsystem.AbstractSkillSeedsInInventoryExecutor;
+import com.chipoodle.devilrpg.skillsystem.PlantSkillCooldownGroupPolicy;
+import com.chipoodle.devilrpg.skillsystem.skillinstance.SoulShieldVineShelterPolicy;
 import com.chipoodle.devilrpg.util.PowerEnum;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import net.minecraft.client.Minecraft;
@@ -69,7 +73,8 @@ public class SkillsIconHudOverlay {
                     continue; // arbol de skills no disponible: no dibujar esta ranura
                 }
             }
-            Item item = Objects.requireNonNull(skillElementByEnum.getDisplay()).getIcon().getItem();
+            Item iconItem = Objects.requireNonNull(skillElementByEnum.getDisplay()).getIcon().getItem();
+            Item item = PlantSkillCooldownGroupPolicy.cooldownItemFor(aSkillEnum, iconItem);
             String keyName = ClientModKeyInputEventSubscriber.KeyEvent.getKeyName(power);
 
             ResourceLocation resourceLocation = skillCap.getImagesOfSkills().getOrDefault(aSkillEnum, EMPTY_POWER_IMAGE_RESOURCE);
@@ -83,8 +88,23 @@ public class SkillsIconHudOverlay {
             // Posicionamiento ajustado (solo cuenta ranuras con skill, de ahí que `i` se incremente al final)
             int x = (screenWidth - INITIAL_X) + (i * ICON_SPACING);
             int y = screenHeight - BASE_Y_OFFSET;
-            boolean onCooldown = player.getCooldowns().isOnCooldown(item);
-            float cooldownPercent = player.getCooldowns().getCooldownPercent(item, 0);
+            boolean onCooldown;
+            float cooldownPercent;
+            if (aSkillEnum == SkillEnum.SOULSHIELDVINE) {
+                PlayerAuxiliaryCapabilityInterface auxiliary = IGenericCapability.getUnwrappedPlayerCapability(
+                        player, PlayerAuxiliaryCapability.INSTANCE);
+                long totalMillis = SoulShieldVineShelterPolicy.cooldownDurationMillis(
+                        skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE),
+                        skillCap.getSkillsPoints(SkillEnum.SOULSHIELDVINE_SHELTER) > 0);
+                long remainingMillis = auxiliary == null ? 0L
+                        : Math.max(0L, auxiliary.getDomeOfVinesCooldownExpiresAt() - System.currentTimeMillis());
+                onCooldown = remainingMillis > 0L;
+                cooldownPercent = totalMillis <= 0L ? 0.0F
+                        : Math.min(1.0F, remainingMillis / (float) totalMillis);
+            } else {
+                onCooldown = player.getCooldowns().isOnCooldown(item);
+                cooldownPercent = player.getCooldowns().getCooldownPercent(item, 0);
+            }
             float color = 1f - (cooldownPercent) / 1.5f;
 
             // Renderizar icono (la caja oscura empty-box ya no se pinta nunca en el HUD).

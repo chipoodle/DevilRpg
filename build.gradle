@@ -15,6 +15,12 @@ plugins {
 def gradleHomeForRunMetadata = gradle.gradleUserHomeDir.absolutePath.replace('\\', '/')
 if (gradleHomeForRunMetadata.startsWith('/tmp/aegisdesk-home/') ||
         gradleHomeForRunMetadata.contains('/build/visual-tests/gradle-user-home')) {
+    // NeoForm, Checkstyle and visual runClient builds generate thousands of files.
+    // /workspace is a Windows-backed 9p mount; keep every AegisDesk build output on Linux-local storage.
+    layout.buildDirectory.set(new File('/tmp/aegisdesk-build-output/devilrpg/gradle-build'))
+}
+if (gradleHomeForRunMetadata.startsWith('/tmp/aegisdesk-home/') ||
+        gradleHomeForRunMetadata.contains('/build/visual-tests/gradle-user-home')) {
     // The Windows-backed /workspace mount cannot reliably set POSIX directory modes when resources are copied.
     // Keep AegisDesk's processed resources in Linux tmp storage; source resources stay in the repository.
     gradle.projectsEvaluated {
@@ -23,7 +29,7 @@ if (gradleHomeForRunMetadata.startsWith('/tmp/aegisdesk-home/') ||
         tasks.findByName('processResources')?.destinationDir = aegisDeskResources
 
         // Apply after ModDevGradle has configured its tasks; its defaults must not overwrite these paths.
-        def aegisDeskModdevDir = layout.buildDirectory.dir('aegisdesk/moddev')
+        def aegisDeskModdevDir = layout.buildDirectory.dir('moddev')
         [
                 client: 'Client',
                 data: 'Data',
@@ -678,6 +684,9 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.SoulWolfHealthPolicyTest',
                 'com.chipoodle.devilrpg.blockentity.SoulLichenOwnerPolicyTest',
                 'com.chipoodle.devilrpg.entity.MinionHealthPreservationPolicyTest',
+                'com.chipoodle.devilrpg.entity.MinionInteractionPolicyTest',
+                'com.chipoodle.devilrpg.entity.PlantSkillCooldownGroupPolicyTest',
+                'com.chipoodle.devilrpg.entity.WerewolfBlockInteractionPolicyTest',
                 'com.chipoodle.devilrpg.entity.AttackerThreatPolicyTest',
                 'com.chipoodle.devilrpg.entity.AttackerRetreatPolicyTest',
                 'com.chipoodle.devilrpg.entity.AttackerRetreatTelemetryTest',
@@ -748,6 +757,7 @@ tasks.register('policyTest') {
                 'com.chipoodle.devilrpg.entity.nav.NavSearchBaselineTest',
                 'com.chipoodle.devilrpg.entity.nav.NavGoalMetricTest',
                 'com.chipoodle.devilrpg.entity.nav.NavClimbPolicyTest',
+                'com.chipoodle.devilrpg.entity.nav.AggressiveZombieTerrainMutationPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavDropColumnPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavActionApproachPolicyTest',
                 'com.chipoodle.devilrpg.entity.nav.NavRecoveryGuardPolicyTest',
@@ -872,4 +882,28 @@ tasks.register('shelterPlacementPolicyTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.chipoodle.devilrpg.blockentity.SoulShieldVineShelterPolicyTest'
+}
+
+tasks.register('plantSkillCooldownGroupPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Validates shared plant, Dome of Vines and Soul Lichen cooldown groups.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.entity.PlantSkillCooldownGroupPolicyTest'
+}
+
+tasks.register('minionInteractionPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Validates no-op right-click, stick dismissal and Worker Wisp tool interaction routing.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.entity.MinionInteractionPolicyTest'
+}
+
+tasks.register('werewolfBlockInteractionPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Validates the temporary shelter interaction exceptions during werewolf transformation.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.entity.WerewolfBlockInteractionPolicyTest'
 }

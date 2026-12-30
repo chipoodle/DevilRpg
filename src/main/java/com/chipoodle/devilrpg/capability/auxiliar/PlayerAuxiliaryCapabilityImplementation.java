@@ -16,7 +16,7 @@ public class PlayerAuxiliaryCapabilityImplementation implements PlayerAuxiliaryC
     protected boolean werewolfAttack = false;
     protected boolean werewolfTransformation = false;
     protected boolean swingingMainHand = false;
-    protected long soulShieldVineShelterCooldownExpiresAt = 0L;
+    protected long domeOfVinesCooldownExpiresAt = 0L;
 
     protected Vec3 spawnPoint = null;
     protected Vec3 anchorPoint = null;
@@ -29,13 +29,20 @@ public class PlayerAuxiliaryCapabilityImplementation implements PlayerAuxiliaryC
     protected final java.util.Set<Integer> aldeasReveladas = new java.util.HashSet<>();
 
     @Override
-    public long getSoulShieldVineShelterCooldownExpiresAt() {
-        return soulShieldVineShelterCooldownExpiresAt;
+    public long getDomeOfVinesCooldownExpiresAt() {
+        return domeOfVinesCooldownExpiresAt;
     }
 
     @Override
-    public void setSoulShieldVineShelterCooldownExpiresAt(long expiresAtMillis) {
-        soulShieldVineShelterCooldownExpiresAt = Math.max(0L, expiresAtMillis);
+    public void setDomeOfVinesCooldownExpiresAt(long expiresAtMillis) {
+        domeOfVinesCooldownExpiresAt = Math.max(0L, expiresAtMillis);
+    }
+
+    @Override
+    public void syncToClient(Player player) {
+        if (player instanceof ServerPlayer serverPlayer && !player.level().isClientSide) {
+            sendAuxiliaryChangesToClient(serverPlayer);
+        }
     }
 
     @Override
@@ -168,7 +175,9 @@ public class PlayerAuxiliaryCapabilityImplementation implements PlayerAuxiliaryC
         CompoundTag nbt = new CompoundTag();
         nbt.putBoolean("werewolfAttack", werewolfAttack);
         nbt.putBoolean("werewolfTransformation", werewolfTransformation);
-        nbt.putLong("soulShieldVineShelterCooldownExpiresAt", soulShieldVineShelterCooldownExpiresAt);
+        nbt.putLong("domeOfVinesCooldownExpiresAt", domeOfVinesCooldownExpiresAt);
+        // Keep the legacy key during the transition so older builds can still read the timestamp.
+        nbt.putLong("soulShieldVineShelterCooldownExpiresAt", domeOfVinesCooldownExpiresAt);
         //no es necesario persistir que mano está moviendose
         //nbt.putBoolean("swingingMainHand", swingingMainHand);
         if (spawnPoint != null) {
@@ -198,7 +207,9 @@ public class PlayerAuxiliaryCapabilityImplementation implements PlayerAuxiliaryC
     public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
         werewolfAttack = nbt.getBoolean("werewolfAttack");
         werewolfTransformation = nbt.getBoolean("werewolfTransformation");
-        soulShieldVineShelterCooldownExpiresAt = nbt.getLong("soulShieldVineShelterCooldownExpiresAt");
+        domeOfVinesCooldownExpiresAt = nbt.contains("domeOfVinesCooldownExpiresAt")
+                ? nbt.getLong("domeOfVinesCooldownExpiresAt")
+                : nbt.getLong("soulShieldVineShelterCooldownExpiresAt");
         //no es necesario leer que mano está moviendose
         //swingingMainHand = nbt.getBoolean("swingingMainHand");
         // Verificar si existe el campo "spawnPoint" antes de deserializar

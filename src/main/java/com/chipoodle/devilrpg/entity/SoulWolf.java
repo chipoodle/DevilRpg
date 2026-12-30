@@ -279,7 +279,7 @@ public class SoulWolf extends Wolf implements ITamableEntity, ISoulEntity, Power
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player playerIn, @NotNull InteractionHand hand) {
-        return InteractionResult.PASS;
+        return InteractionResult.sidedSuccess(this.level().isClientSide);
     }
 
     @Override

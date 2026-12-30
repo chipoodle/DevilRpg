@@ -1,6 +1,10 @@
 package com.chipoodle.devilrpg.skillharness;
 
 import com.chipoodle.devilrpg.DevilRpg;
+import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapability;
+import com.chipoodle.devilrpg.capability.auxiliar.PlayerAuxiliaryCapabilityInterface;
+import com.chipoodle.devilrpg.entity.container.ShelterCraftingMenu;
+import com.chipoodle.devilrpg.init.ModBlocks;
 import com.chipoodle.devilrpg.blockentity.TemporaryShelterBlockEntity;
 import com.chipoodle.devilrpg.capability.mana.PlayerManaCapability;
 import com.chipoodle.devilrpg.capability.mana.PlayerManaCapabilityInterface;
@@ -15,10 +19,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,6 +33,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -42,7 +50,8 @@ import java.util.List;
  * Runs only when -Dskills.scenario=shelter-bed-sleep is supplied to runClient.
  * It waits for the integrated server's real connected ServerPlayer, activates the
  * actual SoulShieldVine shelter skill, waits until vanilla's sky state is night,
- * and dispatches the same BlockState interaction used by a right-click.
+ * posts real NeoForge RightClickBlock events while the player is transformed, and then
+ * dispatches the accepted BlockState interactions to validate the crafting menu and sleep.
  */
 @EventBusSubscriber(modid = DevilRpg.MODID)
 public final class ShelterBedSleepHarness {
@@ -54,6 +63,13 @@ public final class ShelterBedSleepHarness {
     private static BlockPos center;
     private static BlockPos bedFoot;
     private static BlockPos bedHead;
+    private static BlockPos tablePos;
+    private static boolean werewolfTransformationActiveDuringInteraction;
+    private static boolean tableRightClickAllowed;
+    private static boolean tableMenuOpened;
+    private static boolean bedRightClickAllowed;
+    private static boolean ordinaryBlockRightClickBlocked;
+    private static boolean occupiedHandBlocked;
     private static Path outputDirectory;
     private static int ticks;
     private static int checks;
@@ -159,11 +175,14 @@ public final class ShelterBedSleepHarness {
         mana.setMana(100.0F, player);
         skills.triggerAction(player, PowerEnum.POWER1);
 
+        tablePos = center.offset(-1, 0, 0);
         bedFoot = center.offset(1, 0, 0);
         bedHead = center.offset(2, 0, 0);
-        require(level.getBlockState(bedFoot).is(com.chipoodle.devilrpg.init.ModBlocks.SHELTER_BED_BLOCK.get()),
+        require(level.getBlockState(tablePos).is(ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK.get()),
+                "production skill placed the temporary crafting table");
+        require(level.getBlockState(bedFoot).is(ModBlocks.SHELTER_BED_BLOCK.get()),
                 "production skill placed the temporary bed foot");
-        require(level.getBlockState(bedHead).is(com.chipoodle.devilrpg.init.ModBlocks.SHELTER_BED_BLOCK.get()),
+        require(level.getBlockState(bedHead).is(ModBlocks.SHELTER_BED_BLOCK.get()),
                 "production skill placed the temporary bed head");
         require(level.getBlockEntity(bedFoot) instanceof TemporaryShelterBlockEntity
                         && level.getBlockEntity(bedHead) instanceof TemporaryShelterBlockEntity,
@@ -183,12 +202,65 @@ public final class ShelterBedSleepHarness {
 
     private static void verifyBedInteraction() throws Exception {
         running = false;
-        BlockState footState = level.getBlockState(bedFoot);
-        BlockHitResult hit = new BlockHitResult(
-                new Vec3(bedFoot.getX() + 0.5D, bedFoot.getY() + 0.5D, bedFoot.getZ() + 0.5D),
-                Direction.UP, bedFoot, false);
-        InteractionResult interaction = footState.useWithoutItem(level, player, hit);
+        PlayerAuxiliaryCapabilityInterface auxiliary =
+                player.getData(PlayerAuxiliaryCapability.INSTANCE);
+        require(auxiliary != null, "connected ServerPlayer has the auxiliary capability");
+        if (auxiliary == null) {
+            finishFailure("auxiliary capability was unavailable");
+            return;
+        }
 
+        // Exercise the production Forge handler, not only the pure allowlist policy.
+        auxiliary.setWerewolfTransformation(true, player);
+        werewolfTransformationActiveDuringInteraction = auxiliary.isWerewolfTransformation();
+        require(werewolfTransformationActiveDuringInteraction,
+                "server capability confirms the test player is transformed before interactions");
+
+        BlockHitResult tableHit = createHit(tablePos);
+        PlayerInteractEvent.RightClickBlock tableEvent =
+                postRightClickBlock(tablePos, InteractionHand.MAIN_HAND, tableHit);
+        tableRightClickAllowed = !tableEvent.isCanceled();
+        require(tableRightClickAllowed,
+                "empty-hand right-click on the temporary crafting table is not cancelled while transformed");
+
+        InteractionResult tableInteraction = tableRightClickAllowed
+                ? level.getBlockState(tablePos).useWithoutItem(level, player, tableHit)
+                : InteractionResult.PASS;
+        require(tableInteraction.consumesAction(),
+                "temporary crafting table consumes the right-click after the Forge event passes");
+        tableMenuOpened = player.containerMenu instanceof ShelterCraftingMenu;
+        require(tableMenuOpened,
+                "temporary crafting table opens ShelterCraftingMenu while the player is transformed");
+        if (tableMenuOpened) {
+            player.closeContainer();
+        }
+
+        BlockPos ordinaryBlockPos = center.offset(0, 0, 3);
+        level.setBlock(ordinaryBlockPos, Blocks.STONE.defaultBlockState(), 3);
+        PlayerInteractEvent.RightClickBlock ordinaryBlockEvent =
+                postRightClickBlock(ordinaryBlockPos, InteractionHand.MAIN_HAND, createHit(ordinaryBlockPos));
+        ordinaryBlockRightClickBlocked = ordinaryBlockEvent.isCanceled();
+        require(ordinaryBlockRightClickBlocked,
+                "ordinary block right-click remains cancelled while transformed");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        PlayerInteractEvent.RightClickBlock occupiedHandEvent =
+                postRightClickBlock(tablePos, InteractionHand.MAIN_HAND, tableHit);
+        occupiedHandBlocked = occupiedHandEvent.isCanceled();
+        require(occupiedHandBlocked,
+                "temporary crafting table exception does not bypass the occupied-hand restriction");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
+        BlockHitResult bedHit = createHit(bedFoot);
+        PlayerInteractEvent.RightClickBlock bedEvent =
+                postRightClickBlock(bedFoot, InteractionHand.MAIN_HAND, bedHit);
+        bedRightClickAllowed = !bedEvent.isCanceled();
+        require(bedRightClickAllowed,
+                "empty-hand right-click on the temporary bed is not cancelled while transformed");
+
+        InteractionResult interaction = bedRightClickAllowed
+                ? level.getBlockState(bedFoot).useWithoutItem(level, player, bedHit)
+                : InteractionResult.PASS;
         boolean startedSleeping = player.isSleeping();
         boolean bothOccupied = level.getBlockState(bedFoot).getValue(BedBlock.OCCUPIED)
                 && level.getBlockState(bedHead).getValue(BedBlock.OCCUPIED);
@@ -199,11 +271,14 @@ public final class ShelterBedSleepHarness {
         boolean pass = failures == 0;
         writeReport(pass, interaction, startedSleeping, bothOccupied);
         DevilRpg.LOGGER.info("[SHELTER_BED_SLEEP] {} checks={} interaction={} sleeping={} "
-                        + "occupiedBoth={} dayTime={} isDay={} thundering={} playerType={}",
+                        + "occupiedBoth={} tableAllowed={} tableMenu={} bedAllowed={} ordinaryBlocked={} "
+                        + "occupiedHandBlocked={} playerType={}",
                 pass ? "PASS" : "FAIL", checks, interaction, startedSleeping, bothOccupied,
-                level.getDayTime(), level.isDay(), level.isThundering(),
+                tableRightClickAllowed, tableMenuOpened, bedRightClickAllowed,
+                ordinaryBlockRightClickBlocked, occupiedHandBlocked,
                 player.getClass().getSimpleName());
 
+        auxiliary.setWerewolfTransformation(false, player);
         if (player.isSleeping()) {
             player.stopSleeping();
         }
@@ -215,6 +290,20 @@ public final class ShelterBedSleepHarness {
         }
         server.saveEverything(false, true, true);
         server.halt(false);
+    }
+
+    private static BlockHitResult createHit(BlockPos pos) {
+        return new BlockHitResult(
+                new Vec3(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D),
+                Direction.UP, pos, false);
+    }
+
+    private static PlayerInteractEvent.RightClickBlock postRightClickBlock(
+            BlockPos pos, InteractionHand hand, BlockHitResult hit) {
+        PlayerInteractEvent.RightClickBlock event =
+                new PlayerInteractEvent.RightClickBlock(player, hand, pos, hit);
+        NeoForge.EVENT_BUS.post(event);
+        return event;
     }
 
     private static void require(boolean condition, String message) {
@@ -251,6 +340,12 @@ public final class ShelterBedSleepHarness {
                 + "interaction=" + interaction + "\n"
                 + "sleeping=" + sleeping + "\n"
                 + "occupiedBoth=" + occupiedBoth + "\n"
+                + "werewolfTransformationActiveDuringInteraction=" + werewolfTransformationActiveDuringInteraction + "\n"
+                + "tableRightClickAllowed=" + tableRightClickAllowed + "\n"
+                + "tableMenuOpened=" + tableMenuOpened + "\n"
+                + "bedRightClickAllowed=" + bedRightClickAllowed + "\n"
+                + "ordinaryBlockRightClickBlocked=" + ordinaryBlockRightClickBlocked + "\n"
+                + "occupiedHandBlocked=" + occupiedHandBlocked + "\n"
                 + "dayTime=" + level.getDayTime() + "\n"
                 + "isDay=" + level.isDay() + "\n"
                 + "thundering=" + level.isThundering() + "\n"

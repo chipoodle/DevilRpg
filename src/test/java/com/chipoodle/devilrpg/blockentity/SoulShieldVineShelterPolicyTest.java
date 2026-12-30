@@ -28,17 +28,37 @@ public final class SoulShieldVineShelterPolicyTest {
                 SoulShieldVineShelterPolicy.isShellOffset(4, 0, 0, 5));
         check("shelter lasts half an in-game day",
                 SoulShieldVineShelterPolicy.DURATION_TICKS == 12_000L);
-        check("shared lifetime is not expired at its exact duration",
-                !PlantLifetimePolicy.expired(SoulShieldVineShelterPolicy.DURATION_TICKS,
+        check("dome and shelter furniture remain one tick before their lifetime ends",
+                !SoulShieldVineShelterPolicy.lifetimeExpired(SoulShieldVineShelterPolicy.DURATION_TICKS - 1L,
                         SoulShieldVineShelterPolicy.DURATION_TICKS));
-        check("shared lifetime expires after the duration",
-                PlantLifetimePolicy.expired(SoulShieldVineShelterPolicy.DURATION_TICKS + 1L,
+        check("dome and shelter furniture expire on the exact tick their cooldown ends",
+                SoulShieldVineShelterPolicy.lifetimeExpired(SoulShieldVineShelterPolicy.DURATION_TICKS,
+                        SoulShieldVineShelterPolicy.DURATION_TICKS));
+        check("dome and shelter furniture remain expired after their lifetime boundary",
+                SoulShieldVineShelterPolicy.lifetimeExpired(SoulShieldVineShelterPolicy.DURATION_TICKS + 1L,
                         SoulShieldVineShelterPolicy.DURATION_TICKS));
 
-        check("shelter cooldown is exactly 10 minutes at 20 TPS", SoulShieldVineShelterPolicy.COOLDOWN_DURATION_MILLIS == 600_000L);
-        check("shelter cooldown is not ready one millisecond before expiry", !SoulShieldVineShelterPolicy.isCooldownReady(1_599_999L, 1_600_000L));
-        check("shelter cooldown is ready at its exact expiry", SoulShieldVineShelterPolicy.isCooldownReady(1_600_000L, 1_600_000L));
-        check("shelter cooldown expiry is persisted as an absolute timestamp", SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(1_000_000L) == 1_600_000L);
+        check("normal Dome of Vines lifetime matches the block entity formula",
+                SoulShieldVineShelterPolicy.domeLifetimeTicks(5, false) == 180L);
+        check("VineShelter overrides the normal dome lifetime with its extended shelter lifetime",
+                SoulShieldVineShelterPolicy.domeLifetimeTicks(5, true) == 12_000L);
+        check("normal dome cooldown expires at its exact 180-tick lifetime",
+                SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(1_000_000L, 180L) == 1_009_000L);
+        check("normal dome HUD duration is derived from the same 180-tick lifetime",
+                SoulShieldVineShelterPolicy.cooldownDurationMillis(5, false) == 9_000L);
+        check("VineShelter HUD duration is derived from the same 12,000-tick lifetime",
+                SoulShieldVineShelterPolicy.cooldownDurationMillis(5, true) == 600_000L);
+        check("shelter cooldown expires at the exact 12,000-tick shelter lifetime",
+                SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(1_000_000L,
+                        SoulShieldVineShelterPolicy.domeLifetimeTicks(5, true)) == 1_600_000L);
+        check("shelter cooldown is exactly 10 minutes at 20 TPS",
+                SoulShieldVineShelterPolicy.COOLDOWN_DURATION_MILLIS == 600_000L);
+        check("shelter cooldown is not ready one millisecond before expiry",
+                !SoulShieldVineShelterPolicy.isCooldownReady(1_599_999L, 1_600_000L));
+        check("shelter cooldown is ready at its exact expiry",
+                SoulShieldVineShelterPolicy.isCooldownReady(1_600_000L, 1_600_000L));
+        check("legacy shelter cooldown expiry remains readable",
+                SoulShieldVineShelterPolicy.cooldownExpiresAtMillis(1_000_000L) == 1_600_000L);
 
         System.out.println("SOULSHIELDVINE_SHELTER_POLICY_TEST PASS checks=" + checks);
     }

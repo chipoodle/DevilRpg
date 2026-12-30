@@ -71,6 +71,12 @@ public class AggressiveZombieEntity extends Zombie {
     // AggressiveZombieSpawnProfile (SpawnScaleProfile), compartidos con su spawnRule sin acoplamiento.
     private static final SpawnScaleProfile SPAWN_PROFILE = AggressiveZombieSpawnProfile.INSTANCE;
 
+    /** Terrain-changing navigation is reserved for an entity explicitly assigned to a live siege. */
+    private boolean puedeModificarTerrenoComoAsedio() {
+        return com.chipoodle.devilrpg.entity.nav.AggressiveZombieTerrainMutationPolicy
+                .mayModifyTerrain(worldSiegeIndex);
+    }
+
     /**
      * Único dueño del movimiento dirigido. Los goals envían intenciones estratégicas o tácticas; este
      * ejecutor planifica, ejecuta, supervisa y recupera el desplazamiento.
@@ -101,13 +107,13 @@ public class AggressiveZombieEntity extends Zombie {
 
             @Override
             public boolean canBreak(BlockPos pos) {
-                // Planner and executor share the same break contract (fluids, foliage, protections, block entities, hardness and reach).
-                return puedeRomperNodoDeNavegacion(pos);
+                // Ordinary action-RPG zombies must not inherit the retired siege mining behaviour.
+                return puedeModificarTerrenoComoAsedio() && puedeRomperNodoDeNavegacion(pos);
             }
 
             @Override
             public boolean canPlace(BlockPos pos) {
-                return !protegidoPorLaAldea(pos);
+                return puedeModificarTerrenoComoAsedio() && !protegidoPorLaAldea(pos);
             }
 
             @Override
@@ -614,7 +620,7 @@ public class AggressiveZombieEntity extends Zombie {
         // Sin nodo/acción de ruta no existe fallback al objetivo estratégico: se falla cerrado.
         this.navExecutor.setRecoveryAction((towards, nodoDeRuta, transicionDeRuta) -> {
             navRecoveryRequests++;
-            if (nodoDeRuta == null || transicionDeRuta == null) {
+            if (!puedeModificarTerrenoComoAsedio() || nodoDeRuta == null || transicionDeRuta == null) {
                 return false;
             }
             if (transicionDeRuta == com.chipoodle.devilrpg.entity.nav.NavRoute.Transition.BREAK) {
@@ -630,7 +636,7 @@ public class AggressiveZombieEntity extends Zombie {
         // A2 Stage 6E · FIX A · el plan de construccion del ejecutor usa ademas la variante ADHERIDA A UNA CARA, que
         // es la que permite bajar por una cara vertical; la primitiva de la casa queda intacta para el resto de usos.
         this.navExecutor.setPlacement(cell -> {
-            if (protegidoPorLaAldea(cell)) {
+            if (!puedeModificarTerrenoComoAsedio() || protegidoPorLaAldea(cell)) {
                 return false;
             }
             boolean ok = ponerEscalonConSoporteLateral(cell, villageCenter != null ? villageCenter : cell);
@@ -936,7 +942,7 @@ public class AggressiveZombieEntity extends Zombie {
      * Evita que el selector descarte el nodo por no ser una celda de pie o que elija obsidiana/bloques protegidos.
      */
     public boolean puedeRomperNodoDeNavegacion(final BlockPos pos) {
-        if (pos == null || protegidoPorLaAldea(pos)) {
+        if (!puedeModificarTerrenoComoAsedio() || pos == null || protegidoPorLaAldea(pos)) {
             return false;
         }
         BlockState state = level().getBlockState(pos);
@@ -977,6 +983,9 @@ public class AggressiveZombieEntity extends Zombie {
     private static final boolean DIAG_BREAK = Boolean.getBoolean("devilrpg.a2n.diagBreak");
 
     private boolean breakBlockAt(BlockPos pos) {   // I356: dice si DE VERDAD rompio algo (el presupuesto solo se cobra entonces)
+        if (!puedeModificarTerrenoComoAsedio()) {
+            return false;
+        }
         if (DIAG_BREAK && !level().isClientSide && pos.getX() == 305 && pos.getY() == 120 && pos.getZ() == 300) {
             DevilRpg.LOGGER.info("[BREAKDBG] CALLER target={} estado={}", pos.toShortString(),
                     navExecutor.describe());
@@ -1561,6 +1570,9 @@ public class AggressiveZombieEntity extends Zombie {
      * @return {@code true} si ha puesto algo (entonces no hace falta taladrar)
      */
     private boolean puentearHacia(BlockPos towards) {
+        if (!puedeModificarTerrenoComoAsedio()) {
+            return false;
+        }
         // A2 Stage 7F · una accion GENERICA no puede tocar la ruta activa.
         if (celdaBloqueadaPorRutaActiva(towards)) {
             return false;
@@ -1726,7 +1738,7 @@ public class AggressiveZombieEntity extends Zombie {
      * @return {@code true} si ha hecho algo (apilado o abierto el hueco)
      */
     private boolean apilarBloqueParaSubir(BlockPos hacia) {
-        if (celdaBloqueadaPorRutaActiva(hacia)) {
+        if (!puedeModificarTerrenoComoAsedio() || celdaBloqueadaPorRutaActiva(hacia)) {
             return false;
         }
         if (apilarRestante <= 0 || apilarEspera > 0) {
@@ -1790,7 +1802,7 @@ public class AggressiveZombieEntity extends Zombie {
      * @return {@code true} si lo ha puesto
      */
     private boolean ponerEscalon(BlockPos escalon, BlockPos hacia) {
-        if (celdaBloqueadaPorRutaActiva(escalon)) {
+        if (!puedeModificarTerrenoComoAsedio() || celdaBloqueadaPorRutaActiva(escalon)) {
             return false;
         }
         boolean huecoLibre = level().getBlockState(escalon.above()).isAir()
@@ -1824,6 +1836,9 @@ public class AggressiveZombieEntity extends Zombie {
      * vacía, dos huecos encima, permiso de la aldea y que el bloque no caiga dentro del cuerpo del ente.
      */
     private boolean ponerEscalonConSoporteLateral(BlockPos escalon, BlockPos hacia) {
+        if (!puedeModificarTerrenoComoAsedio()) {
+            return false;
+        }
         boolean huecoLibre = level().getBlockState(escalon.above()).isAir()
                 && level().getBlockState(escalon.above(2)).isAir();
         if (!huecoLibre || !level().getBlockState(escalon).isAir() || protegidoPorLaAldea(escalon)) {
@@ -1897,7 +1912,7 @@ public class AggressiveZombieEntity extends Zombie {
     }
 
     private boolean romperNodoDeRuta(final BlockPos nodo) {
-        if (nodo == null) {
+        if (!puedeModificarTerrenoComoAsedio() || nodo == null) {
             return false;
         }
         BlockState bs = level().getBlockState(nodo);
@@ -2027,7 +2042,7 @@ public class AggressiveZombieEntity extends Zombie {
      * @return true si coloco/verifico un escalon o despejo una obstruccion de acceso verificada
      */
     private boolean construirEscalonDescendente(final BlockPos centro) {
-        if (centro == null) {
+        if (!puedeModificarTerrenoComoAsedio() || centro == null) {
             return false;
         }
         // El siguiente escalon solo puede construirse DESPUES de pisar el anterior. La ancla avanza al bloque

@@ -73,8 +73,7 @@ public class ShelterCraftingTableBlock extends CraftingTableBlock implements Ent
         }
         return (tickLevel, pos, blockState, blockEntity) -> {
             if (blockEntity instanceof TemporaryShelterBlockEntity shelter
-                    && tickLevel instanceof ServerLevel serverLevel
-                    && serverLevel.getGameTime() % 3L == 0L) {
+                    && tickLevel instanceof ServerLevel serverLevel) {
                 shelter.tick(serverLevel);
             }
         };

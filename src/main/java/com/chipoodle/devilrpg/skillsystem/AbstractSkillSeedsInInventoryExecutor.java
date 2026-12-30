@@ -74,14 +74,19 @@ public abstract class AbstractSkillSeedsInInventoryExecutor extends AbstractSkil
         }
     }
 
+    /** Cooldown key is independent from the icon shown in the skill tree/HUD. */
+    protected Item cooldownItem() {
+        return PlantSkillCooldownGroupPolicy.cooldownItemFor(getSkillEnum(), icon.getItem());
+    }
+
     /** En creativo se pueden colocar plantas sin esperar el cooldown de la skill. */
     protected boolean isCooldownReady(Player player) {
-        return player.isCreative() || !player.getCooldowns().isOnCooldown(icon.getItem());
+        return player.isCreative() || !player.getCooldowns().isOnCooldown(cooldownItem());
     }
 
     protected void applyCooldown(Player player, int ticks) {
         if (!player.isCreative()) {
-            player.getCooldowns().addCooldown(icon.getItem(), ticks);
+            player.getCooldowns().addCooldown(cooldownItem(), ticks);
         }
     }
 }

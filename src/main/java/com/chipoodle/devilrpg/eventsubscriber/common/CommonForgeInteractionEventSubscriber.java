@@ -18,14 +18,19 @@ import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapability;
 import com.chipoodle.devilrpg.capability.player_minion.PlayerMinionCapabilityInterface;
 import com.chipoodle.devilrpg.entity.ISoulEntity;
 import com.chipoodle.devilrpg.entity.ITamableEntity;
+import com.chipoodle.devilrpg.entity.MinionInteractionPolicy;
 import com.chipoodle.devilrpg.entity.SoulBear;
 import com.chipoodle.devilrpg.entity.SoulWisp;
+import com.chipoodle.devilrpg.entity.SoulWispWorker;
 import com.chipoodle.devilrpg.entity.SoulWolf;
 import com.chipoodle.devilrpg.network.payload.PotionPayload;
 import com.chipoodle.devilrpg.util.EventUtils;
+import com.chipoodle.devilrpg.util.WerewolfBlockInteractionPolicy;
 import com.chipoodle.devilrpg.util.SkillEnum;
 import com.chipoodle.devilrpg.world.RitualCircleGenerator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -35,6 +40,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -61,6 +67,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 
 /**
@@ -141,6 +148,12 @@ public class CommonForgeInteractionEventSubscriber {
 
     @SubscribeEvent(priority = EventPriority.NORMAL, receiveCanceled = true)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(
+                event.getLevel().getBlockState(event.getPos()).getBlock());
+        if (WerewolfBlockInteractionPolicy.allowsWhileTransformed(blockId, event.getItemStack().isEmpty())) {
+            return;
+        }
+
         BiConsumer<PlayerInteractEvent.RightClickBlock, PlayerAuxiliaryCapabilityInterface> c = (eve, aux) -> {
             eve.getEntity().swinging = false;
             eve.setCanceled(true);
@@ -181,58 +194,83 @@ public class CommonForgeInteractionEventSubscriber {
     }
 
     /**
-     * <b>DESPEDIR UNA INVOCACIÓN CON UN PALO (botón SECUNDARIO)</b>: click derecho sobre una invocación <b>tuya</b>
-     * llevando un <b>palo</b> la saca del mundo. Da igual en qué mano esté el palo (principal o secundaria).
-     * <p>
-     * Va por la <b>interacción</b> ({@code PlayerInteractEvent.EntityInteract}) y no por el golpe: el <b>botón
-     * izquierdo</b> se queda <b>como estaba</b> (pegar a una invocación tuya no le hace nada, como siempre). Es el
-     * <b>único</b> caso en que un palo despide: con cualquier otra cosa en la mano la interacción es la de siempre.
-     * Solo se tocan <b>las tuyas</b> (el dueño tiene que ser tú): las de otro jugador y los monstruos salvajes no se
-     * tocan.
-     * <p>
-     * El que despide es el <b>servidor</b> (el cliente solo se queda sin interacción). Las invocaciones que el jugador
-     * tiene en sus listas (lobos, osos y wisps) se van por su camino de siempre
-     * ({@code PlayerMinionCapability.remove*}: quitan la lista, matan al minion y con eso se poda también la copia
-     * guardada); las que no están en ninguna lista (el shulker del girasol) se sacan del mundo sin más.
+     * Right-click policy for every summoned minion:
+     * - no stick: consume the interaction without doing anything;
+     * - stick in either hand: the owner dismisses the minion;
+     * - Worker Wisp owner with a valid tool: let its mobInteract receive the tool.
+     *
+     * Both interaction event variants are handled so interactAt cannot bypass the contract.
      */
-    @SubscribeEvent(receiveCanceled = true)
-    public static void onInteractWithStick(PlayerInteractEvent.EntityInteract event) {
-        Player player = event.getEntity();
-        boolean paloEnLaMano = player.getMainHandItem().is(Items.STICK) || player.getOffhandItem().is(Items.STICK);
-        if (!paloEnLaMano) {
-            return; // sin palo, la interacción es la de siempre
-        }
-        if (!(event.getTarget() instanceof ITamableEntity minion)) {
-            return; // no es una invocación: el palo no hace nada raro
-        }
-        if (!player.getUUID().equals(minion.getOwnerUUID())) {
-            return; // no es tuya (de otro jugador o salvaje): no se toca
-        }
-        event.setCanceled(true); // el palo no hace nada más (ni montar, ni comerciar, ni dar de comer)
-        if (player.level().isClientSide) {
-            return; // despide el servidor
-        }
-        Entity entidad = (Entity) minion;
-        PlayerMinionCapabilityInterface minionCap =
-                IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
-        if (minionCap != null && minion instanceof SoulWolf wolf) {
-            minionCap.removeSoulWolf(player, wolf);
-        } else if (minionCap != null && minion instanceof SoulBear bear) {
-            minionCap.removeSoulBear(player, bear);
-        } else if (minionCap != null && minion instanceof SoulWisp wisp) {
-            minionCap.removeWisp(player, wisp);
-        } else {
-            entidad.discard(); // otras invocaciones (el shulker del girasol) no viven en las listas del jugador
-        }
-        DevilRpg.LOGGER.info("[Minion] {} despide a su {} con un palo ({}), boton secundario",
-                player.getName().getString(), EntityType.getKey(entidad.getType()), entidad.getUUID());
-        player.displayClientMessage(Component.literal("Invocación despedida."), true);
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public static void onMinionEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        handleMinionRightClick(event.getEntity(), event.getTarget(), event.getHand(), event::setCanceled);
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public static void onMinionEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        handleMinionRightClick(event.getEntity(), event.getTarget(), event.getHand(), event::setCanceled);
+    }
 
+    private static void handleMinionRightClick(Player player, Entity target,
+                                               InteractionHand hand,
+                                               Consumer<Boolean> setCanceled) {
+        if (!(target instanceof ITamableEntity minion)) {
+            return;
+        }
 
+        boolean isOwner = player.getUUID().equals(minion.getOwnerUUID());
+        boolean stickInEitherHand = player.getMainHandItem().is(Items.STICK)
+                || player.getOffhandItem().is(Items.STICK);
+        boolean isWorker = target instanceof SoulWispWorker;
+        boolean workerHasAcceptedTool = false;
 
+        if (isWorker && isOwner) {
+            workerHasAcceptedTool = SoulWispWorker.canAcceptTool(player, player.getItemInHand(hand));
+            // A valid offhand tool must be allowed past the empty-main-hand attempt, which returns PASS
+            // from SoulWispWorker.mobInteract so Minecraft can retry with OFF_HAND.
+            if (!workerHasAcceptedTool && hand == InteractionHand.MAIN_HAND
+                    && player.getMainHandItem().isEmpty()) {
+                workerHasAcceptedTool = SoulWispWorker.canAcceptTool(player, player.getOffhandItem());
+            }
+        }
 
+        MinionInteractionPolicy.Action action = MinionInteractionPolicy.decide(
+                true, isOwner, stickInEitherHand, isWorker, workerHasAcceptedTool);
+
+        switch (action) {
+            case PASS, ALLOW_WORKER_TOOL -> {
+                return;
+            }
+            case CONSUME_WITHOUT_ACTION -> {
+                setCanceled.accept(true);
+                return;
+            }
+            case DESPAWN -> {
+                setCanceled.accept(true);
+                if (player.level().isClientSide) {
+                    return;
+                }
+
+                Entity minionEntity = (Entity) minion;
+                PlayerMinionCapabilityInterface minionCap =
+                        IGenericCapability.getUnwrappedPlayerCapability(player, PlayerMinionCapability.INSTANCE);
+                if (minionCap != null && minion instanceof SoulWolf wolf) {
+                    minionCap.removeSoulWolf(player, wolf);
+                } else if (minionCap != null && minion instanceof SoulBear bear) {
+                    minionCap.removeSoulBear(player, bear);
+                } else if (minionCap != null && minion instanceof SoulWisp wisp) {
+                    minionCap.removeWisp(player, wisp);
+                } else {
+                    minionEntity.discard();
+                }
+
+                DevilRpg.LOGGER.info("[Minion] {} dismissed {} ({}) with a stick",
+                        player.getName().getString(), EntityType.getKey(minionEntity.getType()),
+                        minionEntity.getUUID());
+                player.displayClientMessage(Component.literal("Invocación despedida."), true);
+            }
+        }
+    }
 
 	/*@SubscribeEvent
 	public static void onLivingUpdateEvent(LivingUpdateEvent event) {

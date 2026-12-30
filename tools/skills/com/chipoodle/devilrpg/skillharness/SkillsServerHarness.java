@@ -54,6 +54,16 @@ public final class SkillsServerHarness {
             // ShelterBedSleepHarness owns this client-backed scenario and shuts down after its report.
             return;
         }
+        if ("dome-of-vines-creative".equals(System.getProperty("skills.scenario", ""))) {
+            try {
+                DomeOfVinesCreativeHarness.run(server, OUT);
+            } catch (Throwable error) {
+                DevilRpg.LOGGER.error("[DOME_CREATIVE] harness dispatch failed", error);
+            } finally {
+                server.halt(false);
+            }
+            return;
+        }
         if ("tcp-multiplayer-difficulty".equals(System.getProperty("skills.scenario", ""))) {
             TcpMultiplayerDifficultyHarness.begin(server, OUT);
             return;

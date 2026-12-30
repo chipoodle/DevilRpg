@@ -68,8 +68,7 @@ public class ShelterBedBlock extends BedBlock implements EntityBlock {
         }
         return (tickLevel, pos, blockState, blockEntity) -> {
             if (blockEntity instanceof TemporaryShelterBlockEntity shelter
-                    && tickLevel instanceof ServerLevel serverLevel
-                    && serverLevel.getGameTime() % 3L == 0L) {
+                    && tickLevel instanceof ServerLevel serverLevel) {
                 shelter.tick(serverLevel);
             }
         };

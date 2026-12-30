@@ -41,6 +41,11 @@ public final class SoulShieldVineShelterAssetTest {
             check("block model JSON parses: " + model, true);
         }
 
+        for (String model : new String[]{"dome_of_vines_cooldown", "soul_lichen_cooldown"}) {
+            readJson("assets/devilrpg/models/item/" + model + ".json");
+            check("hidden cooldown marker model JSON parses: " + model, true);
+        }
+
         System.out.println("SOULSHIELDVINE_SHELTER_ASSET_TEST PASS checks=" + checks);
     }
 

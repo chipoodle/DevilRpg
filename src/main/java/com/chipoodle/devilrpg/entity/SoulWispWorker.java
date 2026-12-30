@@ -69,6 +69,16 @@ public class SoulWispWorker extends SoulWisp {
                 && skill.getSkillsPoints().getOrDefault(SkillEnum.WISP_STILETTO, 0) > 0;
     }
 
+    /** Whether this stack is a tool the owner is currently allowed to assign to the worker. */
+    public static boolean canAcceptTool(Player owner, ItemStack stack) {
+        if (owner == null || stack == null || stack.isEmpty()) {
+            return false;
+        }
+        WispWorkerProfession profession = WispWorkerProfession.fromTool(stack);
+        boolean combat = profession == WispWorkerProfession.SWORD || profession == WispWorkerProfession.TNT;
+        return profession != WispWorkerProfession.NONE && (!combat || hasStilettoPassive(owner));
+    }
+
     public boolean hasAxe() {
         return getProfession() == WispWorkerProfession.LUMBERJACK;
     }
@@ -224,42 +234,31 @@ public class SoulWispWorker extends SoulWisp {
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand hand) {
-        if (this.getOwner() != null && player == this.getOwner()) {
-            if (hand == InteractionHand.MAIN_HAND && (this.isOwnedBy(player) || this.isTame())) {
-                ItemStack playerItemStack = player.getItemInHand(hand);
-                // Mano vacía: devolver la herramienta que lleve (o no hacer nada si no lleva).
-                if (playerItemStack.isEmpty()) {
-                    ItemStack wispItemStack = this.getItemInHand(InteractionHand.MAIN_HAND);
-                    if (!wispItemStack.isEmpty()) {
-                        player.setItemInHand(hand, wispItemStack.copy());
-                        this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                        this.level().playSound(player, this, SoundEvents.ALLAY_ITEM_GIVEN, SoundSource.NEUTRAL, 2.0F, 1.0F);
-                        return InteractionResult.SUCCESS;
-                    }
-                    // Consumir la acción: si devolviéramos PASS, el juego probaría la mano
-                    // secundaria y el SoulWisp base mata al wisp al interactuar con OFF_HAND.
-                    return InteractionResult.sidedSuccess(this.level().isClientSide);
-                }
-                // Acepta hachas, picos y azadas. Espada y TNT requieren el pasivo Stiletto.
-                WispWorkerProfession profession = WispWorkerProfession.fromTool(playerItemStack);
-                boolean combat = profession == WispWorkerProfession.SWORD || profession == WispWorkerProfession.TNT;
-                if (profession != WispWorkerProfession.NONE && (!combat || hasStilettoPassive(player))) {
-                    returnToolTo(player);
-                    ItemStack itemstack = playerItemStack.copy();
-                    itemstack.setCount(1);
-                    this.setItemInHand(InteractionHand.MAIN_HAND, itemstack);
-                    this.removeInteractionItem(player, playerItemStack);
-                    this.level().playSound(player, this, SoundEvents.ALLAY_ITEM_GIVEN, SoundSource.NEUTRAL, 2.0F, 1.0F);
-                    return InteractionResult.SUCCESS;
-                }
-                // Rechazado (espada/TNT sin Stiletto, o ítem que no es herramienta): consumir la
-                // acción sin tocar la mano del jugador ni al wisp; nunca caer a la mano secundaria.
-                return InteractionResult.sidedSuccess(this.level().isClientSide);
-            }
-            // Interacción con la mano secundaria: no heredar el "matar al wisp" de SoulWisp.
+        if (this.getOwner() == null || player != this.getOwner()) {
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+
+        // A tool in the offhand is still usable: allow the empty main-hand attempt to fall through.
+        if (hand == InteractionHand.MAIN_HAND && player.getMainHandItem().isEmpty()
+                && canAcceptTool(player, player.getOffhandItem())) {
             return InteractionResult.PASS;
         }
-        return InteractionResult.PASS;
+
+        ItemStack offeredTool = player.getItemInHand(hand);
+        if (!canAcceptTool(player, offeredTool)) {
+            // Empty hands and non-tools do nothing. In particular, an empty hand never retrieves
+            // the worker's current tool and never reaches SoulWisp's old offhand despawn path.
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+
+        returnToolTo(player);
+        ItemStack assignedTool = offeredTool.copy();
+        assignedTool.setCount(1);
+        this.setItemInHand(InteractionHand.MAIN_HAND, assignedTool);
+        this.removeInteractionItem(player, offeredTool);
+        this.level().playSound(player, this, SoundEvents.ALLAY_ITEM_GIVEN,
+                SoundSource.NEUTRAL, 2.0F, 1.0F);
+        return InteractionResult.sidedSuccess(this.level().isClientSide);
     }
 
     private void returnToolTo(Player player) {

@@ -2,6 +2,7 @@ package com.chipoodle.devilrpg.blockentity;
 
 import com.chipoodle.devilrpg.init.ModBlocks;
 import com.chipoodle.devilrpg.init.ModEntityBlocks;
+import com.chipoodle.devilrpg.skillsystem.skillinstance.SoulShieldVineShelterPolicy;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -96,7 +97,7 @@ public class TemporaryShelterBlockEntity extends BlockEntity {
         }
 
         long elapsed = PlantLifetimePolicy.elapsedTicks(gameNow, gameCreation, realNow, realCreation);
-        if (PlantLifetimePolicy.expired(elapsed, durationTicks)) {
+        if (SoulShieldVineShelterPolicy.lifetimeExpired(elapsed, durationTicks)) {
             BlockState current = level.getBlockState(worldPosition);
             if (current.is(ModBlocks.SHELTER_CRAFTING_TABLE_BLOCK.get())
                     || current.is(ModBlocks.SHELTER_GLOW_VINE_BLOCK.get())

@@ -145,7 +145,7 @@ public class SoulShieldVineBlock extends Block implements EntityBlock {
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, @NotNull BlockState blockState, @NotNull BlockEntityType<T> type) {
         return level.isClientSide ? null : (alevel, pos, aBlockstate, blockEntity) -> {
-            if (blockEntity instanceof SoulShieldVineBlockEntity soulVineBlockEntity && alevel.getGameTime() % 3 == 0) {
+            if (blockEntity instanceof SoulShieldVineBlockEntity soulVineBlockEntity) {
                 soulVineBlockEntity.tick(blockState, (ServerLevel) alevel, pos, alevel.getRandom());
             }
         };

@@ -1,6 +1,6 @@
 # DevilRPG — arquitectura, componentes e inventario de implementación
 
-**Actualizado:** 28-dic-2026.  
+**Actualizado:** 30-dic-2026.  
 **Base técnica observada:** Minecraft 1.21.1, NeoForge 21.1.249, Java 21, Gradle 8.8, ModDevGradle 2.0.146.  
 **Mod ID:** `devilrpg`.
 
@@ -33,7 +33,7 @@ El proyecto utiliza **NeoForge Data Attachments**, no debe suponerse que usa el 
 
 | Attachment / interfaz | Carpeta | Responsabilidad general |
 |---|---|---|
-| Player auxiliary | `capability/auxiliar` | Estado auxiliar, incluyendo expiración persistente del cooldown de refugio |
+| Player auxiliary | `capability/auxiliar` | Estado auxiliar, incluyendo expiración persistente del cooldown de Dome of Vines y sincronización del timestamp al cliente |
 | Player experience | `capability/experience` | Experiencia y nivel/progresión |
 | Player mana | `capability/mana` | Maná |
 | Player minion | `capability/player_minion` | Listas UUID, minions almacenados/restaurados e inventario del Bear |

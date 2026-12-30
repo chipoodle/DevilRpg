@@ -30,6 +30,12 @@ public class ModItems {
     public static final DeferredHolder<Item, Item> ARCANE_SEED = ITEMS.register("arcane_seed",
             () -> new Item(new Item.Properties()));
 
+    /** Internal cooldown keys; deliberately omitted from every creative tab and never given to players. */
+    public static final DeferredHolder<Item, Item> DOME_OF_VINES_COOLDOWN =
+            ITEMS.register("dome_of_vines_cooldown", () -> new Item(new Item.Properties()));
+    public static final DeferredHolder<Item, Item> SOUL_LICHEN_COOLDOWN =
+            ITEMS.register("soul_lichen_cooldown", () -> new Item(new Item.Properties()));
+
     /**
      * <b>HUEVO ESTRELLADO</b> (lo pidió el jugador: *"implementa que el cocinero cocine los huevos para hacer huevos
      * estrellados, y puedan consumir todos"*). Lo hace el <b>cocinero</b> en su ahumador a partir de los <b>huevos</b>

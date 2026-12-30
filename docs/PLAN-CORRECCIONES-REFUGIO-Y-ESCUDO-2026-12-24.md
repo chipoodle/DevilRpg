@@ -11,7 +11,7 @@ Este documento registra el acuerdo explícito y los criterios de aceptación. El
 
 ### Regla de invocación y cooldown
 - Un jugador puede tener como máximo un refugio de esta habilidad en su ciclo de invocación.
-- El cooldown es fijo: **12,000 ticks (10 minutos a 20 TPS)**, contado desde la invocación aceptada.
+- Con el pasivo `VineShelter` activo, el cooldown de la variante refugio es fijo: **12,000 ticks (10 minutos a 20 TPS)**, contado desde la invocación aceptada. El domo normal sin ese pasivo usa la duración efectiva `skillLevel * 20 + 80` ticks; su cooldown coincide con esa duración. Este ajuste posterior está especificado en [`PLANT-CREATIVE-CONTRACT.md`](autonomous-village/PLANT-CREATIVE-CONTRACT.md).
 - El cooldown no se reduce ni se cancela si el refugio se destruye antes de tiempo.
 - Cambiar de dimensión, desconectarse o reiniciar/cerrar el servidor no reinicia ni elimina el cooldown.
 - Al terminar los 12,000 ticks, el jugador puede invocar de nuevo; no se exige que el refugio anterior siga existiendo ni se mantiene un registro global de refugios activos.
