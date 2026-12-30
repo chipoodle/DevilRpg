@@ -1,7 +1,7 @@
 # Diseño funcional y técnico — Asentamientos militares y guardia compañero
 
 **Fecha de aprobación del diseño:** 27-dic-2026  
-**Estado:** DISEÑO CONFIRMADO POR EL USUARIO; IMPLEMENTACIÓN NO INICIADA  
+**Estado:** DISEÑO GENERAL CONFIRMADO; FASE 1 (WORLDGEN) EN CURSO; COMPAÑERO, EQUIPO Y ÁRBOLES NO IMPLEMENTADOS  
 **Proyecto:** DevilRPG — Minecraft 1.21.1 / NeoForge 21.1.249  
 **Rama canónica:** `feature/autonomous-village`  
 **Documento de seguimiento:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)  
@@ -50,6 +50,7 @@ Este sistema debe añadir descubrimiento, vínculos y progresión de un compañe
 | D10 | Los asentamientos serán pequeños, de aspecto natural semejante al vanilla y protegidos por empalizadas de troncos, evocando los campamentos de Diablo II. | CONFIRMADO |
 | D11 | Su ubicación debe ser aleatoria y con gran distancia entre asentamientos; no deben percibirse ubicaciones repetitivas o una cuadrícula visible. | CONFIRMADO |
 | D12 | Se estudiará la posibilidad de resucitar a un compañero caído únicamente en un asentamiento mediante un ritual. | EN EVALUACIÓN; NO CERRADO |
+| D13 | Los arqueros de guarnición usan flechas normales ilimitadas. Al convertirse en compañero pasan a munición finita; podrán desbloquear una pasiva de nivel 6 que hace ilimitadas solo las flechas normales. Las flechas especiales siempre se consumen. | DIRECCIÓN DE DISEÑO ACEPTADA POR EL USUARIO; detalle de implementación pendiente |
 
 No se ha confirmado un coste de reclutamiento, moneda, recurso, salario, mantenimiento, cantidad exacta de guardias, tamaño exacto de asentamiento, densidad definitiva de generación, ni penalización de muerte. No convertir los ejemplos de este documento en reglas definitivas sin prueba o aprobación.
 
@@ -303,11 +304,29 @@ Se deben aceptar objetos vanilla cuando sus atributos/uso sean compatibles. No c
 
 ### 8.2 Munición y consumibles
 
-- El arquero consume flechas reales.
-- No generar flechas infinitas ni reponerlas automáticamente sin coste.
-- La procedencia/recarga de munición debe ser visible y comprensible.
-- Para el mago se definirá una reserva de maná propia del compañero; no debe consumir el maná del jugador automáticamente.
-- Los costes de habilidades, regeneración y valores máximos se balancearán en el dominio del compañero.
+La munición depende del estado del arquero; no se debe aplicar una sola regla a guarnición y compañero.
+
+| Estado | Flechas normales | Flechas especiales |
+|---|---|---|
+| Arquero estacionado en una guarnición | Ilimitadas; no consume stacks ni genera objetos de flecha | No forman parte de la dotación estándar. Si una futura mecánica las equipa explícitamente, se consumen. |
+| Compañero arquero sin `Carcaj etéreo` | Consume flechas reales de su carcaj/inventario | Consume una unidad por disparo. |
+| Compañero arquero con `Carcaj etéreo` | No consume flechas normales; la habilidad materializa el proyectil básico | Consume una unidad por disparo; no reciben infinitud ni sustitución gratuita. |
+
+Reglas obligatorias:
+
+- El arquero de guarnición es una unidad defensiva del mundo, no un inventario logístico que deba abastecer el jugador. Sus flechas normales ilimitadas no crean stacks, no dejan flechas recuperables y no pueden explotarse como fuente de recursos.
+- Al reclutarlo, su modo cambia a compañero y pierde inmediatamente la excepción de guarnición. El inventario/carcaj pasa a ser finito. La transición no duplica munición ni deja el privilegio activo por una etiqueta antigua de guardia.
+- La interfaz del compañero tendrá un slot de munición/caraj. Para la primera versión, un único slot de stack es suficiente; podrá aceptar flechas normales o un tipo de flecha especial compatible. Mostrar cantidad y tipo en todo momento.
+- La dotación inicial propuesta al contratar un arquero es de hasta 64 flechas normales en total (no 64 adicionales por cada stack); después el jugador abastece el carcaj. La implementación deberá reconciliar esto con la dotación actual de reclutamiento sin duplicar las 16 flechas que ya trae el guardia.
+- Sin munición, el compañero no intenta disparar ni se queda en un ciclo de ataque vacío. Si tiene un arma secundaria compatible, puede pasar a ella; de lo contrario se reposiciona/retira y mantiene conducta defensiva.
+- `Carcaj etéreo` es una pasiva de especialización que se elige en el hito de nivel 6, en lugar de la alternativa de movilidad. No se concede automáticamente al reclutar ni al elegir la clase.
+- La habilidad solo materializa `minecraft:arrow` normal. Tipped arrows, spectral arrows y cualquier munición especial o de mod se consumen del slot. No fabricar ítems, drops ni stacks fantasma.
+- El arco sigue siendo un requisito real del ataque. La durabilidad del arco equipado debe seguir siendo una limitación del compañero, aunque la guarnición estacionada no dependa de esa logística. La forma exacta de desgaste se verificará con el sistema de equipo antes de implementarla.
+- La regla se decide y ejecuta en servidor. El cliente no puede declarar munición infinita ni restaurar stacks.
+
+El código actual todavía no implementa estas diferencias: `GuardCombatGoal` detiene el disparo con cero flechas y `shootArrow` consume una flecha por ataque; `GuardLoadout.ensureBaseline` dota 16 flechas una sola vez, mientras `provisionRecruit` prepara hasta 64. La API `GuardService.recruit` aún no tiene flujo de UI activo. Estas líneas describen el baseline a cambiar en fases futuras, no la conducta aprobada ya implementada.
+
+Para el mago se definirá una reserva de maná propia del compañero; nunca consumirá el maná del jugador automáticamente. Los costes, regeneración y límites se balancearán en el dominio del compañero.
 
 ### 8.3 Persistencia e integridad
 
@@ -340,46 +359,68 @@ No compartir IDs, capability, puntos, costes, árbol JSON, payloads ni UI del ju
 
 ### 9.2 Guerrero
 
-**Rol:** primera línea, protección y control cuerpo a cuerpo.
-
-Ejemplos de opciones:
+**Rol:** primera línea, protección del propietario y control cuerpo a cuerpo. No usa maná ni munición; su presupuesto de poder está en aguante, posición y tiempos de reutilización.
 
 | Hito | Opción A | Opción B |
 |---|---|---|
-| Nivel 1 | Golpe básico mejorado | Guardia defensiva básica |
-| Nivel 3 | Provocación controlada | Golpe aturdidor |
-| Nivel 6 | Interceptar amenaza contra el jugador | Contraataque defensivo |
-| Nivel 9 | Última defensa | Golpe de área |
+| Nivel 1 | **Guardia férrea** — pasiva: recibe 8% menos daño directo de ataques. No reduce daño ambiental, caída ni daño autoinfligido. | **Golpe disciplinado** — pasiva: aumenta 8% el daño cuerpo a cuerpo. No aumenta velocidad de ataque. |
+| Nivel 3 | **Provocación controlada** — activa: intenta atraer hacia sí a hostiles comunes en 8 bloques del propietario durante 4 s. No afecta jefes ni fuerza objetivos fuera del radio de defensa. Reutilización inicial: 20 s. | **Golpe desequilibrante** — activa: el siguiente golpe cuerpo a cuerpo aplica Lentitud I durante 1.5 s. Reutilización por objetivo: 8 s. |
+| Nivel 6 | **Interposición** — activa: si el propietario está a 5 bloques o menos, reduce 20% el próximo daño directo que reciba durante una ventana de 4 s. Reutilización: 24 s. No transfiere daño al compañero. | **Contraataque** — después de bloquear con escudo, el siguiente golpe en 4 s inflige 1.5× daño base. Reutilización: 12 s. |
+| Nivel 9 | **Último bastión** — automática al caer por debajo de 30% de vida: reduce 25% el daño directo durante 6 s. Reutilización: 90 s. | **Barrido** — activa: golpe en arco de 3 bloques que inflige 0.7× daño cuerpo a cuerpo a cada hostil alcanzado. Reutilización: 30 s. |
 
-El guerrero debe recibir mejor rendimiento defensivo y cuerpo a cuerpo, no daño a distancia superior al arquero.
+No se deben conceder simultáneamente las dos opciones del mismo hito. La identidad del Guerrero es aguantar y fijar amenazas; su daño sostenido debe ser menor que el del Arquero a distancia y no debe superar al Mago en daño de área.
 
 ### 9.3 Arquero
 
-**Rol:** daño a distancia, selección y debilitamiento de objetivos.
+**Rol:** daño sostenido a distancia, precisión, selección y debilitamiento de objetivos. Tiene la mayor seguridad de alcance, pero depende de línea de visión y es vulnerable cuando el enemigo lo alcanza.
 
 | Hito | Opción A | Opción B |
 |---|---|---|
-| Nivel 1 | Disparo básico mejorado | Apuntar con mayor precisión |
-| Nivel 3 | Disparo perforante | Marcar objetivo |
-| Nivel 6 | Ráfaga de flechas | Disparo de retirada |
-| Nivel 9 | Lluvia de flechas | Disparo certero |
+| Nivel 1 | **Puntería** — pasiva: reduce 20% la dispersión de los disparos. No atraviesa paredes ni elimina el límite de alcance. | **Hostigamiento** — pasiva: cada objetivo puede recibir Lentitud I durante 2 s por impacto, con intervalo interno de 6 s por objetivo. |
+| Nivel 3 | **Flecha perforante** — activa: el siguiente disparo ignora 20% de la armadura efectiva del objetivo. Reutilización: 10 s. No atraviesa bloques ni entidades adicionales. | **Marca del cazador** — activa: marca un objetivo visible durante 5 s; el compañero y su propietario le infligen 8% más daño. Reutilización: 15 s; no acumula marcas. |
+| Nivel 6 | **Carcaj etéreo** — pasiva: los disparos de flecha normal no consumen munición. Flechas especiales siguen consumiéndose. | **Paso evasivo** — automática: si un hostil entra a 5 bloques, busca una posición segura a 4 bloques adicionales que conserve línea de visión. Reutilización: 10 s; no teletransporta ni ignora navegación/terreno. |
+| Nivel 9 | **Disparo certero** — activa: apunta 1.5 s y dispara un proyectil a un único objetivo que inflige 1.8× daño base. Reutilización: 30 s. | **Lluvia de flechas** — activa: dispara cuatro proyectiles en abanico sobre un área de 4 bloques; cada uno inflige 0.45× daño base. Reutilización: 40 s; el daño total está limitado y no debe concentrarse como cuatro impactos garantizados sobre un mismo blanco. |
 
-Debe respetar munición, línea de visión, distancia, cadencia y durabilidad de arco. No se debe permitir que dispare indefinidamente a través de paredes o fuera de alcance.
+**Reglas de Carcaj etéreo:** requiere arco equipado y solo cubre la flecha normal `minecraft:arrow`. No crea objetos, no suelta munición y no vuelve infinitas las tipped/spectral arrows ni otros proyectiles especiales. La pasiva ocupa la elección del nivel 6: el jugador renuncia a `Paso evasivo` para ganar autonomía de munición. Aun con la pasiva, el arco y su durabilidad siguen siendo equipo real; el sistema no debe convertir el arco en un arma permanente indestructible.
+
+Sin flechas y sin Carcaj etéreo, el Arquero deja de disparar. Si el jugador equipó un arma secundaria permitida, puede usarla; en caso contrario mantiene distancia, se reposiciona y evita quedar ejecutando un goal de disparo sin munición.
 
 ### 9.4 Mago
 
-**Rol:** daño mágico, control y apoyo limitado.
+**Rol:** daño mágico explosivo, control temporal y apoyo defensivo. No utiliza flechas; posee una reserva de maná propia, persistente y separada del maná del propietario.
+
+**Presupuesto inicial de diseño (ajustable en pruebas):** maná máximo 100; regeneración 1 punto por segundo cuando no está lanzando y tras una pausa de 2 s desde el último hechizo. Los hechizos siempre verifican el maná y el cooldown en servidor. Sin maná, no se lanza el hechizo; el mago se repliega/defiende con un ataque básico débil, nunca obtiene regeneración instantánea ni toma maná del jugador.
 
 | Hito | Opción A | Opción B |
 |---|---|---|
-| Nivel 1 | Proyectil arcano | Chispa/foco mágico |
-| Nivel 3 | Fragmento ralentizador | Escudo arcano |
-| Nivel 6 | Ráfaga arcana | Raíz/control breve |
-| Nivel 9 | Explosión arcana | Barrera de protección |
+| Nivel 1 | **Proyectil arcano** — activa: proyectil mágico de daño base 1.0×, coste 10 maná, reutilización 1 s. | **Chispa vinculante** — activa: proyectil ligero de daño 0.6× y Lentitud I durante 2 s, coste 8 maná, reutilización 5 s. |
+| Nivel 3 | **Fragmento ralentizador** — activa: fragmento de daño 0.8× y Lentitud II durante 2 s, coste 16 maná, reutilización 7 s. | **Escudo arcano** — activa: otorga absorción equivalente a 8 puntos durante 4 s al propietario o al compañero, priorizando al que esté en peligro, coste 20 maná, reutilización 10 s. |
+| Nivel 6 | **Ráfaga arcana** — activa: tres proyectiles con daño total máximo de 1.5× un proyectil básico, coste 30 maná, reutilización 12 s. | **Raíz rúnica** — activa: inmoviliza a un enemigo común durante 1.25 s; jefes y entidades inmunes reciben solo una ralentización reducida, coste 24 maná, reutilización 15 s. |
+| Nivel 9 | **Explosión arcana** — activa: daño de área en radio de 3 bloques, con máximo inicial de 1.25× daño básico por objetivo, coste 45 maná, reutilización 30 s. | **Barrera de protección** — activa: concede hasta 12 puntos de absorción durante 5 s al propietario y al compañero dentro de 6 bloques, coste 40 maná, reutilización 30 s. |
 
-El mago requiere IA, foco mágico, recurso de maná y ataques propios; no basta con cambiar la textura del arco o lanzar una flecha con otro efecto. El sistema debe incorporar tiempos de recarga y un presupuesto de maná finito.
+El foco/bastón es un requisito de equipo y define la animación/identidad, pero no debe sustituir el sistema de maná por durabilidad ni permitir lanzar hechizos sin coste. El Mago debe tener menor daño sostenido que el Arquero y el Guerrero; compensa con control y protección. Evitar encadenar control total contra jefes o dejar a un enemigo permanentemente inmóvil.
 
-Los nombres y efectos son ejemplos de diseño, no contenido implementado ni balance final. Deben contrastarse con las habilidades del jugador para evitar duplicación trivial o que el compañero sustituya por completo las skills.
+### 9.5 Presupuesto de poder y reglas comunes de balance
+
+La comparación no busca que las tres clases hagan el mismo daño, sino que cada una tenga una ventaja y una dependencia diferentes:
+
+| Especialización | Fortaleza | Limitación que la mantiene equilibrada |
+|---|---|---|
+| Guerrero | Supervivencia, protección del propietario y control cercano | Necesita exponerse y acercarse; menor daño sostenido a distancia. |
+| Arquero | Daño sostenido desde lejos, precisión y selección de blanco | Menor defensa, depende de línea de visión y puede gastar munición. Carcaj etéreo libera solo flechas básicas y ocupa una elección del árbol. |
+| Mago | Daño de ráfaga, ralentización y protección | Reserva de maná finita, recuperación gradual y cooldowns más largos. |
+
+Reglas compartidas:
+
+- Se elige una especialización al reclutar; en primera versión no hay multiclass. Se conserva como dato del compañero separado del entero NBT histórico `DevilRpgGuardiaTipo` (espadachín/arquero).
+- En cada hito (niveles 1, 3, 6 y 9) el jugador elige **una** de dos habilidades. La opción no elegida queda bloqueada. Esto permite cuatro elecciones por compañero, no ocho habilidades simultáneas.
+- Los valores numéricos de las tablas son **puntos de partida para balance**, no constantes finales. Se ajustan mediante pruebas comparativas con equipo equivalente, nivel equivalente, blancos equivalentes y mismo tiempo de combate.
+- No sumar multiplicadores de atributo, nivel, equipo y habilidad de forma multiplicativa sin un presupuesto explícito. Los porcentajes deben aplicarse en una sola etapa de fórmula y con límites.
+- Las habilidades de compañero usan cooldowns/datos propios, autoridad server-side y estados persistentes. No reutilizan IDs, puntos, cooldowns, maná, stamina, payloads ni UI del árbol del jugador.
+- Los efectos deben respetar inmunidades de jefes, línea de visión, alcance, límites de navegación y la autoridad única de movimiento/combate. No crear un goal paralelo que compita por MOVE/LOOK.
+- No diseñar al compañero para que reemplace al jugador ni al sistema de minions. El poder agregado de un compañero debe complementar, no duplicar, una build completa del jugador.
+
+Los efectos y cifras anteriores son una propuesta detallada para prototipar; requieren telemetría y pruebas de balance antes de fijarse. No están implementados en código.
 
 ## 10. Atributos y progreso
 
@@ -611,7 +652,7 @@ Las fases permiten detenerse y retomar sin perder contexto. El orden puede ajust
 - UI de equipo y transferencia de objetos.
 - Guerrero, arquero y mago como especializaciones separadas.
 - IA propia del mago y foco/maná.
-- Flechas reales finitas.
+- Munición por estado: guarnición con flecha normal ilimitada; compañero con flechas finitas salvo que elija Carcaj etéreo en nivel 6. Flechas especiales siempre finitas.
 - Efectos, recargas y autoridad server-side.
 
 **Salida:** cada especialización lucha de manera distinta y usa el equipo correcto.
@@ -678,7 +719,7 @@ No marcar una fase como PASS hasta cubrir su matriz pertinente.
 
 - Armaduras y armas equipadas modifican stats por vías vanilla esperadas.
 - Objetos entregados no se duplican ni desaparecen al cerrar menú.
-- El arquero consume flechas y no tiene flechas infinitas.
+- La guarnición de arqueros tiene flechas normales ilimitadas; el compañero arquero consume munición real salvo que desbloquee Carcaj etéreo (solo flechas normales). Flechas especiales siempre se consumen.
 - El mago tiene recursos/cooldowns propios y no consume el maná del jugador sin decisión explícita.
 - Las tres clases ejecutan comportamientos distintos.
 - Stats iniciales varían ligeramente y permanecen tras reload.
@@ -733,6 +774,8 @@ Los resultados deben etiquetarse `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Una comp
 | Nivel máximo | Probar 9 con hitos 3/6/9 | PROPUESTA BASE |
 | XP | Combate real con participación; no AFK | PROPUESTA BASE |
 | Atributos iniciales | Presupuesto 15, valores 4–6 | PROPUESTA BASE |
+| Munición de guarnición y compañero | Guarnición con flechas normales ilimitadas; compañero finito salvo Carcaj etéreo de nivel 6; munición especial finita | DIRECCIÓN ACEPTADA; implementación pendiente |
+| Árboles Guerrero/Arquero/Mago | Cuatro hitos (niveles 1/3/6/9), dos opciones excluyentes por hito; propuesta detallada en 9.2–9.5, números provisionales | PROPUESTA BASE DOCUMENTADA; requiere balance runtime |
 | Equipamiento extra | Definir pociones, tótems, comida y encantamientos después | POR DEFINIR |
 | Densidad de asentamientos | Probar spacing 80 / separation 40 | PROPUESTA BASE |
 | Dimensiones | Overworld primero | PROPUESTA BASE |
@@ -758,3 +801,4 @@ Los resultados deben etiquetarse `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Una comp
 ## 19. Historial del documento
 
 - **27-dic-2026 — v1.0:** el usuario confirmó el diseño general de asentamientos exclusivamente militares, guardias estacionados que pueden reclutarse como compañeros, límite de un compañero por jugador, equipamiento, tres especializaciones, atributos con variación inicial aleatoria y asentamientos pequeños de empalizada con ubicaciones muy separadas. La resurrección quedó expresamente en evaluación. Esta revisión crea la especificación; no modifica código ni recursos del mod.
+- **29-dic-2026 — v1.1:** el usuario aceptó la dirección de munición por estado (flechas normales ilimitadas para la guarnición; finitas para el compañero salvo pasiva de nivel 6; flechas especiales siempre finitas). Se concretaron los árboles propuestos de Guerrero, Arquero y Mago con cuatro hitos y dos opciones mutuamente excluyentes por hito, efectos/costes/cooldowns iniciales y un presupuesto de balance comparativo. Todo permanece como diseño; no se implementó código ni se cerró el balance numérico.

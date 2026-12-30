@@ -129,29 +129,19 @@ con 0 puntos y no fertilizaban nunca. Ahora `florasVigorPoints` se relee en **ca
 fertilizar en cuanto se desbloquea el pasivo, sin recolocarlos. Evidencia nueva:
 `FLORA unlockedAfterPlacement=true wheatAgeBeforeUnlock=0; GROWN wheatAgeBefore=0 wheatAgeAfter=14`.
 
-### 6.2 Creativo: sin maná, sin semillas y sin cooldown de plantas
+### 6.2 Creativo: sin maná, sin semillas y con excepciones de cooldown
 
-**Regla general (19-dic-2026):** en modo creativo **TODAS las plantas** —Blooming Sanctuary,
-Mana Berry, Arcane Seed, SoulVine, SoulLichen, SoulMinerVine, SoulShieldVine y VineFleshPuppet, y
-cualquier planta nueva— **no requieren ni consumen maná ni semillas**. Se saltan el coste de maná
-del cast (`consumeResource`), la precondición y el gasto de semilla
-(`arePreconditionsMetBeforeConsumingResource`/`consumeSeed` de
-`AbstractSkillSeedsInInventoryExecutor`) y el drenaje/extra de Flora's Vigor del santuario.
-No es una excepción de una skill concreta; contrato canónico en
-`PLANT-CREATIVE-CONTRACT.md`. También se ignora el cooldown de las skills de semillas en creativo
-(comodidad para colocar varias; ver abajo).
+**Regla general (28-dic-2026):** las skills de la familia vegetal —Blooming Sanctuary, Mana Berry, Arcane Seed, SoulVine, SoulMinerVine y Parasyte Mushroom— no requieren ni consumen maná ni semillas en creativo y no aplican cooldown. Soul Lichen también ignora su cooldown de espora en creativo.
 
-- `BloomingSanctuaryBlockEntity.tick`: si `owner.isCreative()` **no** llama a `addMana(-1)` y **no**
-  destruye el santuario por maná 0. Tampoco cobra el maná extra de Flora's Vigor
-  (`spendExtraMana()` comprueba `!owner.isCreative()`). Sigue aplicando regeneración, Flora's Vigor,
-  radio, decadencia y resto de mecánicas.
-- `AbstractSkillSeedsInInventoryExecutor`: en creativo `arePreconditionsMetBeforeConsumingResource`
-  devuelve true sin buscar semilla y `consumeSeed` no gasta nada. Aplica a todas las skills de
-  semillas (Blooming Sanctuary, Mana Berry, Arcane Seed, SoulVine, SoulLichen, SoulMinerVine,
-  SoulShieldVine, VineFleshPuppet).
-- `isCooldownReady(player)` / `applyCooldown(player, ticks)` en la base: en creativo las skills
-  de semillas ignoran el cooldown y no lo aplican (se pueden colocar tantas como se quiera; el
-  Santuario ya no espera 10 s). En supervivencia el coste/cooldown de siempre sigue igual.
+**Excepciones al cooldown:**
+- **Dome of Vines** es exclusivo: no comparte cooldown con la familia vegetal ni con Soul Lichen. Solo puede haber un domo activo por jugador; su cooldown dura exactamente lo mismo que el domo (vida normal `skillLevel * 20 + 80` ticks; con VineShelter, `12,000` ticks). Esta limitación también aplica en creativo.
+- **Soul Lichen** es una espora, no una planta, y usa su clave de cooldown independiente en supervivencia; no participa del cooldown compartido de la familia vegetal.
+
+La política de grupos está centralizada en `PlantSkillCooldownGroupPolicy`; los ejecutores y el HUD resuelven la misma clave, aunque los iconos visuales no cambien.
+
+- `BloomingSanctuaryBlockEntity.tick`: si `owner.isCreative()` **no** llama a `addMana(-1)` y **no** destruye el santuario por maná 0. Tampoco cobra el maná extra de Flora's Vigor (`spendExtraMana()` comprueba `!owner.isCreative()`). Sigue aplicando regeneración, Flora's Vigor, radio, decadencia y resto de mecánicas.
+- `AbstractSkillSeedsInInventoryExecutor`: en creativo `arePreconditionsMetBeforeConsumingResource` devuelve true sin buscar semilla y `consumeSeed` no gasta nada. Su cooldown de familia ignora y no aplica espera en creativo.
+- `SkillSoulShieldVine`: conserva el cooldown exclusivo de Dome of Vines en creativo; su expiración se persiste y coincide con la vida de sus BlockEntities.
 - La skill activa ya saltaba el coste de maná en creativo en `consumeResource`; se mantiene.
 
 ### 6.3 Colocación sobre farmland — `PlantPlacementPolicy`

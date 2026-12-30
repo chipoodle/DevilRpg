@@ -1,6 +1,6 @@
 # DevilRPG — herramientas, ejecución y protocolo de trabajo para agentes IA
 
-**Actualizado:** 26-dic-2026.  
+**Actualizado:** 30-dic-2026.  
 **Workspace observado:** `/workspace`.  
 **Rama canónica:** `feature/autonomous-village`.
 
@@ -105,6 +105,7 @@ No se permite `SendKeys`, clics, entrada sintética de teclado/ratón, manipulac
 **LLM local**
 - `local_llm_status`, `local_llm_list_models`, `local_llm_chat`, `local_llm_analyze_code`.
 - Son auxiliares optativos, no agentes de autoridad ni requisito de trabajo. No esperar por ellos, no editar concurrentemente los mismos archivos y no declarar revisión/ejecución sin un resultado real. La decisión final se contrasta con source, pruebas y logs.
+- La excepción temporal Qwen4 del 30-dic-2026 se define en [`QWEN4-HANDOFF-2026-12-30.md`](QWEN4-HANDOFF-2026-12-30.md): solo revisión de lectura, sin edición ni herramientas. En esta sesión `/v1/models` listó `unsloth/Qwen4-35B-A3B-GGUF`, pero `local_llm_status` expiró y tanto `local_llm_chat` como `local_llm_analyze_code` devolvieron HTTP 400, incluso con una entrada mínima. No atribuirle hallazgos a Qwen; reintentar solo cuando la inferencia local funcione realmente.
 
 ### 1.2 GitHub connector
 
@@ -174,6 +175,24 @@ Ejecuta siempre desde la raíz del proyecto y usa el Wrapper:
 
 En Windows usa `gradlew.bat` con las mismas tareas. Comprueba que JDK 21 es el seleccionado; en AegisDesk pasa explícitamente `javaVersion: "21"`, aunque los diagnósticos del contenedor anuncien Java 25 como runtime por defecto. No cambies toolchain, NeoForge ni Wrapper por conveniencia.
 
+### Perfil Linux de AegisDesk: build en almacenamiento local
+
+El checkout `/workspace` de AegisDesk está montado sobre un filesystem `9p` respaldado por Windows. NeoForm y Checkstyle generan miles de archivos intermedios; escribirlos en ese montaje ralentizaba la generación y llegó a dejar un `output.jar` truncado en `compiledWithNeoForge`. El mismo proyecto completó NeoForm al mover únicamente los directorios de salida a `tmpfs` local.
+
+`build.gradle` detecta el Gradle user home `/tmp/aegisdesk-home/` y dirige automáticamente `layout.buildDirectory` a `/tmp/aegisdesk-build-output/devilrpg/gradle-build`. Los fuentes siguen en `/workspace`; el cambio solo afecta las salidas de Gradle dentro de AegisDesk. El perfil Windows no cumple esa condición y conserva su `build/` habitual.
+
+Para AegisDesk usa el comando normal, sin `shelter-tests-isolated.init.gradle` ni exclusiones de `createMinecraftArtifacts`:
+
+```text
+gradle --no-daemon --console=plain --max-workers=4 build
+```
+
+Pasa `javaVersion: "21"` y `workingDirectory: "/workspace"` a AegisDesk. El JAR resultante y los reportes quedan bajo `/tmp/aegisdesk-build-output/devilrpg/gradle-build/` (por ejemplo `libs/devilrpg-1.0.0.jar` y `reports/checkstyle/`). No busques los artefactos de esa ejecución en `/workspace/build/`; no copies ni limpies automáticamente los outputs temporales. El init script `linux-tmp-build.init.gradle` de `build/visual-tests/` queda como herramienta puntual de diagnóstico, no como requisito del flujo habitual.
+
+El runner visual de AegisDesk establece su propio Gradle user home bajo `/workspace/build/visual-tests/gradle-user-home`. El perfil Linux de `build.gradle` también debe reconocer esa ruta para dirigir las salidas a `/tmp/aegisdesk-build-output/devilrpg/gradle-build`; no basta con detectar únicamente `/tmp/aegisdesk-home/`.
+
+ModDevGradle consume los argumentos de `runClient` desde `<buildDir>/moddev/clientRunVmArgs.txt` y los archivos asociados de classpath/program arguments/log4j. Mantén el provider `aegisDeskModdevDir` apuntando a `layout.buildDirectory.dir('moddev')`. Si prepara argumentos en otra carpeta, el task `runClient` puede terminar con exit 1 indicando que no puede abrir `moddev/clientRunVmArgs.txt`. Esta ruta fue corregida y ejercitada con un cliente real hasta `worldReady=true` el 30-dic-2026.
+
 ### 4.1 Particularidad del task `test`
 
 Las clases bajo `src/test/java` son en gran medida programas con `main`, no tests JUnit que Gradle descubra automáticamente. `tasks.named('test')` permanece como agregador, pero su worker estándar está `enabled = false` para eliminar dos deprecaciones Gradle 9. Sus dependencias personalizadas sí se ejecutan: `policyTest`, `villagePersistenceTest`, `skillCapabilityTest`, `poiPersistenceSelftest`, `navScenarioContractTest` y `foodTestSuite`. Por ello puede aparecer `test SKIPPED` al mismo tiempo que todas esas suites han pasado. Inspecciona los pasos/logs concretos, no solo esa línea.
@@ -187,6 +206,18 @@ CI de referencia:
 - SHA de código probado: `e9884b743143fa8633d6ab2f4c65107766c86065`.
 - Resultado: SUCCESS, `BUILD SUCCESSFUL in 2m 27s`, sin las dos deprecaciones Gradle 9 del worker JUnit vacío ni avisos Node 20.
 - Artefacto: `checkstyle-reports-29`.
+
+### 4.3 Evitar validar runtime con clases antiguas
+
+Después de modificar fuentes productivas, no basta con que exista un `.class` en el `buildDir` ni con que `runClient` arranque. Antes de una prueba runtime:
+
+1. Asegura que no haya otro build o cliente usando en paralelo el mismo `buildDir`/classpath.
+2. Si la validación solo requiere recompilar fuentes y los artefactos ensamblados de Minecraft/NeoForge ya existen y están verificados, se puede ejecutar en AegisDesk: `gradle --no-daemon -x createMinecraftArtifacts --rerun-tasks compileJava compileTestJava` (Java 21, `/workspace`). `-x createMinecraftArtifacts` **solo** es apropiado para esta recompilación de fuentes sobre artefactos existentes; no lo uses para declarar un build limpio o validar la regeneración de NeoForm. Si faltan artefactos, cambian versiones/transformaciones o se necesita aceptación de la preparación completa, ejecuta el flujo normal `build` sin excluir esa tarea.
+3. Verifica que el `.class` relevante tenga timestamp posterior al `.java` fuente y que el job de compilación termine `SUCCEEDED`/exit 0.
+4. Para `runClient`, inspecciona el `cmdline` del JVM del juego y confirma que `-cp`/`fml.modFolders` contienen el mismo output de clases que acabas de compilar (en el perfil AegisDesk: `/tmp/aegisdesk-build-output/devilrpg/gradle-build/classes/java/main`). Si la ruta no coincide, la sesión no valida el source actual.
+5. Ejecuta los tests de política y revisa el efecto runtime por separado. Compilar no prueba comportamiento; un test de política pura no cubre integración Minecraft; una muestra runtime parcial no demuestra todas las rutas.
+
+Caso de referencia: el 30-dic-2026 se forzó `compileJava compileTestJava` con `--rerun-tasks`, se comprobó el timestamp y el classpath del cliente `693e7d6c-4546-45c7-952d-ae61984b0183`, y solo entonces se aceptó parcialmente el caso de zombies ordinarios con `worldSiegeIndex=-1`. El informe exacto es `autonomous-village/AGGRESSIVE-ZOMBIE-TERRAIN-MUTATION-ACCEPTANCE-2026-12-30.md`.
 
 ## 5. Minecraft runtime: protocolo sin intervención humana
 
@@ -214,6 +245,8 @@ Los probes que usan `runServer` también deben usar un GameDir desechable. Los e
 - `multiplayer-difficulty`: fixture histórico con dos FakePlayers y dos zombies; evidencia server-side, no sesión TCP.
 - `tcp-multiplayer-difficulty`: dos clientes Minecraft TCP independientes y simultáneos (`ServerPlayer` con conexiones Netty abiertas) más dos zombies; **PASS — `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS checks=10`** en el mundo desechable `server-clean`, puerto loopback `25566`. `TcpClientB` y luego `TcpClientA` entraron; el servidor confirmó dos conexiones abiertas mientras verificó posiciones/anclas distintas y escalado desde spawn compartido. Reporte: `build/tcp-multiplayer/reports-clean/tcp-multiplayer-difficulty-report.txt`; log: `build/tcp-multiplayer/server-clean/logs/latest.log`. El método productivo one-shot de atributos se invoca para el snapshot; no acredita ticking natural de IA/chunks lejanos (`aiStep=0`).
 - `shelter-bed-sleep` (runClient con `-Dskills.scenario=shelter-bed-sleep`): cliente integrado, `ServerPlayer` real, espera noche vanilla e interacción real de cama; `SHELTER_BED_SLEEP_CLIENT_RUNTIME PASS checks=8`.
+- `shelter-werewolf-interaction` (runClient con `-Ddevilrpg.shelterInteractionProbe=true` y, opcionalmente, `-Ddevilrpg.shelterInteractionProbe.root=<ruta-absoluta>`): `ShelterInteractionRuntimeProbe` dentro de `src/main`; crea el refugio mediante la skill productiva, activa la transformación en un `ServerPlayer` real y publica `PlayerInteractEvent.RightClickBlock` en el bus de NeoForge. Comprueba mano vacía permitida en mesa/cama, apertura del `ShelterCraftingMenu`, sueño vanilla, bloque común bloqueado y mesa bloqueada cuando la mano está ocupada. **PASS runtime: `SHELTER_INTERACTION_CLIENT_RUNTIME PASS checks=18`**. Reporte: `build/visual-tests/reports/shelter-werewolf-interaction-20261230/shelter-interaction-report.txt`.
+- `dome-dimension-sync` (runClient con `-Ddevilrpg.domeDimensionSyncProbe=true` y, opcionalmente, `-Ddevilrpg.domeDimensionSyncProbe.root=<ruta-absoluta>`): `DomeOfVinesDimensionSyncServerProbe` y `DomeOfVinesDimensionSyncClientProbe` castéan el domo productivo, esperan el acuse inicial del timestamp en Overworld, trasladan el `ServerPlayer` de forma real a Nether y verifican `PlayerChangedDimensionEvent`, cooldown activo y timestamp idéntico/futuro en el `LocalPlayer`. **PASS runtime: `DOME_DIMENSION_SYNC_CLIENT PASS` (ticks=88)**. Reportes en `build/visual-tests/reports/dome-vines-dimension-sync-20261230/`.
 - `distant-natural-ai`: `DistantNaturalAiHarness` espera dos `ServerPlayer` conectados por TCP, los coloca en dos regiones a más de 3,000 bloques del spawn compartido y espera chunks entity-ticking por los jugadores. Crea un Zombie y un Vex junto a cada jugador y mide 120 ticks reales de servidor; no llama `aiStep()` manualmente ni usa `setChunkForced`/tickets forzados. Evidencia aprobada: `DISTANT_NATURAL_AI_RUNTIME PASS checks=22`, con 120 `aiStep` ticks por Zombie y 120 decrementos de cooldown por Vex, objetivos, supervivencia durante la ventana y escalado de perfil verificados. Reporte: `build/distant-natural-ai-run-2/reports/distant-natural-ai-report.txt`.
 
 Ejemplo de argumentos Gradle (cada token va como argumento separado en AegisDesk):
@@ -231,6 +264,15 @@ runServer
 Para repetir la aceptación TCP, deja terminar cualquier otro build Gradle antes de usar `runServer`, porque `compileJava` y `runServer` comparten `/workspace/build/classes` y no deben competir. Ejecuta primero el servidor dedicado con `-PskillScenario=tcp-multiplayer-difficulty`, `-PskillGameDirectory=<GameDir limpio>` y `-PskillHarnessOutput=<salida>`; usa un job timeout suficientemente largo para cubrir el calentamiento de los clientes. Confirma `Done` y el puerto loopback abierto antes de iniciar dos clientes independientes, cada uno con GameDir/display propio y `--quickPlayMultiplayer 127.0.0.1:<puerto>`. La aceptación del 27-dic usó el puerto `25566`, un mundo nuevo y el orden `TcpClientB` → `TcpClientA`; ambos entraron y el servidor confirmó las dos conexiones durante las diez aserciones. Los intentos anteriores del puerto `25565` sí fallaron, pero fueron supersedidos por la aceptación final. Exige el archivo `tcp-multiplayer-difficulty-report.txt` con `TCP_MULTIPLAYER_DIFFICULTY_RUNTIME PASS` y dos jugadores conectados; no uses un menú ni un único login como PASS. Para sueño de cama, usa `runClient -PskillHarness=true` con JVM args `-Dskills.scenario=shelter-bed-sleep` y `-Dskills.out=<salida>`; el mundo debe ser una copia desechable. Nunca reutilices el GameDir ni el mundo del jugador.
 
 En algunos contenedores `/tmp` tiene montaje `noexec`, y JNA no puede extraer/cargar su biblioteca nativa. En ese entorno se puede configurar `-Djna.tmpdir` hacia `build/jna-tmp` mediante un init script de Gradle. El helper actual está en `build/soulshieldvine-jna-fix.init.gradle`, dentro del directorio ignorado `build/`; no asumir que existe en otro workspace ni añadirlo al repositorio sin convertirlo primero en una herramienta reproducible y revisada. Revisa el límite de evidencia de cada harness: una prueba con FakePlayer no es una prueba TCP; `tcp-multiplayer-difficulty` valida el snapshot one-shot, mientras que `distant-natural-ai` valida el ticking natural de las entidades con jugadores reales en sus chunks. El sueño se prueba con un `ServerPlayer` conectado y noche vanilla; el rechazo histórico del FakePlayer con `isDay=true` fue supersedido. Los clientes TCP de estos escenarios se lanzan sin intervención humana en procesos separados y se cierran con el fin del harness.
+
+### 5.2 Cliente visual `runClient` en AegisDesk
+
+- Usa `mcp__AegisDesk__start_minecraft_visual_test` desde el workspace del proyecto y proporciona un `worldTemplate` desechable bajo el work-root gráfico. Nunca apunta a `run/saves`, ni a la carpeta de mundos del usuario. El nombre `worldName` debe coincidir con `Data.LevelName` del `level.dat`.
+- Consulta `get_minecraft_visual_test_status` hasta que `worldReady=true`, `integratedServerStarted=true` y `playerJoinedGame=true`. Que el proceso Gradle/cliente esté vivo o que `LWJGL` haya arrancado no significa que el mundo ya esté cargado.
+- Para capturas por múltiples ángulos, usa un datapack de laboratorio con cámaras espectador en coordenadas conocidas. Emite el marcador READY después de un margen de ticks tras el teleport (100 ticks funcionó en el test del 30-dic-2026) para permitir carga de chunks y render. Espera el marcador correspondiente antes de llamar `capture_minecraft_visual_test`; no deduzcas la posición por tiempo transcurrido.
+- Revisa visualmente cada PNG. Una cámara dentro de hojas, terreno o bloques produce una captura válida como archivo, pero no evidencia válida de la fachada/interior. Clasifica esos encuadres como NOT_ACCEPTED y corrige la cámara sobre una copia nueva o mediante cambios de fixture exclusivamente desechables.
+- Un datapack que ponga `doMobSpawning=false` puede no detener el spawner propio del mod ni la actividad de asedio. Filtra/desactiva esos sistemas solo en una fixture de laboratorio apropiada, y registra la actividad residual si continúa; no presentes la escena como estática si hay entidades/sistemas activos.
+- Conserva el resultado, log, GameDir y capturas del test. Detén la sesión con `stop_minecraft_visual_test` al terminar; esa acción detiene únicamente el árbol de procesos registrado y preserva evidencia. Un exit 143 tras una detención explícita no es por sí mismo un fallo del mod.
 
 ## 6. Política de Git
 

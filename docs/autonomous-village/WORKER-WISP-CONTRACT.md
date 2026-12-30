@@ -47,17 +47,10 @@ wisp conserva `requiresCustomPersistence() == true`.
 - **Mano principal manda.** `WispWorkerProfession.fromTool` acepta cualquier item de `ItemTags.AXES`,
   `PICKAXES`, `HOES` o `SWORDS`, además de `Items.TNT` (`SWORDS` → `SWORD`; `TNT` → `TNT`; ambos requieren
   el pasivo **Stiletto**, ver `WISP-STILETTO-PASSIVE.md` y `WORKER-WISP-SPIRAL-COMBAT-CONTRACT.md`).
-- **Mano vacía:** `mobInteract` devuelve la herramienta actual al jugador (si el inventario del jugador está
-  lleno, la suelta en el suelo). Si el wisp no lleva nada, la interacción se consume sin efecto.
-- **Dar herramienta:** si el wisp ya tenía una, la devuelve al inventario del jugador o la suelta; guarda una
-  copia de stack de tamaño 1 (durabilidad/NBT/encantamientos intactos); shrinks la mano del jugador salvo
-  creativo. TNT también se copia de tamaño 1: **un TNT por interacción**.
-- **Rechazo de mano principal:** espada/TNT sin Stiletto (o cualquier ítem que no sea herramienta) no se
-  acepta: el ítem se queda en la mano del jugador, el wisp conserva su herramienta y la acción se consume
-  (`InteractionResult.sidedSuccess`) para que el juego **no pruebe la mano secundaria**; sin esto el
-  `SoulWisp.mobInteract` base mata al wisp al recibir `OFF_HAND`. En mano secundaria el Worker devuelve PASS
-  (es solo la vista de lo recogido) y para no-dueños devuelve PASS; nunca llama al `super.mobInteract` que
-  mata por `OFF_HAND`.
+- **Mano vacía o ítem que no sea herramienta:** el clic derecho no hace nada. Nunca se devuelve ni se retira la herramienta que ya lleva el Worker por hacer clic con la mano vacía.
+- **Dar herramienta:** solo el dueño puede asignarla. Acepta hachas, picos y azadas; espada/TNT requieren Stiletto. Se puede usar la mano principal o secundaria; la herramienta asignada queda en `MAIN_HAND` del Worker. Si ya llevaba otra herramienta, la anterior se devuelve al inventario del dueño o cae al suelo; se consume una unidad de la nueva herramienta salvo creativo.
+- **Rechazo:** ítems no-herramienta, herramientas bloqueadas por Stiletto y clics de no-dueños no hacen nada ni consumen el ítem. Un palo en cualquiera de las manos tiene prioridad y despawnea el minion del dueño mediante el handler común.
+- **Sin ruta heredada:** `SoulWisp.mobInteract` ya no mata al wisp al recibir `OFF_HAND`; el Worker vacío nunca cae a esa ruta ni recupera herramienta por error.
 - **Sin herramienta:** `SoulWispWorkerGoal` sigue activo pero entra en modo pasivo: no trabaja, no recoge,
   no compra semillas; se acerca al dueño con `followOwnerWhileIdle` (a ≤2 bloques del centro de su bloque,
   aun estando a menos de 16) y mantiene `PanicGoal`/`HurtByTargetGoal` como antes.
@@ -474,24 +467,15 @@ Los cambios de este bloque están en commits `5be5af46` (rename), `0104979b`/`b3
   recoger del suelo o granjero sin tarea; 20 tras 9 fallos de mina. `blockedUntil` se limpia al cambiar de
   oficio; `stop()` detiene navegación y limpia árbol/mina/nav (no cambia prioridad).
 
-### 13.2 Interacción con el dueño (`mobInteract`, mano principal)
+### 13.2 Interacción con el dueño (`mobInteract`)
 
-- Solo dueño + `MAIN_HAND` + (`isOwnedBy` o `isTame`) pueden intercambiar herramienta.
-- **Mano vacía:** si el wisp tiene main hand, devuelve una copia al jugador y vacía su mano (sonido
-  `ALLAY_ITEM_GIVEN`); si no tiene nada, consume la acción sin efecto. No se pierde durabilidad/NBT.
-- **Dar herramienta:** acepta `ItemTags.AXES/PICKAXES/HOES` siempre; `ItemTags.SWORDS` y `Items.TNT` **solo si
-  el dueño tiene `WISP_STILETTO` ≥1**. Devuelve la anterior al inventario del jugador o la suelta
-  (`returnToolTo`), copia el stack con **count 1** conservando durabilidad/NBT/encantamientos, y descuenta 1
-  de la mano del jugador salvo creativo. TNT: **un TNT por interacción**; el resto queda en la mano.
-- **Rechazo:** espada/TNT sin Stiletto, o cualquier ítem no-herramienta, no se acepta: el jugador conserva su
-  ítem, el wisp conserva su herramienta actual y se devuelve `InteractionResult.sidedSuccess(level.isClientSide)`
-  (acción consumida) para que Minecraft **no pruebe la mano secundaria**. No se llama a `super.mobInteract`.
-- **Mano secundaria:** el Worker devuelve `PASS` para el dueño en `OFF_HAND` y para no-dueños; **nunca** cae al
-  `SoulWisp.mobInteract` base que mata al wisp al interactuar con `OFF_HAND`. La mano secundaria es solo una
-  copia visual del inventario (ver 13.3), no se acepta ni se devuelve como herramienta.
-- **Cambio de herramienta:** limpia estado de árbol/mina/nav/blocked y teletoloca junto al dueño; conserva
-  inventario interno y cuotas de saplings.
+**Enrutamiento común (28–29-dic-2026):** antes de llegar a `mobInteract`, `CommonForgeInteractionEventSubscriber.onMinionEntityInteract` y `onMinionEntityInteractSpecific` llaman a `handleMinionRightClick`. Ese handler valida dueño, palo en cualquiera de las manos y herramienta aceptable; `MinionInteractionPolicy.decide` produce `DESPAWN`, `CONSUME_WITHOUT_ACTION` o `ALLOW_WORKER_TOOL`. El evento cancela el clic para toda interacción sin acción; el despawn de la capability/entidad se ejecuta solo en servidor. Un palo tiene prioridad sobre la transferencia de herramientas. La interacción en el bloque (mesa/cama) es otro handler y no debe confundirse con esta ruta de entidades.
 
+- **Mano vacía / ítem no-herramienta:** el clic derecho no hace nada. Nunca devuelve ni vacía la herramienta que ya lleva el Worker.
+- **Dar herramienta:** el dueño puede entregarla desde la mano usada. Si MAIN_HAND está vacía y OFF_HAND tiene una herramienta válida, el intento de MAIN_HAND devuelve PASS para permitir que Minecraft pruebe OFF_HAND. Se acepta AXES/PICKAXES/HOES; SWORDS/TNT requieren WISP_STILETTO ≥1.
+- Si ya había una herramienta asignada, se devuelve al inventario del dueño o se suelta si no cabe; la nueva se copia con count 1 conservando NBT/durabilidad/encantamientos y se consume una unidad del stack del jugador salvo creativo.
+- Un palo en cualquiera de las manos tiene prioridad: el handler global de minions cancela la interacción normal y despawnea la invocación del dueño, limpiando su pertenencia. No se equipa el palo como herramienta.
+- Los clics de no-dueños y los ítems no válidos se consumen sin cambios; no se llama a la ruta heredada de despawn por OFF_HAND de SoulWisp.
 ### 13.3 Inventario, mano secundaria, Collector y entrega
 
 - `SoulWispWorker` tiene 9 slots (`WispWorkerInventory`) + `WispSaplingQuota`/`WispSaplingQuotaSince` en NBT.

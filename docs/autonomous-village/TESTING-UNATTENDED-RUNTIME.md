@@ -214,7 +214,38 @@ runServer
 
 Cuando la carga nativa JNA falla por un `/tmp` montado `noexec`, configurar `-Djna.tmpdir=<directorio-escribible-y-ejecutable>` dentro de un init script de Gradle y mantenerlo bajo `build/`. La sesión usó `build/soulshieldvine-jna-fix.init.gradle` y `build/jna-tmp`; son artefactos locales ignorados, no dependencias del mod. No copiar ni versionar GameDirs, init scripts temporales ni reportes generados.
 
-## 10. AegisDesk Linux/Xvfb — límites de concurrencia y diagnóstico
+## 10. Dome of Vines — aceptación de sincronización cliente (29-dic-2026)
+
+**`DOME_SYNC_PROBE CLIENT PASS` — servidor integrado y cliente real.** Se ejecutó una sola instancia `runClient` en Xvfb/Mesa llvmpipe, sobre una copia desechable de `VisualWorld`; NeoForge 21.1.249, Minecraft 1.21.1 y Java 21.
+
+- Un `ServerPlayer` conectado fue configurado en supervivencia y lanzó `SOULSHIELDVINE` por `POWER1` a través de `PlayerSkillCapabilityImplementation.triggerAction`. La ejecución productiva colocó 194 bloques `SOUL_SHIELD_VINE_BLOCK`, consumió una de dos Arcane Seeds, mantuvo el coste de mana normal de supervivencia y activó `DOME_OF_VINES_COOLDOWN` sin activar `ITEM_VINE`.
+- El servidor guardó `expectedExpiresAt=1798568727071` y `expectedLifetimeMillis=600000`. El cliente recibió el paquete `PlayerAuxiliarPayload` y leyó exactamente `clientExpiresAt=1798568727071`, sin diferencia entre ambos relojes.
+- El cliente comprobó además `activeSkillReachedClient=true`, `power1=SOULSHIELDVINE`, imagen en el registro HUD y `hudContextReady=true`. Resultado: `DOME_SYNC_PROBE CLIENT PASS ... ticks=113`.
+- Reportes: `build/visual-tests/dome-vines-sync-probe-20261229c/server-result.txt` y `client-result.txt`. Captura de evidencia: `build/visual-tests/captures/dome-vines-client-sync-20261229c/dome-vines-client-sync-pass-20261229-182525-378-637e4e58.png`.
+- La sesión fue detenida explícitamente y terminó `STOPPED`; el mundo empleado fue una copia bajo `build/visual-tests/game/dome-vines-client-sync-20261229c`, nunca el mundo original. Esta aceptación cierra la sincronización pendiente en login/cast del timestamp para el HUD. No se hizo una comparación visual pixel-perfect del countdown en movimiento; sí se confirmó que el cliente recibe el timestamp y posee todos los datos para dibujarlo.
+
+**Corrección de procedencia visual (29-dic-2026):** una respuesta del asistente insertó por error una imagen obtenida mediante una consulta genérica de imágenes y la presentó como evidencia de esta ejecución. Esa imagen ajena **no es evidencia de DevilRPG y debe ignorarse**. La única captura auténtica de esta aceptación es el PNG guardado por `capture_minecraft_visual_test`: `build/visual-tests/captures/dome-vines-client-sync-20261229c/dome-vines-client-sync-pass-20261229-182525-378-637e4e58.png`, 1280×720, 189,039 bytes, SHA-256 `83a4a4d342a9e5dbabf1d395c6ffccdaaf151f8eab882cbd1e9c8f2dbe49507a`, capturado el 29-dic-2026 a las 18:25:25 UTC. La captura se produjo antes del cierre de la sesión; su archivo sigue presente en el directorio de capturas. No usar resultados de búsquedas de imágenes como evidencia de runtime.
+
+Las sondas de integración están opt-in: `-Ddevilrpg.domeSyncProbe=true` y `-Ddevilrpg.domeSyncProbe.root=<ruta-absoluta>`. Con la propiedad ausente o `false`, no mutan estado ni escriben archivos. `DomeOfVinesSyncServerProbe` y `DomeOfVinesSyncClientProbe` deben mantenerse como instrumentación diagnóstica, no como mecánica del juego.
+
+## 11. Refugio de Dome of Vines durante transformación de hombre lobo (29-dic-2026)
+
+La ruta común `CommonForgeInteractionEventSubscriber.onRightClickBlock` cancela interacciones con bloques mientras `EventUtils.onWerewolfTransformation` detecta la transformación. Para no inutilizar las dos funciones del refugio, el handler conserva el bloqueo general y deja pasar solo la interacción de mano vacía con:
+
+- `devilrpg:shelter_crafting_table` → `ShelterCraftingTableBlock.useWithoutItem` (menú vanilla `CraftingScreen`).
+- `devilrpg:shelter_bed` → `ShelterBedBlock.useWithoutItem` (comportamiento de cama vanilla).
+
+Las demás clases de bloque, la mesa de crafteo vanilla y el uso de objetos continúan bloqueados durante la transformación. La política pura se prueba con `WerewolfBlockInteractionPolicyTest` (7 casos) y está integrada en `policyTest` y en la tarea focal `werewolfBlockInteractionPolicyTest`.
+
+**Actualización de evidencia — 30-dic-2026:** `compileJava` y `compileTestJava` PASS con Gradle 8.8 / Java 21. Pruebas focales actuales: `ShelterCombatPolicyTest` PASS (10), `SoulShieldVineShelterPolicyTest` PASS (24), `PlantSkillCooldownGroupPolicyTest` PASS (13) y `WerewolfBlockInteractionPolicyTest` PASS (7), 54 comprobaciones en total.
+
+**PASS — interacción del refugio durante transformación:** `SHELTER_INTERACTION_CLIENT_RUNTIME PASS checks=18`, ejecutada en Minecraft integrado 1.21.1 / NeoForge 21.1.249 / Java 21 con `ServerPlayer` conectado y transformación activa. La skill productiva creó mesa y cama temporales con sus BlockEntities. El evento real `PlayerInteractEvent.RightClickBlock` permitió mano vacía en la mesa y abrió `ShelterCraftingMenu`; permitió la cama y produjo `SUCCESS`, `sleeping=true` y ambas mitades ocupadas. La piedra común siguió bloqueada y la excepción de mesa no permitió interacción con un objeto en la mano. Reporte: `build/visual-tests/reports/shelter-werewolf-interaction-20261230/shelter-interaction-report.txt`. Captura: `build/visual-tests/captures/ce820ca4-b20c-4850-b86c-0782db591dcb/shelter-werewolf-interaction-pass-20261230-093954-832-cb2bd581.png`.
+
+**PASS — resincronización tras cambio real de dimensión:** `DOME_DIMENSION_SYNC_CLIENT PASS` en cliente integrado. El `ServerPlayer` lanzó Dome of Vines en `minecraft:overworld` (312 bloques, `DOME_OF_VINES_COOLDOWN` activo y cooldown vegetal inactivo); el cliente confirmó el timestamp inicial `1798624483634`. El servidor trasladó al mismo jugador mediante `ServerPlayer.teleportTo` a `minecraft:the_nether` y observó `PlayerChangedDimensionEvent`. El cooldown del servidor siguió activo y el `LocalPlayer` leyó después de la transición exactamente `1798624483634`, todavía futuro (`ticks=88`). Reportes: `build/visual-tests/reports/dome-vines-dimension-sync-20261230/server-result.txt`, `initial-client-result.txt`, `dimension-result.txt` y `client-result.txt`.
+
+Ambas sesiones se realizaron sobre copias desechables de `VisualWorld`, terminaron `STOPPED` después de guardar los tres mundos y no dejaron procesos huérfanos. El display `:90` quedó inactivo. Los errores de `libflite.so` (narrador) y OpenAL (audio) son limitaciones conocidas del contenedor; no impidieron `worldReady`, entrada del `ServerPlayer` ni las dos aceptaciones.
+
+## 12. AegisDesk Linux/Xvfb — límites de concurrencia y diagnóstico
 
 Para pruebas gráficas ejecutadas con el runner visual de AegisDesk:
 
