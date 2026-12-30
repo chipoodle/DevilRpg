@@ -12,6 +12,14 @@ Se conservan guardias independientes, skills, minions, ritual inicial/lore, amen
 
 **Nota histórica:** los datos de Fase 0 y el HEAD auditado del 27-dic que aparecen en checkpoints anteriores describen el estado de aquella sesión; no son el HEAD actual. La Fase 0 ya quedó cerrada según su informe. Antes de editar, repetir git status y compare de la rama canónica; preservar archivos locales/no rastreados y no crear ramas/worktrees.
 
+## Addendum 30-dic-2026 (tarde local) — muestreo 3D vanilla y matriz del arquero
+
+- **Hecho con evidencia:** auditoría 3D de solapamientos militares vs estructuras vanilla con `tools/worldgen/structure_overlap_audit.py`: 55 mundos existentes + 3 semillas nuevas headless en Windows (`1000003`, `424242`, `20261231`; GameDirs desechables en `build/overlap-lab/`). 8 semillas con starts militares, 30 starts militares únicos, **0 intersecciones 3D**, gap 3D mínimo **18.0 bloques** (mineshaft bajo huella). Las 3 semillas nuevas aportaron 15 starts: 9 `core_spruce`, 6 `core_dark_oak`, rotaciones NONE/CLOCKWISE_90/CLOCKWISE_180/COUNTERCLOCKWISE_90, base Y 62..112. Informe: `autonomous-village/GUARD-SETTLEMENTS-OVERLAP-SAMPLING-2026-12-30.md`.
+- **Límite del criterio:** en las semillas nuevas solo se compararon starts vanilla a ±6 chunks del start militar (11 de 741); la exclusión declarativa sigue siendo solo `minecraft:villages`. No se tocó worldgen, recursos ni balance.
+- **Matriz del arquero:** la ejecución existente de `GuardArcherAccuracyRuntimeProbe` (12 ensayos; §7 del informe de combate) queda documentada como MEASURED, no como aceptación de balance ni de tiempo de baja (objetivo de 1000 HP que nunca muere; 18 bloques sin adquisición; 12 bloques con 33 eventos de daño cuerpo a cuerpo).
+- **Pendiente real que queda:** interior a nivel de suelo y circulación, ampliación de biomas/relieve si se aprueba, round-trip en más semillas/variantes y decisión de balance/tiempo de baja del arquero. Fase 2/3 y resurrección siguen sin iniciar.
+- **Validación local del bloque:** `.\gradlew.bat --offline --console=plain compileJava compileTestJava militarySettlementWorldgenContractTest militarySettlementPlacementDistributionTest` → `BUILD SUCCESSFUL in 1m 16s`, 136 assertions worldgen PASS y 40,386 assertions `random_spread` PASS. Sin cambios Java en este bloque; `lint` no es necesario para el diff documental/herramienta Python, pero el árbol compila y los gates de worldgen pasan.
+
 ## Siguiente paso operativo — terminar criterios restantes de Fase 1
 
 - Fase 0 está cerrada; Fase 1 sigue IN_PROGRESS. El prototipo Jigsaw, las plantillas, la distribución algorítmica y las pruebas de persistencia natural están documentados en `autonomous-village/GUARD-SETTLEMENTS-PHASE-1-WORLDGEN-2026-12-28.md`.

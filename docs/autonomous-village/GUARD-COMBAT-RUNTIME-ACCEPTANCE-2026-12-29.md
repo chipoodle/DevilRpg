@@ -104,3 +104,24 @@ El probe construye la plataforma/salas al entrar el jugador, configura SURVIVAL,
 - **NO ACEPTADO TODAVÍA:** precisión y tiempo de baja del arquero frente a enemigos con salud completa en una matriz de distancias y repeticiones.
 - **FASE 1 continúa IN_PROGRESS:** siguen pendientes las caras/inspección interior de asentamientos, más biomas/relieves, cobertura de ambas variantes y muestreo 3D de solapamientos con estructuras vanilla.
 - No iniciar Fase 2/3 (reclutamiento/compañero) hasta cerrar el resto de criterios de Fase 1. La resurrección permanece en evaluación, sin autorización de implementación.
+
+## 7. Addendum 30-dic-2026 — matriz de precisión del arquero ya ejecutada (MEDIDA, no aceptada como balance)
+
+La sonda opt-in `src/main/java/com/chipoodle/devilrpg/guard/GuardArcherAccuracyRuntimeProbe.java` ya existe en el código del HEAD actual (sin cambios productivos de balance) y su última ejecución conservada es el GameDir desechable `build/visual-tests/game/guard-archer-accuracy-20261229-e`. El reporte está en `build/visual-tests/reports/guard-archer-accuracy-20261229-e/guard-archer-accuracy-report.txt`, con traza `guard-archer-accuracy-event-trace.txt`.
+
+- **Fixture:** `playerCreative=false` (supervivencia), `difficulty=NORMAL`, `doMobSpawning=false`, 12 ensayos = 3 réplicas × 4 distancias horizontales (7.0, 12.0, 15.5, 18.0 bloques). Objetivo: Zombie sin IA de 1,000 HP (la salud alta evita que la muerte trunque la muestra de impactos). Observación 700 ticks por ensayo. La sonda no modifica `GuardCombatGoal` ni sus constantes.
+- **Resultado agregado (por distancia):**
+
+| Distancia planificada | Ensayos | Flechas | Impactos atribuidos | Precisión agrupada | Daño del guardia | Eventos de daño no-flecha | Objetivo vivo al final |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 7.0 | 3 | 69 | 6 | 8.7% | 39.36 | 0 | 3/3 |
+| 12.0 | 3 | 71 | 11 | 15.5% | 66.91 | 33 | 3/3 |
+| 15.5 | 3 | 69 | 18 | 26.1% | 110.21 | 1 | 3/3 |
+| 18.0 | 3 | 0 | 0 | 0% | 0 | 0 | 3/3 |
+
+- **Observaciones de la traza:** a 18 bloques el arquero no adquirió objetivo (`goalEnemyMatches=false`, 0 disparos) en los tres ensayos; a 12 bloques el guardia se acercó hasta ~8.42 bloques y se registraron 33 eventos de daño causados por el guardia cuerpo a cuerpo (no atribuidos a flechas); a 7 y 15.5 el blanco permaneció a distancia. Ningún objetivo murió, así que esta matriz **no mide tiempo de baja**; el escenario con objetivo de 5/20 HP de la sección 11.16 sí verificó atribución de muerte, pero con alcance acotado.
+- **Clasificación:** `MEASURED` — evidencia de precisión/alcance en supervivencia contra salud completa, **no** una aceptación de balance ni un PASS de tiempo de baja. No se cambió dispersión, daño, cooldown ni alcance. Cualquier ajuste futuro requiere decisión explícita y una matriz con tiempo hasta la baja; la elección de distancias del guardia (HOLD/APPROACH/RETREAT) también forma parte del comportamiento observado.
+
+## 8. Addendum 30-dic-2026 — estado de Fase 1 tras el muestreo 3D
+
+El muestreo ampliado de solapamientos 3D con estructuras vanilla se documenta en `GUARD-SETTLEMENTS-OVERLAP-SAMPLING-2026-12-30.md`: 0 intersecciones 3D en las muestras medidas, con literatura y límites explícitos. Los criterios aún abiertos de Fase 1 se listan en `PENDIENTE.md` y en la sección 12 del informe de Fase 1; no se inicia Fase 2/3.

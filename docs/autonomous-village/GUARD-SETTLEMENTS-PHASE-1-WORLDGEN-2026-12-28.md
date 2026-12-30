@@ -666,6 +666,16 @@ La aceptación básica de combate ya no es un pendiente abierto de Fase 1. Perma
 
 **Límites:** no se midió una trayectoria de persecución ni se probaron todos los tipos de obstrucción/transición. Tampoco se probó una entidad con índice de asedio positivo. El PASS se limita a la muestra de zombies ordinarios sin índice y a la ausencia de cambios de terreno/cobblestone en la región comparada durante esta sesión. No se cambió el balance ni la lógica productiva durante esta validación. Ver `AGGRESSIVE-ZOMBIE-TERRAIN-MUTATION-ACCEPTANCE-2026-12-30.md` para la traza completa.
 
+## 12. Muestreo ampliado de solapamientos 3D con estructuras vanilla (30-dic-2026)
+
+**Resultado: MEDIDO — 0 intersecciones 3D en la muestra ampliada.** Informe completo: [GUARD-SETTLEMENTS-OVERLAP-SAMPLING-2026-12-30.md](GUARD-SETTLEMENTS-OVERLAP-SAMPLING-2026-12-30.md).
+
+- Se reutilizaron 55 mundos de laboratorio existentes bajo `build/visual-tests/game` (52 con starts militares; 47 copias de la semilla 42) y se añadieron 3 semillas nuevas generadas con servidor dedicado headless en Windows: `1000003` (49 candidatos `random_spread`), `424242` (25) y `20261231` (25). El método y los comandos están en la sección 2 del informe enlazado; la herramienta versionada es `tools/worldgen/structure_overlap_audit.py`.
+- Deduplicación por `(seed, structure, chunkX, chunkZ)` y BB unión de todas las piezas. Resultado global: **8 semillas con starts militares, 30 starts militares únicos, 0 intersecciones 3D**; gap 3D mínimo observado **18.0 bloques** (semilla 424242, militar `(-125,-139)` sobre un mineshaft con solape de huella y 18 bloques de separación vertical). En los mundos existentes el gap mínimo fue 72.2 bloques; en las semillas nuevas, 18.0.
+- Los 15 starts nuevos se reparten en `core_spruce` (9) y `core_dark_oak` (6), con las cuatro rotaciones y base Y entre 62 y 112 (techo 73..123): ambas plantillas se generaron naturalmente en relieves variados. No se añadieron biomas al tag.
+- Se observaron solapes de huella XZ con estructuras subterráneas (mineshafts, trial chambers) sin intersección 3D; la exclusión declarativa sigue siendo solo `minecraft:villages`. No se cambió placement, JSON ni plantillas.
+- **Límites:** en las semillas nuevas solo se compararon 11 starts vanilla dentro de ±6 chunks de un start militar (de 741 starts vanilla presentes en el mundo); el resto no se inspeccionó por proximidad. En los mundos existentes la cobertura es la heredada. La Fase 1 sigue IN_PROGRESS: interior visual a nivel de suelo/circulación, más biomas en el tag y round-trip en más semillas/variantes continúan abiertos. La matriz de precisión del arquero existente está documentada como MEASURED en `GUARD-COMBAT-RUNTIME-ACCEPTANCE-2026-12-29.md` §7 y no como aceptación de balance.
+
 
 
 
