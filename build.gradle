@@ -593,6 +593,15 @@ tasks.register('guardContractTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.chipoodle.devilrpg.guard.GuardContractPolicyTest'
 }
+// Companion (Fase 2+): reclutamiento, registro server-wide, stats/XP y NBT de entidad, sin cliente ni servidor.
+tasks.register('companionPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Pure companion-domain contracts: recruitment policy, registry invariants, stats/XP curves and NBT round-trips.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.chipoodle.devilrpg.guard.companion.CompanionPolicyTest'
+}
+
 
 // Initial military settlement worldgen: datagen JSON + 1.21.1 structure NBT contract.
 tasks.register('militarySettlementWorldgenContractTest', JavaExec) {
@@ -680,6 +689,7 @@ tasks.register('policyTest') {
     dependsOn tasks.named('militarySettlementPlacementDistributionTest')
     dependsOn tasks.named('starterSettlementPolicyTest')
     dependsOn tasks.named('starterSettlementSavedDataTest')
+    dependsOn tasks.named('companionPolicyTest')
     doLast {
         [
                 'com.chipoodle.devilrpg.agent.ForestryTreeClaimsTest',

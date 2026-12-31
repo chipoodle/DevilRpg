@@ -406,3 +406,37 @@ No registrar un bloque como COMPLETE hasta que se hayan cumplido todos los crite
 
 
 
+
+---
+
+## Bloque Fase 2a — Fundación del dominio de compañero (registro, política y NBT) — 31-dic-2026
+
+**Rama:** `feature/guard-companion-phases` (rama aparte autorizada explícitamente por el usuario el 31-dic-2026, sobre `985027e5` de `feature/autonomous-village`).
+
+**Alcance:** solo fundación persistente/pura del sistema de guardia compañero (Fase 2 del diseño maestro). Sin UI, sin cambios de runtime de guardias, sin resurrección (excluida hasta decisión de diseño + coste; ver §17 y PENDIENTE).
+
+**Qué se implementó:**
+- Nuevo paquete `com.chipoodle.devilrpg.guard.companion` (10 clases):
+  - `CompanionTags`: claves NBT nuevas y versionadas (`DevilRpgCompanero*`, esquema 1). Nunca se sobrescriben ni reinterpretan las claves históricas `DevilRpgGuardia*`.
+  - `CompanionState`: códigos persistidos garrison(0)/companion(1)/fallen_reserved(2)/lost(3). Solo COMPANION y FALLEN_RESERVED ocupan el hueco único del jugador; LOST lo libera (la resurrección futura usará FALLEN_RESERVED sin migración).
+  - `CompanionSpecialization`: guerrero(1)/arquero(2)/mago(3), dato separado del rol histórico `DevilRpgGuardiaTipo` (diseño §9: sin multiclase, sin sobrescribir enteros históricos).
+  - `CompanionRecord`: vínculo autoritativo servidor (owner UUID, guard UUID, estado, especialización, origen del asentamiento/puesto, viaje pendient­o, esquema).
+  - `CompanionRegistryCore`: índice puro en memoria con los invariantes de exclusión mutua (un compañero por jugador, guardia único por reclamo); todas las mutaciones ocurren en el hilo del servidor, que es la garantía de exclusión mutua entre dos reclutamientos casi simultáneos (diseño §7.3).
+  - `CompanionRegistry`: `SavedData` server-wide en el storage del Overworld (`devilrpg_guard_companions`), con NBT de esquema, rechaza esquemas desconocidos como vacío, omite entradas corruptas y conserva el registro LOST para auditoría.
+  - `CompanionRecruitmentPolicy`: elegibilidad pura y determinista (orden congelado por tests): asentamiento → vivo/presente → rango (8 bloques, punto de partida medible) → reclamos → estado guarnición → hueco del jugador. La UI solo presenta; el servidor revalida todo al confirmar.
+  - `CompanionStatsPolicy`: presupuesto inicial 15 en tres valores 4–6 (7 tripletes válidos), tirada determinista desde el UUID del guardia para previsualizar en la pantalla exactamente lo que se persistirá; nunca se vuelve a tirar (diseño §10.2).
+  - `CompanionXpPolicy`: curva de XP solo de combate (10/baja acreditada, nivel n cuesta 10·n·(n−1), tope 9 = cap del árbol, hitos 1/3/6/9, 1 punto de atributo por subid­a de nivel). Sin XP por AFK/idle/tiempo en servidor; no se reutiliza el campo histórico de entrenamiento.
+  - `CompanionNbt`: operaciones puras sobre `CompoundTag` del guardia (bloques de reclutamiento idempotentes, stats que nunca se re-tiran, XP/puntos con clamp, maná personal del mago acotado, origen de asentamiento).
+- Test headless `CompanionPolicyTest` (sourceSet `test`, sin cliente ni servidor): 584 aserciones que congelan claves, códigos, orden de decisión, curvas, invariantes del registro, round-trips NBT de entidad y del registro, idempotencia de save/load, rechazo de esquema ajeno y de entradas corruptas, y liberación del hueco tras LOST.
+- Gradle: nueva tarea `companionPolicyTest` (JavaExec sobre `testClasses`) enganchada a `policyTest`.
+
+**Evidencia de gates (31-dic-2026):** `compileJava`, `compileTestJava`, `checkstyleMain`, `checkstyleTest` en verde (0 violaciones) y `COMPANION_POLICY_TEST: OK (584 assertions)`.
+
+**Decisiones por defecto del §17 aplicadas en este bloque (corregibles por el usuario):**
+- Rango de interacción de reclutamiento: 8 bloques (64 sqr) como punto de partida, a medir en pruebas runtime.
+- XP: 10 por baja acreditada; curva cuadrática 10·n·(n−1); tope 9.
+- Muerte de compañero sin resurrección implementada → estado LOST, hueco liberado (FALLEN_RESERVED queda reservado para el futuro).
+
+**Límites / pendiente:** no hay interacción ni UI todavía (Fase 2b), ni seguimiento/viaje (Fase 3), ni equipo transaccional/munición por estado/especializaciones activas (Fase 4), ni árbol de habilidades y allocación de puntos en runtime (Fase 5). El registro aún no se consulta desde ningún evento; es fundación puramente aditiva (ningún comportamiento existente cambia).
+
+**Commit / publicación:** commit del bloque en `feature/guard-companion-phases`, publicado sin force en `origin` con `-u`; hash exacto en `git log`.
