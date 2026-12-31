@@ -1,5 +1,8 @@
 package com.chipoodle.devilrpg.init;
 
+import com.chipoodle.devilrpg.network.payload.CompanionRecruitConfirmPayload;
+import com.chipoodle.devilrpg.network.payload.CompanionRecruitMenuPayload;
+import com.chipoodle.devilrpg.network.payload.CompanionRecruitResultPayload;
 import com.chipoodle.devilrpg.network.payload.DirectSkillExecutionPayload;
 import com.chipoodle.devilrpg.network.payload.KeyboardSkillPayload;
 import com.chipoodle.devilrpg.network.payload.PlayerAuxiliarPayload;
@@ -46,5 +49,10 @@ public class ModNetwork {
 
         // Clientbound only
         registrar.playToClient(PotionPayload.TYPE, PotionPayload.STREAM_CODEC, PotionPayload::handle);
+
+        // Guard companion recruitment (Fase 2b): menu opens on the client, confirm revalidates on the server.
+        registrar.playToClient(CompanionRecruitMenuPayload.TYPE, CompanionRecruitMenuPayload.STREAM_CODEC, CompanionRecruitMenuPayload::handle);
+        registrar.playToServer(CompanionRecruitConfirmPayload.TYPE, CompanionRecruitConfirmPayload.STREAM_CODEC, CompanionRecruitConfirmPayload::handle);
+        registrar.playToClient(CompanionRecruitResultPayload.TYPE, CompanionRecruitResultPayload.STREAM_CODEC, CompanionRecruitResultPayload::handle);
     }
 }

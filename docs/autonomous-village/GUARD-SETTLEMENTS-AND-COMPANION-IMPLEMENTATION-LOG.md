@@ -440,3 +440,37 @@ No registrar un bloque como COMPLETE hasta que se hayan cumplido todos los crite
 **Límites / pendiente:** no hay interacción ni UI todavía (Fase 2b), ni seguimiento/viaje (Fase 3), ni equipo transaccional/munición por estado/especializaciones activas (Fase 4), ni árbol de habilidades y allocación de puntos en runtime (Fase 5). El registro aún no se consulta desde ningún evento; es fundación puramente aditiva (ningún comportamiento existente cambia).
 
 **Commit / publicación:** commit del bloque en `feature/guard-companion-phases`, publicado sin force en `origin` con `-u`; hash exacto en `git log`.
+
+---
+
+### Bloque Fase 2b — Reclutamiento interactivo validado por el servidor (31-dic-2026)
+
+**Rama:** `feature/guard-companion-phases`, continuación de `fe61fcb3` (Fase 2a). Incremento aditivo: ningún comportamiento existente de guardias/minions/vanilla cambia.
+
+**Alcance implementado:**
+- `CompanionRecruitmentService` (domain `guard/companion`): flujo server-authoritative de dos pasos.
+  - `requestRecruitment(ServerPlayer, Villager)`: reúne hechos frescos del servidor (identidad de guardia, vivo/no removido, estado GARRISON, etiqueta de dueño, registro de compañero del jugador y del guardia, rango 8 bloques), evalúa `CompanionRecruitmentPolicy` y solo si `ACCEPTED` envía el payload de menú con datos ya validados (nombre, puesto histórico, previsualización determinista de stats = `rollFromUuid(UUID del guardia)`, origen). Cualquier rechazo va a action-bar con texto congelado por decisión (`denialMessage`, puro y testeable) + payload de resultado.
+  - `confirmRecruitment(ServerPlayer, UUID guardUuid, int specialization)`: revalida TODO contra estado de servidor (el payload del cliente nunca se confía): resuelve la entidad por UUID, re-evalúa política, valida elección de especialización, y aplica en orden autoritativo: claim único en registro (`tryAcquire`) → espejo NBT en la entidad (`applyRecruitment`) → provisioning de equipo (`GuardLoadout.provisionRecruit`, reconcilia flechas a 64 totales sin duplicar las 16 base) → `GuardService.installGuardRuntime` (idempotente).
+  - `applyConfirmedRecruitment(Villager, UUID, int, BlockPos)`: costura entity-side sin registro ni jugador, para tests headless; la producción siempre pasa por `confirmRecruitment`.
+- Payloads (3, registrados en `ModNetwork`): `CompanionRecruitMenuPayload` (S2C, abre la pantalla), `CompanionRecruitConfirmPayload` (C2S, uuid + elección), `CompanionRecruitResultPayload` (S2C, cierra la pantalla coincidente; el mensaje humano ya lo muestra el servidor).
+- `CompanionRecruitScreen` (cliente, `@OnlyIn(Dist.CLIENT)`, extiende `Screen` como `SkillScreen`): pantalla compacta con puesto, stats previsualizadas, origen y selección Guerrero/Arquero/Mago; botón Reclutar envía la elección una sola vez; solo presenta datos que el servidor ya validó.
+- `CompanionRecruitInteractionSubscriber` (common): clic derecho (`PlayerInteractEvent.EntityInteract`, prioridad HIGH) sobre villager que es guardia de asentamiento y está en GARRISON → cancela y abre el flujo en servidor. Guardias ya reclutados (estado ≠ GARRISON) se ignoran; los minions (`ITamableEntity`) conservan su contrato HIGHEST previo; aldeanos vanilla sin cambios.
+- `CompanionSpecialization.displayName`: etiqueta española estable (Ninguna/Guerrero/Arquero/Mago/Desconocida) para pantalla y mensajes.
+- `GuardLoadout.provisionRecruitForRole(Villager, int)`: costura package-scope que espeja el patrón existente `ensureBaselineForRole`; `provisionRecruit` delega en ella con `GuardIdentity.tipoDe`. Producción sin cambios de comportamiento.
+
+**Evidencia de gates (31-dic-2026):** `compileJava`, `compileTestJava`, `compileVillageTestJava`, `checkstyleMain`, `checkstyleTest` en verde (0 violaciones); `COMPANION_POLICY_TEST: OK (599 assertions)` (584 + 15 de mensajes congelados y labels); `GUARD_RUNTIME_INTEGRATION_TEST: OK (267 assertions)` (252 + 15 nuevos de `companionRecruitmentApplication`); `GUARD_CONTRACT_POLICY_TEST: OK (43 assertions)` sin regresión.
+
+**Nuevas aserciones headless (`companionRecruitmentApplication`, Villagers reales en StubLevel):** bloque compañero escrito y estado COMPANION; owner/especialización/origen round-trip; stats persistidas == tirada determinista del UUID; flechas reconciliadas 16→64 totales (nunca 80); stats nunca se re-tiran en re-aplicación y la especialización sí se actualiza; espadachín reclutado sin flechas y con baseline melee intacto; aldeano vanilla sin datos de compañero y estado por defecto GARRISON.
+
+**Hallazgo de arnés headless:** el registro de attachments de NeoForge (`devilrpg:villager_guard`) no existe en tests headless (`LoadingModList` vacío), por lo que `GuardIdentity.tipoDe` lanza `IllegalStateException` fuera del servidor dedicado. El gate lo destapó al usar `ensureBaseline`/`provisionRecruit` públicos en el test nuevo. Resolución: costuras role-parameterised (`ensureBaselineForRole` ya existía; se agrega `provisionRecruitForRole`) — mismo patrón que ya usaba el arnés; la producción sigue resolviendo el rol por `GuardIdentity`.
+
+**Decisiones por defecto aplicadas en este bloque (corregibles por el usuario):**
+- La pantalla solo se abre cuando el servidor ya decidió `ACCEPTED`; los rechazos se informan por action-bar con texto congelado (evita estado cliente no confiable).
+- Elección de especialización inválida en confirmación = rechazo de servicio con ordinal −1 (no cambia el contrato de `Decision` de 2a).
+- Claim del registro antes que el espejo NBT; si el espejo fallara después, la reparación/reconciliación queda para el bloque de persistencia viva (diseño §11).
+- El guardia reclutado conserva su puesto histórico (`DevilRpgGuardiaTipo`) y su equipo base; la especialización es un eje separado y las reglas de munición por especialización llegan en Fase 4.
+- El cambio de comportamiento (dejar de patrullar el puesto y seguir al dueño) es Fase 3: en 2b solo se persiste el estado COMPANION y se re-instala el runtime existente.
+
+**Límites / pendiente:** la interacción y la pantalla aún no se han validado en runtime cliente real (probe dedicado en un bloque posterior); no hay UI de gestión/desalojo de compañero; el origen del registro es solo `BlockPos` (sin ID de asentamiento explícito); sin consumo de munición por especialización; resurrección sigue excluida.
+
+**Commit / publicación:** commit del bloque en `feature/guard-companion-phases`, publicado sin force en `origin`; hash exacto en `git log`.

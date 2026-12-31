@@ -20,6 +20,7 @@ public final class CompanionPolicyTest {
         tagContract();
         stateContract();
         specializationContract();
+        denialMessages();
         recruitmentPolicy();
         statsPolicy();
         xpPolicy();
@@ -91,6 +92,31 @@ public final class CompanionPolicyTest {
                 "valid specialization codes are 0..3");
         check(CompanionSpecialization.name(CompanionSpecialization.MAGO).equals("mago"),
                 "mago name is stable");
+    }
+
+    private static void denialMessages() {
+        check(CompanionRecruitmentService.denialMessage(CompanionRecruitmentPolicy.Decision.ACCEPTED).isEmpty(),
+                "accepted carries no denial message");
+        for (CompanionRecruitmentPolicy.Decision decision : CompanionRecruitmentPolicy.Decision.values()) {
+            if (decision != CompanionRecruitmentPolicy.Decision.ACCEPTED) {
+                check(!CompanionRecruitmentService.denialMessage(decision).isEmpty(),
+                        decision + " carries a frozen denial message");
+            }
+        }
+        check(CompanionRecruitmentService
+                        .denialMessage(CompanionRecruitmentPolicy.Decision.PLAYER_HAS_COMPANION)
+                        .contains("compañero"),
+                "the player-has-companion message mentions the companion slot");
+        check(CompanionSpecialization.displayName(CompanionSpecialization.NONE).equals("Ninguna"),
+                "none label is stable");
+        check(CompanionSpecialization.displayName(CompanionSpecialization.GUERRERO).equals("Guerrero"),
+                "guerrero label is stable");
+        check(CompanionSpecialization.displayName(CompanionSpecialization.ARQUERO).equals("Arquero"),
+                "arquero label is stable");
+        check(CompanionSpecialization.displayName(CompanionSpecialization.MAGO).equals("Mago"),
+                "mago label is stable");
+        check(CompanionSpecialization.displayName(42).equals("Desconocida"),
+                "unknown codes are marked instead of thrown");
     }
 
     private static void recruitmentPolicy() {

@@ -68,8 +68,16 @@ public final class GuardLoadout {
     }
     /** New recruits get the initial warehouse kit: leather armour, role weapon and 64 arrows. */
     public static void provisionRecruit(Villager villager) {
-        ensureBaseline(villager);
-        if (GuardIdentity.tipoDe(villager) == GuardIdentity.ARQUERO && countArrows(villager) < 64) {
+        provisionRecruitForRole(villager, GuardIdentity.tipoDe(villager));
+    }
+
+    /**
+     * Role-parameterised seam for headless entity tests; production entry points still resolve the
+     * role through GuardIdentity. Reconciles arrows to 64 total without duplicating existing ones.
+     */
+    static void provisionRecruitForRole(Villager villager, int role) {
+        ensureBaselineForRole(villager, role);
+        if (role == GuardIdentity.ARQUERO && countArrows(villager) < 64) {
             giveArrows(villager, 64 - countArrows(villager));
         }
         villager.getPersistentData().putBoolean(GuardTags.LOADOUT_GRANTED, true);

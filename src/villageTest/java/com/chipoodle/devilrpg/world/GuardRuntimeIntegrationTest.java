@@ -21,15 +21,22 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.core.RegistryAccess;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import com.chipoodle.devilrpg.eventsubscriber.common.CommonForgeInteractionEventSubscriber;
+import com.chipoodle.devilrpg.guard.companion.CompanionNbt;
+import com.chipoodle.devilrpg.guard.companion.CompanionRecruitmentService;
+import com.chipoodle.devilrpg.guard.companion.CompanionSpecialization;
+import com.chipoodle.devilrpg.guard.companion.CompanionState;
+import com.chipoodle.devilrpg.guard.companion.CompanionStatsPolicy;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,11 +62,71 @@ public final class GuardRuntimeIntegrationTest {
         guardPersistentDataRoundTrips();
         structureTemplateEntitiesLoadAsRealGuards();
         loadoutAndFiniteArrows();
+        companionRecruitmentApplication();
         meleeAndProjectileKillsAreAttributed();
         guardPatrolHomeRoundTrips();
         patrolPlannerStaysOnItsLevelAndRespectsGaps();
 
         System.out.println("GUARD_RUNTIME_INTEGRATION_TEST: OK (" + assertions + " assertions)");
+    }
+
+    /**
+     * Fase 2b: the entity-side application seam used by the server-authoritative confirm flow.
+     * Uses real Villagers in the headless Level; the registry claim itself is covered by
+     * CompanionPolicyTest (SavedData needs real server storage, not the StubLevel).
+     */
+    private static void companionRecruitmentApplication() {
+        UUID ownerId = UUID.fromString("2b7c9e04-5a16-4d8f-9c3e-7f0a1b2c3d4e");
+        UUID archerId = UUID.fromString("5c8d0f16-6b27-4e9a-8d4f-1a2b3c4d5e6f");
+
+        Villager archer = newVillager();
+        archer.setUUID(archerId);
+        markGuard(archer, GuardIdentity.ARQUERO);
+        GuardLoadout.ensureBaselineForRole(archer, GuardIdentity.ARQUERO);
+        check(GuardLoadout.countArrows(archer) == 16, "baseline archer carries 16 finite arrows");
+
+        BlockPos origin = new BlockPos(10, 64, -20);
+        CompanionRecruitmentService.applyConfirmedRecruitment(archer, ownerId,
+                CompanionSpecialization.ARQUERO, origin);
+        CompoundTag data = archer.getPersistentData();
+        check(CompanionNbt.hasCompanionData(data), "confirmed recruitment writes the companion block");
+        check(CompanionNbt.stateOf(data) == CompanionState.COMPANION, "the guard becomes COMPANION");
+        check(CompanionNbt.ownerOf(data).orElseThrow().equals(ownerId), "owner round-trips on the entity");
+        check(CompanionNbt.specializationOf(data) == CompanionSpecialization.ARQUERO,
+                "specialization persists on the entity");
+        check(Arrays.equals(CompanionNbt.statsOf(data).orElseThrow(),
+                        CompanionStatsPolicy.rollFromUuid(archerId)),
+                "persisted stats equal the deterministic guard roll");
+        check(CompanionNbt.originOf(data).orElseThrow().equals(origin), "origin round-trips");
+
+        GuardLoadout.provisionRecruitForRole(archer, GuardIdentity.ARQUERO);
+        check(GuardLoadout.countArrows(archer) == 64,
+                "recruitment reconciles arrows to 64 total, never duplicating the 16");
+
+        int[] before = CompanionNbt.statsOf(data).orElseThrow();
+        CompanionRecruitmentService.applyConfirmedRecruitment(archer, ownerId,
+                CompanionSpecialization.MAGO, origin);
+        check(Arrays.equals(CompanionNbt.statsOf(data).orElseThrow(), before),
+                "stats never re-roll on re-application");
+        check(CompanionNbt.specializationOf(data) == CompanionSpecialization.MAGO,
+                "specialization updates on re-application");
+
+        Villager swordsman = newVillager();
+        markGuard(swordsman, GuardIdentity.ESPADACHIN);
+        GuardLoadout.ensureBaselineForRole(swordsman, GuardIdentity.ESPADACHIN);
+        CompanionRecruitmentService.applyConfirmedRecruitment(swordsman, ownerId,
+                CompanionSpecialization.GUERRERO, origin);
+        check(GuardLoadout.countArrows(swordsman) == 0, "swordsman companion carries no arrows");
+        check(swordsman.getMainHandItem().getItem() instanceof SwordItem,
+                "swordsman keeps the melee baseline");
+        check(CompanionNbt.stateOf(swordsman.getPersistentData()) == CompanionState.COMPANION,
+                "swordsman becomes COMPANION");
+
+        Villager plain = newVillager();
+        check(!CompanionNbt.hasCompanionData(plain.getPersistentData()),
+                "a vanilla villager has no companion data");
+        check(CompanionNbt.stateOf(plain.getPersistentData()) == CompanionState.GARRISON,
+                "missing state reads GARRISON");
     }
 
     private static Level createExistingHeadlessLevel() throws Exception {

@@ -37,4 +37,15 @@ public final class CompanionSpecialization {
             default -> "unknown(" + code + ")";
         };
     }
+
+    /** Stable Spanish display label for screens and server messages. */
+    public static String displayName(int code) {
+        return switch (code) {
+            case NONE -> "Ninguna";
+            case GUERRERO -> "Guerrero";
+            case ARQUERO -> "Arquero";
+            case MAGO -> "Mago";
+            default -> "Desconocida";
+        };
+    }
 }
