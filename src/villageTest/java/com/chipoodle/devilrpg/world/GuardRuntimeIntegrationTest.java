@@ -2,6 +2,7 @@ package com.chipoodle.devilrpg.guard;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -29,9 +30,11 @@ import com.chipoodle.devilrpg.eventsubscriber.common.CommonForgeInteractionEvent
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -53,6 +56,8 @@ public final class GuardRuntimeIntegrationTest {
         structureTemplateEntitiesLoadAsRealGuards();
         loadoutAndFiniteArrows();
         meleeAndProjectileKillsAreAttributed();
+        guardPatrolHomeRoundTrips();
+        patrolPlannerStaysOnItsLevelAndRespectsGaps();
 
         System.out.println("GUARD_RUNTIME_INTEGRATION_TEST: OK (" + assertions + " assertions)");
     }
@@ -207,6 +212,8 @@ public final class GuardRuntimeIntegrationTest {
                     check(villager.getPersistentData().getInt(GuardTags.POST)
                                     == entityNbt.getCompound("NeoForgeData").getInt(GuardTags.POST),
                             template + " entity " + i + " restores its assigned post");
+                    check(GuardPatrolHome.homeOf(villager) == null,
+                            template + " entity " + i + " does not receive a template-local patrol home");
                     restoreTemplateGuardRuntime(villager, template, i);
                 }
                 check(swordsmen == 2 && archers == 1,
@@ -230,6 +237,7 @@ public final class GuardRuntimeIntegrationTest {
         GuardLoadout.ensureBaselineForRole(guard, role);
         GuardProgression.apply(guard);
         GuardNavigation.calm(guard);
+        GuardPatrolHome.ensureHome(guard);
         GuardService.ensureCombatGoal(guard);
         GuardService.ensureCombatGoal(guard);
         assertRestoredGuardRuntime(guard, role, post, context + " after first runtime restore");
@@ -248,6 +256,7 @@ public final class GuardRuntimeIntegrationTest {
         GuardLoadout.ensureBaselineForRole(loadedAgain, role);
         GuardProgression.apply(loadedAgain);
         GuardNavigation.calm(loadedAgain);
+        GuardPatrolHome.ensureHome(loadedAgain);
         GuardService.ensureCombatGoal(loadedAgain);
         GuardService.ensureCombatGoal(loadedAgain);
         assertRestoredGuardRuntime(loadedAgain, role, post, context + " after second runtime restore");
@@ -260,6 +269,7 @@ public final class GuardRuntimeIntegrationTest {
         check(guard.getPersistentData().getInt(GuardTags.POST) == post,
                 context + " retains its assigned post");
         check(guard.isPersistenceRequired(), context + " remains persistent");
+        check(GuardPatrolHome.homeOf(guard) != null, context + " retains its persisted patrol home");
         long combatGoals = guard.goalSelector.getAvailableGoals().stream()
                 .filter(wrapped -> wrapped.getGoal() instanceof GuardCombatGoal)
                 .count();
@@ -374,6 +384,68 @@ public final class GuardRuntimeIntegrationTest {
                 new LivingDeathEvent(nonMonsterVictim, melee));
         check(GuardProgression.kills(guard) == 2,
                 "a non-Monster death does not grant guard progression");
+    }
+
+    private static void guardPatrolHomeRoundTrips() {
+        Villager guard = newVillager();
+        markGuard(guard, GuardIdentity.ESPADACHIN);
+        check(GuardPatrolHome.homeOf(guard) == null,
+                "a fresh guard has no authored patrol home yet");
+        guard.setPos(10.5D, 70.0D, 4.5D);
+        BlockPos anchored = GuardPatrolHome.ensureHome(guard);
+        check(anchored.equals(new BlockPos(10, 70, 4)),
+                "ensureHome anchors a legacy guard at its current feet block");
+        check(anchored.equals(GuardPatrolHome.homeOf(guard)),
+                "the anchored home is persisted on the entity");
+        guard.setPos(220.5D, 80.0D, 140.5D);
+        check(anchored.equals(GuardPatrolHome.ensureHome(guard)),
+                "an existing patrol home is never overwritten by a later installation");
+        CompoundTag saved = guard.saveWithoutId(new CompoundTag());
+        saved.putString("id", "minecraft:villager");
+        CompoundTag neoForgeData = saved.getCompound("NeoForgeData");
+        check(neoForgeData.getInt(GuardTags.HOME_X) == 10
+                        && neoForgeData.getInt(GuardTags.HOME_Y) == 70
+                        && neoForgeData.getInt(GuardTags.HOME_Z) == 4,
+                "patrol home is serialized inside NeoForgeData with stable keys");
+        Optional<Entity> restored = EntityType.create(saved, level);
+        check(restored.isPresent() && restored.get() instanceof Villager,
+                "Minecraft restores a guard carrying a patrol home");
+        if (restored.isPresent() && restored.get() instanceof Villager loaded) {
+            check(anchored.equals(GuardPatrolHome.homeOf(loaded)),
+                    "patrol home survives an entity NBT save/load cycle");
+            check(anchored.equals(GuardPatrolHome.ensureHome(loaded)),
+                    "a restored guard keeps its persisted home after reinstallation");
+        }
+    }
+
+    private static void patrolPlannerStaysOnItsLevelAndRespectsGaps() {
+        BlockPos anchor = new BlockPos(0, 11, 0);
+        Set<BlockPos> allowed = new HashSet<>();
+        for (int x = 0; x <= 5; x++) {
+            if (x != 3) {
+                allowed.add(new BlockPos(x, 11, 0));
+            }
+        }
+        for (int z = 1; z <= 7; z++) {
+            allowed.add(new BlockPos(0, 11, z));
+        }
+        allowed.add(new BlockPos(0, 12, 0));
+        List<BlockPos> targets = GuardPatrolPlanner.reachableTargets(anchor, 6, allowed::contains);
+        Set<BlockPos> reached = new HashSet<>(targets);
+        check(reached.contains(new BlockPos(2, 11, 0)), "planner reaches cells up to the gap");
+        check(!reached.contains(new BlockPos(4, 11, 0)),
+                "planner never jumps across a non-walkable gap");
+        check(!reached.contains(new BlockPos(0, 11, 7)),
+                "planner respects the patrol radius on the perpendicular branch");
+        check(!reached.contains(new BlockPos(0, 12, 0)),
+                "planner stays on the anchor's feet level");
+        check(!reached.contains(anchor), "planner never returns the anchor as a target");
+        check(reached.contains(new BlockPos(0, 11, 3)),
+                "planner reaches cells reached through a perpendicular branch");
+        check(targets.stream().allMatch(pos -> pos.getY() == anchor.getY()),
+                "every patrol target keeps the anchor Y");
+        check(GuardPatrolPlanner.reachableTargets(anchor, 0, allowed::contains).isEmpty(),
+                "radius zero yields no patrol target");
     }
 
     private static void check(boolean condition, String description) {

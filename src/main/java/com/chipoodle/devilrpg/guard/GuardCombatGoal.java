@@ -14,9 +14,13 @@ import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 
 /**
  * Independent combat goal for retained village guards (swordsman with sword + shield, archer with
@@ -24,6 +28,9 @@ import java.util.EnumSet;
  * VillageManager, VillageGenerator, warehouse, barracks, wall, gate or LairManager is consulted.
  * Enemy awareness is 16 blocks (the historical RADIO_COMBATE) and the guard drops a chase once the
  * monster leaves 24 blocks, so it cannot be pulled indefinitely away from where it was found.
+ * When no enemy is present the same goal owns a small patrol around the guard's persistent home:
+ * it idles, walks to reachable cells on its own feet level, and returns home if displaced. Keeping
+ * idle and combat in a single goal guarantees that movement has one owner and combat always wins.
  */
 public final class GuardCombatGoal extends Goal {
     private static final double AWARENESS = 16.0D;
@@ -37,6 +44,20 @@ public final class GuardCombatGoal extends Goal {
     private static final float ARROW_SPEED = 1.6F;
     private static final float ARROW_DISPERSION = 6.0F;
     private static final float ARROW_DAMAGE = 4.0F;
+    private static final int PATROL_RADIUS = 10;
+    private static final int PATROL_IDLE_MIN_TICKS = 30;
+    private static final int PATROL_IDLE_MAX_TICKS = 90;
+    private static final int PATROL_WALK_TIMEOUT = 200;
+    private static final double PATROL_MIN_TARGET_SQR = 4.0D;
+    private static final double PATROL_ARRIVE_SQR = 1.5D * 1.5D;
+    private static final double PATROL_LEASH = 14.0D;
+    private static final float PATROL_SPEED = 0.45F;
+
+    private enum PatrolState {
+        IDLE,
+        WALK,
+        RETURN
+    }
 
     private final Villager villager;
     @Nullable
@@ -46,6 +67,13 @@ public final class GuardCombatGoal extends Goal {
     private int bowCooldown;
     private int bowDrawTicks;
     private boolean drawingBow;
+    @Nullable
+    private BlockPos patrolHome;
+    @Nullable
+    private BlockPos patrolTarget;
+    private PatrolState patrolState = PatrolState.IDLE;
+    private int patrolTicks;
+    private boolean patrolInitialized;
 
     public GuardCombatGoal(Villager villager) {
         this.villager = villager;
@@ -75,6 +103,11 @@ public final class GuardCombatGoal extends Goal {
         bowCooldown = 0;
         bowDrawTicks = 0;
         drawingBow = false;
+        patrolInitialized = false;
+        patrolHome = null;
+        patrolTarget = null;
+        patrolState = PatrolState.IDLE;
+        patrolTicks = 0;
     }
 
     @Override
@@ -83,6 +116,11 @@ public final class GuardCombatGoal extends Goal {
         lowerBow();
         GuardNavigation.stop(villager);
         enemy = null;
+        patrolInitialized = false;
+        patrolTarget = null;
+        patrolHome = null;
+        patrolState = PatrolState.IDLE;
+        patrolTicks = 0;
     }
 
     @Override
@@ -101,6 +139,11 @@ public final class GuardCombatGoal extends Goal {
             if (enemy != previous) {
                 swordCooldown = 0;
                 lowerBow();
+                // A new enemy interrupts any walk; when combat ends the guard idles briefly and
+                // then chooses a fresh patrol target from wherever it is standing.
+                patrolTarget = null;
+                patrolState = PatrolState.IDLE;
+                patrolTicks = idleTicks();
             }
         }
         if (enemy != null && (!enemy.isAlive() || enemy.isRemoved()
@@ -110,7 +153,7 @@ public final class GuardCombatGoal extends Goal {
         if (enemy == null) {
             lowerShield();
             lowerBow();
-            GuardNavigation.stop(villager);
+            patrolTick(level);
             return;
         }
         villager.getLookControl().setLookAt(enemy, 30.0F, 30.0F);
@@ -281,5 +324,162 @@ public final class GuardCombatGoal extends Goal {
         }
         drawingBow = false;
         bowDrawTicks = 0;
+    }
+
+    /**
+     * Idle/patrol behaviour used only while {@link #enemy} is null. The guard idles for a short
+     * random pause, walks to a reachable cell on its own feet level around home, then pauses again.
+     * If it is displaced from its home level or dragged too far it walks back to the persisted home
+     * first; an unreachable home falls back to patrolling around the current position.
+     */
+    private void patrolTick(ServerLevel level) {
+        if (!patrolInitialized) {
+            patrolHome = GuardPatrolHome.ensureHome(villager);
+            patrolInitialized = true;
+            patrolState = PatrolState.IDLE;
+            patrolTarget = null;
+            patrolTicks = idleTicks();
+        }
+        if (patrolHome == null) {
+            GuardNavigation.stop(villager);
+            return;
+        }
+        BlockPos current = villager.blockPosition();
+        boolean wrongLevel = Math.abs(current.getY() - patrolHome.getY()) > 1;
+        double homeDistance = horizontalDistanceSqr(current, patrolHome);
+        if (patrolState == PatrolState.RETURN) {
+            if (!wrongLevel && homeDistance <= PATROL_ARRIVE_SQR) {
+                becomeIdle(idleTicks());
+                return;
+            }
+            if (--patrolTicks <= 0) {
+                // Home cannot be reached from here (for example the guard was knocked off the
+                // rampart): patrol around the current position instead of freezing forever.
+                patrolHome = current;
+                patrolState = PatrolState.IDLE;
+                patrolTarget = null;
+                patrolTicks = PATROL_IDLE_MIN_TICKS;
+                GuardNavigation.stop(villager);
+                return;
+            }
+            GuardNavigation.walkTo(villager, patrolHome, PATROL_SPEED + 0.05F);
+            return;
+        }
+        if (wrongLevel || homeDistance > PATROL_LEASH * PATROL_LEASH) {
+            patrolTarget = patrolHome;
+            patrolState = PatrolState.RETURN;
+            patrolTicks = PATROL_WALK_TIMEOUT;
+            GuardNavigation.walkTo(villager, patrolHome, PATROL_SPEED + 0.05F);
+            return;
+        }
+        switch (patrolState) {
+            case WALK -> {
+                if (patrolTarget == null || --patrolTicks <= 0
+                        || guardReached(patrolTarget) || !patrolCellWalkable(level, patrolTarget)
+                        || (patrolTicks < PATROL_WALK_TIMEOUT - 60
+                        && villager.getNavigation().isDone())) {
+                    becomeIdle(idleTicks());
+                    return;
+                }
+                GuardNavigation.walkTo(villager, patrolTarget, PATROL_SPEED);
+            }
+            case IDLE -> {
+                GuardNavigation.stop(villager);
+                if (--patrolTicks <= 0) {
+                    choosePatrolTarget(level, current);
+                } else if (patrolTicks % 30 == 0) {
+                    idleLook(current);
+                }
+            }
+            default -> becomeIdle(idleTicks());
+        }
+    }
+
+    private void choosePatrolTarget(ServerLevel level, BlockPos current) {
+        if (patrolHome == null || Math.abs(current.getY() - patrolHome.getY()) > 1) {
+            becomeIdle(idleTicks());
+            return;
+        }
+        List<BlockPos> candidates = GuardPatrolPlanner.reachableTargets(current, PATROL_RADIUS,
+                pos -> pos.getY() == current.getY()
+                        && horizontalDistanceSqr(pos, patrolHome)
+                        <= (PATROL_RADIUS + 2.0D) * (PATROL_RADIUS + 2.0D)
+                        && patrolCellWalkable(level, pos));
+        List<BlockPos> targets = new ArrayList<>();
+        for (BlockPos candidate : candidates) {
+            if (candidate.distSqr(current) >= PATROL_MIN_TARGET_SQR) {
+                targets.add(candidate);
+            }
+        }
+        if (targets.isEmpty()) {
+            becomeIdle(idleTicks());
+            return;
+        }
+        BlockPos choice = targets.get(villager.getRandom().nextInt(targets.size()));
+        if (choice.equals(patrolTarget) && targets.size() > 1) {
+            int index = villager.getRandom().nextInt(targets.size() - 1);
+            if (index >= targets.indexOf(choice)) {
+                index++;
+            }
+            choice = targets.get(index);
+        }
+        patrolTarget = choice;
+        patrolState = PatrolState.WALK;
+        patrolTicks = PATROL_WALK_TIMEOUT;
+        GuardNavigation.walkTo(villager, choice, PATROL_SPEED);
+    }
+
+    private void becomeIdle(int ticks) {
+        patrolState = PatrolState.IDLE;
+        patrolTarget = null;
+        patrolTicks = Math.max(1, ticks);
+        GuardNavigation.stop(villager);
+    }
+
+    private int idleTicks() {
+        return PATROL_IDLE_MIN_TICKS
+                + villager.getRandom().nextInt(PATROL_IDLE_MAX_TICKS - PATROL_IDLE_MIN_TICKS + 1);
+    }
+
+    private boolean guardReached(BlockPos target) {
+        double dx = villager.getX() - (target.getX() + 0.5D);
+        double dz = villager.getZ() - (target.getZ() + 0.5D);
+        return dx * dx + dz * dz <= PATROL_ARRIVE_SQR
+                && Math.abs(villager.getY() - target.getY()) < 1.0D;
+    }
+
+    private boolean patrolCellWalkable(ServerLevel level, BlockPos feet) {
+        if (!level.isLoaded(feet)) {
+            return false;
+        }
+        BlockPos below = feet.below();
+        BlockPos head = feet.above();
+        if (!level.isLoaded(below) || !level.isLoaded(head)) {
+            return false;
+        }
+        BlockState support = level.getBlockState(below);
+        return support.blocksMotion() && support.getFluidState().isEmpty()
+                && passable(level, feet) && passable(level, head);
+    }
+
+    private boolean passable(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.getFluidState().isEmpty()
+                && state.getCollisionShape(level, pos, CollisionContext.empty()).isEmpty();
+    }
+
+    private void idleLook(BlockPos current) {
+        double angle = villager.getRandom().nextDouble() * Math.PI * 2.0D;
+        villager.getLookControl().setLookAt(
+                current.getX() + 0.5D + Math.cos(angle) * 6.0D,
+                villager.getEyeY(),
+                current.getZ() + 0.5D + Math.sin(angle) * 6.0D,
+                30.0F, 30.0F);
+    }
+
+    private static double horizontalDistanceSqr(BlockPos a, BlockPos b) {
+        double dx = a.getX() - b.getX();
+        double dz = a.getZ() - b.getZ();
+        return dx * dx + dz * dz;
     }
 }

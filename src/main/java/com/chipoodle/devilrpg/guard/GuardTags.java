@@ -15,6 +15,10 @@ public final class GuardTags {
     public static final String TRAINING = "DevilRpgGuardiaEntreno";
     /** One-time baseline loadout marker so arrows are never an infinite per-tick refill. */
     public static final String LOADOUT_GRANTED = "DevilRpgGuardiaDotacion";
+    /** Persistent patrol home (feet block) so idle guards keep circling their own post. */
+    public static final String HOME_X = "DevilRpgGuardiaHogarX";
+    public static final String HOME_Y = "DevilRpgGuardiaHogarY";
+    public static final String HOME_Z = "DevilRpgGuardiaHogarZ";
 
     private GuardTags() {
     }

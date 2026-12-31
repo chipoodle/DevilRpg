@@ -34,6 +34,12 @@ public final class GuardContractPolicyTest {
         check(GuardTags.TRAINING.equals("DevilRpgGuardiaEntreno"), "legacy training key remains byte-for-byte stable");
         check(GuardTags.LOADOUT_GRANTED.equals("DevilRpgGuardiaDotacion"),
                 "finite-arrow provisioning marker remains byte-for-byte stable");
+        check(GuardTags.HOME_X.equals("DevilRpgGuardiaHogarX"),
+                "patrol home X key stays stable");
+        check(GuardTags.HOME_Y.equals("DevilRpgGuardiaHogarY"),
+                "patrol home Y key stays stable");
+        check(GuardTags.HOME_Z.equals("DevilRpgGuardiaHogarZ"),
+                "patrol home Z key stays stable");
         check(GuardIdentity.ESPADACHIN == 0, "persisted swordsman role remains 0");
         check(GuardIdentity.ARQUERO == 1, "persisted archer role remains 1");
     }
@@ -70,6 +76,12 @@ public final class GuardContractPolicyTest {
         check(number("SWORD_COOLDOWN").intValue() == 20, "sword cooldown remains 20 ticks");
         check(number("BOW_DRAW_TICKS").intValue() == 10, "bow draw remains 10 ticks");
         check(number("BOW_COOLDOWN").intValue() == 20, "bow cooldown remains 20 ticks");
+        check(number("PATROL_RADIUS").intValue() == 10, "idle patrol radius remains 10 blocks");
+        check(number("PATROL_WALK_TIMEOUT").intValue() == 200, "patrol walk timeout remains 200 ticks");
+        check(close(number("PATROL_LEASH").doubleValue(), 14.0D),
+                "displaced guards return home beyond 14 blocks");
+        check(number("PATROL_SPEED").floatValue() == 0.45F,
+                "patrol movement stays slower than combat movement");
     }
 
     private static Number number(String fieldName) throws Exception {

@@ -35,6 +35,9 @@ public final class GuardService {
         GuardProgression.apply(villager);
         GuardLoadout.ensureBaseline(villager);
         GuardNavigation.calm(villager);
+        // A guard without a persisted home (legacy guard or fresh template guard) adopts its current
+        // feet block in world coordinates. An existing home is never overwritten.
+        GuardPatrolHome.ensureHome(villager);
         ensureCombatGoal(villager);
         return true;
     }

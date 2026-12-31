@@ -52,7 +52,19 @@ public final class StarterSettlementManager {
             ResourceLocation.fromNamespaceAndPath(DevilRpg.MODID, "military_settlement");
     private static final int ROUTINE_SEARCH_RADIUS_REGIONS = 2;
     private static final int MAX_LAND_HEIGHT_VARIATION = 5;
-    private static final int WATER_ISLAND_MARGIN = 16;
+    /**
+     * The authored templates have their courtyard floor at local y=3 over a solid three-block
+     * foundation and {@code start_height: {"absolute": -3}} in the structure JSON. Keeping the
+     * offsets here aligned with that data keeps the starter floor on the world-surface heightmap.
+     */
+    private static final int SETTLEMENT_FLOOR_OFFSET = 3;
+    /** Deep support skirt under the octagonal footprint for uneven land in the starter path. */
+    private static final int LAND_FOUNDATION_DEPTH = 12;
+    private static final int WALL_OUTER_INSET = 3;
+    private static final int CORNER_CUT = 12;
+    private static final int SETTLEMENT_SIDE = 49;
+    /** Bbox margin that covers the enlarged island radius and its six-block pier. */
+    private static final int WATER_ISLAND_MARGIN = 24;
     private static final int WATER_ISLAND_EXTRA_RADIUS = 4;
     private static final int WATER_ISLAND_DEPTH = 14;
     private static final int WATER_PIER_LENGTH = 6;
@@ -358,6 +370,8 @@ public final class StarterSettlementManager {
         loadChunks(level, bbox);
         if (water) {
             buildWaterIsland(level, bbox, anchor);
+        } else {
+            buildLandFoundation(level, bbox);
         }
         ChunkPos startChunkPos = start.getChunkPos();
         for (ChunkPos chunkPos : ChunkPos.rangeClosed(
@@ -387,11 +401,13 @@ public final class StarterSettlementManager {
     }
 
     /**
-     * Last-resort local island: a bounded circular foundation under the 25x25 footprint plus a
+     * Last-resort local island: a bounded circular foundation under the 49x49 footprint plus a
      * short pier toward the invocation anchor. Existing structures were checked with a margin.
      */
     private static void buildWaterIsland(ServerLevel level, BoundingBox bbox, BlockPos anchor) {
-        int topY = bbox.minY();
+        // The island surface meets the authored courtyard floor (local y=3), not the bottom of the
+        // deeper foundation: otherwise the whole settlement would stand three blocks above the rim.
+        int topY = bbox.minY() + SETTLEMENT_FLOOR_OFFSET;
         if (topY <= level.getMinBuildHeight() + 1) {
             return;
         }
@@ -432,6 +448,44 @@ public final class StarterSettlementManager {
             }
         }
         buildWaterPier(level, topY, centerBlockX, centerBlockZ, radiusInt, anchor);
+    }
+
+    /**
+     * Starter settlements are materialized after the candidate chunks exist, so the worldgen
+     * beardifier has not flattened their terrain. The authored templates fill three blocks of
+     * foundation and clear everything above the floor; this skirt continues that foundation down
+     * under the octagonal footprint so uneven land cannot leave it visibly floating. The template
+     * itself keeps the interior level and removes terrain/vegetation above the common floor.
+     */
+    private static void buildLandFoundation(ServerLevel level, BoundingBox bbox) {
+        int floorY = bbox.minY() + SETTLEMENT_FLOOR_OFFSET;
+        int bottomY = Math.max(level.getMinBuildHeight() + 1, floorY - LAND_FOUNDATION_DEPTH);
+        int topFillY = floorY - SETTLEMENT_FLOOR_OFFSET - 1;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (int x = bbox.minX(); x <= bbox.maxX(); x++) {
+            for (int z = bbox.minZ(); z <= bbox.maxZ(); z++) {
+                if (!insideSettlementFootprint(bbox, x, z)) {
+                    continue;
+                }
+                for (int y = bottomY; y <= topFillY; y++) {
+                    level.setBlock(new BlockPos(x, y, z), stone, 3);
+                }
+            }
+        }
+    }
+
+    private static boolean insideSettlementFootprint(BoundingBox bbox, int x, int z) {
+        int localX = x - bbox.minX();
+        int localZ = z - bbox.minZ();
+        if (localX < WALL_OUTER_INSET || localX >= SETTLEMENT_SIDE - WALL_OUTER_INSET
+                || localZ < WALL_OUTER_INSET || localZ >= SETTLEMENT_SIDE - WALL_OUTER_INSET) {
+            return false;
+        }
+        int limit = WALL_OUTER_INSET + CORNER_CUT;
+        return localX + localZ >= limit
+                && (SETTLEMENT_SIDE - 1 - localX) + localZ >= limit
+                && localX + (SETTLEMENT_SIDE - 1 - localZ) >= limit
+                && (SETTLEMENT_SIDE - 1 - localX) + (SETTLEMENT_SIDE - 1 - localZ) >= limit;
     }
 
     private static void buildWaterPier(ServerLevel level, int topY, int centerX, int centerZ,

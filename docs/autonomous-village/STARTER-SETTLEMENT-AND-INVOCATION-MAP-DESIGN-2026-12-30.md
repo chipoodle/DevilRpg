@@ -5,7 +5,8 @@
 **Estado del diseño:** **CONFIRMADO POR EL USUARIO**  
 **Estado de implementación:** **COMPLETA Y VALIDADA — ver checklist y evidencia al final**  
 **Documento rector:** [GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md](GUARD-SETTLEMENTS-AND-COMPANION-DESIGN.md)  
-**Bitácora:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)
+**Bitácora:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)  
+**Nota del retoque (30-dic-2026, tarde local):** las plantillas del inicial y del worldgen normal pasaron a **49×24×49** con piso común en y=3, cimentación y=0..2 y aire explícito y=4..23; el JSON usa `start_height:-3`, `step: top_layer_modification` y `beard_thin`. En consecuencia, el manager alinea el piso con `SETTLEMENT_FLOOR_OFFSET=3`, añade una falda de piedra de 12 bloques bajo el octógono en tierra y construye la isla de agua con la superficie en el piso de la plantilla (radio 39, muelle 6, `WATER_ISLAND_MARGIN=24`). La política de anillo, tierra→reserva→agua, mapa, SavedData y entrega única no cambia. La evidencia runtime anterior (`normal2`, `water2`, `disabled1`, `desert1`) documenta el mapa y la política; la validación del retoque ampliado está en [MILITARY-SETTLEMENT-RETOUCH-AND-GUARD-PATROL-2026-12-30.md](MILITARY-SETTLEMENT-RETOUCH-AND-GUARD-PATROL-2026-12-30.md) (`retouch6`, `retouch-water2`).
 
 ## 1. Objetivo
 

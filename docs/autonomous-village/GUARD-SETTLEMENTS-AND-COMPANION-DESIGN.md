@@ -1,7 +1,7 @@
 # Diseño funcional y técnico — Asentamientos militares y guardia compañero
 
 **Fecha de aprobación del diseño:** 27-dic-2026  
-**Estado:** DISEÑO GENERAL CONFIRMADO; FASE 1 (WORLDGEN) COMPLETA EN CRITERIOS MEDIBLES; EXTENSIÓN DE ASENTAMIENTO INICIAL GARANTIZADO Y MAPA DE INVOCACIÓN **IMPLEMENTADA Y VALIDADA**; COMPAÑERO, EQUIPO Y ÁRBOLES NO IMPLEMENTADOS  
+**Estado:** DISEÑO GENERAL CONFIRMADO; FASE 1 (WORLDGEN) COMPLETA EN CRITERIOS MEDIBLES; EXTENSIÓN DE ASENTAMIENTO INICIAL GARANTIZADO Y MAPA DE INVOCACIÓN **IMPLEMENTADA Y VALIDADA**; RETOQUE DEL ASENTAMIENTO MILITAR (49×49, PISO COMÚN, MURALLA TRANSITABLE) Y PATRULLA/IDLE DE GUARDIAS **IMPLEMENTADOS Y VALIDADOS**; COMPAÑERO, EQUIPO Y ÁRBOLES NO IMPLEMENTADOS  
 **Proyecto:** DevilRPG — Minecraft 1.21.1 / NeoForge 21.1.249  
 **Rama canónica:** `feature/autonomous-village`  
 **Documento de seguimiento:** [GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md](GUARD-SETTLEMENTS-AND-COMPANION-IMPLEMENTATION-LOG.md)  
@@ -790,6 +790,8 @@ Los resultados deben etiquetarse `PASS`, `FAIL`, `NOT_RUN` o `BLOCKED`. Una comp
 | Densidad de asentamientos | Probar spacing 80 / separation 40 | PROPUESTA BASE |
 | Cobertura de biomas | Tag ampliado a 17 biomas y validado en mundo real (40 starts, 14 en 6 biomas añadidos); `meadow` y `savanna_plateau` permitidos pero no observados en la muestra | CONFIRMADO 30-dic-2026; ampliación de cobertura adicional sujeta a nueva decisión |
 | Asentamiento inicial y mapa de invocación | Mundo nuevo con estructuras activas: inicial garantizado en Overworld a 200–600 bloques del ritual, dirección/distancia aleatorias por semilla; tierra del tag → tierra seca de reserva → fallback localizado de agua; mapa vanilla zoom 4 centrado en el más cercano, adicional al punto extra; muerte sin reentrega; aviso si estructuras desactivadas | **CONFIRMADO, IMPLEMENTADO Y VALIDADO 30-dic-2026** (ver [diseño y checklist](STARTER-SETTLEMENT-AND-INVOCATION-MAP-DESIGN-2026-12-30.md)) |
+| Retoque del asentamiento militar | Plantillas 49×24×49 con piso común y=3, cimentación y=0..2, aire explícito y=4..23, `step: top_layer_modification`, `start_height:-3` y `beard_thin`; salón, dos alas y dos cobertizos accesibles; muralla octogonal con pasarela y=10 y dos escaleras; puerta sur con arco; plaza y decoración | **CONFIRMADO, IMPLEMENTADO Y VALIDADO 30-dic-2026** (ver [informe](MILITARY-SETTLEMENT-RETOUCH-AND-GUARD-PATROL-2026-12-30.md)) |
+| Patrulla e idle de guardias | Hogar persistente en coordenadas de mundo; idle 30–90 ticks, caminata al mismo nivel con radio 10 y timeout 200, regreso al hogar a más de 14 bloques o si cambia de nivel; dentro del `GuardCombatGoal`, combate prioritario | **CONFIRMADO, IMPLEMENTADO Y VALIDADO 30-dic-2026** (runtime `retouch6` y `retouch-water2`) |
 | Dimensiones | Overworld primero | PROPUESTA BASE |
 | Resurrección | Cualquier asentamiento como lugar de ritual | PROPUESTA; REQUIERE CIERRE |
 | Coste/penalización de resurrección | No inventar hasta decidir | POR DEFINIR |

@@ -8,6 +8,7 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,6 +24,13 @@ import java.util.zip.GZIPInputStream;
 public final class MilitarySettlementWorldgenContractTest {
     private static final Path DATA = Path.of("src/main/resources/data/devilrpg");
     private static final int TAG_COMPOUND = 10;
+    private static final int SETTLEMENT_SIDE = 49;
+    private static final int FLOOR_Y = 3;
+    private static final int WALL_TOP_Y = 10;
+    private static final int WALL_OUTER_INSET = 3;
+    private static final int WALL_INNER_INSET = 7;
+    private static final int CORNER_CUT = 12;
+    private static final int CLEAR_TOP_Y = 23;
     private static int assertions;
 
     public static void main(String[] args) throws Exception {
@@ -44,8 +52,13 @@ public final class MilitarySettlementWorldgenContractTest {
                 "structure uses its mod-owned biome tag");
         check("WORLD_SURFACE_WG".equals(structure.get("project_start_to_heightmap").getAsString()),
                 "structure projects to world-surface worldgen heightmap");
-        check("surface_structures".equals(structure.get("step").getAsString()),
-                "structure is placed in the surface_structures step");
+        check("top_layer_modification".equals(structure.get("step").getAsString()),
+                "structure is placed after vegetation in the top_layer_modification step");
+        JsonObject startHeight = structure.getAsJsonObject("start_height");
+        check(startHeight != null && startHeight.get("absolute").getAsInt() == -3,
+                "start_height -3 aligns the authored y=3 courtyard floor with the surface heightmap");
+        check("beard_thin".equals(structure.get("terrain_adaptation").getAsString()),
+                "beard_thin keeps the surrounding terrain blended into the raised foundation");
         check("devilrpg:military_settlement/main".equals(structure.get("start_pool").getAsString()),
                 "structure start pool stays inside the DevilRPG namespace");
         check(structure.get("size").getAsInt() == 1,
@@ -189,9 +202,9 @@ public final class MilitarySettlementWorldgenContractTest {
         check(number(root.get("DataVersion")) == 3955,
                 name + " NBT uses Minecraft 1.21.1 data version 3955");
         List<?> size = list(root.get("size"));
-        check(size.size() == 3 && number(size.get(0)) == 25
-                        && number(size.get(1)) == 12 && number(size.get(2)) == 25,
-                name + " template dimensions are 25x12x25");
+        check(size.size() == 3 && number(size.get(0)) == 49
+                        && number(size.get(1)) == 24 && number(size.get(2)) == 49,
+                name + " template dimensions are 49x24x49");
         List<?> palette = list(root.get("palette"));
         List<?> blocks = list(root.get("blocks"));
         List<?> entities = list(root.get("entities"));
@@ -218,7 +231,8 @@ public final class MilitarySettlementWorldgenContractTest {
                     name + " guard " + precise + " explicitly clears the head collision cell");
         }
         check(palette.size() >= 15, name + " contains a meaningful block palette");
-        check(blocks.size() > 900, name + " contains the palisade, towers, buildings and courtyard");
+        check(blocks.size() > 40_000,
+                name + " authors the enlarged wall, houses, roofs, staircases and explicit clearance");
         check(entities.size() == 3, name + " contains exactly three guard entities");
 
         Set<String> blockNames = new HashSet<>();
@@ -261,6 +275,253 @@ public final class MilitarySettlementWorldgenContractTest {
         check(posts.equals(Set.of(0, 1, 2)), name + " guard posts are numbered 0, 1 and 2");
         check(swordsmen == 2 && archers == 1,
                 name + " starts with two swordsmen and one archer");
+        checkRetouchedLayout(name, logBlock, blocksAt, entities);
+    }
+
+    /**
+     * Layout contract of the enlarged retouch: one common floor, explicit clearance up to y=23,
+     * reachable house doors and interiors, a connected rampart ring with two usable staircases,
+     * and guards standing on that floor/rampart with authored home coordinates.
+     */
+    private static void checkRetouchedLayout(String name, String logBlock, Map<String, String> blocksAt,
+                                             List<?> entities) {
+        String planks = logBlock.replace("_log", "_planks");
+        int missingFloor = 0;
+        int missingClearance = 0;
+        for (int x = 0; x < SETTLEMENT_SIDE; x++) {
+            for (int z = 0; z < SETTLEMENT_SIDE; z++) {
+                if (!insideSettlement(x, z, WALL_OUTER_INSET)) {
+                    continue;
+                }
+                if (!solidSupport(blockAt(blocksAt, x, FLOOR_Y, z))) {
+                    missingFloor++;
+                }
+                for (int y = FLOOR_Y + 1; y <= CLEAR_TOP_Y; y++) {
+                    if (!blocksAt.containsKey(x + "," + y + "," + z)) {
+                        missingClearance++;
+                    }
+                }
+            }
+        }
+        check(missingFloor == 0, name + " has a solid common floor at local y=3 on every enclosed column");
+        check(missingClearance == 0,
+                name + " authors every clearance cell y=4..23 so terrain and vegetation cannot intrude");
+
+        Set<Long> floorReachable = flood(blocksAt, false);
+        int floorWalkable = countWalkable(blocksAt, false);
+        check(floorWalkable > 800 && floorReachable.size() == floorWalkable,
+                name + " courtyard and gate floor are one connected walkable area (" + floorReachable.size()
+                        + "/" + floorWalkable + ")");
+        check(floorReachable.contains(key(24, 44)), name + " gate corridor is reachable from the interior");
+
+        int[][] houses = {{18, 30, 8, 18}, {11, 20, 21, 35}, {28, 37, 21, 35},
+                {11, 18, 36, 40}, {30, 37, 36, 40}};
+        for (int[] house : houses) {
+            int unreachable = 0;
+            for (int x = house[0] + 1; x < house[1]; x++) {
+                for (int z = house[2] + 1; z < house[3]; z++) {
+                    if (walkableAt(blocksAt, x, z, false) && !floorReachable.contains(key(x, z))) {
+                        unreachable++;
+                    }
+                }
+            }
+            check(unreachable == 0, name + " house " + house[0] + ".." + house[1] + " x "
+                    + house[2] + ".." + house[3] + " interior is fully reachable through its doors");
+        }
+
+        // {doorX, doorZ, insideStandX, insideStandZ, outsideStandX, outsideStandZ}
+        int[][] doors = {
+                {24, 18, 24, 17, 24, 19}, {25, 18, 25, 17, 25, 19},
+                {20, 28, 19, 28, 21, 28}, {20, 29, 19, 29, 21, 29},
+                {28, 28, 29, 28, 27, 28}, {28, 29, 29, 29, 27, 29},
+                {18, 38, 17, 38, 19, 38}, {30, 38, 31, 38, 29, 38}};
+        for (int[] door : doors) {
+            int dx = door[0];
+            int dz = door[1];
+            check(String.valueOf(blockAt(blocksAt, dx, FLOOR_Y + 1, dz)).endsWith("_door")
+                            && String.valueOf(blockAt(blocksAt, dx, FLOOR_Y + 2, dz)).endsWith("_door"),
+                    name + " house door at " + dx + "," + dz + " has both openable halves");
+            check(solidSupport(blockAt(blocksAt, dx, FLOOR_Y, dz)),
+                    name + " house door at " + dx + "," + dz + " stands on the common floor");
+            check(floorReachable.contains(key(door[2], door[3]))
+                            && floorReachable.contains(key(door[4], door[5])),
+                    name + " standing cells inside and outside the door at " + dx + "," + dz + " are reachable");
+        }
+
+        for (int x0 : new int[]{7, 39}) {
+            for (int i = 0; i < 7; i++) {
+                int z = 35 - i;
+                int baseY = FLOOR_Y + 1 + i;
+                for (int x = x0; x <= x0 + 2; x++) {
+                    check(String.valueOf(blockAt(blocksAt, x, baseY, z)).endsWith("_stairs"),
+                            name + " staircase step exists at " + x + "," + baseY + "," + z);
+                    check(openable(blockAt(blocksAt, x, baseY + 1, z))
+                                    && openable(blockAt(blocksAt, x, baseY + 2, z)),
+                            name + " staircase headroom is clear at " + x + "," + baseY + "," + z);
+                    check(solidSupport(blockAt(blocksAt, x, baseY - 1, z)),
+                            name + " staircase step is supported at " + x + "," + baseY + "," + z);
+                }
+            }
+            check(floorReachable.contains(key(x0 + 1, 36)),
+                    name + " courtyard floor in front of staircase " + x0 + " is reachable");
+            for (int z : new int[]{27, 28}) {
+                for (int x = x0; x <= x0 + 2; x++) {
+                    check(planks.equals(blockAt(blocksAt, x, WALL_TOP_Y, z)),
+                            name + " staircase landing has a plank floor at " + x + "," + z);
+                }
+            }
+            for (int x = x0; x <= x0 + 2; x++) {
+                String landingFeet = blockAt(blocksAt, x, WALL_TOP_Y + 1, 27);
+                if (landingFeet != null && landingFeet.endsWith("_fence")) {
+                    continue;
+                }
+                check(openable(landingFeet)
+                                && openable(blockAt(blocksAt, x, WALL_TOP_Y + 2, 27)),
+                        name + " staircase landing is walkable at " + x + ",27");
+                check(openable(blockAt(blocksAt, x, WALL_TOP_Y + 1, 29))
+                                && openable(blockAt(blocksAt, x, WALL_TOP_Y + 2, 29)),
+                        name + " top of staircase is clear at " + x + ",29");
+            }
+            int rampartX = x0 == 7 ? x0 - 1 : x0 + 3;
+            check(rampartWalkableAt(blocksAt, rampartX, 27)
+                            && rampartWalkableAt(blocksAt, rampartX, 28),
+                    name + " staircase " + x0 + " lands next to the reachable rampart at x=" + rampartX);
+        }
+
+        Set<Long> rampartReachable = flood(blocksAt, true);
+        int rampartWalkable = countWalkable(blocksAt, true);
+        check(rampartWalkable > 300 && rampartReachable.size() == rampartWalkable,
+                name + " rampart walkway is one connected ring (" + rampartReachable.size()
+                        + "/" + rampartWalkable + ")");
+        check(rampartReachable.contains(key(24, 5)) && rampartReachable.contains(key(43, 24)),
+                name + " both wall guard homes stand on the connected rampart");
+
+        int missingSupport = 0;
+        int embeddedLocalHomes = 0;
+        for (Object rawEntity : entities) {
+            Map<String, Object> descriptor = castMap(rawEntity);
+            List<?> precise = list(descriptor.get("pos"));
+            int x = (int) Math.floor(((Number) precise.get(0)).doubleValue());
+            int y = (int) Math.floor(((Number) precise.get(1)).doubleValue());
+            int z = (int) Math.floor(((Number) precise.get(2)).doubleValue());
+            if (!solidSupport(blockAt(blocksAt, x, y - 1, z))) {
+                missingSupport++;
+            }
+            Map<String, Object> persistentData =
+                    castMap(castMap(descriptor.get("nbt")).get("NeoForgeData"));
+            Object homeX = persistentData.get("DevilRpgGuardiaHogarX");
+            Object homeY = persistentData.get("DevilRpgGuardiaHogarY");
+            Object homeZ = persistentData.get("DevilRpgGuardiaHogarZ");
+            if (homeX != null || homeY != null || homeZ != null) {
+                embeddedLocalHomes++;
+            }
+        }
+        check(missingSupport == 0, name + " every guard stands on a solid authored support");
+        check(embeddedLocalHomes == 0,
+                name + " does not embed template-local patrol homes; the runtime anchors them in world space");
+    }
+
+    private static boolean insideSettlement(int x, int z, int inset) {
+        if (x < inset || x >= SETTLEMENT_SIDE - inset || z < inset || z >= SETTLEMENT_SIDE - inset) {
+            return false;
+        }
+        int limit = inset + CORNER_CUT;
+        return x + z >= limit
+                && (SETTLEMENT_SIDE - 1 - x) + z >= limit
+                && x + (SETTLEMENT_SIDE - 1 - z) >= limit
+                && (SETTLEMENT_SIDE - 1 - x) + (SETTLEMENT_SIDE - 1 - z) >= limit;
+    }
+
+    private static boolean wallBand(int x, int z) {
+        return insideSettlement(x, z, WALL_OUTER_INSET) && !insideSettlement(x, z, WALL_INNER_INSET);
+    }
+
+    private static boolean outerBoundary(int x, int z) {
+        return insideSettlement(x, z, WALL_OUTER_INSET)
+                && (!insideSettlement(x + 1, z, WALL_OUTER_INSET)
+                || !insideSettlement(x - 1, z, WALL_OUTER_INSET)
+                || !insideSettlement(x, z + 1, WALL_OUTER_INSET)
+                || !insideSettlement(x, z - 1, WALL_OUTER_INSET));
+    }
+
+    private static String blockAt(Map<String, String> blocksAt, int x, int y, int z) {
+        return blocksAt.get(x + "," + y + "," + z);
+    }
+
+    private static boolean openable(String name) {
+        return name != null && (name.equals("minecraft:air") || name.contains("_door")
+                || name.contains("_fence_gate") || name.equals("minecraft:short_grass")
+                || name.equals("minecraft:tall_grass") || name.equals("minecraft:fern")
+                || name.equals("minecraft:large_fern") || name.equals("minecraft:dead_bush")
+                || name.equals("minecraft:snow"));
+    }
+
+    private static boolean solidSupport(String name) {
+        return name != null && !name.equals("minecraft:air") && !name.contains("_door")
+                && !name.contains("_fence_gate") && !name.contains("_stairs")
+                && !name.contains("_slab") && !name.equals("minecraft:glass")
+                && !name.equals("minecraft:lantern") && !name.endsWith("_fence")
+                && !name.equals("minecraft:short_grass") && !name.equals("minecraft:tall_grass")
+                && !name.equals("minecraft:fern") && !name.equals("minecraft:large_fern")
+                && !name.equals("minecraft:dead_bush") && !name.contains("leaves")
+                && !name.contains("flower");
+    }
+
+    private static boolean floorWalkableAt(Map<String, String> blocksAt, int x, int z) {
+        return insideSettlement(x, z, WALL_OUTER_INSET)
+                && solidSupport(blockAt(blocksAt, x, FLOOR_Y, z))
+                && openable(blockAt(blocksAt, x, FLOOR_Y + 1, z))
+                && openable(blockAt(blocksAt, x, FLOOR_Y + 2, z));
+    }
+
+    private static boolean rampartWalkableAt(Map<String, String> blocksAt, int x, int z) {
+        return wallBand(x, z) && !outerBoundary(x, z)
+                && solidSupport(blockAt(blocksAt, x, WALL_TOP_Y, z))
+                && openable(blockAt(blocksAt, x, WALL_TOP_Y + 1, z))
+                && openable(blockAt(blocksAt, x, WALL_TOP_Y + 2, z));
+    }
+
+    private static boolean walkableAt(Map<String, String> blocksAt, int x, int z, boolean rampart) {
+        return rampart ? rampartWalkableAt(blocksAt, x, z) : floorWalkableAt(blocksAt, x, z);
+    }
+
+    private static int countWalkable(Map<String, String> blocksAt, boolean rampart) {
+        int total = 0;
+        for (int x = 0; x < SETTLEMENT_SIDE; x++) {
+            for (int z = 0; z < SETTLEMENT_SIDE; z++) {
+                if (walkableAt(blocksAt, x, z, rampart)) {
+                    total++;
+                }
+            }
+        }
+        return total;
+    }
+
+    private static Set<Long> flood(Map<String, String> blocksAt, boolean rampart) {
+        Set<Long> seen = new HashSet<>();
+        if (!walkableAt(blocksAt, 24, 44, rampart)) {
+            return seen;
+        }
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        seen.add(key(24, 44));
+        queue.add(new int[]{24, 44});
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!queue.isEmpty()) {
+            int[] cell = queue.removeFirst();
+            for (int[] direction : directions) {
+                int nextX = cell[0] + direction[0];
+                int nextZ = cell[1] + direction[1];
+                if (walkableAt(blocksAt, nextX, nextZ, rampart)
+                        && seen.add(key(nextX, nextZ))) {
+                    queue.add(new int[]{nextX, nextZ});
+                }
+            }
+        }
+        return seen;
+    }
+
+    private static long key(int x, int z) {
+        return (long) x * 1_000L + z;
     }
 
     private static JsonObject json(Path path) throws IOException {
