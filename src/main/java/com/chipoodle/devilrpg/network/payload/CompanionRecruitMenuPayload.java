@@ -1,17 +1,24 @@
 package com.chipoodle.devilrpg.network.payload;
 
 import com.chipoodle.devilrpg.DevilRpg;
-import com.chipoodle.devilrpg.client.gui.screen.CompanionRecruitScreen;
-import net.minecraft.client.Minecraft;
+import com.chipoodle.devilrpg.network.event.OpenCompanionRecruitScreenEvent;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.UUID;
 
-/** S2C: opens the compact recruitment screen with server-validated guard data and stat preview. */
+/**
+ * S2C: opens the compact recruitment screen with server-validated guard data and stat preview.
+ *
+ * <p>Dist note: this payload type is registered on both dists (the registrar is dist-agnostic),
+ * but the screen-open handler lives in {@link com.chipoodle.devilrpg.eventsubscriber.client.CompanionRecruitMenuClientHandler}
+ * and only ever runs on the physical client. Keeping the client classes out of this file is what allows the
+ * dedicated server to load the payload registry without touching {@code net.minecraft.client.*}.
+ */
 public record CompanionRecruitMenuPayload(UUID guardUuid, String guardName, int role, int[] stats,
         int originX, int originY, int originZ) implements CustomPacketPayload {
     public static final Type<CompanionRecruitMenuPayload> TYPE =
@@ -51,13 +58,17 @@ public record CompanionRecruitMenuPayload(UUID guardUuid, String guardName, int 
         return TYPE;
     }
 
+    /**
+     * Dist-safe handler: posts a game-bus event that the client-only subscriber turns into a screen.
+     * It never touches {@code net.minecraft.client.*} here, so the dedicated server can register this
+     * payload without tripping NeoForge's dist check.
+     */
     public static void handle(CompanionRecruitMenuPayload msg, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.player != null) {
-                minecraft.setScreen(new CompanionRecruitScreen(msg.guardUuid(), msg.guardName(),
-                        msg.role(), msg.stats(), msg.originX(), msg.originY(), msg.originZ()));
-            }
+            NeoForge.EVENT_BUS.post(new OpenCompanionRecruitScreenEvent(
+                    msg.guardUuid(), msg.guardName(), msg.role(), msg.stats(),
+                    msg.originX(), msg.originY(), msg.originZ()));
         });
     }
+
 }

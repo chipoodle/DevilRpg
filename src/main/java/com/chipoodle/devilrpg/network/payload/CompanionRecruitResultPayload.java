@@ -1,12 +1,12 @@
 package com.chipoodle.devilrpg.network.payload;
 
 import com.chipoodle.devilrpg.DevilRpg;
-import com.chipoodle.devilrpg.client.gui.screen.CompanionRecruitScreen;
-import net.minecraft.client.Minecraft;
+import com.chipoodle.devilrpg.network.event.CloseCompanionRecruitScreenEvent;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.UUID;
@@ -32,13 +32,14 @@ public record CompanionRecruitResultPayload(UUID guardUuid, boolean accepted, in
         return TYPE;
     }
 
+    /**
+     * Dist-safe handler: posts a game-bus event that the client-only subscriber turns into a screen
+     * close. It never touches {@code net.minecraft.client.*} here, so the dedicated server can
+     * register this payload without tripping NeoForge's dist check.
+     */
     public static void handle(CompanionRecruitResultPayload msg, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.screen instanceof CompanionRecruitScreen screen
-                    && screen.matchesGuard(msg.guardUuid())) {
-                minecraft.setScreen(null);
-            }
+            NeoForge.EVENT_BUS.post(new CloseCompanionRecruitScreenEvent(msg.guardUuid()));
         });
     }
 }
