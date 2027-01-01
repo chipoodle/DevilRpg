@@ -27,6 +27,8 @@ public final class CompanionPolicyTest {
         registryCore();
         entityNbt();
         registryPersistence();
+        followPolicy();
+        travelPolicy();
         System.out.println("COMPANION_POLICY_TEST: OK (" + assertions + " assertions)");
     }
 
@@ -468,6 +470,134 @@ public final class CompanionPolicyTest {
         if (!condition) {
             throw new AssertionError(description);
         }
+    }
+
+    private static void followPolicy() {
+        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> overworld =
+                net.minecraft.world.level.Level.OVERWORLD;
+        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> nether =
+                net.minecraft.world.level.Level.NETHER;
+
+        // Test 1: Owner offline → IDLE.
+        check(CompanionFollowPolicy.decide(false, false, null, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)) == CompanionFollowPolicy.Action.IDLE,
+                "owner offline → guard idles");
+
+        // Test 2: Owner dead → IDLE.
+        check(CompanionFollowPolicy.decide(true, true, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)) == CompanionFollowPolicy.Action.IDLE,
+                "owner dead → guard idles");
+
+        // Test 3: Owner in a different dimension → IDLE (travel is owned by the travel service).
+        check(CompanionFollowPolicy.decide(true, false, nether, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)) == CompanionFollowPolicy.Action.IDLE,
+                "owner in different dimension → guard idles");
+
+        // Test 4: Owner online, same dimension, within stop distance (≤3 blocks) → STOP.
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(2, 64, 0)) == CompanionFollowPolicy.Action.STOP,
+                "owner within stop distance → guard stops");
+
+        // Test 5: Owner online, same dimension, between stop and leash (4–63 blocks) → WALK_TO_OWNER.
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)) == CompanionFollowPolicy.Action.WALK_TO_OWNER,
+                "owner at follow distance → guard walks");
+
+        // Test 6: Owner beyond the hard leash (>64 blocks) → STOP (give up chasing).
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(100, 64, 0)) == CompanionFollowPolicy.Action.STOP,
+                "owner beyond leash → guard stops chasing");
+
+        // Test 7: Convenience method matches decide().
+        check(CompanionFollowPolicy.shouldWalkToOwner(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)),
+                "shouldWalkToOwner matches WALK_TO_OWNER");
+        check(!CompanionFollowPolicy.shouldWalkToOwner(false, false, null, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)),
+                "shouldWalkToOwner false when owner offline");
+        check(!CompanionFollowPolicy.shouldWalkToOwner(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(2, 64, 0)),
+                "shouldWalkToOwner false when within stop distance");
+
+        // Test 8: Edge case — guard and owner at the same position (distance 0) → STOP.
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(100, 64, 100), new BlockPos(100, 64, 100)) == CompanionFollowPolicy.Action.STOP,
+                "guard and owner at same position → stop");
+
+        // Test 9: Leash boundary — 63 blocks (3969 sq < 4096) still walks; 65 blocks (4225 sq) stops.
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(63, 64, 0)) == CompanionFollowPolicy.Action.WALK_TO_OWNER,
+                "owner at 63 blocks → still walks");
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(65, 64, 0)) == CompanionFollowPolicy.Action.STOP,
+                "owner at 65 blocks → stops");
+
+        // Test 10: Stop-distance boundary — 3 blocks (9 sq) stops; 4 blocks (16 sq) walks.
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(3, 64, 0)) == CompanionFollowPolicy.Action.STOP,
+                "owner at exactly 3 blocks → stops");
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(4, 64, 0)) == CompanionFollowPolicy.Action.WALK_TO_OWNER,
+                "owner at 4 blocks → walks");
+
+        // Test 11: Vertical separation does not block following (dx/dz only): same x/z, different y.
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(10, 64, 10), new BlockPos(10, 100, 10)) == CompanionFollowPolicy.Action.STOP,
+                "same x/z different y → distance 0 → stop");
+
+        // Test 12: Diagonal distance counts both axes: 3-4-5 → 25 sq > 9 (stop) and < 4096 (leash) → WALK.
+        check(CompanionFollowPolicy.decide(true, false, overworld, overworld,
+                new BlockPos(0, 64, 0), new BlockPos(3, 64, 4)) == CompanionFollowPolicy.Action.WALK_TO_OWNER,
+                "3-4-5 diagonal (25 sq) → walks");
+    }
+
+    private static void travelPolicy() {
+        // Rule 1: only COMPANION records travel; everything else is skipped.
+        check(CompanionTravelPolicy.decide(false, true, false, true, false, false, 0)
+                == CompanionTravelPolicy.Action.SKIP, "non-companion record → skip");
+
+        // Rule 2: offline or dead owner never triggers travel, even with a loaded guard elsewhere.
+        check(CompanionTravelPolicy.decide(true, false, false, true, false, false, 0)
+                == CompanionTravelPolicy.Action.SKIP, "owner offline → skip");
+        check(CompanionTravelPolicy.decide(true, true, true, true, false, false, 0)
+                == CompanionTravelPolicy.Action.SKIP, "owner dead → skip");
+
+        // Rule 3: guard already loaded with the owner → nothing to do; stale pending flag clears.
+        check(CompanionTravelPolicy.decide(true, true, false, true, true, false, 0)
+                == CompanionTravelPolicy.Action.SKIP, "guard with owner, no pending → skip");
+        check(CompanionTravelPolicy.decide(true, true, false, true, true, true, 3)
+                == CompanionTravelPolicy.Action.CLEAR_PENDING, "guard with owner, stale pending → clear");
+
+        // Rule 4: guard loaded in another dimension → travel now.
+        check(CompanionTravelPolicy.decide(true, true, false, true, false, false, 0)
+                == CompanionTravelPolicy.Action.TRAVEL_NOW, "guard in another dimension → travel now");
+        check(CompanionTravelPolicy.shouldTravelNow(true, true, false, true, false, false, 0),
+                "shouldTravelNow matches TRAVEL_NOW");
+
+        // Rule 5: guard not loaded → mark pending within budget; exhaust → give up.
+        check(CompanionTravelPolicy.decide(true, true, false, false, false, false, 0)
+                == CompanionTravelPolicy.Action.MARK_PENDING, "guard unloaded → mark pending");
+        check(CompanionTravelPolicy.decide(true, true, false, false, false, true, 4)
+                == CompanionTravelPolicy.Action.MARK_PENDING, "pending below budget → mark pending");
+        check(CompanionTravelPolicy.decide(true, true, false, false, false, true, 9)
+                == CompanionTravelPolicy.Action.MARK_PENDING, "attempts=9 (max-1) → still pending");
+        check(CompanionTravelPolicy.decide(true, true, false, false, false, true, 10)
+                == CompanionTravelPolicy.Action.GIVE_UP, "attempts=10 (max) → give up");
+        check(CompanionTravelPolicy.decide(true, true, false, false, false, true, 99)
+                == CompanionTravelPolicy.Action.GIVE_UP, "attempts beyond max → give up");
+
+        // Priority: unavailable owner wins over an unload guard (no pending spam while offline).
+        check(CompanionTravelPolicy.decide(true, false, false, false, false, false, 0)
+                == CompanionTravelPolicy.Action.SKIP, "offline owner beats unloaded-guard rule");
+        // Priority: loaded-with-owner wins over pending staleness check ordering.
+        check(CompanionTravelPolicy.decide(true, true, false, true, true, true, 10)
+                == CompanionTravelPolicy.Action.CLEAR_PENDING,
+                "guard with owner clears pending even at attempt max");
+
+        // Pending flag never duplicates the entity: TRAVEL_NOW is only for a loaded guard elsewhere.
+        check(CompanionTravelPolicy.decide(true, true, false, false, true, false, 0)
+                == CompanionTravelPolicy.Action.MARK_PENDING,
+                "guardWithOwner without guardLoaded is inconsistent → pending, not travel");
     }
 
     private CompanionPolicyTest() {

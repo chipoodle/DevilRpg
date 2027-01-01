@@ -1,8 +1,12 @@
 package com.chipoodle.devilrpg.guard;
 
 import com.chipoodle.devilrpg.entity.goal.GuardArcherRangePolicy;
+import com.chipoodle.devilrpg.guard.companion.CompanionFollowPolicy;
+import com.chipoodle.devilrpg.guard.companion.CompanionFollowService;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -153,6 +157,12 @@ public final class GuardCombatGoal extends Goal {
         if (enemy == null) {
             lowerShield();
             lowerBow();
+            // Fase 3 (design 6.2/6.3): a recruited companion follows its owner instead of
+            // patrolling its original post. Combat above always wins; when no enemy exists the
+            // follow policy owns movement for companions, and garrison guards keep patrolling.
+            if (companionFollowTick(level)) {
+                return;
+            }
             patrolTick(level);
             return;
         }
@@ -162,6 +172,44 @@ public final class GuardCombatGoal extends Goal {
         } else {
             fightSword(level);
         }
+    }
+
+    /**
+     * Fase 3 (design 6.2/6.3): single movement authority for recruited companions while no enemy
+     * is present. Resolves the companion facts from the server registry and applies the pure
+     * {@link CompanionFollowPolicy}: walk toward the owner when far, stop when close or leashed
+     * out, and wait in place when the owner is offline, dead, or in another dimension (dimension
+     * relocation is owned exclusively by {@code CompanionTravelService}, section 11.3).
+     *
+     * @return true when this guard is a companion and follow was applied (the patrol must not
+     *         run); false for garrison guards or when the registry is unavailable.
+     */
+    private boolean companionFollowTick(ServerLevel level) {
+        MinecraftServer server = level.getServer();
+        if (server == null) {
+            return false;
+        }
+        CompanionFollowService.FollowFacts facts = CompanionFollowService.resolve(server, villager);
+        if (!facts.hasCompanion()) {
+            return false;
+        }
+        ServerPlayer owner = facts.owner();
+        if (owner == null) {
+            // Owner offline or unavailable: wait in place (policy rule 1); no chunk forcing.
+            GuardNavigation.stop(villager);
+            return true;
+        }
+        CompanionFollowPolicy.Action action = facts.decideAction(
+                level.dimension(), villager.blockPosition(), owner.blockPosition());
+        switch (action) {
+            case WALK_TO_OWNER -> {
+                GuardNavigation.walkTo(villager, owner.blockPosition(),
+                        CompanionFollowPolicy.FOLLOW_SPEED);
+                villager.getLookControl().setLookAt(owner, 30.0F, 30.0F);
+            }
+            case STOP, IDLE -> GuardNavigation.stop(villager);
+        }
+        return true;
     }
 
     @Nullable
