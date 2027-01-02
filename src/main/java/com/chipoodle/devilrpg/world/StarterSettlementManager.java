@@ -4,6 +4,8 @@ import com.chipoodle.devilrpg.DevilRpg;
 import com.chipoodle.devilrpg.world.StarterSettlementPlacementPolicy.Offset;
 import com.chipoodle.devilrpg.world.StarterSettlementPlacementPolicy.SiteKind;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ChunkResult;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -16,7 +18,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -24,10 +28,12 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Generates and locates the guaranteed starter military settlement for new Overworld worlds.
@@ -69,9 +75,59 @@ public final class StarterSettlementManager {
     private static final int WATER_ISLAND_DEPTH = 14;
     private static final int WATER_PIER_LENGTH = 6;
     private static final int RETRY_DELAY_TICKS = 100;
+    /** Chunks del candidato que aún esperamos sin bloquear el hilo del servidor. */
+    private static final int CHUNK_WAIT_TIMEOUT_TICKS = 20 * 30;
+
+    /** Ticket propio para pedir chunks sin usar el FORCED de vanilla (mismo patrón que HordeManager). */
+    private static final TicketType<ChunkPos> STARTER_CHUNK_TICKET = TicketType.create(
+            "devilrpg_starter_settlement",
+            Comparator.comparingInt((ChunkPos pos) -> pos.x).thenComparingInt(pos -> pos.z),
+            0
+    );
 
     /** Server-level retry cooldown; only touched on the server thread. */
     private static final Map<ServerLevel, Long> NEXT_ATTEMPT = new WeakHashMap<>();
+
+    /** Fases de la máquina de estados asíncrona de un asentamiento pendiente. */
+    private enum Phase {
+        /** Genera un candidato nuevo (no bloqueante) o retoma uno recordado. */
+        SCAN,
+        /** Espera (sin bloquear) a que el área del candidato esté cargada a FULL. */
+        AWAIT_REGION,
+        /** Materializa el candidato; sus chunks ya están cargados. */
+        PLACE,
+        /** Terminado con éxito; se retira de PENDING. */
+        DONE,
+        /** Agotó los candidatos; se reintentará tras el cooldown. */
+        FAILED
+    }
+
+    /** Candidato en espera de chunks; solo se toca en el hilo del servidor. */
+    private static final class PendingStarter {
+        private final ServerLevel level;
+        private final Structure structure;
+        private final List<Offset> offsets;
+        private final BlockPos anchor;
+        private int index;
+        private Phase phase = Phase.SCAN;
+        private SiteCandidate candidate;
+        private SiteCandidate fallbackLand;
+        private SiteCandidate water;
+        private boolean placingWater;
+        private List<ChunkPos> region = List.of();
+        private List<CompletableFuture<ChunkResult<ChunkAccess>>> futures = List.of();
+        private final List<ChunkPos> ticketed = new ArrayList<>();
+        private long waitStartedAt = -1L;
+
+        private PendingStarter(ServerLevel level, Structure structure, List<Offset> offsets, BlockPos anchor) {
+            this.level = level;
+            this.structure = structure;
+            this.offsets = offsets;
+            this.anchor = anchor;
+        }
+    }
+
+    private static final Map<ServerLevel, PendingStarter> PENDING = new WeakHashMap<>();
 
     private StarterSettlementManager() {
     }
@@ -96,6 +152,11 @@ public final class StarterSettlementManager {
     /** Called from the server tick event to finish an armed starter after login. */
     public static void tick(ServerLevel overworld, long gameTime) {
         if (overworld == null || overworld.dimension() != Level.OVERWORLD) {
+            return;
+        }
+        PendingStarter pending = PENDING.get(overworld);
+        if (pending != null) {
+            advance(pending, gameTime);
             return;
         }
         StarterSettlementSavedData data = StarterSettlementSavedData.get(overworld);
@@ -144,54 +205,15 @@ public final class StarterSettlementManager {
             return Optional.empty();
         }
 
-        List<Offset> offsets = StarterSettlementPlacementPolicy.candidateOffsets(
-                level.getSeed(), StarterSettlementPlacementPolicy.CANDIDATE_ATTEMPTS);
-        List<SiteCandidate> fallbackLands = new ArrayList<>();
-        List<SiteCandidate> waterCandidates = new ArrayList<>();
-        for (Offset offset : offsets) {
-            SiteCandidate candidate = evaluate(level, structure, anchor, offset);
-            if (candidate == null) {
-                continue;
-            }
-            if (candidate.kind() == SiteKind.USABLE_LAND) {
-                if (place(level, structure, candidate.start(), candidate.bbox(), candidate.center(), false, anchor)) {
-                    data.setStarter(candidate.center(), false);
-                    DevilRpg.LOGGER.info("[StarterSettlement] inicial colocado en tierra: centro={} offset={} anillo={}",
-                            candidate.center().toShortString(), offset, offsets.size());
-                    return Optional.of(candidate.center());
-                }
-            } else if (candidate.kind() == SiteKind.WATER && waterCandidates.isEmpty()) {
-                waterCandidates.add(candidate);
-            } else if (candidate.kind() == SiteKind.FALLBACK_LAND && fallbackLands.isEmpty()) {
-                fallbackLands.add(candidate);
-            }
+        PendingStarter pending = PENDING.get(level);
+        if (pending == null) {
+            List<Offset> offsets = StarterSettlementPlacementPolicy.candidateOffsets(
+                    level.getSeed(), StarterSettlementPlacementPolicy.CANDIDATE_ATTEMPTS);
+            pending = new PendingStarter(level, structure, offsets, anchor);
+            PENDING.put(level, pending);
         }
-
-        if (!fallbackLands.isEmpty()) {
-            SiteCandidate candidate = fallbackLands.get(0);
-            if (place(level, structure, candidate.start(), candidate.bbox(), candidate.center(), false, anchor)) {
-                data.setStarter(candidate.center(), false);
-                DevilRpg.LOGGER.info(
-                        "[StarterSettlement] inicial colocado en tierra de reserva fuera del tag preferido: centro={}",
-                        candidate.center().toShortString());
-                return Optional.of(candidate.center());
-            }
-        }
-
-        if (!waterCandidates.isEmpty()) {
-            SiteCandidate candidate = waterCandidates.get(0);
-            if (place(level, structure, candidate.start(), candidate.bbox(), candidate.center(), true, anchor)) {
-                data.setStarter(candidate.center(), true);
-                DevilRpg.LOGGER.info(
-                        "[StarterSettlement] inicial colocado con fallback de agua: centro={}",
-                        candidate.center().toShortString());
-                return Optional.of(candidate.center());
-            }
-        }
-        DevilRpg.LOGGER.error(
-                "[StarterSettlement] no se pudo materializar el asentamiento inicial en el anillo de {} bloques; se reintentará",
-                StarterSettlementPlacementPolicy.MAX_DISTANCE_BLOCKS);
-        return Optional.empty();
+        advance(pending, level.getGameTime());
+        return data.hasStarter() ? Optional.of(data.getCenter()) : Optional.empty();
     }
 
     public static Optional<BlockPos> nearestSettlement(ServerLevel overworld, BlockPos origin) {
@@ -216,12 +238,136 @@ public final class StarterSettlementManager {
                 ? Optional.of(regular) : Optional.of(starter);
     }
 
-    private static SiteCandidate evaluate(ServerLevel level, Structure structure,
-                                          BlockPos anchor, Offset offset) {
-        int targetX = anchor.getX() + offset.x();
-        int targetZ = anchor.getZ() + offset.z();
+    /**
+     * Avanza la máquina de estados asíncrona de un asentamiento pendiente; solo en el hilo del
+     * servidor. Los chunks se piden con tickets y futures disparados desde un pool de workers
+     * (nunca con {@code getChunk} bloqueante en este hilo); la clasificación, el solape y la
+     * materialización corren únicamente cuando el área del candidato ya está cargada a FULL.
+     */
+    private static void advance(PendingStarter pending, long gameTime) {
+        ServerLevel level = pending.level;
+        int guard = 0;
+        while (guard++ < 64) {
+            switch (pending.phase) {
+                case SCAN -> {
+                    releaseRegion(pending);
+                    if (pending.index >= pending.offsets.size()) {
+                        if (pending.fallbackLand != null) {
+                            pending.candidate = pending.fallbackLand;
+                            pending.placingWater = false;
+                            beginRegion(pending);
+                        } else if (pending.water != null) {
+                            pending.candidate = pending.water;
+                            pending.placingWater = true;
+                            beginRegion(pending);
+                        } else {
+                            fail(pending);
+                        }
+                        continue;
+                    }
+                    Offset offset = pending.offsets.get(pending.index);
+                    pending.index++;
+                    SiteCandidate scanned = scanCandidate(pending, offset);
+                    if (scanned != null) {
+                        pending.candidate = scanned;
+                        pending.placingWater = false;
+                        beginRegion(pending);
+                    }
+                    continue;
+                }
+                case AWAIT_REGION -> {
+                    if (!regionReady(pending, level)) {
+                        if (pending.waitStartedAt < 0L) {
+                            pending.waitStartedAt = gameTime;
+                        } else if (gameTime - pending.waitStartedAt > CHUNK_WAIT_TIMEOUT_TICKS) {
+                            DevilRpg.LOGGER.warn(
+                                    "[StarterSettlement] timeout esperando chunks del candidato {} {}",
+                                    pending.candidate.center(), pending.candidate.bbox());
+                            pending.candidate = null;
+                            pending.phase = Phase.SCAN;
+                        }
+                        continue;
+                    }
+                    SiteCandidate candidate = pending.candidate;
+                    if (candidate.kind() != null) {
+                        // Candidato recordado ya clasificado: solo falta materializarlo.
+                        pending.phase = Phase.PLACE;
+                        continue;
+                    }
+                    SiteKind kind = classify(level, candidate.bbox(), candidate.center());
+                    if (kind == SiteKind.INVALID) {
+                        pending.candidate = null;
+                        pending.phase = Phase.SCAN;
+                        continue;
+                    }
+                    int margin = kind == SiteKind.WATER ? WATER_ISLAND_MARGIN : 2;
+                    if (overlapsExistingStructure(level, candidate.bbox().inflatedBy(margin))) {
+                        pending.candidate = null;
+                        pending.phase = Phase.SCAN;
+                        continue;
+                    }
+                    if (kind == SiteKind.USABLE_LAND) {
+                        pending.candidate = new SiteCandidate(
+                                candidate.start(), candidate.bbox(), candidate.center(), SiteKind.USABLE_LAND);
+                        pending.phase = Phase.PLACE;
+                        continue;
+                    }
+                    if (kind == SiteKind.FALLBACK_LAND && pending.fallbackLand == null) {
+                        pending.fallbackLand = new SiteCandidate(
+                                candidate.start(), candidate.bbox(), candidate.center(), SiteKind.FALLBACK_LAND);
+                    } else if (kind == SiteKind.WATER && pending.water == null) {
+                        pending.water = new SiteCandidate(
+                                candidate.start(), candidate.bbox(), candidate.center(), SiteKind.WATER);
+                    }
+                    pending.candidate = null;
+                    pending.phase = Phase.SCAN;
+                    continue;
+                }
+                case PLACE -> {
+                    SiteCandidate candidate = pending.candidate;
+                    boolean water = pending.placingWater;
+                    if (place(level, pending.structure, candidate.start(), candidate.bbox(),
+                            candidate.center(), water, pending.anchor)) {
+                        StarterSettlementSavedData.get(level).setStarter(candidate.center(), water);
+                        if (water) {
+                            DevilRpg.LOGGER.info(
+                                    "[StarterSettlement] inicial colocado con fallback de agua: centro={}",
+                                    candidate.center().toShortString());
+                        } else if (candidate.kind() == SiteKind.FALLBACK_LAND) {
+                            DevilRpg.LOGGER.info(
+                                    "[StarterSettlement] inicial colocado en tierra de reserva fuera del tag preferido: centro={}",
+                                    candidate.center().toShortString());
+                        } else {
+                            DevilRpg.LOGGER.info(
+                                    "[StarterSettlement] inicial colocado en tierra: centro={}",
+                                    candidate.center().toShortString());
+                        }
+                        releaseRegion(pending);
+                        pending.phase = Phase.DONE;
+                        PENDING.remove(level);
+                        return;
+                    }
+                    DevilRpg.LOGGER.warn(
+                            "[StarterSettlement] fallo al materializar el candidato {} {}",
+                            candidate.center(), candidate.bbox());
+                    pending.candidate = null;
+                    pending.phase = Phase.SCAN;
+                    continue;
+                }
+                case DONE, FAILED -> {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Genera el start de un candidato y comprueba el anillo; no toca chunks (no bloquea). */
+    private static SiteCandidate scanCandidate(PendingStarter pending, Offset offset) {
+        ServerLevel level = pending.level;
+        int targetX = pending.anchor.getX() + offset.x();
+        int targetZ = pending.anchor.getZ() + offset.z();
         ChunkPos requestedChunk = new ChunkPos(targetX >> 4, targetZ >> 4);
-        StructureStart start = generateStart(level, structure, requestedChunk);
+        StructureStart start = generateStart(level, pending.structure, requestedChunk);
         if (start == null || !start.isValid()) {
             return null;
         }
@@ -231,22 +377,90 @@ public final class StarterSettlementManager {
                 bbox.minY(),
                 (bbox.minZ() + bbox.maxZ()) / 2.0D);
         double distance = Math.hypot(
-                center.getX() - anchor.getX(),
-                center.getZ() - anchor.getZ());
+                center.getX() - pending.anchor.getX(),
+                center.getZ() - pending.anchor.getZ());
         if (distance < StarterSettlementPlacementPolicy.MIN_DISTANCE_BLOCKS
                 || distance > StarterSettlementPlacementPolicy.MAX_DISTANCE_BLOCKS) {
             return null;
         }
-        loadChunks(level, bbox);
-        SiteKind kind = classify(level, bbox, center);
-        if (kind == SiteKind.INVALID) {
-            return null;
+        return new SiteCandidate(start, bbox, center, null);
+    }
+
+    /** Pide con tickets el área del candidato y dispara la carga FULL desde un pool de workers. */
+    private static void beginRegion(PendingStarter pending) {
+        ServerLevel level = pending.level;
+        releaseRegion(pending);
+        // +16 cubre el anillo de ±1 chunk que recorre la comprobación de solape existente.
+        BoundingBox regionBox = pending.candidate.bbox().inflatedBy(WATER_ISLAND_MARGIN + 16);
+        List<ChunkPos> region = new ArrayList<>();
+        ChunkPos.rangeClosed(
+                new ChunkPos(regionBox.minX() >> 4, regionBox.minZ() >> 4),
+                new ChunkPos(regionBox.maxX() >> 4, regionBox.maxZ() >> 4)
+        ).forEach(region::add);
+        ChunkPos startChunk = pending.candidate.start().getChunkPos();
+        if (!region.contains(startChunk)) {
+            region.add(startChunk);
         }
-        int margin = kind == SiteKind.WATER ? WATER_ISLAND_MARGIN : 2;
-        if (overlapsExistingStructure(level, bbox.inflatedBy(margin))) {
-            return null;
+        List<CompletableFuture<ChunkResult<ChunkAccess>>> futures = new ArrayList<>();
+        for (ChunkPos chunkPos : region) {
+            pending.ticketed.add(chunkPos);
+            try {
+                level.getChunkSource().addRegionTicket(STARTER_CHUNK_TICKET, chunkPos, 0, chunkPos);
+            } catch (RuntimeException error) {
+                DevilRpg.LOGGER.debug("[StarterSettlement] no se pudo pedir el ticket de {}", chunkPos, error);
+            }
+            // getChunkFuture desde un worker devuelve el future de inmediato (programa la carga);
+            // en el hilo del servidor haría managedBlock. thenCompose aplana el future anidado.
+            futures.add(CompletableFuture
+                    .supplyAsync(() -> level.getChunkSource()
+                            .getChunkFuture(chunkPos.x, chunkPos.z, ChunkStatus.FULL, true))
+                    .thenCompose(inner -> inner));
         }
-        return new SiteCandidate(start, bbox, center, kind);
+        pending.region = region;
+        pending.futures = futures;
+        pending.waitStartedAt = -1L;
+        pending.phase = Phase.AWAIT_REGION;
+    }
+
+    /** true cuando todos los futures del área terminaron con un chunk FULL existoso. */
+    private static boolean regionReady(PendingStarter pending, ServerLevel level) {
+        List<CompletableFuture<ChunkResult<ChunkAccess>>> futures = pending.futures;
+        for (CompletableFuture<ChunkResult<ChunkAccess>> future : futures) {
+            if (!future.isDone() || future.isCompletedExceptionally()) {
+                return false;
+            }
+            ChunkResult<ChunkAccess> result = future.getNow(null);
+            if (result == null || !result.isSuccess()) {
+                return false;
+            }
+        }
+        return !futures.isEmpty();
+    }
+
+    /** Libera los tickets del área actual; idempotente. */
+    private static void releaseRegion(PendingStarter pending) {
+        ServerLevel level = pending.level;
+        for (ChunkPos chunkPos : pending.ticketed) {
+            try {
+                level.getChunkSource().removeRegionTicket(STARTER_CHUNK_TICKET, chunkPos, 0, chunkPos);
+            } catch (RuntimeException error) {
+                // El ticket puede ya no existir durante el cierre del nivel.
+            }
+        }
+        pending.ticketed.clear();
+        pending.region = List.of();
+        pending.futures = List.of();
+        pending.waitStartedAt = -1L;
+    }
+
+    /** Agota los candidatos sin poder materializar; se reintentará tras el cooldown. */
+    private static void fail(PendingStarter pending) {
+        releaseRegion(pending);
+        pending.phase = Phase.FAILED;
+        PENDING.remove(pending.level);
+        DevilRpg.LOGGER.error(
+                "[StarterSettlement] no se pudo materializar el asentamiento inicial en el anillo de {} bloques; se reintentará",
+                StarterSettlementPlacementPolicy.MAX_DISTANCE_BLOCKS);
     }
 
     private static StructureStart generateStart(ServerLevel level, Structure structure, ChunkPos chunkPos) {
@@ -334,13 +548,6 @@ public final class StarterSettlementManager {
         return false;
     }
 
-    private static void loadChunks(ServerLevel level, BoundingBox bbox) {
-        ChunkPos.rangeClosed(
-                new ChunkPos(bbox.minX() >> 4, bbox.minZ() >> 4),
-                new ChunkPos(bbox.maxX() >> 4, bbox.maxZ() >> 4)
-        ).forEach(chunkPos -> level.getChunk(chunkPos.x, chunkPos.z));
-    }
-
     /**
      * StructureStart#getBoundingBox is inflated by terrain adaptation (beard_thin adds 12 on each
      * side). The actual template/floor box is the union of the piece boxes; use that for the ring,
@@ -367,7 +574,8 @@ public final class StarterSettlementManager {
 
     private static boolean place(ServerLevel level, Structure structure, StructureStart start,
                                   BoundingBox bbox, BlockPos center, boolean water, BlockPos anchor) {
-        loadChunks(level, bbox);
+        // Los chunks del área ya están cargados a FULL (lo garantiza regionReady antes de PLACE);
+        // no se vuelve a pedir nada aquí para no bloquear el hilo del servidor.
         if (water) {
             buildWaterIsland(level, bbox, anchor);
         } else {
