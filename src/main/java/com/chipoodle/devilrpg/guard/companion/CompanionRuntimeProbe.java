@@ -288,10 +288,15 @@ public final class CompanionRuntimeProbe {
                     GuardIdentity.ESPADACHIN);
             guardA = guard.getUUID();
             GuardService.recruit(guard, GuardIdentity.ESPADACHIN);
-            CompanionRecruitmentService.confirmRecruitment(owner, guardA, CompanionSpecialization.GUERRERO);
+            evidence.add("recruit: spawned guard at tick " + stageTicks + " uuid=" + guardA);
             return;
         }
         if (stageTicks < 3) {
+            return;
+        }
+        // Wait until tick 3 to confirm recruitment, giving the entity time to be tracked
+        if (stageTicks == 3) {
+            CompanionRecruitmentService.confirmRecruitment(owner, guardA, CompanionSpecialization.GUERRERO);
             return;
         }
         CompanionRegistry registry = CompanionRegistry.get(server);
