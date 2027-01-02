@@ -193,6 +193,14 @@ neoForge {
                 systemProperty 'devilrpg.nav.harness.escala',
                         providers.gradleProperty('navHarnessEscala').get()
             }
+            // Companion runtime probe (Fases 2b/3): opt-in dedicated-server probe. El probe corre
+            // sobre un FakePlayer (sin cliente), usa un GameDir desechable aislado y detiene el
+            // servidor al terminar. Activar con -PcompanionProbe=<directorio-de-reporte>.
+            if (providers.gradleProperty('companionProbe').isPresent()) {
+                systemProperty 'devilrpg.companionRuntimeProbe', 'true'
+                systemProperty 'devilrpg.companionRuntimeProbe.root', providers.gradleProperty('companionProbe').get()
+                gameDirectory = project.file('build/tmp/companion-probe-gamedir')
+            }
         }
 
         // This run config launches GameTestServer and runs all registered gametests, then exits.
